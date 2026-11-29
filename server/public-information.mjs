@@ -14,7 +14,12 @@ export function renderPublicInformation(pathname, language = 'en') {
   const ui = stage6UiCopy[lang];
   const emailLink = `<a dir="ltr" href="mailto:${LEGAL_CONTACT_EMAIL}">${LEGAL_CONTACT_EMAIL}</a>`;
   let title, body;
-  if (pathname === '/privacy' || pathname === '/terms') {
+  if (pathname === '/about') {
+    title = ui.about_title;
+    body = ['about_intro', 'about_routines', 'about_limits'].map((key) => paragraph(ui[key])).join('')
+      + section(copy.businessDetails.title, copy.businessDetails.paragraphs.map(paragraph).join(''))
+      + `<p><a href="https://app.mindful-path.me/login">${escapeHtml(copy.common.back)}</a></p>`;
+  } else if (pathname === '/privacy' || pathname === '/terms') {
     const document = pathname === '/privacy' ? copy.privacy : copy.terms;
     title = document.title;
     body = paragraph(`${copy.common.effectiveDateLabel}: ${document.effectiveDate || LEGAL_EFFECTIVE_DATE}`)
@@ -41,7 +46,8 @@ export function renderPublicInformation(pathname, language = 'en') {
     body += section(copy.providerLimits.title, copy.providerLimits.paragraphs.map(paragraph).join(''));
   }
   const labels = [copy.common.privacy, copy.common.terms, copy.common.contact, ui.account_delete_title, ui.data_delete_title];
-  const navigation = PUBLIC_INFORMATION_PATHS.map((path, i) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(labels[i])}</a>`).join('');
+  const aboutLink = `<a href="/about?lang=${lang}"${pathname === '/about' ? ' aria-current="page"' : ''}>${escapeHtml(ui.about_title)}</a>`;
+  const navigation = aboutLink + PUBLIC_INFORMATION_PATHS.map((path, i) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(labels[i])}</a>`).join('');
   const languages = INFORMATION_LANGUAGES.map((l) => `<a lang="${l}" href="${pathname}?lang=${l}"${l === lang ? ' aria-current="true"' : ''}>${languageNames[l]}</a>`).join('');
   return `<!doctype html><html lang="${lang}" dir="${copy.direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} | Mindful Path</title><style>
     *{box-sizing:border-box}body{margin:0;color:#193b38;background:#eff5f1;font-family:system-ui,sans-serif;line-height:1.8}main{max-width:850px;margin:32px auto;padding:32px;background:#fff;border:1px solid #ccdcd3;border-radius:20px}h1{font-size:2rem;line-height:1.3}h2{font-size:1.2rem;margin:0 0 10px}section{margin:28px 0}a{color:#1f6259;overflow-wrap:anywhere}nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0}nav a{display:inline-flex;align-items:center;min-height:44px}a:focus-visible{outline:3px solid #318376;outline-offset:4px}[aria-current]{font-weight:700}header,footer{border-block-end:1px solid #ccdcd3}footer{border-block-start:1px solid #ccdcd3;border-block-end:0}p,li{overflow-wrap:anywhere}li{margin-block:8px}@media(max-width:600px){main{margin:12px;padding:20px}h1{font-size:1.7rem}}
@@ -51,7 +57,7 @@ export function renderPublicInformation(pathname, language = 'en') {
 export function handlePublicInformation(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const pathname = url.pathname.replace(/\/$/, '');
-  if (!PUBLIC_INFORMATION_PATHS.includes(pathname)) return false;
+  if (pathname !== '/about' && !PUBLIC_INFORMATION_PATHS.includes(pathname)) return false;
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',

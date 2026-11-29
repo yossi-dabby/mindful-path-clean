@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAppServer } from '../../server/index.mjs';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, publicLegalUrl } from '../../src/lib/publicLegalUrls.js';
+import { stage6UiCopy } from '../../src/components/i18n/stage6UiTranslations.js';
 import { getLegalCopy } from '../../src/components/legal/legalContent.js';
 
 describe('public information HTTP access without a session or JavaScript', () => {
@@ -46,6 +47,34 @@ describe('public information HTTP access without a session or JavaScript', () =>
       }
     }
     expect(verifyAdmin).not.toHaveBeenCalled();
+  });
+  it.each(INFORMATION_LANGUAGES)('serves the app purpose and policy links as anonymous HTML in %s', async (lang) => {
+    const response = await fetch(`${origin}/about?lang=${lang}`, { redirect: 'manual' });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(response.headers.get('content-security-policy')).toContain("default-src 'none'");
+    const html = await response.text();
+    expect(html).toContain(`<html lang="${lang}" dir="${lang === 'he' ? 'rtl' : 'ltr'}">`);
+    for (const key of ['about_title', 'about_intro', 'about_routines', 'about_limits']) {
+      const escaped = stage6UiCopy[lang][key].replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+      expect(html).toContain(escaped);
+    }
+    expect(html).toContain(`href="/privacy?lang=${lang}"`);
+    expect(html).toContain(`href="/terms?lang=${lang}"`);
+    expect(html).toContain(`href="/contact?lang=${lang}"`);
+    expect(html).toContain('mailto:contact@mindful-path.me');
+    expect(html).toContain('href="https://app.mindful-path.me/login"');
+    expect(html).toContain('558524088');
+    expect(html).not.toContain('<script');
+    expect(verifyAdmin).not.toHaveBeenCalled();
+  });
+  it('supports anonymous HEAD and rejects writes on the public about page', async () => {
+    const head = await fetch(`${origin}/about/`, { method: 'HEAD', redirect: 'manual' });
+    expect(head.status).toBe(200);
+    expect(head.headers.get('content-type')).toContain('text/html');
+    expect(await head.text()).toBe('');
+    expect((await fetch(`${origin}/about`, { method: 'POST' })).status).toBe(405);
   });
   it('does not turn public information access into private-form access', async () => {
     expect((await fetch(`${origin}/api/hebrew-forms-pilot/catalog`)).status).toBe(401);

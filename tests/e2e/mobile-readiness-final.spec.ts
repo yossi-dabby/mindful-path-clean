@@ -113,21 +113,22 @@ test.describe('Bottom Tabs (mobile)', () => {
     await expect(nav).toBeVisible();
   });
 
-  test('bottom nav has safe-area-inset-bottom padding', async ({ page }) => {
-    const paddingBottom = await page.evaluate(() => {
-      const nav = document.querySelector('nav[aria-label="Main navigation"]');
-      return nav ? (nav as HTMLElement).style.paddingBottom : null;
+  test('bottom nav respects the injected bottom safe area', async ({ page }) => {
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-area-inset-bottom', '37px');
     });
-    expect(paddingBottom).toBeTruthy();
-    // The padding must reference the CSS env() function for safe area
-    expect(paddingBottom).toMatch(/env\(safe-area-inset-bottom/);
+    const nav = page.locator('[data-mobile-bottom-nav]');
+    await expect(nav).toHaveCSS('padding-bottom', '37px');
   });
 
   test('bottom nav preserves safe-area clearance and grows with enlarged text', async ({ page }) => {
     const nav = page.locator('[data-mobile-bottom-nav]');
     await expect(nav).toBeVisible();
-    // The bar has a safe-area-aware minimum, allowing enlarged labels to grow.
-    expect(await nav.evaluate(el => (el as HTMLElement).style.minHeight)).toMatch(/env\(safe-area-inset-bottom/);
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-area-inset-bottom', '24px');
+    });
+    await expect(nav).toHaveCSS('padding-bottom', '24px');
+    await expect(nav).toHaveCSS('min-height', '104px');
 
     const checkClearance = async () => {
       await expect.poll(() => nav.evaluate(el => {
@@ -225,22 +226,19 @@ test.describe('Safe Area Handling', () => {
     expect(vars.sab).toBeTruthy();
   });
 
-  test('mobile header uses safe-area-inset-top in its inline style', async ({ page }) => {
-    // MobileHeader renders on small viewports; check the style attribute
-    const header = page.locator('header').first();
-    if (await header.count() === 0) {
-      test.skip(true, 'No <header> on desktop viewport');
-      return;
-    }
-    const style = await header.getAttribute('style');
-    // Either the element itself or app-scroll-container must reference safe-area-inset-top
-    const appPaddingTop = await page.evaluate(() => {
-      const el = document.getElementById('app-scroll-container');
-      return el ? (el as HTMLElement).style.paddingTop : '';
+  test('mobile header and content respect the injected top safe area', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const header = page.locator('[data-mobile-header]');
+    await expect(header).toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-area-inset-top', '29px');
     });
-    expect(
-      (style ?? '').includes('safe-area-inset-top') || appPaddingTop.includes('safe-area-inset-top')
-    ).toBe(true);
+    await expect(header).toHaveCSS('padding-top', '29px');
+    await expect(header).toHaveCSS('min-height', '89px');
+    await expect.poll(() => header.evaluate(el => {
+      const content = document.getElementById('app-scroll-container')!;
+      return Math.abs(parseFloat(getComputedStyle(content).paddingTop) - el.getBoundingClientRect().height);
+    })).toBeLessThan(1);
   });
 
   test('no horizontal overflow on narrow viewport', async ({ page }) => {

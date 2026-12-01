@@ -1,6 +1,7 @@
+import { COMMERCIAL_PROPOSAL, getCommercialCopy } from '../src/components/legal/commercialContent.js';
 import { getLegalCopy, LEGAL_EFFECTIVE_DATE, LEGAL_CONTACT_EMAIL } from '../src/components/legal/legalContent.js';
 import { stage6UiCopy } from '../src/components/i18n/stage6UiTranslations.js';
-import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS } from '../src/lib/publicLegalUrls.js';
+import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const paragraph = (text) => `<p>${escapeHtml(text)}</p>`;
@@ -12,11 +13,34 @@ export function renderPublicInformation(pathname, language = 'en') {
   const copy = getLegalCopy(language);
   const lang = copy.language;
   const ui = stage6UiCopy[lang];
+  const commerce = getCommercialCopy(lang);
+  const policyLinks = `<nav><a href="/pricing?lang=${lang}">${escapeHtml(commerce.pricing)}</a><a href="/refunds?lang=${lang}">${escapeHtml(commerce.refunds)}</a><a href="/privacy?lang=${lang}">${escapeHtml(copy.common.privacy)}</a><a href="/terms?lang=${lang}">${escapeHtml(copy.common.terms)}</a></nav>`;
+  const draftNotice = `<aside class="notice" role="note">${paragraph(commerce.draft)}</aside>`;
   const emailLink = `<a dir="ltr" href="mailto:${LEGAL_CONTACT_EMAIL}">${LEGAL_CONTACT_EMAIL}</a>`;
   let title, body;
-  if (pathname === '/about') {
+  if (pathname === '/pricing' || pathname === '/refunds') {
+    title = pathname === '/pricing' ? commerce.pricing : commerce.refunds;
+    body = draftNotice;
+    if (pathname === '/pricing') {
+      const price = new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD', currencyDisplay: 'code' }).format(COMMERCIAL_PROPOSAL.monthlyUsd);
+      body += section(commerce.priceTitle, `<p class="price" dir="ltr">${escapeHtml(price)}</p>` + paragraph(commerce.priceDetail))
+        + section(commerce.includedTitle, paragraph(commerce.included))
+        + section(commerce.limitsTitle, paragraph(commerce.limits));
+    }
+    body += section(commerce.renewTitle, paragraph(commerce.renew))
+      + section(commerce.refundTitle, paragraph(commerce.refund) + paragraph(commerce.renewalRefund))
+      + section(commerce.webTitle, paragraph(commerce.web) + `<nav><a href="https://paddle.net">paddle.net</a><a href="https://www.paddle.com/legal/checkout-buyer-terms">${escapeHtml(commerce.paddleTerms)}</a><a href="https://www.paddle.com/legal/refund-policy">${escapeHtml(commerce.paddleRefunds)}</a></nav>`)
+      + section(commerce.storeTitle, paragraph(commerce.stores))
+      + section(commerce.requestTitle, paragraph(commerce.request) + emailLink + paragraph(commerce.accessEnd))
+      + paragraph(commerce.rights)
+      + section(copy.businessDetails.title, copy.businessDetails.paragraphs.map(paragraph).join(''))
+      + section(commerce.policies, policyLinks);
+  } else if (pathname === '/about') {
     title = ui.about_title;
     body = ['about_intro', 'about_routines', 'about_limits'].map((key) => paragraph(ui[key])).join('')
+      + section(commerce.toolsTitle, paragraph(commerce.tools))
+      + section(commerce.howTitle, paragraph(commerce.how))
+      + policyLinks
       + section(copy.businessDetails.title, copy.businessDetails.paragraphs.map(paragraph).join(''))
       + `<p><a href="https://app.mindful-path.me/login">${escapeHtml(copy.common.back)}</a></p>`;
   } else if (pathname === '/privacy' || pathname === '/terms') {
@@ -47,17 +71,18 @@ export function renderPublicInformation(pathname, language = 'en') {
   }
   const labels = [copy.common.privacy, copy.common.terms, copy.common.contact, ui.account_delete_title, ui.data_delete_title];
   const aboutLink = `<a href="/about?lang=${lang}"${pathname === '/about' ? ' aria-current="page"' : ''}>${escapeHtml(ui.about_title)}</a>`;
-  const navigation = aboutLink + PUBLIC_INFORMATION_PATHS.map((path, i) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(labels[i])}</a>`).join('');
+  const commerceLinks = PUBLIC_COMMERCIAL_PATHS.map((path) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(path === '/pricing' ? commerce.pricing : commerce.refunds)}</a>`).join('');
+  const navigation = aboutLink + commerceLinks + PUBLIC_INFORMATION_PATHS.map((path, i) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(labels[i])}</a>`).join('');
   const languages = INFORMATION_LANGUAGES.map((l) => `<a lang="${l}" href="${pathname}?lang=${l}"${l === lang ? ' aria-current="true"' : ''}>${languageNames[l]}</a>`).join('');
   return `<!doctype html><html lang="${lang}" dir="${copy.direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} | Mindful Path</title><style>
-    *{box-sizing:border-box}body{margin:0;color:#193b38;background:#eff5f1;font-family:system-ui,sans-serif;line-height:1.8}main{max-width:850px;margin:32px auto;padding:32px;background:#fff;border:1px solid #ccdcd3;border-radius:20px}h1{font-size:2rem;line-height:1.3}h2{font-size:1.2rem;margin:0 0 10px}section{margin:28px 0}a{color:#1f6259;overflow-wrap:anywhere}nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0}nav a{display:inline-flex;align-items:center;min-height:44px}a:focus-visible{outline:3px solid #318376;outline-offset:4px}[aria-current]{font-weight:700}header,footer{border-block-end:1px solid #ccdcd3}footer{border-block-start:1px solid #ccdcd3;border-block-end:0}p,li{overflow-wrap:anywhere}li{margin-block:8px}@media(max-width:600px){main{margin:12px;padding:20px}h1{font-size:1.7rem}}
+    .notice{padding:12px 20px;background:#fff4d5;border:1px solid #b8943b;border-radius:12px;margin-block:24px}.price{font-size:2rem;font-weight:700}*{box-sizing:border-box}body{margin:0;color:#193b38;background:#eff5f1;font-family:system-ui,sans-serif;line-height:1.8}main{max-width:850px;margin:32px auto;padding:32px;background:#fff;border:1px solid #ccdcd3;border-radius:20px}h1{font-size:2rem;line-height:1.3}h2{font-size:1.2rem;margin:0 0 10px}section{margin:28px 0}a{color:#1f6259;overflow-wrap:anywhere}nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0}nav a{display:inline-flex;align-items:center;min-height:44px}a:focus-visible{outline:3px solid #318376;outline-offset:4px}[aria-current]{font-weight:700}header,footer{border-block-end:1px solid #ccdcd3}footer{border-block-start:1px solid #ccdcd3;border-block-end:0}p,li{overflow-wrap:anywhere}li{margin-block:8px}@media(max-width:600px){main{margin:12px;padding:20px}h1{font-size:1.7rem}}
     </style></head><body><main><header><strong>Mindful Path</strong><nav aria-label="Language">${languages}</nav><h1>${escapeHtml(title)}</h1></header>${body}<footer><nav>${navigation}</nav><p>${emailLink}</p><a href="https://app.mindful-path.me">${escapeHtml(copy.common.back)}</a></footer></main></body></html>`;
 }
 
 export function handlePublicInformation(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const pathname = url.pathname.replace(/\/$/, '');
-  if (pathname !== '/about' && !PUBLIC_INFORMATION_PATHS.includes(pathname)) return false;
+  if (!['/about', ...PUBLIC_COMMERCIAL_PATHS].includes(pathname) && !PUBLIC_INFORMATION_PATHS.includes(pathname)) return false;
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',

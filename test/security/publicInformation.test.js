@@ -116,3 +116,50 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(copy.terms.effectiveDate).toBe('2026-11-09');
   });
 });
+
+describe('commercial launch proposal stays informative and cannot take payment', () => {
+  let server, origin;
+  beforeAll(async () => {
+    server = await createAppServer();
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    origin = `http://127.0.0.1:${server.address().port}`;
+  });
+  afterAll(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+  it.each(INFORMATION_LANGUAGES)('shows the offer, cancellation, refund and privacy paths without sign-in in %s', async (lang) => {
+    const { getCommercialCopy } = await import('../../src/components/legal/commercialContent.js');
+    const copy = getCommercialCopy(lang);
+    const escape = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+    for (const path of ['/pricing', '/refunds']) {
+      const response = await fetch(`${origin}${path}?lang=${lang}`, { redirect: 'manual' });
+      expect(response.status).toBe(200);
+      expect(response.headers.get('set-cookie')).toBeNull();
+      expect(response.headers.get('content-security-policy')).toContain("form-action 'none'");
+      const html = await response.text();
+      expect(html).toContain(`<html lang="${lang}" dir="${lang === 'he' ? 'rtl' : 'ltr'}">`);
+      for (const key of ['draft', 'renew', 'refund', 'renewalRefund', 'web', 'stores', 'request', 'rights', 'accessEnd']) {
+        expect(html).toContain(escape(copy[key]));
+      }
+      for (const route of ['/pricing', '/refunds', '/terms', '/privacy', '/contact', '/account-deletion']) {
+        expect(html).toContain(`href="${route}?lang=${lang}"`);
+      }
+      expect(html).toContain('558524088');
+      expect(html).not.toMatch(/<script|<form|checkout\.stripe\.com|buy\.paddle\.com|undefined/);
+      expect((await fetch(`${origin}${path}/`, { method: 'HEAD' })).status).toBe(200);
+      expect((await fetch(`${origin}${path}`, { method: 'POST' })).status).toBe(405);
+    }
+  });
+  it('keeps the proposed price aligned with the existing reference catalog, without enabling billing', async () => {
+    const { COMMERCIAL_PROPOSAL } = await import('../../src/components/legal/commercialContent.js');
+    const { PREMIUM_MONTHLY_PLAN } = await import('../../src/components/subscription/subscriptionCatalog.js');
+    expect(COMMERCIAL_PROPOSAL.status).toBe('draft');
+    expect(COMMERCIAL_PROPOSAL.monthlyUsd).toBe(PREMIUM_MONTHLY_PLAN.amount);
+    expect(COMMERCIAL_PROPOSAL.firstPurchaseRefundDays).toBe(14);
+    expect(publicLegalUrl('/refunds', 'he-IL')).toMatch(/\/refunds\?lang=he$/);
+    expect(publicLegalUrl('/pricing', 'fr')).toMatch(/\/pricing\?lang=fr$/);
+    const response = await fetch(`${origin}/refunds?lang=__proto__`);
+    expect(await response.text()).toContain('<html lang="en"');
+  });
+});

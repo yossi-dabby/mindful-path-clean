@@ -81,6 +81,6 @@ describe('Mood production UX safeguards', () => {
     expect(triggers).toContain('ResponsiveContainer');
     expect(triggers).not.toContain('min-w-[500px]');
     expect(form).toContain('min(92dvh, 900px)');
-    expect(form).toContain("env(safe-area-inset-bottom, 0px)");
+    expect(form).toContain("var(--sab,0px)");
   });
 });

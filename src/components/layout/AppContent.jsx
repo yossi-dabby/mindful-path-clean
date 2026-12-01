@@ -49,8 +49,8 @@ export default function AppContent({ children, currentPageName }) {
           height: '100dvh',
           WebkitOverflowScrolling: 'touch',
           // Mobile: padding for header + bottom nav + safe areas
-          paddingTop: `var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + env(safe-area-inset-top, 0px)))`,
-          paddingBottom: `var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px)))`,
+          paddingTop: `var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px)))`,
+          paddingBottom: `var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px)))`,
           paddingLeft: 'var(--sal, 0px)',
           paddingRight: 'var(--sar, 0px)'
         }}>
@@ -61,8 +61,8 @@ export default function AppContent({ children, currentPageName }) {
             padding-inline-start: calc(${sidebarWidth}px + var(--safe-area-inline-start, 0px)) !important;
             padding-inline-end: var(--safe-area-inline-end, 0px) !important;
             /* Reset mobile header/nav paddings; sidebar is fixed so content starts at top */
-            padding-bottom: env(safe-area-inset-bottom, 0px) !important;
-            padding-top: env(safe-area-inset-top, 0px) !important;
+            padding-bottom: var(--sab,0px) !important;
+            padding-top: var(--sat,0px) !important;
             /* Reinforce: no BFC at tablet/desktop — clip, not hidden */
             overflow-x: clip !important;
           }

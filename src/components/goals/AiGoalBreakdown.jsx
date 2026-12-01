@@ -98,8 +98,8 @@ Make each step concrete and actionable, not vague.`,
       <PremiumDialog onClose={onClose} label={t('goals.break_down')}
         className="goal-dialog fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
         style={{
-          paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
+          paddingTop: 'var(--sat,0px)',
+          paddingBottom: 'calc(var(--sab,0px) + 6rem)'
         }}
       >
         <Card className="w-full max-w-2xl border-0 shadow-2xl">
@@ -118,12 +118,12 @@ Make each step concrete and actionable, not vague.`,
     <PremiumDialog onClose={onClose} label={t('goals.break_down')}
       className="goal-dialog fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 pb-24 overflow-y-auto"
       style={{
-        paddingTop: 'env(safe-area-inset-top, 0px)',
-        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
+        paddingTop: 'var(--sat,0px)',
+        paddingBottom: 'calc(var(--sab,0px) + 6rem)'
       }}
     >
-      <Card className="w-full max-w-3xl border-0 shadow-2xl my-8" style={{ maxHeight: 'calc(100vh - 160px)' }}>
-        <CardContent className="p-4 md:p-6 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 240px)' }}>
+      <Card className="w-full max-w-3xl border-0 shadow-2xl my-8" style={{ maxHeight: 'calc(100dvh - 160px)' }}>
+        <CardContent className="p-4 md:p-6 overflow-y-auto" style={{ maxHeight: 'calc(100dvh - 240px)' }}>
           <div className="flex items-start justify-between gap-3 mb-6">
             <div className="min-w-0 flex-1">
               <h2 className="text-2xl font-bold text-foreground">{goal.title}</h2>

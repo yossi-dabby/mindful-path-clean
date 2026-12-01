@@ -87,8 +87,8 @@ Format as JSON with: {
     <PremiumDialog onClose={onClose} label={t('goals.coach_button')}
       className="goal-dialog fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
       style={{
-        paddingTop: 'env(safe-area-inset-top, 0px)',
-        paddingBottom: 'env(safe-area-inset-bottom, 0px)'
+        paddingTop: 'var(--sat,0px)',
+        paddingBottom: 'var(--sab,0px)'
       }}
     >
       <motion.div

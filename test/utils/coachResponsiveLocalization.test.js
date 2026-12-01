@@ -96,6 +96,6 @@ describe('Coach production UX safeguards', () => {
     expect(wizard).toContain("WebkitOverflowScrolling: 'touch'");
     expect(wizard).toMatch(/<h1 className="[^"]*break-words[^"]*leading-tight[^"]*"/);
     expect(chat).toContain('overflow-x-auto');
-    expect(chat).toContain("env(safe-area-inset-bottom, 0px)");
+    expect(chat).toContain("var(--sab,0px)");
   });
 });

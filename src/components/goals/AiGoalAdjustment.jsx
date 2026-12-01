@@ -207,8 +207,8 @@ Be specific and reference the actual data. Keep each suggestion under 100 words.
     <PremiumDialog onClose={onClose} label={t('goals.card.ai_adjust')}
       className="goal-dialog fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
       style={{
-        paddingTop: 'env(safe-area-inset-top, 0px)',
-        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
+        paddingTop: 'var(--sat,0px)',
+        paddingBottom: 'calc(var(--sab,0px) + 6rem)'
       }}
     >
       <Card className="max-w-3xl w-full max-h-[90vh] overflow-y-auto">

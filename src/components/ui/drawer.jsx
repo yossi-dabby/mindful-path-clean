@@ -36,7 +36,7 @@ const DrawerContent = React.forwardRef(({ className, children, ...props }, ref) 
         "fixed inset-x-0 bottom-0 z-[101] mt-24 flex h-auto flex-col rounded-t-[var(--radius-card)] border border-border/70 bg-[hsl(var(--popover)/0.98)] shadow-[var(--shadow-lg)] backdrop-blur-xl",
         className
       )}
-      style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}
+      style={{ paddingBottom: 'calc(var(--sab,0px) + 16px)' }}
       {...props}>
       <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
       {children}

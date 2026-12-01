@@ -120,7 +120,7 @@ export default function BottomSheetSelect({
             })}
           </div>
           {/* Safe area padding */}
-          <div style={{ height: 'env(safe-area-inset-bottom, 0px)' }} />
+          <div style={{ height: 'var(--sab,0px)' }} />
         </DrawerContent>
       </Drawer>
     </>

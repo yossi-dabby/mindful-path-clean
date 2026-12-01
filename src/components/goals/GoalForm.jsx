@@ -218,11 +218,11 @@ ${t('goals.form.ai_prompt_request')}`,
         className="goal-dialog fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 pb-24 overflow-y-auto"
         style={{ 
           zIndex: 50,
-          paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
+          paddingTop: 'var(--sat,0px)',
+          paddingBottom: 'calc(var(--sab,0px) + 6rem)'
         }}
       >
-        <Card className="w-full max-w-3xl border-0 shadow-2xl my-8" style={{ maxHeight: 'calc(100vh - 160px)', zIndex: 55 }}>
+        <Card className="w-full max-w-3xl border-0 shadow-2xl my-8" style={{ maxHeight: 'calc(100dvh - 160px)', zIndex: 55 }}>
         <CardHeader className="border-b">
           <div className="flex items-center justify-between">
             <div>
@@ -234,7 +234,7 @@ ${t('goals.form.ai_prompt_request')}`,
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="p-4 md:p-6 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 260px)' }}>
+        <CardContent className="p-4 md:p-6 overflow-y-auto" style={{ maxHeight: 'calc(100dvh - 260px)' }}>
           <Tabs value={currentTab} onValueChange={setCurrentTab} className="flex flex-col min-h-0">
             <TabsList className="grid w-full grid-cols-3 mb-6">
               <TabsTrigger value="basic">{t('goals.form.tabs.basic')}</TabsTrigger>

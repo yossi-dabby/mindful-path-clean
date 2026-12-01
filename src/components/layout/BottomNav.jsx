@@ -58,8 +58,8 @@ export default function BottomNav({ currentPageName }) {
       className={`${visibilityClass} fixed bottom-0 left-0 right-0 border-t border-border/70 bg-[hsl(var(--sidebar-background)/0.9)] backdrop-blur-2xl shadow-[var(--shadow-lg)]`}
       style={{
         zIndex: 35,
-        minHeight: `calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px))`,
-        paddingBottom: 'env(safe-area-inset-bottom, 0px)'
+        minHeight: `calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))`,
+        paddingBottom: 'var(--sab,0px)'
       }}>
 
       <div className="grid grid-cols-5 items-stretch gap-1 px-1 py-2">

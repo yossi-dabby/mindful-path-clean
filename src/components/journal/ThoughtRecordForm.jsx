@@ -1,3 +1,5 @@
+import { journalDraftSession, readJournalDraft, clearSavedJournalDraft } from '@/lib/journalDraftSession';
+import { getMobileUxCopy } from '@/lib/mobileUxCopy';
 import { uploadPrivateAttachment } from '@/lib/privateAttachments';
 import PrivateAttachmentMedia from '@/components/PrivateAttachmentMedia';
 import PremiumDialog from '@/components/ui/PremiumDialog';
@@ -52,13 +54,17 @@ const cognitiveDistortions = [
   ['Personalization', 'personalization']
 ];
 
-export default function ThoughtRecordForm({ entry, template, templates = [], onClose, initialSituation = '', returnFocusTo }) {
-  const { t } = useTranslation();
+export default function ThoughtRecordForm({ userId, entry, template, templates = [], onClose, initialSituation = '', returnFocusTo }) {
+  const { t, i18n } = useTranslation();
+  const copy = getMobileUxCopy(i18n.resolvedLanguage || i18n.language);
+  const draftKey = entry?.id || `new:${template?.id || template?.entry_type || 'cbt_standard'}`;
+  const draftLease = React.useMemo(() => journalDraftSession.forUser(userId), [userId]);
+  const [restoredDraft] = useState(() => readJournalDraft(draftLease, draftKey));
   const languageName = t('journal_ui.ai.language_name');
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(restoredDraft?.step || 1);
   const [dialogNode, setDialogNode] = useState(null);
   const [selectedTemplate, setSelectedTemplate] = useState(() => localizeJournalTemplate(
-    template || (entry?.template_id ? (templates || []).find(item => item.id === entry.template_id) : null),
+    (restoredDraft?.formData?.template_id ? templates.find(item => item.id === restoredDraft.formData.template_id) : null) || template || (entry?.template_id ? (templates || []).find(item => item.id === entry.template_id) : null),
     t
   ));
   const [uploadError, setUploadError] = useState(null);
@@ -79,7 +85,8 @@ export default function ThoughtRecordForm({ entry, template, templates = [], onC
     tags: entry?.tags || [],
     images: entry?.images || [],
     audio_notes: entry?.audio_notes || [],
-    linked_goal_id: entry?.linked_goal_id || null
+    linked_goal_id: entry?.linked_goal_id || null,
+    ...(restoredDraft?.formData || {})
   });
 
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -94,6 +101,12 @@ export default function ThoughtRecordForm({ entry, template, templates = [], onC
   const isSavingRef = React.useRef(false);
   const abortControllerRef = React.useRef(null);
   const mountedRef = React.useRef(true);
+
+  useEffect(() => {
+    if (!savedEntry && step < 6) {
+      draftLease.write(draftKey, JSON.stringify({ formData, step }));
+    }
+  }, [draftLease, draftKey, formData, step, savedEntry]);
 
   const userQuery = useQuery({
     queryKey: ['currentUser'],
@@ -155,7 +168,8 @@ export default function ThoughtRecordForm({ entry, template, templates = [], onC
 
       return { snapshots };
     },
-    onSuccess: (data) => {
+    onSuccess: (data, submittedData) => {
+      clearSavedJournalDraft(draftLease, draftKey, submittedData);
       if (!mountedRef.current) return;
       isSavingRef.current = false;
       
@@ -413,7 +427,11 @@ Provide:
               </Button>
             </div>
           </CardHeader>
-          <CardContent data-testid="journal-record-content" data-step={step} aria-busy={saveMutation.isPending} className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6">
+          {step < 6 && <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+            <p className="flex-1">{copy.draft}</p>
+            <Button type="button" variant="ghost" disabled={saveMutation.isPending} onClick={() => { draftLease.forget(draftKey); onClose(); }}>{copy.discard}</Button>
+          </div>}
+          <CardContent data-testid="journal-record-content" data-step={step} aria-busy={saveMutation.isPending} className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+var(--sab,0px))] sm:p-6">
           {step === 1 && (
             <div className="space-y-6">
               {/* Template Selection */}

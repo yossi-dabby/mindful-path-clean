@@ -223,8 +223,8 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
       label={exercise.title || t('exercise_view.untitled')}
       className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 overflow-y-auto"
       style={{
-        paddingTop: 'env(safe-area-inset-top, 0px)',
-        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
+        paddingTop: 'var(--sat,0px)',
+        paddingBottom: 'calc(var(--sab,0px) + 6rem)'
       }}>
 
       <div style={{ display: showBreathingVisual ? 'none' : undefined }} className="min-h-full flex items-start justify-center p-4 pt-6 pb-24 md:items-center md:p-6">
@@ -232,7 +232,7 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           className="w-full max-w-4xl my-0 md:my-8"
-          style={{ maxHeight: 'calc(100vh - 32px)' }}>
+          style={{ maxHeight: 'calc(100dvh - 32px)' }}>
 
         <Card className="overflow-hidden rounded-[28px] border border-border/70 shadow-2xl">
           {completionError && <p role="alert" className="m-4 rounded-xl border border-border bg-secondary p-3 text-foreground">{t('home_practice.completion_error')}</p>}

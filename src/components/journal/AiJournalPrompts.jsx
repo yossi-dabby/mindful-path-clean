@@ -114,7 +114,7 @@ The prompts should support emotional processing, cognitive flexibility, self-ref
             </div>
           </CardHeader>
 
-          <CardContent className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6">
+          <CardContent className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+var(--sab,0px))] sm:p-6">
             {!prompts && !isLoading && (
               <div className="py-8 text-center">
                 {error && (

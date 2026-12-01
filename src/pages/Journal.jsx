@@ -274,7 +274,7 @@ export default function Journal() {
           </section>
         )}
 
-        {showForm && <ThoughtRecordForm entry={editingEntry} template={selectedTemplate} templates={templatesQuery.data || []}
+        {showForm && userQuery.data?.id && <ThoughtRecordForm key={`${userQuery.data.id}:${editingEntry?.id || "new"}`} userId={userQuery.data.id} entry={editingEntry} template={selectedTemplate} templates={templatesQuery.data || []}
           onClose={handleClose} initialSituation={promptedSituation} returnFocusTo={formReturnFocusRef.current} />}
         {showTemplateManager && <TemplateManager templates={templatesQuery.data || []} onClose={() => setShowTemplateManager(false)}
           isLoading={templatesQuery.isLoading} loadError={templatesQuery.isError} onRetry={() => templatesQuery.refetch()}

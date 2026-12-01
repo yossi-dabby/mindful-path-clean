@@ -49,7 +49,7 @@
  */
 import { lazy } from 'react';
 import __Layout from './Layout.jsx';
-import MoodTracker from './pages/MoodTracker';
+const MoodTracker = lazy(() => import('./pages/MoodTracker'));
 const MyPath = lazy(() => import('./pages/MyPath'));
 
 const AdvancedAnalytics = lazy(() => import('./pages/AdvancedAnalytics'));

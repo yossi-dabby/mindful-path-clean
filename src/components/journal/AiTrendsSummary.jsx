@@ -134,7 +134,7 @@ Mood context: ${JSON.stringify(recentMoods)}`,
             </Button>
           </div>
 
-          <CardContent className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6">
+          <CardContent className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+var(--sab,0px))] sm:p-6">
             {!summary && !isLoading && (
               <div className="py-6 text-center sm:py-8">
                 <Sparkles className="mx-auto mb-4 h-14 w-14 text-primary" />

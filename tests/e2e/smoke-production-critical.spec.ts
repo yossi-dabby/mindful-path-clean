@@ -247,3 +247,21 @@ test.describe('Smoke – Production-critical (Read-only)', () => {
     }
   });
 });
+
+
+test('production bundle defers mood charts and opens the lazy route without runtime errors', async ({ page }) => {
+  test.skip(process.env.E2E_PRODUCTION_BUILD !== '1', 'Runs against the compiled production preview');
+  await mockApi(page);
+  const runtimeErrors: string[] = [];
+  const scripts: string[] = [];
+  page.on('pageerror', error => runtimeErrors.push(error.message));
+  page.on('request', request => { if (request.resourceType() === 'script') scripts.push(request.url()); });
+  await page.goto('/Home');
+  await expect(page.locator('#app-scroll-container')).toBeVisible({ timeout: 20000 });
+  expect(scripts.some(url => /\/assets\/(charts|MoodTracker)-/.test(url))).toBe(false);
+  await page.evaluate(() => { history.pushState({}, '', '/MoodTracker'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await expect(page.getByTestId('mood-tracker')).toBeVisible({ timeout: 20000 });
+  expect(scripts.some(url => /\/assets\/MoodTracker-/.test(url))).toBe(true);
+  expect(scripts.some(url => /\/assets\/charts-/.test(url))).toBe(true);
+  expect(runtimeErrors).toEqual([]);
+});

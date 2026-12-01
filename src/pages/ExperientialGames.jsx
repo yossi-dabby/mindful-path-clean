@@ -165,7 +165,7 @@ export default function ExperientialGames() {
       className="min-h-dvh overflow-x-hidden bg-transparent"
       data-testid="mindgames-hub"
     >
-      <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pt-4 sm:px-6 sm:pt-6">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(2rem+var(--sab,0px))] pt-4 sm:px-6 sm:pt-6">
         <section className="relative mb-8 overflow-hidden rounded-[30px] border border-border/70 bg-[hsl(var(--card)/0.97)] p-5 shadow-[0_24px_60px_rgba(42,103,91,0.13)] backdrop-blur-xl sm:p-8">
           <Button
             variant="ghost"
@@ -294,10 +294,10 @@ export default function ExperientialGames() {
             event.preventDefault();
             handleClose();
           }}
-          className="max-h-[calc(100dvh-1rem)] max-w-2xl overflow-hidden rounded-t-[28px] border-border/70 bg-card p-0 sm:max-h-[calc(100vh-3rem)] sm:rounded-[28px]"
+          className="max-h-[calc(100dvh-1rem)] max-w-2xl overflow-hidden rounded-t-[28px] border-border/70 bg-card p-0 sm:max-h-[calc(100dvh-3rem)] sm:rounded-[28px]"
           data-testid={activeGame ? `mindgame-modal-${activeGame.slug}` : undefined}
         >
-          <div className="flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden sm:max-h-[calc(100vh-3rem)]">
+          <div className="flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden sm:max-h-[calc(100dvh-3rem)]">
             <DialogHeader className="shrink-0 border-b border-border/70 bg-secondary/35 px-6 pb-4 pt-6 pe-16 text-start">
               <DialogTitle className="min-w-0 break-words text-xl text-primary">
                 {activeGame?.titleKey ? t(activeGame.titleKey) : activeGame?.title}

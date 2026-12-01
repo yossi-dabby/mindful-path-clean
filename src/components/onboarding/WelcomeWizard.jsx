@@ -118,7 +118,7 @@ export default function WelcomeWizard({ onComplete }) {
 
   return createPortal((
     <div ref={flowRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('onboarding.welcome.title')} data-testid="onboarding-flow" className="garden-flow-shell fixed inset-0 z-[120] overflow-y-auto bg-background" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl items-center px-4 py-6 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl items-center px-4 py-6 pb-[calc(6rem+var(--sab,0px))]">
         <div className="w-full">
           <div className="mb-4 flex items-center justify-center gap-3">
             <GrowingShieldMark size={46} />

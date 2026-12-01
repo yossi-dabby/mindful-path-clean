@@ -1,3 +1,4 @@
+import ThemeChromeSync from './components/layout/ThemeChromeSync';
 import { createPageTransitionVariants, pageTransitionDirection } from '@/lib/pageTransitions';
 import { applyAppearancePalette } from '@/lib/appearancePalettes';
 import React from 'react';
@@ -32,28 +33,6 @@ export default function Layout({ children, currentPageName }) {
 
   // AnimatePresence also passes the new direction to the exiting page.
   const pageVariants = createPageTransitionVariants(prefersReducedMotion);
-
-  // Detect system dark mode preference and update theme-color meta tag only.
-  // The dark class on <html> is managed by ThemeProvider (next-themes).
-  React.useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-    const updateThemeColor = (isDark) => {
-      const themeColorMeta = document.querySelector('meta[name="theme-color"]');
-      if (themeColorMeta) {
-        themeColorMeta.setAttribute('content', isDark ? '#0c121c' : '#f8f8f6');
-      }
-    };
-
-    const handleChange = (e) => {
-      updateThemeColor(e.matches);
-    };
-
-    mediaQuery.addEventListener('change', handleChange);
-    updateThemeColor(mediaQuery.matches);
-
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, []);
 
   // Track whether we pushed a sentinel history entry for an open overlay.
   // Using a sentinel push/pop pattern avoids calling history.go(1) from inside
@@ -212,6 +191,7 @@ export default function Layout({ children, currentPageName }) {
            iOS WKWebView touch-scroll events from reaching #app-scroll-container. */}
       <div className="app-global-background botanical-theme text-foreground min-h-dvh overflow-x-clip">
 
+        <ThemeChromeSync />
         {/* Offline Banner - Global */}
         {isOffline &&
         <div role="status" aria-live="polite" className="fixed inset-x-0 top-0 border-b border-border/70 bg-accent text-accent-foreground px-4 py-2 text-center text-sm font-medium shadow-[var(--shadow-md)]" style={{ zIndex: 100 }}>

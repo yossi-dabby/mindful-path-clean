@@ -32,6 +32,15 @@ export default defineConfig({
   build: {
     sourcemap: process.env.CI ? true : false,
     minify: "esbuild",
+    rollupOptions: {
+      output: {
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          if (id.includes('/node_modules/recharts/')) return 'charts';
+          if (id.includes('/node_modules/framer-motion/')) return 'motion';
+        },
+      },
+    },
   },
 
   // Inject build metadata for runtime diagnostics (e.g. confirming which

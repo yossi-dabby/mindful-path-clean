@@ -102,10 +102,10 @@ export default function MobileMenu() {
             width: 'min(88vw, 360px)',
             height: '100dvh',
             borderRadius: isRtl ? '28px 0 0 28px' : '0 28px 28px 0',
-            paddingBottom: 'env(safe-area-inset-bottom, 0px)'
+            paddingBottom: 'var(--sab,0px)'
           }}
         >
-          <div className="relative flex items-start justify-between gap-4 border-b border-sidebar-border px-5 pb-5 pt-[calc(env(safe-area-inset-top,0px)+20px)]">
+          <div className="relative flex items-start justify-between gap-4 border-b border-sidebar-border px-5 pb-5 pt-[calc(var(--sat,0px)+20px)]">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sidebar-accent text-sidebar-primary">
                 <Sparkles className="h-6 w-6" />

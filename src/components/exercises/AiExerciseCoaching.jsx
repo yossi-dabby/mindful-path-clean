@@ -149,7 +149,7 @@ Format as JSON:
   };
 
   return createPortal((
-    <PremiumOverlay role="dialog" aria-modal="true" aria-labelledby="ai-practice-title" data-testid="ai-practice-dialog" dir={locale === 'he' ? 'rtl' : 'ltr'} className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-4" style={{ paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+    <PremiumOverlay role="dialog" aria-modal="true" aria-labelledby="ai-practice-title" data-testid="ai-practice-dialog" dir={locale === 'he' ? 'rtl' : 'ltr'} className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-4" style={{ paddingTop: 'var(--sat,0px)', paddingBottom: 'var(--sab,0px)' }}>
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}

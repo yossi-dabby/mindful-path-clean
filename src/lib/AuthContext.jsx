@@ -1,3 +1,4 @@
+import { journalDraftSession } from './journalDraftSession.js';
 import { chatDraftSession } from '@/lib/chatDraftSession';
 import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -24,6 +25,7 @@ export const AuthProvider = ({ children }) => {
         'Authentication check timed out',
       );
       chatDraftSession.setOwner(currentUser?.id);
+      journalDraftSession.setOwner(currentUser?.id);
       setUser(currentUser);
       setIsAuthenticated(true);
     } catch (error) {
@@ -33,6 +35,7 @@ export const AuthProvider = ({ children }) => {
       if (error?.data?.extra_data?.reason === 'user_not_registered') {
         setIsAuthenticated(false);
         chatDraftSession.clear();
+        journalDraftSession.clear();
         setUser(null);
         setAuthError({ type: 'user_not_registered', message: 'User not registered for this app' });
         setIsLoadingAuth(false);
@@ -51,6 +54,7 @@ export const AuthProvider = ({ children }) => {
 
       if (status === 401 || status === 403) {
         chatDraftSession.clear();
+        journalDraftSession.clear();
         setUser(null);
         // Custom-auth app: do not invoke Base44's legacy hosted login here.
         // Once loading settles, ProtectedRoute renders the single in-app
@@ -90,6 +94,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = (shouldRedirect = true) => {
     chatDraftSession.clear();
+    journalDraftSession.clear();
     setUser(null);
     setIsAuthenticated(false);
     if (shouldRedirect) {

@@ -1,5 +1,5 @@
 .breathing-session {
-  padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+  padding-block: var(--sat,0px) var(--sab,0px);
   scroll-padding-block: 8rem 1rem;
 }
 

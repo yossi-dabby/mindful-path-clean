@@ -1,8 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
+  reporter: process.env.CI ? [['dot'], ['html', { open: 'never' }]] : 'list',
   testDir: './tests', // Ensures Playwright looks in the tests folder
   use: {
+    screenshot: 'only-on-failure',
     baseURL: process.env.PLAYWRIGHT_TEST_BASE_URL || process.env.E2E_BASE_URL || process.env.BASE_URL || 'http://127.0.0.1:5173',
   },
   webServer: process.env.PLAYWRIGHT_TEST_BASE_URL || process.env.E2E_BASE_URL || process.env.BASE_URL
@@ -19,6 +21,7 @@ export default defineConfig({
       name: 'ios-webkit-readiness',
       testMatch: [
         'e2e/store-readiness-shell.spec.ts',
+        'e2e/mobile-audit-remediation.spec.ts',
         'e2e/readiness-controls.spec.ts',
         'e2e/pull-to-refresh.spec.ts',
         'e2e/settings-delete-account.spec.ts',

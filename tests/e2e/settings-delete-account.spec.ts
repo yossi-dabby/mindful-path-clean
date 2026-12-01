@@ -11,11 +11,8 @@
  *   4. Failure path: backend returns error → toast shown, user stays logged in.
  *   5. Success path: backend returns success → deleteMyAccount POST was made.
  *
- * Note: The success path cannot verify the post-delete redirect in a
- * standard E2E environment because performLogout() triggers a full page
- * reload / server-side logout. The test verifies the POST to the backend
- * was made. This verifies UI/request wiring with synthetic responses, not
- * actual erasure by the backend/provider or full store-policy compliance.
+ * The result screen is verified using synthetic responses; these tests never
+ * delete real accounts or claim verification of provider-side erasure.
  */
 
 import { test, expect, devices } from '@playwright/test';
@@ -184,14 +181,14 @@ test.describe('Settings — Delete Account flow', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ data: { success: true } }),
+          body: JSON.stringify({ success: true, accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'test-deletion-request', providerConversationErasure: 'unconfirmed' }),
         });
         return;
       }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ data: { success: true } }),
+        body: JSON.stringify({ success: true, accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'test-deletion-request', providerConversationErasure: 'unconfirmed' }),
       });
     });
 
@@ -208,15 +205,16 @@ test.describe('Settings — Delete Account flow', () => {
 
     await confirmButton.click();
 
-    // Wait for the deleteMyAccount POST to be captured (no arbitrary timeout).
-    await page.waitForFunction(
-      (calls) => calls.length >= 1,
-      deleteCalls,
-      { timeout: 8000 }
-    ).catch(() => { /* timeout — check assertion below */ });
-
-    // The deleteMyAccount function must have been called
-    expect(deleteCalls.length).toBeGreaterThanOrEqual(1);
-    expect(deleteCalls[0]).toContain('deleteMyAccount');
+    await expect.poll(() => deleteCalls.length).toBe(1);
+    const result = page.getByTestId('account-deletion-result');
+    await expect(result).toBeVisible();
+    await expect(result).toContainText('Private-file deletion is still pending');
+    await expect(result).toContainText('has not been confirmed');
+    await expect(result).toContainText('test-deletion-request');
+    await expect(result.getByRole('heading')).toBeFocused();
+    await expect(page.getByTestId('delete-account-button')).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')));
+    await expect(result).toBeVisible();
+    await expect(result.getByRole('button', { name: 'Finish and sign out' })).toBeVisible();
   });
 });

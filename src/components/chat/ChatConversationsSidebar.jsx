@@ -21,7 +21,7 @@ export default function ChatConversationsSidebar({ open, desktopCollapsed, onClo
     <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <SheetContent side={i18n.dir() === 'rtl' ? 'right' : 'left'} dir={i18n.dir()} aria-describedby={undefined}
         className="w-[min(20rem,calc(100vw_-_1rem))] border-border bg-card p-2 motion-reduce:animate-none motion-reduce:transition-none [&>button]:hidden"
-        style={{ padding: 'max(8px, env(safe-area-inset-top, 0px)) 8px max(8px, env(safe-area-inset-bottom, 0px))' }}
+        style={{ padding: 'max(8px, var(--sat,0px)) 8px max(8px, var(--sab,0px))' }}
         onOpenAutoFocus={() => { returnFocus.current = document.activeElement; }}
         onCloseAutoFocus={(event) => { event.preventDefault(); if (returnFocus.current?.isConnected) returnFocus.current.focus?.({ preventScroll: true }); }}>
         <SheetTitle asChild><span className="sr-only">{t('chat.conversations_list.title')}</span></SheetTitle>

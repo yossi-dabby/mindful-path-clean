@@ -82,8 +82,8 @@ export default function MobileHeader({ currentPageName: currentPageNameProp }) {
       data-app-chrome
       className={`${visibilityClass} fixed top-0 left-0 right-0 border-b border-border/70 bg-[hsl(var(--sidebar-background)/0.88)] backdrop-blur-2xl z-40`}
       style={{
-        minHeight: 'calc(60px + env(safe-area-inset-top, 0px))',
-        paddingTop: 'env(safe-area-inset-top, 0px)'
+        minHeight: 'calc(60px + var(--sat,0px))',
+        paddingTop: 'var(--sat,0px)'
       }}>
 
       <div className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-2 px-2 py-2">

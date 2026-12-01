@@ -205,7 +205,7 @@ export default function CoachingChat({ session, onBack }) {
   const totalActions = currentSession.action_plan?.length || 0;
 
   return (
-    <div data-testid="coach-chat" className="flex flex-col bg-transparent" style={{ position: 'fixed', inset: 0, height: '100dvh', overflow: 'hidden', zIndex: 70, paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+    <div data-testid="coach-chat" className="flex flex-col bg-transparent" style={{ position: 'fixed', inset: 0, height: '100dvh', overflow: 'hidden', zIndex: 70, paddingTop: 'var(--sat,0px)' }}>
       {/* Header */}
       <header className="flex-shrink-0 border-b border-border/70 bg-secondary/70 p-3 backdrop-blur-xl sm:p-4">
         <div className="max-w-4xl mx-auto">
@@ -305,7 +305,7 @@ export default function CoachingChat({ session, onBack }) {
           }
 
           {/* Input Area */}
-          <div className="flex-shrink-0 border-t border-border/70 bg-secondary/70 p-3 sm:p-4" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}>
+          <div className="flex-shrink-0 border-t border-border/70 bg-secondary/70 p-3 sm:p-4" style={{ paddingBottom: 'calc(0.75rem + var(--sab,0px))' }}>
             <div className="mx-auto flex max-w-4xl items-end gap-2 text-primary sm:gap-3">
               <Textarea
                 data-testid="coach-chat-input"

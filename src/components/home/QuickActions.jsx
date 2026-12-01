@@ -302,7 +302,7 @@ export default function QuickActions() {
       <Dialog open={showRecommendations} onOpenChange={setShowRecommendations}>
         <DialogContent
           closeLabel={t('recommendations.premium.close_aria')}
-          className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto rounded-t-[28px] p-4 sm:max-h-[calc(100vh-4rem)] sm:rounded-[28px] sm:p-6"
+          className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto rounded-t-[28px] p-4 sm:max-h-[calc(100dvh-4rem)] sm:rounded-[28px] sm:p-6"
           data-testid="recommendations-dialog"
         >
           <DialogHeader className="pe-10 text-start">

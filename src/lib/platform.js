@@ -1,3 +1,5 @@
+import { presentAccountDeletionReceipt } from './accountDeletionReceipt.js';
+import { journalDraftSession } from './journalDraftSession.js';
 import { chatDraftSession } from './chatDraftSession.js';
 import { Capacitor } from '@capacitor/core';
 import { base44 } from '@/api/base44Client';
@@ -28,6 +30,7 @@ export function isNativePlatform() {
  */
 export function performLogout() {
   chatDraftSession.clear();
+  journalDraftSession.clear();
   if (isNativePlatform()) {
     try {
       AUTH_TOKEN_KEYS.forEach(key => localStorage.removeItem(key));
@@ -45,26 +48,32 @@ export function performLogout() {
 
 /**
  * Deletes the current user's app account/records and queues managed file erasure,
- * then performs a clean logout/session reset.
+ * then clears session data and shows a receipt before the final sign-out.
  *
  * Flow:
  *   1. Calls `deleteMyAccount`; provider files/conversations have separate limits.
  *   2. Clears the React Query cache to remove any in-memory user data.
  *   3. Clears sessionStorage to remove any transient session data.
- *   4. Calls performLogout() to clear auth tokens and redirect to login.
+ *   4. Shows the result until Finish, or signs out if no result view is mounted.
  *
  * On error: re-throws so the caller can surface an appropriate error message.
  * The user is not logged out on error. A partial deletion may require support.
  *
- * @returns {Promise<void>}
+ * @returns {Promise<object>} Confirmed deletion result
  * @throws if the backend deletion call fails
  */
 export async function deleteAccount() {
   // Will throw a network/API error on non-success responses.
-  await base44.functions.invoke('deleteMyAccount', {});
+  const result = await base44.functions.invoke('deleteMyAccount', {});
+  const data = result?.data ?? result;
+  const receiptShown = presentAccountDeletionReceipt(data);
+  chatDraftSession.clear();
+  journalDraftSession.clear();
+  try { AUTH_TOKEN_KEYS.forEach(key => localStorage.removeItem(key)); } catch { /* Storage may be unavailable. */ }
 
   // Clear the React Query cache so no stale user data lingers.
   try {
+    await queryClientInstance.cancelQueries();
     queryClientInstance.clear();
   } catch (_e) { /* non-critical */ }
 
@@ -73,6 +82,8 @@ export async function deleteAccount() {
     sessionStorage.clear();
   } catch (_e) { /* non-critical */ }
 
-  // Perform clean logout: clears auth tokens and redirects to login.
-  performLogout();
+  // The root boundary replaces every authenticated screen with the receipt.
+  // Finish signs out; callers without the mounted boundary keep the legacy redirect.
+  if (!receiptShown) performLogout();
+  return data;
 }

@@ -227,7 +227,7 @@ export default function JourneysPage() {
         className="min-h-dvh overflow-x-hidden bg-transparent"
         data-testid="journeys-page"
       >
-        <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pt-4 sm:px-6 sm:pt-6">
+        <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(2rem+var(--sab,0px))] pt-4 sm:px-6 sm:pt-6">
           <section className="relative mb-6 overflow-hidden rounded-[30px] border border-border/70 bg-[hsl(var(--card)/0.97)] p-5 shadow-[0_24px_60px_rgba(42,103,91,0.13)] backdrop-blur-xl sm:p-8">
 
             <Button
@@ -380,7 +380,7 @@ export default function JourneysPage() {
           <Dialog open={showDetail} onOpenChange={setShowDetail}>
             <DialogContent
               closeLabel={t('journeys.detail.close_aria')}
-              className="max-h-[calc(100dvh-0.5rem)] w-full max-w-4xl overflow-hidden border-border/70 bg-[hsl(var(--card)/0.97)] p-0 sm:max-h-[calc(100vh-2rem)] sm:w-[calc(100%-2rem)] sm:rounded-[30px]"
+              className="max-h-[calc(100dvh-0.5rem)] w-full max-w-4xl overflow-hidden border-border/70 bg-[hsl(var(--card)/0.97)] p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:rounded-[30px]"
               data-testid="journey-detail-dialog"
             >
               {selectedJourney && (

@@ -9,7 +9,7 @@ No real account deletion, payment, or private-user-data experiment is included.
 | 12 — viewport height | Modal height calculations use `dvh`. |
 | 13 — dark splash | Android launch drawable and Android 12 splash use a night-aware background resource. Physical launch remains to be checked. |
 | 14 — armv7 | Removed the obsolete iOS required-device capability. |
-| 15 — CI reports | Existing Playwright uploads already run on failure; retained. Added iOS build result bundles and unsigned Android AAB artifacts. |
+| 15 — CI reports | Existing failure uploads were retained. CI inspection showed no HTML reporter was configured; enabled an HTML report and failure screenshots. Added iOS build result bundles and unsigned Android AAB artifacts. |
 | 5 — AA contrast | Light muted text changed from 43% to 40% lightness, including sufficient contrast against the muted surface. |
 | 6 — status bar | Browser theme color and Capacitor SystemBars follow the resolved manual/system theme and reapply on app-state events. |
 | 8 — safe areas | All UI inset consumers share aliases taking the maximum of WebView `env()` and Capacitor's injected inset values. |
@@ -75,11 +75,23 @@ checked in the built app, not assumed from source-file existence.
 
 - Local lint and production build pass.
 - 398 Vitest files / 11,687 tests pass.
+- The production smoke CI project now serves compiled assets and verifies Home
+  followed by the lazy MoodTracker route, deferred chart requests and absence of
+  JavaScript runtime errors.
 - New behavioral coverage: journal navigation/discard, no browser-storage draft,
   manual theme against opposite system theme, injected safe-area fallback,
   rendered contrast, refresh failure/retry, and post-deletion receipt.
 - Local Playwright launch was unavailable (missing browser binary; CDN download
   denied). Browser and native build results are to be recorded from CI before
   publication.
-- Current production build: entry 779,098 gzip bytes; complete initial static JS
-  graph 821,240 gzip bytes. The MoodTracker route and charts are deferred.
+- Current production build: complete initial static JS graph 821,235 gzip bytes,
+  compared with 954,465 bytes in a fresh baseline build using the same dependency
+  installation (13.96% less). The MoodTracker route and charts are deferred.
+
+- Android diagnostic APK and unsigned AAB compiled successfully in CI run
+  `46725808892`, including merged-manifest backup checks. The unsigned iOS
+  simulator app and bundled privacy manifest checks passed in run `46725809293`.
+- WebKit first pass: 41/42 passed. The single failure was an ambiguous test
+  locator matching both the refresh alert and Home's existing load alert; the
+  locator was narrowed to the refresh component's direct alert. No error
+  assertion was removed. Final browser validation follows this correction.

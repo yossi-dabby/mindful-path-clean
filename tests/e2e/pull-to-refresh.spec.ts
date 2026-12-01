@@ -162,7 +162,7 @@ test.describe('PullToRefresh gesture handling', () => {
       : route.fulfill({ json: [] }));
     await simulatePull(page, 200, 300);
     await finishTouch(page, 'touchend', 300);
-    const alert = page.locator('[data-pull-to-refresh]').getByRole('alert');
+    const alert = page.locator('[data-pull-to-refresh] > [role="alert"]');
     await expect(alert).toContainText('refresh', { timeout: 15000 });
     fail = false;
     await alert.getByRole('button').click();

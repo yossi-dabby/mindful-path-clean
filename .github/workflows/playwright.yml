@@ -109,10 +109,21 @@ jobs:
           require('node:fs').accessSync(require('@playwright/test').chromium.executablePath());
           NODE
 
+      - name: Build production smoke assets
+        if: matrix.project == 'smoke-production-critical'
+        run: npm run build
+        env:
+          VITE_BASE44_APP_ID: 'test-app-id'
+          VITE_BASE44_APP_BASE_URL: 'http://127.0.0.1:5173'
+
       - name: Start dev server
         run: |
-          nohup npm run dev -- --host 127.0.0.1 --port 5173 > devserver.log 2>&1 &
-          echo "Dev server started (logging to devserver.log)"
+          if [ "${{ matrix.project }}" = "smoke-production-critical" ]; then
+            nohup npm run preview -- --host 127.0.0.1 --port 5173 > devserver.log 2>&1 &
+          else
+            nohup npm run dev -- --host 127.0.0.1 --port 5173 > devserver.log 2>&1 &
+          fi
+          echo "Application server started (logging to devserver.log)"
         env:
           VITE_BASE44_APP_ID: ${{ secrets.VITE_BASE44_APP_ID || 'test-app-id' }}
           VITE_BASE44_APP_BASE_URL: ${{ secrets.VITE_BASE44_APP_BASE_URL || 'http://127.0.0.1:5173' }}
@@ -139,6 +150,7 @@ jobs:
         run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
         env:
           CI: true
+          E2E_PRODUCTION_BUILD: ${{ matrix.project == 'smoke-production-critical' && '1' || '0' }}
           BASE_URL: http://127.0.0.1:5173
           PLAYWRIGHT_TEST_BASE_URL: http://127.0.0.1:5173
           VITE_BASE44_APP_ID: ${{ secrets.VITE_BASE44_APP_ID || 'test-app-id' }}

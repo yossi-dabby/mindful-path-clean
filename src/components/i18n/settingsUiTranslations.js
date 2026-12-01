@@ -1,6 +1,9 @@
+import { getCommercialCopy } from '../legal/commercialContent.js';
 const languages = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 
 const rows = [
+["settings.subscription.feature_sessions", "AI-assisted self-reflection", "התבוננות עצמית בסיוע AI", "Reflexión con IA", "Réflexion avec l’IA", "KI-gestützte Selbstreflexion", "Riflessione con IA", "Reflexão com IA"],
+["settings.subscription.free_trial", "Free access", "גישה ללא מנוי", "Acceso sin suscripción", "Accès sans abonnement", "Zugang ohne Abo", "Accesso senza abbonamento", "Acesso sem subscrição"],
 ['settings_ui.eyebrow','Your personal space','המרחב האישי שלכם','Tu espacio personal','Votre espace personnel','Ihr persönlicher Bereich','Il tuo spazio personale','O seu espaço pessoal'],
 ['settings_ui.hero_title','Settings that work for you','הגדרות שמתאימות לכם','Ajustes a tu medida','Des réglages qui vous ressemblent','Einstellungen, die zu Ihnen passen','Impostazioni su misura per te','Definições à sua medida'],
 ['settings_ui.hero_subtitle','Manage your profile, appearance, notifications and privacy in one clear place.','נהלו את הפרופיל, המראה, ההתראות והפרטיות במקום אחד וברור.','Gestiona tu perfil, apariencia, notificaciones y privacidad en un solo lugar.','Gérez votre profil, l’apparence, les notifications et la confidentialité au même endroit.','Verwalten Sie Profil, Darstellung, Benachrichtigungen und Datenschutz an einem Ort.','Gestisci profilo, aspetto, notifiche e privacy in un unico spazio.','Gerencie perfil, aparência, notificações e privacidade num único local.'],
@@ -43,12 +46,12 @@ const rows = [
 ['mobile_menu.more_section','More tools','כלים נוספים','Más herramientas','Plus d’outils','Weitere Werkzeuge','Altri strumenti','Mais ferramentas'],
 ['mobile_menu.footer_note','A calm, private space designed around you.','מרחב רגוע ופרטי שנבנה סביבכם.','Un espacio tranquilo y privado pensado para ti.','Un espace calme et privé conçu pour vous.','Ein ruhiger, privater Bereich für Sie.','Uno spazio calmo e privato pensato per te.','Um espaço calmo e privado pensado para si.'],
 ['premium.title','Unlock Premium','פתיחת Premium','Desbloquea Premium','Débloquez Premium','Premium freischalten','Sblocca Premium','Desbloquear Premium'],
-['premium.subtitle','Enjoy unlimited access to every wellbeing tool.','קבלו גישה בלתי מוגבלת לכל כלי הרווחה הנפשית.','Disfruta acceso ilimitado a todas las herramientas.','Profitez d’un accès illimité à tous les outils.','Nutzen Sie unbegrenzten Zugriff auf alle Werkzeuge.','Ottieni accesso illimitato a tutti gli strumenti.','Tenha acesso ilimitado a todas as ferramentas.'],
+["premium.subtitle", "Explore the Premium features.", "הכירו את תכונות Premium.", "Conoce las funciones Premium.", "Découvrez les fonctionnalités Premium.", "Entdecken Sie die Premium-Funktionen.", "Scopri le funzioni Premium.", "Conheça as funcionalidades Premium."],
 ['premium.plan','Premium plan','מסלול Premium','Plan Premium','Formule Premium','Premium-Tarif','Piano Premium','Plano Premium'],
 ['premium.month','per month','לחודש','al mes','par mois','pro Monat','al mese','por mês'],
 ['premium.best_value','Best value','הבחירה המשתלמת','Mejor opción','Meilleur choix','Beste Wahl','Scelta migliore','Melhor opção'],
-['premium.cancel_anytime','Cancel anytime · 7-day free trial','אפשר לבטל בכל עת · 7 ימי ניסיון','Cancela cuando quieras · 7 días de prueba','Annulation à tout moment · essai de 7 jours','Jederzeit kündbar · 7 Tage gratis','Annulla quando vuoi · prova di 7 giorni','Cancele a qualquer momento · 7 dias grátis'],
-['premium.start_trial','Start free trial','התחלת ניסיון חינם','Iniciar prueba gratuita','Commencer l’essai gratuit','Kostenlos testen','Inizia la prova gratuita','Iniciar teste gratuito'],
+["premium.cancel_anytime", "Cancel renewal before the next billing date.", "ניתן לבטל את החידוש לפני מועד החיוב הבא.", "Cancela antes del próximo cobro.", "Résiliez avant le prochain prélèvement.", "Vor der nächsten Abbuchung kündbar.", "Annulla prima del prossimo addebito.", "Cancele antes da próxima cobrança."],
+["premium.start_trial", "View Premium", "הצגת Premium", "Ver Premium", "Voir Premium", "Premium ansehen", "Vedi Premium", "Ver Premium"],
 ['premium.loading','Preparing…','מכינים…','Preparando…','Préparation…','Wird vorbereitet…','Preparazione…','A preparar…'],
 ['premium.close_aria','Close Premium offer','סגירת הצעת Premium','Cerrar oferta Premium','Fermer l’offre Premium','Premium-Angebot schließen','Chiudi offerta Premium','Fechar oferta Premium'],
 ['premium.checkout_error','Checkout could not be opened. Please try again.','לא ניתן לפתוח את התשלום. נסו שוב.','No se pudo abrir el pago. Inténtalo de nuevo.','Impossible d’ouvrir le paiement. Réessayez.','Die Zahlung konnte nicht geöffnet werden. Bitte erneut versuchen.','Impossibile aprire il pagamento. Riprova.','Não foi possível abrir o pagamento. Tente novamente.']
@@ -65,6 +68,10 @@ function setNested(target, path, value) {
 }
 
 export function applySettingsUiTranslations(translations) {
+  languages.forEach((language) => {
+    const root = translations[language]?.translation;
+    if (root) setNested(root, 'settings.subscription.premium_benefits', getCommercialCopy(language).included);
+  });
   rows.forEach((row) => {
     languages.forEach((language, index) => {
       const root = translations[language]?.translation;

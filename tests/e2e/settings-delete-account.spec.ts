@@ -181,14 +181,14 @@ test.describe('Settings — Delete Account flow', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ data: { success: true, accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'test-deletion-request', providerConversationErasure: 'unconfirmed' } }),
+          body: JSON.stringify({ success: true, accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'test-deletion-request', providerConversationErasure: 'unconfirmed' }),
         });
         return;
       }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ data: { success: true, accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'test-deletion-request', providerConversationErasure: 'unconfirmed' } }),
+        body: JSON.stringify({ success: true, accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'test-deletion-request', providerConversationErasure: 'unconfirmed' }),
       });
     });
 

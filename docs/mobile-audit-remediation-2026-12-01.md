@@ -12,7 +12,7 @@ No real account deletion, payment, or private-user-data experiment is included.
 | 15 — CI reports | Existing failure uploads were retained. CI inspection showed no HTML reporter was configured; enabled an HTML report and failure screenshots. Added iOS build result bundles and unsigned Android AAB artifacts. |
 | 5 — AA contrast | Light muted text changed from 43% to 40% lightness, including sufficient contrast against the muted surface. |
 | 6 — status bar | Browser theme color and Capacitor SystemBars follow the resolved manual/system theme and reapply on app-state events. |
-| 8 — safe areas | All UI inset consumers share aliases taking the maximum of WebView `env()` and Capacitor's injected inset values. |
+| 8 — safe areas | All UI inset consumers share aliases taking the maximum of WebView `env()` and Capacitor's injected inset values. Chrome measurement observes the border box so padding-only inset changes also update content clearance. |
 | 9 — iOS keyboard | Retained the existing native resize behavior and keyboard bridge; no evidence supports changing to body resizing. Real-device keyboard verification remains open. |
 | 10 — journal drafts | In-memory drafts survive screen changes and dialog dismissal, are isolated by user/session, clear on sign-out/deletion, and protect newer edits from a late save response. They deliberately do not survive a reload or process termination; the UI explains this. |
 | 11 — refresh failures | Refresh failures display an accessible alert with retry. Query invalidation now propagates failures rather than silently resolving. |

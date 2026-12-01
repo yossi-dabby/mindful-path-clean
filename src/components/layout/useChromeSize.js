@@ -16,7 +16,9 @@ export function useChromeSize(property) {
     };
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(element);
+    // Native insets change padding while the content box can stay the same.
+    // Observe the same outer box that we measure so content clearance follows it.
+    observer.observe(element, { box: 'border-box' });
     return () => {
       observer.disconnect();
       document.documentElement.style.removeProperty(property);

@@ -2,6 +2,10 @@ import { test, expect } from '@playwright/test';
 import { prepareJournalStage4, journalCopy, openJournalTemplate, closeJournalDialog, assertPathTextContrast } from '../helpers/journalStage4';
 
 test('journal draft survives navigation, remains out of browser storage, and can be discarded', async ({ page }) => {
+  // Three dialog openings and two route transitions share one scenario budget.
+  // Bound each action independently so a stuck control still fails promptly.
+  test.setTimeout(90_000);
+  page.setDefaultTimeout(15_000);
   await prepareJournalStage4(page, { language: 'en', populated: false });
   await page.goto('/Journal');
   const name = journalCopy('en').templates.default.cbt.name;

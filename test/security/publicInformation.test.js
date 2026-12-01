@@ -113,11 +113,11 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(copy.terms.sections[2].paragraphs[0]).toContain('18');
     expect(copy.privacy.sections[4].paragraphs[0]).toContain('Base44');
     expect(copy.privacy.sections[5].paragraphs[1]).toContain('Base44');
-    expect(copy.terms.effectiveDate).toBe('2026-11-09');
+    expect(copy.terms.effectiveDate).toBe('2026-12-01');
   });
 });
 
-describe('commercial launch proposal stays informative and cannot take payment', () => {
+describe('approved commercial information cannot take payment', () => {
   let server, origin;
   beforeAll(async () => {
     server = await createAppServer();
@@ -139,24 +139,26 @@ describe('commercial launch proposal stays informative and cannot take payment',
       expect(response.headers.get('content-security-policy')).toContain("form-action 'none'");
       const html = await response.text();
       expect(html).toContain(`<html lang="${lang}" dir="${lang === 'he' ? 'rtl' : 'ltr'}">`);
-      for (const key of ['draft', 'renew', 'refund', 'renewalRefund', 'web', 'stores', 'request', 'rights', 'accessEnd']) {
+      for (const key of ['availability', 'renew', 'refund', 'renewalRefund', 'web', 'stores', 'request', 'rights', 'accessEnd']) {
         expect(html).toContain(escape(copy[key]));
       }
       for (const route of ['/pricing', '/refunds', '/terms', '/privacy', '/contact', '/account-deletion']) {
         expect(html).toContain(`href="${route}?lang=${lang}"`);
       }
       expect(html).toContain('558524088');
+      expect(html).toContain('2026-12-01');
+      expect(html).not.toMatch(/Draft launch|subject to owner approval|טיוטת הצעה|החזר מוצע/);
       expect(html).not.toMatch(/<script|<form|checkout\.stripe\.com|buy\.paddle\.com|undefined/);
       expect((await fetch(`${origin}${path}/`, { method: 'HEAD' })).status).toBe(200);
       expect((await fetch(`${origin}${path}`, { method: 'POST' })).status).toBe(405);
     }
   });
-  it('keeps the proposed price aligned with the existing reference catalog, without enabling billing', async () => {
-    const { COMMERCIAL_PROPOSAL } = await import('../../src/components/legal/commercialContent.js');
+  it('keeps the approved price aligned with the existing reference catalog, without enabling billing', async () => {
+    const { COMMERCIAL_OFFER } = await import('../../src/components/legal/commercialContent.js');
     const { PREMIUM_MONTHLY_PLAN } = await import('../../src/components/subscription/subscriptionCatalog.js');
-    expect(COMMERCIAL_PROPOSAL.status).toBe('draft');
-    expect(COMMERCIAL_PROPOSAL.monthlyUsd).toBe(PREMIUM_MONTHLY_PLAN.amount);
-    expect(COMMERCIAL_PROPOSAL.firstPurchaseRefundDays).toBe(14);
+    expect(COMMERCIAL_OFFER.status).toBe('approved');
+    expect(COMMERCIAL_OFFER.monthlyUsd).toBe(PREMIUM_MONTHLY_PLAN.amount);
+    expect(COMMERCIAL_OFFER.firstPurchaseRefundDays).toBe(14);
     expect(publicLegalUrl('/refunds', 'he-IL')).toMatch(/\/refunds\?lang=he$/);
     expect(publicLegalUrl('/pricing', 'fr')).toMatch(/\/pricing\?lang=fr$/);
     const response = await fetch(`${origin}/refunds?lang=__proto__`);

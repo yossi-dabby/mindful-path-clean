@@ -1,4 +1,4 @@
-import { COMMERCIAL_PROPOSAL, getCommercialCopy } from '../src/components/legal/commercialContent.js';
+import { COMMERCIAL_OFFER, getCommercialCopy } from '../src/components/legal/commercialContent.js';
 import { getLegalCopy, LEGAL_EFFECTIVE_DATE, LEGAL_CONTACT_EMAIL } from '../src/components/legal/legalContent.js';
 import { stage6UiCopy } from '../src/components/i18n/stage6UiTranslations.js';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
@@ -15,15 +15,15 @@ export function renderPublicInformation(pathname, language = 'en') {
   const ui = stage6UiCopy[lang];
   const commerce = getCommercialCopy(lang);
   const policyLinks = `<nav><a href="/pricing?lang=${lang}">${escapeHtml(commerce.pricing)}</a><a href="/refunds?lang=${lang}">${escapeHtml(commerce.refunds)}</a><a href="/privacy?lang=${lang}">${escapeHtml(copy.common.privacy)}</a><a href="/terms?lang=${lang}">${escapeHtml(copy.common.terms)}</a></nav>`;
-  const draftNotice = `<aside class="notice" role="note">${paragraph(commerce.draft)}</aside>`;
+  const availabilityNotice = `<aside class="notice" role="note">${paragraph(commerce.availability)}</aside>`;
   const emailLink = `<a dir="ltr" href="mailto:${LEGAL_CONTACT_EMAIL}">${LEGAL_CONTACT_EMAIL}</a>`;
   let title, body;
   if (pathname === '/pricing' || pathname === '/refunds') {
     title = pathname === '/pricing' ? commerce.pricing : commerce.refunds;
-    body = draftNotice;
+    body = availabilityNotice + paragraph(`${copy.common.effectiveDateLabel}: ${COMMERCIAL_OFFER.effectiveDate}`);
     if (pathname === '/pricing') {
-      const price = new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD', currencyDisplay: 'code' }).format(COMMERCIAL_PROPOSAL.monthlyUsd);
-      body += section(commerce.priceTitle, `<p class="price" dir="ltr">${escapeHtml(price)}</p>` + paragraph(commerce.priceDetail))
+      const price = `${new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(COMMERCIAL_OFFER.monthlyUsd)} USD`;
+      body += section(commerce.priceTitle, `<p class="price"><bdi dir="ltr">${escapeHtml(price)}</bdi></p>` + paragraph(commerce.priceDetail))
         + section(commerce.includedTitle, paragraph(commerce.included))
         + section(commerce.limitsTitle, paragraph(commerce.limits));
     }

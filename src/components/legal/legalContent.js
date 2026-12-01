@@ -1,3 +1,4 @@
+import { COMMERCIAL_OFFER, getCommercialCopy } from './commercialContent.js';
 import { aiReportPrivacy } from './aiReportPrivacy.js';
 import { additionalLegalCopies } from './legalContentAdditional.js';
 import { formsTermsCopies, FORMS_TERMS_EFFECTIVE_DATE } from './formsTermsContent.js';
@@ -264,6 +265,7 @@ export function getLegalCopy(language) {
   const normalized = String(language || 'en').toLowerCase().split('-')[0];
   const copy = Object.hasOwn(legalCopies, normalized) ? legalCopies[normalized] : en;
   const businessDetails = getBusinessDetails(copy.language);
+  const commercial = getCommercialCopy(copy.language);
   return {
     ...copy,
     businessDetails,
@@ -275,8 +277,8 @@ export function getLegalCopy(language) {
     },
     terms: {
       ...copy.terms,
-      effectiveDate: [LEGAL_EFFECTIVE_DATE, FORMS_TERMS_EFFECTIVE_DATE].sort().at(-1),
-      sections: [...copy.terms.sections, businessDetails, { id: 'forms-terms', ...formsTermsCopies[copy.language] }],
+      effectiveDate: [LEGAL_EFFECTIVE_DATE, FORMS_TERMS_EFFECTIVE_DATE, COMMERCIAL_OFFER.effectiveDate].sort().at(-1),
+      sections: [...copy.terms.sections, { id: 'subscription-cancellation-refunds', title: commercial.refunds, paragraphs: [commercial.availability, commercial.renew, commercial.refund, commercial.renewalRefund, commercial.stores, commercial.request, commercial.rights] }, businessDetails, { id: 'forms-terms', ...formsTermsCopies[copy.language] }],
     },
   };
 }

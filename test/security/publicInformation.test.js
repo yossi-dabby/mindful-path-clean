@@ -1,12 +1,30 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { request as httpRequest } from 'node:http';
 import { createAppServer } from '../../server/index.mjs';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, publicLegalUrl } from '../../src/lib/publicLegalUrls.js';
 import { stage6UiCopy } from '../../src/components/i18n/stage6UiTranslations.js';
 import { getLegalCopy } from '../../src/components/legal/legalContent.js';
+import { getCommercialCopy } from '../../src/components/legal/commercialContent.js';
+import { handlePublicInformation } from '../../server/public-information.mjs';
 
 describe('public information HTTP access without a session or JavaScript', () => {
   let server, origin;
   const verifyAdmin = vi.fn(async () => ({ status: 401 }));
+  const informationRequest = (path, method = 'GET') => new Promise((resolve, reject) => {
+    // Node fetch rewrites Host to its connection target; exercise the real
+    // virtual-host boundary with an HTTP request carrying the public hostname.
+    const request = httpRequest(`${origin}${path}`, { method, headers: { Host: 'info.mindful-path.me' } }, (response) => {
+      const chunks = [];
+      response.on('data', chunk => chunks.push(chunk));
+      response.on('end', () => resolve({
+        status: response.statusCode, headers: new Headers(response.headers),
+        text: async () => Buffer.concat(chunks).toString('utf8'),
+      }));
+      response.on('error', reject);
+    });
+    request.on('error', reject);
+    request.end();
+  });
   beforeAll(async () => {
     server = await createAppServer({ verifyAdmin });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -15,6 +33,39 @@ describe('public information HTTP access without a session or JavaScript', () =>
   afterAll(async () => {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
+  });
+  it.each(INFORMATION_LANGUAGES)('serves the information-domain homepage as complete anonymous HTML in %s', async (lang) => {
+    const response = await informationRequest(`/?lang=${lang}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('set-cookie')).toBeNull();
+    const html = await response.text();
+    expect(html).toContain(`<html lang="${lang}" dir="${lang === 'he' ? 'rtl' : 'ltr'}">`);
+    expect(html).toContain('<h1>Mindful Path</h1>');
+    expect(html).toContain(getCommercialCopy(lang).toolsTitle);
+    expect(html).toContain(getCommercialCopy(lang).includedTitle);
+    expect(html).toContain('USD');
+    expect(html).toContain('558524088');
+    expect(html).toContain('contact@mindful-path.me');
+    for (const route of ['/about', '/pricing', '/refunds', '/terms', '/privacy', '/contact']) {
+      expect(html).toContain(`href="${route}?lang=${lang}"`);
+    }
+    expect(html).toContain('href="https://app.mindful-path.me/login"');
+    expect(html).not.toMatch(/<script|<form|buy\.paddle\.com|undefined/);
+    expect(verifyAdmin).not.toHaveBeenCalled();
+  });
+  it('supports homepage HEAD and refuses writes without opening protected routes', async () => {
+    const head = await informationRequest('/', 'HEAD');
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe('');
+    expect((await informationRequest('/', 'POST')).status).toBe(405);
+    expect((await informationRequest('/api/hebrew-forms-pilot/catalog')).status).toBe(401);
+  });
+  it('preserves SPA entry points on other hosts and ignores forwarded-host overrides', () => {
+    for (const host of ['mindful-path.me', 'app.mindful-path.me', 'localhost:3000', 'info.mindful-path.me.evil.example']) {
+      const req = { url: '/', method: 'GET', headers: { host, 'x-forwarded-host': 'info.mindful-path.me' } };
+      expect(handlePublicInformation(req, {})).toBe(false);
+    }
   });
   it.each(INFORMATION_LANGUAGES)('serves all five complete pages in %s without redirecting to login', async (lang) => {
     for (const path of PUBLIC_INFORMATION_PATHS) {

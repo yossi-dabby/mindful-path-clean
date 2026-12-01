@@ -143,8 +143,16 @@ export function getSubscriptionReadinessCopy(locale) {
   };
 }
 
-export function isPremiumSubscription(subscription) {
+export function isPremiumSubscription(subscription, now = Date.now()) {
   if (!subscription || subscription.plan_type === 'free') return false;
   if (subscription.entitlement_active === false) return false;
-  return ['active', 'trial', 'grace_period'].includes(subscription.status);
+  if (!['active', 'trial', 'grace_period'].includes(subscription.status)) return false;
+  const end = subscription.status === 'trial'
+    ? (subscription.trial_end || subscription.current_period_end)
+    : subscription.current_period_end;
+  if (end != null) {
+    const expiry = Date.parse(end);
+    if (!Number.isFinite(expiry) || expiry <= now) return false;
+  }
+  return true;
 }

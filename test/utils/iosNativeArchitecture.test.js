@@ -31,8 +31,8 @@ describe('Stage 15 iOS Native architecture', () => {
     const html = read('index.html');
     const css = read('src/globals.css');
     expect(html).toContain('viewport-fit=cover');
-    expect(css).toContain('--sat: env(safe-area-inset-top');
-    expect(css).toContain('--sab: env(safe-area-inset-bottom');
+    expect(css).toContain('--sat: max(env(safe-area-inset-top');
+    expect(css).toContain('--sab: max(env(safe-area-inset-bottom');
     expect(css).toContain('--native-keyboard-height');
   });
 

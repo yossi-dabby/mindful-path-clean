@@ -70,7 +70,7 @@ function ReadingPanel({ pdf, aspectRatio, onRendered, onError }) {
 
   return <>
     <header dir={i18n.dir()} className="shrink-0 border-b border-border bg-card px-3 pb-2"
-      style={{ paddingTop: 'max(8px, env(safe-area-inset-top))' }}>
+      style={{ paddingTop: 'max(8px, var(--sat,0px))' }}>
       <div className="flex items-center justify-between gap-2">
         <Dialog.Title className="font-semibold">{t('pdf_reader.title')}</Dialog.Title>
         <Dialog.Close asChild><Button type="button" variant="ghost" className="min-h-11 gap-2" data-testid="pdf-reader-close">
@@ -93,7 +93,7 @@ function ReadingPanel({ pdf, aspectRatio, onRendered, onError }) {
     </header>
     <div ref={scrollRef} dir="ltr" data-testid="pdf-reader-scroll" className="min-h-0 flex-1 overflow-auto bg-muted/20 p-2"
       style={{ touchAction: 'pan-x pan-y', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch',
-        paddingBottom: 'max(8px, env(safe-area-inset-bottom))', paddingLeft: 'max(8px, env(safe-area-inset-left))', paddingRight: 'max(8px, env(safe-area-inset-right))' }}>
+        paddingBottom: 'max(8px, var(--sab,0px))', paddingLeft: 'max(8px, var(--sal,0px))', paddingRight: 'max(8px, var(--sar,0px))' }}>
       <PdfDocumentPages pdf={pdf} aspectRatio={aspectRatio} zoom={zoom} onRendered={onRendered} onError={onError} />
     </div>
   </>;

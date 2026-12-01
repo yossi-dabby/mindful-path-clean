@@ -108,7 +108,7 @@ export default function JourneyDetail({
   };
 
   return (
-    <div className="flex max-h-[calc(100dvh-0.5rem)] min-h-0 flex-col overflow-hidden sm:max-h-[calc(100vh-2rem)]" data-testid="journey-detail">
+    <div className="flex max-h-[calc(100dvh-0.5rem)] min-h-0 flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)]" data-testid="journey-detail">
       <header className="relative shrink-0 overflow-hidden border-b border-emerald-100/80 bg-[hsl(var(--card)/0.97)] px-5 pb-5 pt-6 pe-16 sm:px-7 sm:pb-6 sm:pt-7 sm:pe-20">
         <div className="pointer-events-none absolute -end-14 -top-20 h-48 w-48 rounded-full bg-violet-200/35 blur-3xl" />
         <div className="relative flex min-w-0 items-start gap-3">
@@ -292,7 +292,7 @@ export default function JourneyDetail({
         </section>
       </div>
 
-      <footer className="shrink-0 border-t border-border/70 bg-[hsl(var(--card)/0.97)] px-4 py-3 shadow-[0_-10px_30px_rgba(42,103,91,0.07)] backdrop-blur-xl sm:px-7" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}>
+      <footer className="shrink-0 border-t border-border/70 bg-[hsl(var(--card)/0.97)] px-4 py-3 shadow-[0_-10px_30px_rgba(42,103,91,0.07)] backdrop-blur-xl sm:px-7" style={{ paddingBottom: 'calc(0.75rem + var(--sab,0px))' }}>
         <Button type="button" onClick={onClose} variant="outline" className="min-h-12 w-full rounded-2xl border-border bg-[hsl(var(--card)/0.97)] text-primary hover:bg-secondary/70">
           {t('common.close')}
         </Button>

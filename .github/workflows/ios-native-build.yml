@@ -31,9 +31,8 @@ jobs:
           cache: npm
       - name: Select Xcode 26.2
         run: sudo xcode-select -s /Applications/Xcode_26.2.app/Contents/Developer
-      - name: Install dependencies
-        run: npm ci
-      - name: Build web assets and sync iOS
+      - run: npm ci
+      - name: Build assets and sync iOS
         env:
           VITE_BASE44_APP_ID: '69504b725a07f5aa75aeaf7d'
           VITE_BASE44_APP_BASE_URL: 'https://mindful-path-production-7704.up.railway.app'
@@ -41,16 +40,38 @@ jobs:
         run: npm run ios:build
       - name: Validate the app association entitlement
         run: |
-          plutil -lint ios/App/App/Info.plist ios/App/App/App.entitlements
-          python3 - <<'PY'
+          plutil -lint ios/App/App/Info.plist ios/App/App/App.entitlements ios/App/App/PrivacyInfo.xcprivacy
+          python3 - <<'PYCODE'
           import pathlib, plistlib
           data = plistlib.loads(pathlib.Path('ios/App/App/App.entitlements').read_bytes())
           assert data['com.apple.developer.associated-domains'] == ['applinks:mindful-path-production-7704.up.railway.app']
-          PY
-      - name: Compile unsigned iOS simulator app
+          PYCODE
+      - name: Compile unsigned simulator app
+        run: >-
+          xcodebuild -project ios/App/App.xcodeproj -scheme App
+          -configuration Debug -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath ios-build -resultBundlePath ios-build-result.xcresult
+          CODE_SIGNING_ALLOWED=NO build
+      - name: Check bundled privacy manifests
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App \
-            -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath /tmp/mindful-path-ios-build \
-            CODE_SIGNING_ALLOWED=NO build
+          python3 - <<'PY'
+          import pathlib, plistlib
+          app = pathlib.Path('ios-build/Build/Products/Debug-iphonesimulator/App.app')
+          manifest = plistlib.loads((app / 'PrivacyInfo.xcprivacy').read_bytes())
+          assert manifest['NSPrivacyTracking'] is False
+          assert any('CA92.1' in api['NSPrivacyAccessedAPITypeReasons'] for api in manifest['NSPrivacyAccessedAPITypes'])
+          manifests = list(app.rglob('PrivacyInfo.xcprivacy'))
+          assert len(manifests) > 1, 'Expected dependency privacy manifests too'
+          for path in manifests:
+              plistlib.loads(path.read_bytes())
+              print(path.relative_to(app))
+          PY
+      - name: Upload simulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-build-results
+          path: ios-build-result.xcresult
+          if-no-files-found: warn
+          retention-days: 7

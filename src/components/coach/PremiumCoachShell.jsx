@@ -26,7 +26,7 @@ export function PremiumCoachShell({
     <PremiumDialog label={title} onClose={onClose} localEscape
       className="garden-flow-shell fixed inset-0 z-[70] flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground"
       data-testid={testId}
-      style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      style={{ paddingTop: 'var(--sat,0px)' }}
     >
       <div className="pointer-events-none absolute start-0 top-20 h-56 w-56 rounded-full bg-teal-300/20 blur-3xl" />
       <div className="pointer-events-none absolute bottom-20 end-0 h-56 w-56 rounded-full bg-violet-300/15 blur-3xl" />
@@ -73,7 +73,7 @@ export function PremiumCoachShell({
         </div>
       </main>
 
-      <footer className="relative z-10 shrink-0 border-t border-border/70 bg-card/95 shadow-[0_-10px_30px_rgba(42,103,91,0.08)] backdrop-blur-xl" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+      <footer className="relative z-10 shrink-0 border-t border-border/70 bg-card/95 shadow-[0_-10px_30px_rgba(42,103,91,0.08)] backdrop-blur-xl" style={{ paddingBottom: 'var(--sab,0px)' }}>
         <div className="mx-auto w-full max-w-3xl px-4 py-3 sm:px-6">{footer}</div>
       </footer>
     </PremiumDialog>

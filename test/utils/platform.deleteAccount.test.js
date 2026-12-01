@@ -65,7 +65,7 @@ vi.mock('@capacitor/core', () => ({
 }));
 
 vi.mock('@/lib/query-client', () => ({
-  queryClientInstance: { clear: vi.fn() },
+  queryClientInstance: { clear: vi.fn(), cancelQueries: vi.fn() },
 }));
 
 // ── Import after mocks ─────────────────────────────────────────────────────
@@ -91,26 +91,26 @@ describe('platform.deleteAccount', () => {
   });
 
   it('calls base44.functions.invoke("deleteMyAccount") exactly once on success', async () => {
-    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true } });
+    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true, accountDeleted: true } });
     await deleteAccount();
     expect(base44.functions.invoke).toHaveBeenCalledTimes(1);
     expect(base44.functions.invoke).toHaveBeenCalledWith('deleteMyAccount', {});
   });
 
   it('clears the React Query cache on success', async () => {
-    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true } });
+    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true, accountDeleted: true } });
     await deleteAccount();
     expect(queryClientInstance.clear).toHaveBeenCalledTimes(1);
   });
 
   it('clears sessionStorage on success', async () => {
-    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true } });
+    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true, accountDeleted: true } });
     await deleteAccount();
     expect(sessionStorageClearSpy).toHaveBeenCalled();
   });
 
   it('calls base44.auth.logout (web logout path) on success', async () => {
-    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true } });
+    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true, accountDeleted: true } });
     await deleteAccount();
     expect(base44.auth.logout).toHaveBeenCalledTimes(1);
   });
@@ -142,7 +142,7 @@ describe('platform.deleteAccount', () => {
   it('clears private drafts after a successful deletion', async () => {
     const session = chatDraftSession.forUser('test-user');
     session.write('conversation', 'synthetic private draft');
-    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true } });
+    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true, accountDeleted: true } });
     await deleteAccount();
     chatDraftSession.setOwner('test-user');
     session.write('conversation', 'late callback');

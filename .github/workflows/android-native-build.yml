@@ -45,7 +45,7 @@ jobs:
         run: bash ./gradlew --no-daemon :app:assembleDebug :app:bundleRelease --stacktrace
 
 
-      - name: Verify packaged audio permissions
+      - name: Verify packaged audio permissions and backup policy
         run: |
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
@@ -60,7 +60,11 @@ jobs:
               assert all(permissions[name].get(android + 'maxSdkVersion') is None for name in required)
               mic = next((node for node in root.findall('uses-feature') if node.get(android + 'name') == 'android.hardware.microphone'), None)
               assert mic is not None and mic.get(android + 'required') == 'false'
-              print(f'Audio permissions verified: {manifest}')
+              app = root.find('application')
+              assert app.get(android + 'allowBackup') == 'false', f'Backup enabled: {manifest}'
+              assert app.get(android + 'fullBackupContent') == '@xml/backup_rules'
+              assert app.get(android + 'dataExtractionRules') == '@xml/data_extraction_rules'
+              print(f'Audio and backup policy verified: {manifest}')
           PY
 
       - name: Upload diagnostic APK
@@ -68,5 +72,13 @@ jobs:
         with:
           name: android-diagnostic-apk
           path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload unsigned release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-unsigned-release-aab
+          path: android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 7

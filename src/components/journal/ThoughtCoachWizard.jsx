@@ -506,7 +506,7 @@ export default function ThoughtCoachWizard({ onClose }) {
       </div>
 
       {/* Navigation - Fixed at bottom above mobile nav */}
-      <div className="bg-[hsl(var(--card)/0.97)] border-t shadow-lg fixed bottom-0 left-0 right-0 flex-shrink-0" style={{ marginBottom: 'calc(80px + env(safe-area-inset-bottom, 0))', zIndex: 10 }}>
+      <div className="bg-[hsl(var(--card)/0.97)] border-t shadow-lg fixed bottom-0 left-0 right-0 flex-shrink-0" style={{ marginBottom: 'calc(80px + var(--sab,0px))', zIndex: 10 }}>
         <div className="max-w-2xl mx-auto p-4 w-full overflow-x-hidden">
           <div className="flex gap-3">
             {step > 1 && (

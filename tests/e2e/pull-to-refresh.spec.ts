@@ -155,6 +155,21 @@ test.describe('PullToRefresh gesture handling', () => {
     );
   });
 
+  test('failed refresh announces a recoverable error and retry clears it', async ({ page }) => {
+    let fail = true;
+    await page.route('**/entities/MoodEntry**', route => fail
+      ? route.fulfill({ status: 503, json: { message: 'Synthetic refresh failure' } })
+      : route.fulfill({ json: [] }));
+    await simulatePull(page, 200, 300);
+    await finishTouch(page, 'touchend', 300);
+    const alert = page.locator('[data-pull-to-refresh]').getByRole('alert');
+    await expect(alert).toContainText('refresh', { timeout: 15000 });
+    fail = false;
+    await alert.getByRole('button').click();
+    await expect(alert).toHaveCount(0);
+    await expect(page.locator('[data-pull-to-refresh]')).toHaveAttribute('data-refreshing', 'false');
+  });
+
   test('pull indicator appears for distance within MAX_PULL', async ({ page }) => {
     const root = await pullState(page);
 

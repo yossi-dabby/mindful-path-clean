@@ -132,11 +132,11 @@ LANGUAGE REQUIREMENT: Write every user-visible value in ${copy.languageName}. Ke
       <PremiumDialog onClose={onClose} label={copy.goals.introTitle}
         className="goal-dialog fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 pb-24"
         style={{
-          paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
+          paddingTop: 'var(--sat,0px)',
+          paddingBottom: 'calc(var(--sab,0px) + 6rem)'
         }}
       >
-        <Card className="w-full max-w-2xl border-0 shadow-2xl my-8" style={{ maxHeight: 'calc(100vh - 160px)' }}>
+        <Card className="w-full max-w-2xl border-0 shadow-2xl my-8" style={{ maxHeight: 'calc(100dvh - 160px)' }}>
           <CardContent className="p-8 text-center">
             <div className="w-16 h-16 rounded-full bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center mx-auto mb-4">
               <Sparkles className="w-8 h-8 text-white" />
@@ -169,11 +169,11 @@ LANGUAGE REQUIREMENT: Write every user-visible value in ${copy.languageName}. Ke
       <PremiumDialog onClose={onClose} label={copy.goals.introTitle}
         className="goal-dialog fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 pb-24"
         style={{
-          paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
+          paddingTop: 'var(--sat,0px)',
+          paddingBottom: 'calc(var(--sab,0px) + 6rem)'
         }}
       >
-        <Card className="w-full max-w-2xl border-0 shadow-2xl my-8" style={{ maxHeight: 'calc(100vh - 160px)' }}>
+        <Card className="w-full max-w-2xl border-0 shadow-2xl my-8" style={{ maxHeight: 'calc(100dvh - 160px)' }}>
           <CardContent className="p-12 text-center">
             <Loader2 className="w-12 h-12 text-primary animate-spin mx-auto mb-4" />
             <p className="text-muted-foreground">{copy.goals.loading}</p>
@@ -187,11 +187,11 @@ LANGUAGE REQUIREMENT: Write every user-visible value in ${copy.languageName}. Ke
     <PremiumDialog onClose={onClose} label={copy.goals.introTitle}
       className="goal-dialog fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 pb-24 overflow-y-auto"
       style={{
-        paddingTop: 'env(safe-area-inset-top, 0px)',
-        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
+        paddingTop: 'var(--sat,0px)',
+        paddingBottom: 'calc(var(--sab,0px) + 6rem)'
       }}
     >
-      <div className="w-full max-w-4xl my-8" style={{ maxHeight: 'calc(100vh - 160px)' }}>
+      <div className="w-full max-w-4xl my-8" style={{ maxHeight: 'calc(100dvh - 160px)' }}>
         <Card className="border-0 shadow-2xl flex flex-col overflow-hidden">
         <CardContent className="p-4 md:p-6 flex flex-col overflow-hidden">
           <div className="flex items-center justify-between mb-6 flex-shrink-0">
@@ -204,7 +204,7 @@ LANGUAGE REQUIREMENT: Write every user-visible value in ${copy.languageName}. Ke
             </Button>
           </div>
 
-          <div className="space-y-6 overflow-y-auto flex-1 pr-2" style={{ maxHeight: 'calc(100vh - 320px)' }}>
+          <div className="space-y-6 overflow-y-auto flex-1 pr-2" style={{ maxHeight: 'calc(100dvh - 320px)' }}>
             {(Array.isArray(suggestions?.goals) ? suggestions.goals : []).map((goal, index) => (
               <motion.div
                 key={index}

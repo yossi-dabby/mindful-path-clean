@@ -5271,8 +5271,8 @@ export default function Chat() {
       data-chat-empty={!currentConversationId}
       data-page-ready={isPageReady}
       style={{
-        height: currentConversationId ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px))))` : 'auto',
-        minHeight: !currentConversationId ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + env(safe-area-inset-top, 0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px))))` : undefined
+        height: currentConversationId ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))))` : 'auto',
+        minHeight: !currentConversationId ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))))` : undefined
       }}>
 
         {/* On tablet/desktop (≥768px) there is no fixed mobile header or bottom nav,
@@ -5280,12 +5280,12 @@ export default function Chat() {
         <style>{`
           @media (min-width: 768px) {
             [data-testid="chat-root"][data-chat-empty="false"] {
-              height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+              height: calc(100dvh - var(--sat,0px) - var(--sab,0px)) !important;
             }
           }
           @media (min-width: 768px) {
             [data-testid="chat-root"][data-chat-empty="true"] {
-              min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+              min-height: calc(100dvh - var(--sat,0px) - var(--sab,0px)) !important;
             }
           }
           [data-chat-empty="true"] .garden-chat-content { flex: 0 0 auto; overflow: visible; }

@@ -546,7 +546,7 @@ export default function DraggableAiCompanion() {
   const positionStyle = /** @type {import('framer-motion').MotionStyle} */ ({
     position: 'fixed',
     right: `${position.right}px`,
-    bottom: isMobile ? `calc(${position.bottom}px + env(safe-area-inset-bottom, 0px))` : `${position.bottom}px`,
+    bottom: isMobile ? `calc(${position.bottom}px + var(--sab,0px))` : `${position.bottom}px`,
     zIndex: 9990
   });
 

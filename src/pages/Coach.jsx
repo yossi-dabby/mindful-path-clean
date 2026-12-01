@@ -296,7 +296,7 @@ export default function Coach() {
           mobileLabel={t('coach.new_session_aria')} size="lg" className="fixed end-4 z-30 inline-flex h-14 w-14 min-h-[56px] min-w-[56px] items-center justify-center rounded-full border border-border/70 bg-primary p-0 text-primary-foreground shadow-[var(--shadow-xl)] transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 md:hidden"
 
           style={{
-            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 96px)'
+            bottom: 'calc(var(--sab,0px) + 96px)'
           }}>
 
             <Target className="w-6 h-6" />

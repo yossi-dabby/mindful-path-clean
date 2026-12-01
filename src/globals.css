@@ -48,7 +48,7 @@ label {
     --accent-2: 39 80% 73%;
     --accent-foreground: 28 42% 18%;
     --muted: 154 23% 92.8%;
-    --muted-foreground: 190 11% 43%;
+    --muted-foreground: 190 11% 40%;
     --destructive: 0 67% 58%;
     --destructive-foreground: 0 0% 100%;
     --border: 156 20% 81.5%;
@@ -121,10 +121,10 @@ label {
 
     /* Safe area insets exposed as custom properties so JavaScript can read them
        via getComputedStyle(el).getPropertyValue('--sab') etc. */
-    --sat: env(safe-area-inset-top, 0px);
-    --sar: env(safe-area-inset-right, 0px);
-    --sab: env(safe-area-inset-bottom, 0px);
-    --sal: env(safe-area-inset-left, 0px);
+    --sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+    --sar: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+    --sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+    --sal: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
     --safe-area-inline-start: var(--sal);
     --safe-area-inline-end: var(--sar);
     --native-keyboard-height: 0px;
@@ -416,7 +416,7 @@ label {
 
   /* Safe area utilities for mobile */
   .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom, 0);
+    padding-bottom: var(--sab,0px);
     margin-bottom: 80px; /* Bottom nav height */
   }
 
@@ -428,12 +428,12 @@ label {
 
   /* Wizard action bar utilities */
   .safe-bottom-nav {
-    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(80px + var(--sab,0px));
   }
 
   @media (min-width: 768px) {
     .safe-bottom-nav {
-      padding-bottom: calc(12px + env(safe-area-inset-bottom, 0));
+      padding-bottom: calc(12px + var(--sab,0px));
     }
   }
 }
@@ -492,8 +492,8 @@ label {
   overflow-x: hidden;
   background: hsl(var(--overlay) / 0.32) !important;
   backdrop-filter: blur(8px);
-  padding-top: max(1rem, env(safe-area-inset-top, 0px)) !important;
-  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px)) !important;
+  padding-top: max(1rem, var(--sat,0px)) !important;
+  padding-bottom: max(1rem, var(--sab,0px)) !important;
 }
 .premium-overlay > [data-ui="card"],
 .premium-overlay > div > [data-ui="card"] {
@@ -501,7 +501,7 @@ label {
   border: 1px solid hsl(var(--border) / 0.7);
   background: hsl(var(--card));
   box-shadow: var(--shadow-lg);
-  max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 2rem - var(--sat,0px) - var(--sab,0px));
   overflow-y: auto;
 }
 .premium-overlay [data-ui="card-header"] {

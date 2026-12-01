@@ -224,7 +224,7 @@ export default function EnhancedMoodCheckIn({ onClose, onComplete, existingData 
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         className="w-full max-w-2xl my-8"
-        style={{ maxHeight: 'calc(100vh - 160px)', zIndex: 55 }}
+        style={{ maxHeight: 'calc(100dvh - 160px)', zIndex: 55 }}
       >
         <Card className="border-0 shadow-2xl" style={{ borderRadius: '32px' }}>
           <CardHeader style={{ borderBottom: '1px solid rgba(38, 166, 154, 0.2)', padding: '20px 24px' }}>
@@ -247,7 +247,7 @@ export default function EnhancedMoodCheckIn({ onClose, onComplete, existingData 
             </div>
           </CardHeader>
 
-          <CardContent className="p-4 md:p-6 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 300px)' }}>
+          <CardContent className="p-4 md:p-6 overflow-y-auto" style={{ maxHeight: 'calc(100dvh - 300px)' }}>
             {/* Step 1: Mood Selection */}
             {step === 1 && (
               <motion.div

@@ -1,3 +1,4 @@
+import { getMobileUxCopy } from '@/lib/mobileUxCopy';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -5,7 +6,9 @@ import { MOBILE_HEADER_HEIGHT } from '../layout/MobileHeader';
 import { useTranslation } from 'react-i18next';
 
 export default function PullToRefresh({ children, queryKeys = [], onRefresh }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const copy = getMobileUxCopy(i18n.resolvedLanguage || i18n.language);
+  const [refreshError, setRefreshError] = useState(false);
   const [isPulling, setIsPulling] = useState(false);
   const [pullDistance, setPullDistance] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -112,6 +115,29 @@ export default function PullToRefresh({ children, queryKeys = [], onRefresh }) {
     e.preventDefault();
   }, [findTrackedTouch, resetPullState]);
 
+  const refresh = useCallback(async () => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
+    setIsRefreshing(true);
+    setRefreshError(false);
+    try {
+      if (Array.isArray(queryKeys) && queryKeys.length > 0) {
+        await Promise.all(queryKeys.map((key) => queryClient.invalidateQueries(
+          { queryKey: Array.isArray(key) ? key : [key] }, { throwOnError: true },
+        )));
+      } else {
+        await queryClient.invalidateQueries({}, { throwOnError: true });
+      }
+      if (onRefresh) await onRefresh();
+      await new Promise(resolve => setTimeout(resolve, 500));
+    } catch {
+      setRefreshError(true);
+    } finally {
+      isRefreshingRef.current = false;
+      setIsRefreshing(false);
+    }
+  }, [queryClient, queryKeys, onRefresh]);
+
   const handleTouchEnd = useCallback(async (e) => {
     const changedTouch = findTrackedTouch(e.changedTouches);
     if (activeTouchIdRef.current !== null && !changedTouch && e.touches?.length > 0) {
@@ -131,39 +157,11 @@ export default function PullToRefresh({ children, queryKeys = [], onRefresh }) {
     isPullingRef.current = false;
     pullDistanceRef.current = 0;
 
-    if (currentPullDistance >= PULL_THRESHOLD) {
-      isRefreshingRef.current = true;
-      setIsRefreshing(true);
-      
-      try {
-        // Invalidate only the provided query keys when specified; fall back to
-        // invalidating all active queries when no keys are given (legacy behaviour).
-        if (Array.isArray(queryKeys) && queryKeys.length > 0) {
-          await Promise.all(
-            queryKeys.map((key) => queryClient.invalidateQueries({ queryKey: Array.isArray(key) ? key : [key] }))
-          );
-        } else {
-          await queryClient.invalidateQueries();
-        }
-        
-        // Call custom refresh handler if provided
-        if (onRefresh) {
-          await onRefresh();
-        }
-        
-        // Small delay for visual feedback
-        await new Promise(resolve => setTimeout(resolve, 500));
-      } catch (error) {
-        console.error('Refresh failed:', error);
-      } finally {
-        isRefreshingRef.current = false;
-        setIsRefreshing(false);
-      }
-    }
+    if (currentPullDistance >= PULL_THRESHOLD) await refresh();
 
     setIsPulling(false);
     setPullDistance(0);
-  }, [findTrackedTouch, queryClient, onRefresh]);
+  }, [findTrackedTouch, refresh]);
 
   const handleTouchCancel = useCallback(() => {
     resetPullState();
@@ -225,7 +223,7 @@ export default function PullToRefresh({ children, queryKeys = [], onRefresh }) {
           aria-live="polite"
           aria-label={isRefreshing ? t('pull_to_refresh.refreshing', 'Refreshing…') : shouldTrigger ? t('pull_to_refresh.release', 'Release to refresh') : t('pull_to_refresh.pull', 'Pull to refresh')}
           className="fixed left-0 right-0 flex justify-center items-center z-50"
-          style={{ top: `calc(${MOBILE_HEADER_HEIGHT}px + env(safe-area-inset-top, 0px) + 8px)`, pointerEvents: 'none' }}
+          style={{ top: `calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px) + 8px)`, pointerEvents: 'none' }}
         >
           <div className="bg-card/90 backdrop-blur-sm border border-border/60 rounded-full px-4 py-2 shadow-[var(--shadow-md)] flex items-center gap-2" role="status" aria-live="polite">
             <Loader2
@@ -242,6 +240,12 @@ export default function PullToRefresh({ children, queryKeys = [], onRefresh }) {
         </div>
       )}
 
+      {refreshError && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 text-sm">
+          <span>{copy.refreshError}</span>
+          <button type="button" className="min-h-11 rounded-lg px-3 font-semibold text-primary underline" disabled={isRefreshing} onClick={refresh}>{copy.retry}</button>
+        </div>
+      )}
       {/* Content */}
       {/* NOTE: Do NOT apply transform: 'translateY(0)' when idle — even a no-op transform creates
           a new CSS containing block that breaks position:fixed descendants (e.g. full-screen overlays).

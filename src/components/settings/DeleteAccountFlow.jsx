@@ -27,8 +27,8 @@ export default function DeleteAccountFlow({ userRole }) {
     mutationFn: async () => {
       await deleteAccount();
     },
-    // onSuccess is a no-op: deleteAccount() calls performLogout() which
-    // triggers a full page reload before this callback would run.
+    // The global deletion boundary replaces authenticated screens with the
+    // server-confirmed result, so it survives clearing this page’s query cache.
   });
 
   const handleOpenChange = (val) => {

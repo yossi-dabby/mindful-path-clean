@@ -171,8 +171,8 @@ export default function DetailedMoodForm({ entry, onClose }) {
       aria-describedby={dialogDescriptionId}
       className="goal-dialog fixed inset-0 bg-[hsl(var(--overlay)/0.24)] backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden"
       style={{
-        paddingTop: 'env(safe-area-inset-top, 0px)',
-        paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6rem)'
+        paddingTop: 'var(--sat,0px)',
+        paddingBottom: 'calc(var(--sab,0px) + 6rem)'
       }}
     >
       <Card className="w-full max-w-3xl border border-border/80 bg-card/95 backdrop-blur-xl shadow-[var(--shadow-lg)] rounded-b-none sm:rounded-[var(--radius-card)]" style={{ maxHeight: 'min(92dvh, 900px)' }} data-testid="mood-entry-dialog">
@@ -187,7 +187,7 @@ export default function DetailedMoodForm({ entry, onClose }) {
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="p-4 sm:p-6 space-y-6 overflow-y-auto overscroll-contain" style={{ maxHeight: 'calc(min(92dvh, 900px) - 104px)', paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)' }}>
+        <CardContent className="p-4 sm:p-6 space-y-6 overflow-y-auto overscroll-contain" style={{ maxHeight: 'calc(min(92dvh, 900px) - 104px)', paddingBottom: 'calc(var(--sab,0px) + 1.5rem)' }}>
           {/* Date */}
           <div>
             <label className="text-sm font-medium text-foreground mb-2 block">{t('mood_tracker.form.date')}</label>

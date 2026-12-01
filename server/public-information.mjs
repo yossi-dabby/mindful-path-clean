@@ -35,12 +35,19 @@ export function renderPublicInformation(pathname, language = 'en') {
       + paragraph(commerce.rights)
       + section(copy.businessDetails.title, copy.businessDetails.paragraphs.map(paragraph).join(''))
       + section(commerce.policies, policyLinks);
-  } else if (pathname === '/about') {
-    title = ui.about_title;
+  } else if (pathname === '/about' || pathname === '/') {
+    title = pathname === '/' ? 'Mindful Path' : ui.about_title;
     body = ['about_intro', 'about_routines', 'about_limits'].map((key) => paragraph(ui[key])).join('')
       + section(commerce.toolsTitle, paragraph(commerce.tools))
-      + section(commerce.howTitle, paragraph(commerce.how))
-      + policyLinks
+      + section(commerce.howTitle, paragraph(commerce.how));
+    if (pathname === '/') {
+      const price = `${new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(COMMERCIAL_OFFER.monthlyUsd)} USD`;
+      body += section(commerce.priceTitle, `<p class="price"><bdi dir="ltr">${escapeHtml(price)}</bdi></p>` + paragraph(commerce.priceDetail))
+        + section(commerce.includedTitle, paragraph(commerce.included))
+        + availabilityNotice
+        + section(commerce.refundTitle, paragraph(commerce.refund));
+    }
+    body += policyLinks
       + section(copy.businessDetails.title, copy.businessDetails.paragraphs.map(paragraph).join(''))
       + `<p><a href="https://app.mindful-path.me/login">${escapeHtml(copy.common.back)}</a></p>`;
   } else if (pathname === '/privacy' || pathname === '/terms') {
@@ -74,15 +81,18 @@ export function renderPublicInformation(pathname, language = 'en') {
   const commerceLinks = PUBLIC_COMMERCIAL_PATHS.map((path) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(path === '/pricing' ? commerce.pricing : commerce.refunds)}</a>`).join('');
   const navigation = aboutLink + commerceLinks + PUBLIC_INFORMATION_PATHS.map((path, i) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(labels[i])}</a>`).join('');
   const languages = INFORMATION_LANGUAGES.map((l) => `<a lang="${l}" href="${pathname}?lang=${l}"${l === lang ? ' aria-current="true"' : ''}>${languageNames[l]}</a>`).join('');
-  return `<!doctype html><html lang="${lang}" dir="${copy.direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)} | Mindful Path</title><style>
+  return `<!doctype html><html lang="${lang}" dir="${copy.direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}${pathname === '/' ? '' : ' | Mindful Path'}</title><style>
     .notice{padding:12px 20px;background:#fff4d5;border:1px solid #b8943b;border-radius:12px;margin-block:24px}.price{font-size:2rem;font-weight:700}*{box-sizing:border-box}body{margin:0;color:#193b38;background:#eff5f1;font-family:system-ui,sans-serif;line-height:1.8}main{max-width:850px;margin:32px auto;padding:32px;background:#fff;border:1px solid #ccdcd3;border-radius:20px}h1{font-size:2rem;line-height:1.3}h2{font-size:1.2rem;margin:0 0 10px}section{margin:28px 0}a{color:#1f6259;overflow-wrap:anywhere}nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0}nav a{display:inline-flex;align-items:center;min-height:44px}a:focus-visible{outline:3px solid #318376;outline-offset:4px}[aria-current]{font-weight:700}header,footer{border-block-end:1px solid #ccdcd3}footer{border-block-start:1px solid #ccdcd3;border-block-end:0}p,li{overflow-wrap:anywhere}li{margin-block:8px}@media(max-width:600px){main{margin:12px;padding:20px}h1{font-size:1.7rem}}
     </style></head><body><main><header><strong>Mindful Path</strong><nav aria-label="Language">${languages}</nav><h1>${escapeHtml(title)}</h1></header>${body}<footer><nav>${navigation}</nav><p>${emailLink}</p><a href="https://app.mindful-path.me">${escapeHtml(copy.common.back)}</a></footer></main></body></html>`;
 }
 
 export function handlePublicInformation(req, res) {
   const url = new URL(req.url, 'http://localhost');
-  const pathname = url.pathname.replace(/\/$/, '');
-  if (!['/about', ...PUBLIC_COMMERCIAL_PATHS].includes(pathname) && !PUBLIC_INFORMATION_PATHS.includes(pathname)) return false;
+  const pathname = url.pathname.replace(/\/$/, '') || '/';
+  // The information site's root must be readable without JavaScript or a login.
+  // Keep the SPA entry point on the shared service's other hosts unchanged.
+  const informationHomepage = pathname === '/' && /^info\.mindful-path\.me(?::\d+)?$/i.test(req.headers.host || '');
+  if (!informationHomepage && !['/about', ...PUBLIC_COMMERCIAL_PATHS].includes(pathname) && !PUBLIC_INFORMATION_PATHS.includes(pathname)) return false;
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',

@@ -1,0 +1,44 @@
+const COPY = {
+  en: {
+    scope: 'Mood: the last 30 calendar days (up to 500 entries). Journal: your latest 50 entries. Exercise: your saved progress (up to 500 records).',
+    empty: 'No saved data to display yet.', loading: 'Loading your records…', error: 'Your records could not be loaded. Please try again.', retry: 'Try again',
+    limit: 'The display limit was reached. These summaries may not include every record.',
+    days: 'Days recorded', daysNote: 'Days with a mood entry out of 30', averageNote: 'Average of recorded daily ratings, on a 1–5 scale',
+    bestNote: 'Highest weekday average; at least two recorded dates per weekday',
+    pairedNote: 'Based only on entries with both ratings. This is a self-report summary, not a measure of treatment effectiveness.',
+    before: 'Before reframing', after: 'After reframing', change: 'Average change (after − before)', pairs: 'Paired entries',
+    insufficient: 'Not enough paired ratings yet.', noBest: 'Not enough repeated weekdays yet.',
+    chart: 'Mood and energy over the last 30 days', savedOnly: 'Summaries of your saved entries. Missing values are not estimated.',
+    export: 'Export displayed summaries (CSV)', emptyExport: 'Nothing to export yet', other: 'Other',
+  },
+  he: {
+    scope: 'מצב רוח: 30 הימים האחרונים (עד 500 רשומות). יומן: 50 הרשומות האחרונות שלך. תרגול: ההתקדמות השמורה שלך (עד 500 רשומות).',
+    empty: 'עדיין אין נתונים שמורים להצגה.', loading: 'טוען את הרשומות שלך…', error: 'לא ניתן לטעון את הרשומות שלך. יש לנסות שוב.', retry: 'ניסיון נוסף',
+    limit: 'הגענו למגבלת התצוגה. ייתכן שהסיכומים אינם כוללים את כל הרשומות.',
+    days: 'ימים שתועדו', daysNote: 'ימים עם רישום מצב רוח מתוך 30', averageNote: 'ממוצע הדירוגים היומיים שתועדו, בסולם 1–5',
+    bestNote: 'הממוצע הגבוה ביותר לפי יום בשבוע; לפחות שני תאריכים מתועדים לכל יום',
+    pairedNote: 'מבוסס רק על רשומות עם שני הדירוגים. זהו סיכום של דיווח עצמי ולא מדד ליעילות טיפול.',
+    before: 'לפני בחינת המחשבה', after: 'אחרי בחינת המחשבה', change: 'שינוי ממוצע (אחרי פחות לפני)', pairs: 'רשומות עם שני דירוגים',
+    insufficient: 'עדיין אין מספיק דירוגי לפני ואחרי.', noBest: 'עדיין אין מספיק ימים חוזרים להשוואה.',
+    chart: 'מצב רוח ואנרגיה ב־30 הימים האחרונים', savedOnly: 'סיכומים של הרשומות ששמרת. ערכים חסרים אינם משוערים.',
+    export: 'ייצוא הסיכומים המוצגים (CSV)', emptyExport: 'עדיין אין נתונים לייצוא', other: 'אחר',
+  },
+  es: {
+    scope: 'Ánimo: últimos 30 días (hasta 500 registros). Diario: tus últimas 50 entradas. Ejercicio: progreso guardado (hasta 500 registros).',
+    empty: 'Todavía no hay datos guardados.', loading: 'Cargando tus registros…', error: 'No se pudieron cargar tus registros.', retry: 'Reintentar', limit: 'Se alcanzó el límite de visualización. El resumen puede ser incompleto.',
+    days: 'Días registrados', daysNote: 'Días con un registro de ánimo, de 30', averageNote: 'Promedio de las puntuaciones diarias registradas, escala 1–5', bestNote: 'Mayor promedio por día de la semana; mínimo dos fechas registradas por día', pairedNote: 'Solo entradas con ambas puntuaciones. Es un resumen de autoinformes, no una medida de eficacia terapéutica.', before: 'Antes de reformular', after: 'Después de reformular', change: 'Cambio promedio (después − antes)', pairs: 'Entradas con ambas puntuaciones', insufficient: 'Aún no hay suficientes puntuaciones emparejadas.', noBest: 'Aún no hay suficientes días repetidos.', chart: 'Ánimo y energía en los últimos 30 días', savedOnly: 'Resúmenes de tus registros guardados. No se estiman los datos faltantes.', export: 'Exportar resúmenes mostrados (CSV)', emptyExport: 'Nada que exportar todavía', other: 'Otro',
+  },
+  fr: {
+    scope: 'Humeur : 30 derniers jours (500 entrées maximum). Journal : vos 50 dernières entrées. Exercices : progression enregistrée (500 entrées maximum).', empty: 'Aucune donnée enregistrée pour le moment.', loading: 'Chargement de vos données…', error: 'Impossible de charger vos données.', retry: 'Réessayer', limit: 'La limite d’affichage est atteinte. Le résumé peut être incomplet.', days: 'Jours renseignés', daysNote: 'Jours avec une humeur renseignée sur 30', averageNote: 'Moyenne des évaluations quotidiennes renseignées, échelle 1–5', bestNote: 'Moyenne la plus élevée par jour de semaine ; au moins deux dates renseignées par jour', pairedNote: 'Uniquement les entrées avec les deux évaluations. Résumé déclaratif, pas une mesure de l’efficacité thérapeutique.', before: 'Avant la reformulation', after: 'Après la reformulation', change: 'Variation moyenne (après − avant)', pairs: 'Entrées avec deux évaluations', insufficient: 'Pas encore assez d’évaluations appariées.', noBest: 'Pas encore assez de jours répétés.', chart: 'Humeur et énergie sur les 30 derniers jours', savedOnly: 'Résumés de vos données enregistrées. Les valeurs manquantes ne sont pas estimées.', export: 'Exporter les résumés affichés (CSV)', emptyExport: 'Rien à exporter pour le moment', other: 'Autre',
+  },
+  de: {
+    scope: 'Stimmung: letzte 30 Tage (bis zu 500 Einträge). Tagebuch: deine letzten 50 Einträge. Übungen: gespeicherter Fortschritt (bis zu 500 Einträge).', empty: 'Noch keine gespeicherten Daten.', loading: 'Deine Daten werden geladen…', error: 'Deine Daten konnten nicht geladen werden.', retry: 'Erneut versuchen', limit: 'Die Anzeigegrenze wurde erreicht. Die Zusammenfassung ist möglicherweise unvollständig.', days: 'Erfasste Tage', daysNote: 'Tage mit Stimmungseintrag von 30', averageNote: 'Durchschnitt der erfassten Tagesbewertungen auf einer Skala von 1–5', bestNote: 'Höchster Wochentagsdurchschnitt; mindestens zwei erfasste Daten pro Wochentag', pairedNote: 'Nur Einträge mit beiden Bewertungen. Eine Zusammenfassung eigener Angaben, kein Maß für Behandlungserfolg.', before: 'Vor der Neubewertung', after: 'Nach der Neubewertung', change: 'Durchschnittliche Änderung (nachher − vorher)', pairs: 'Einträge mit beiden Bewertungen', insufficient: 'Noch nicht genügend gepaarte Bewertungen.', noBest: 'Noch nicht genügend wiederholte Wochentage.', chart: 'Stimmung und Energie der letzten 30 Tage', savedOnly: 'Zusammenfassungen deiner gespeicherten Einträge. Fehlende Werte werden nicht geschätzt.', export: 'Angezeigte Zusammenfassungen exportieren (CSV)', emptyExport: 'Noch nichts zu exportieren', other: 'Sonstiges',
+  },
+  it: {
+    scope: 'Umore: ultimi 30 giorni (fino a 500 voci). Diario: le tue ultime 50 voci. Esercizi: progressi salvati (fino a 500 voci).', empty: 'Non ci sono ancora dati salvati.', loading: 'Caricamento dei tuoi dati…', error: 'Impossibile caricare i tuoi dati.', retry: 'Riprova', limit: 'Raggiunto il limite di visualizzazione. Il riepilogo potrebbe essere incompleto.', days: 'Giorni registrati', daysNote: 'Giorni con una voce sull’umore su 30', averageNote: 'Media delle valutazioni giornaliere registrate, scala 1–5', bestNote: 'Media più alta per giorno della settimana; almeno due date registrate per giorno', pairedNote: 'Solo voci con entrambe le valutazioni. Un riepilogo delle autovalutazioni, non una misura dell’efficacia terapeutica.', before: 'Prima della riformulazione', after: 'Dopo la riformulazione', change: 'Variazione media (dopo − prima)', pairs: 'Voci con entrambe le valutazioni', insufficient: 'Non ci sono ancora abbastanza valutazioni abbinate.', noBest: 'Non ci sono ancora abbastanza giorni ripetuti.', chart: 'Umore ed energia negli ultimi 30 giorni', savedOnly: 'Riepiloghi dei tuoi dati salvati. I valori mancanti non vengono stimati.', export: 'Esporta i riepiloghi visualizzati (CSV)', emptyExport: 'Ancora nulla da esportare', other: 'Altro',
+  },
+  pt: {
+    scope: 'Humor: últimos 30 dias (até 500 registros). Diário: suas últimas 50 entradas. Exercícios: progresso salvo (até 500 registros).', empty: 'Ainda não há dados salvos.', loading: 'Carregando seus registros…', error: 'Não foi possível carregar seus registros.', retry: 'Tentar novamente', limit: 'O limite de exibição foi atingido. O resumo pode estar incompleto.', days: 'Dias registrados', daysNote: 'Dias com registro de humor, de 30', averageNote: 'Média das avaliações diárias registradas, escala 1–5', bestNote: 'Maior média por dia da semana; pelo menos duas datas registradas por dia', pairedNote: 'Somente entradas com ambas as avaliações. Resumo de autorrelatos, não uma medida de eficácia terapêutica.', before: 'Antes da reformulação', after: 'Depois da reformulação', change: 'Mudança média (depois − antes)', pairs: 'Entradas com ambas as avaliações', insufficient: 'Ainda não há avaliações pareadas suficientes.', noBest: 'Ainda não há dias repetidos suficientes.', chart: 'Humor e energia nos últimos 30 dias', savedOnly: 'Resumos dos seus registros salvos. Valores ausentes não são estimados.', export: 'Exportar resumos exibidos (CSV)', emptyExport: 'Ainda não há nada para exportar', other: 'Outro',
+  },
+};
+export function getAnalyticsCopy(locale) { return COPY[String(locale).split('-')[0]] || COPY.en; }

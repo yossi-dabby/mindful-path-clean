@@ -1,6 +1,7 @@
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,6 +23,8 @@ const queryKeys = ['moodEntries', 'thoughtJournals', 'goals', 'exercises', 'heal
 
 export default function Progress() {
   const { t } = useTranslation();
+  const { user, isAuthenticated } = useAuth();
+  const userId = isAuthenticated ? user?.id : null;
   const [timeRange, setTimeRange] = useState('7');
   const [activeTab, setActiveTab] = useState('overview');
 
@@ -83,7 +86,7 @@ export default function Progress() {
           <TabsContent value="health"><Card className="border border-border/80 bg-card shadow-[var(--shadow-md)] overflow-hidden"><CardHeader className="p-4 sm:p-6"><CardTitle className="flex items-center gap-2 text-foreground"><Activity className="h-5 w-5 text-primary" />{t('progress.health_wellness')}</CardTitle></CardHeader><CardContent className="p-4 sm:p-6"><HealthDashboard /></CardContent></Card></TabsContent>
         </Tabs>}
 
-        {!isLoading && !isError && <ProgressDataPanel moodEntries={moodEntries} journalEntries={journalEntries} goals={goals} exercises={exercises} />}
+        {!isLoading && !isError && userId && <ProgressDataPanel key={userId} userId={userId} moodEntries={moodEntries} journalEntries={journalEntries} goals={goals} exercises={exercises} />}
 
         {!isLoading && !isError && <section className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2" aria-label={t('progress_ui.insights.title')}><InsightsPanel moodEntries={filteredMoodEntries} journalEntries={journalEntries} /><CorrelationInsights moodEntries={moodEntries} journalEntries={journalEntries} exercises={exercises} /></section>}
       </main>

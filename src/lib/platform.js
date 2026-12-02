@@ -1,4 +1,5 @@
 import { presentAccountDeletionReceipt } from './accountDeletionReceipt.js';
+import { clearWellbeingOutcomes } from './progressDataTools.js';
 import { journalDraftSession } from './journalDraftSession.js';
 import { chatDraftSession } from './chatDraftSession.js';
 import { Capacitor } from '@capacitor/core';
@@ -62,11 +63,14 @@ export function performLogout() {
  * @returns {Promise<object>} Confirmed deletion result
  * @throws if the backend deletion call fails
  */
-export async function deleteAccount() {
+export async function deleteAccount(userId) {
   // Will throw a network/API error on non-success responses.
   const result = await base44.functions.invoke('deleteMyAccount', {});
   const data = result?.data ?? result;
   const receiptShown = presentAccountDeletionReceipt(data);
+  // Remove only the confirmed account's local check-ins, never another
+  // account's storage or ambiguous legacy records.
+  clearWellbeingOutcomes(userId);
   chatDraftSession.clear();
   journalDraftSession.clear();
   try { AUTH_TOKEN_KEYS.forEach(key => localStorage.removeItem(key)); } catch { /* Storage may be unavailable. */ }

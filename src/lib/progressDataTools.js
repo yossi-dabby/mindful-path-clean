@@ -1,7 +1,13 @@
 import { DEFAULT_APP_LOCALE, normalizeAppLocale } from '../components/i18n/appLocale.js';
 
 export const WELLBEING_OUTCOME_VERSION = '2026-09-06.1';
+// Legacy records have no account ownership. Never assign them to the next login.
 export const WELLBEING_OUTCOME_STORAGE_KEY = 'mindful_path_wellbeing_outcomes_v1';
+export function wellbeingOutcomeStorageKey(userId) {
+  return typeof userId === 'string' && userId.trim()
+    ? 'mindful_path_wellbeing_outcomes_v2:' + encodeURIComponent(userId)
+    : null;
+}
 
 export const PROGRESS_DATA_COPY = Object.freeze({
   en: {
@@ -23,7 +29,8 @@ export const PROGRESS_DATA_COPY = Object.freeze({
     increased: 'increased',
     unchanged: 'unchanged',
     deleteHistory: 'Delete local check-ins',
-    deleteConfirm: 'Delete all wellbeing check-ins stored on this device?',
+    deleteConfirm: "Delete this account's wellbeing check-ins on this device?",
+    legacyNotice: "Earlier check-ins on this device had no account assignment. For privacy, they are not displayed or included in your export.",
     deleted: 'Local check-ins deleted.',
     outcomeDisclaimer: 'These scores do not diagnose, screen for, or prove treatment effectiveness. Discuss important changes with a qualified professional.',
     exportTitle: 'Export or share progress',
@@ -61,7 +68,8 @@ export const PROGRESS_DATA_COPY = Object.freeze({
     increased: 'עלה',
     unchanged: 'ללא שינוי',
     deleteHistory: 'מחיקת הבדיקות המקומיות',
-    deleteConfirm: 'למחוק את כל בדיקות הרווחה שנשמרו במכשיר הזה?',
+    deleteConfirm: "למחוק את בדיקות הרווחה של החשבון הזה במכשיר?",
+    legacyNotice: "בדיקות רווחה ישנות במכשיר לא שויכו לחשבון. לשמירה על הפרטיות, הן אינן מוצגות ואינן נכללות בייצוא שלך.",
     deleted: 'הבדיקות המקומיות נמחקו.',
     outcomeDisclaimer: 'הציונים אינם מאבחנים, אינם בדיקת סקר ואינם מוכיחים יעילות טיפול. בשינוי משמעותי כדאי להתייעץ עם איש מקצוע מוסמך.',
     exportTitle: 'ייצוא או שיתוף התקדמות',
@@ -95,7 +103,8 @@ export const PROGRESS_DATA_COPY = Object.freeze({
     noTrend: 'Guarda al menos dos controles para ver cambios.',
     improved: 'mejoró', decreased: 'disminuyó', increased: 'aumentó', unchanged: 'sin cambios',
     deleteHistory: 'Eliminar controles locales',
-    deleteConfirm: '¿Eliminar todos los controles de bienestar guardados en este dispositivo?',
+    deleteConfirm: "¿Eliminar los controles de bienestar de esta cuenta en este dispositivo?",
+    legacyNotice: "Los controles anteriores de este dispositivo no estaban asociados a una cuenta. Por privacidad, no se muestran ni se incluyen en tu exportación.",
     deleted: 'Controles locales eliminados.',
     outcomeDisclaimer: 'Estas puntuaciones no diagnostican, no son una prueba clínica ni demuestran eficacia. Consulta cambios importantes con un profesional cualificado.',
     exportTitle: 'Exportar o compartir progreso',
@@ -121,7 +130,8 @@ export const PROGRESS_DATA_COPY = Object.freeze({
     noTrend: 'Enregistrez au moins deux points pour voir une évolution.',
     improved: 'amélioré', decreased: 'diminué', increased: 'augmenté', unchanged: 'inchangé',
     deleteHistory: 'Supprimer les points locaux',
-    deleteConfirm: 'Supprimer tous les points de bien-être stockés sur cet appareil ?',
+    deleteConfirm: "Supprimer les points de bien-être de ce compte sur cet appareil ?",
+    legacyNotice: "Les anciens points de cet appareil n’étaient associés à aucun compte. Par confidentialité, ils ne sont ni affichés ni inclus dans votre exportation.",
     deleted: 'Points locaux supprimés.',
     outcomeDisclaimer: 'Ces scores ne posent aucun diagnostic, ne constituent pas un dépistage et ne prouvent pas l’efficacité d’un traitement. Discutez des changements importants avec un professionnel qualifié.',
     exportTitle: 'Exporter ou partager les progrès',
@@ -146,7 +156,8 @@ export const PROGRESS_DATA_COPY = Object.freeze({
     noTrend: 'Speichere mindestens zwei Check-ins, um Veränderungen zu sehen.',
     improved: 'verbessert', decreased: 'gesunken', increased: 'gestiegen', unchanged: 'unverändert',
     deleteHistory: 'Lokale Check-ins löschen',
-    deleteConfirm: 'Alle auf diesem Gerät gespeicherten Wohlbefindens-Check-ins löschen?',
+    deleteConfirm: "Die Wohlbefindens-Check-ins dieses Kontos auf diesem Gerät löschen?",
+    legacyNotice: "Frühere Check-ins auf diesem Gerät waren keinem Konto zugeordnet. Aus Datenschutzgründen werden sie weder angezeigt noch exportiert.",
     deleted: 'Lokale Check-ins gelöscht.',
     outcomeDisclaimer: 'Diese Werte stellen keine Diagnose oder klinische Untersuchung dar und belegen keine Wirksamkeit. Besprich wichtige Veränderungen mit einer qualifizierten Fachperson.',
     exportTitle: 'Fortschritt exportieren oder teilen',
@@ -171,7 +182,8 @@ export const PROGRESS_DATA_COPY = Object.freeze({
     noTrend: 'Salva almeno due check-in per vedere le variazioni.',
     improved: 'migliorato', decreased: 'diminuito', increased: 'aumentato', unchanged: 'invariato',
     deleteHistory: 'Elimina check-in locali',
-    deleteConfirm: 'Eliminare tutti i check-in di benessere salvati su questo dispositivo?',
+    deleteConfirm: "Eliminare i check-in di benessere di questo account su questo dispositivo?",
+    legacyNotice: "I check-in precedenti su questo dispositivo non erano associati a un account. Per privacy, non vengono mostrati né esportati.",
     deleted: 'Check-in locali eliminati.',
     outcomeDisclaimer: 'Questi punteggi non diagnosticano, non sono uno screening clinico e non dimostrano efficacia. Parla dei cambiamenti importanti con un professionista qualificato.',
     exportTitle: 'Esporta o condividi i progressi',
@@ -196,7 +208,8 @@ export const PROGRESS_DATA_COPY = Object.freeze({
     noTrend: 'Salve pelo menos dois check-ins para ver mudanças.',
     improved: 'melhorou', decreased: 'diminuiu', increased: 'aumentou', unchanged: 'sem alteração',
     deleteHistory: 'Excluir check-ins locais',
-    deleteConfirm: 'Excluir todos os check-ins de bem-estar salvos neste dispositivo?',
+    deleteConfirm: "Excluir os check-ins de bem-estar desta conta neste dispositivo?",
+    legacyNotice: "Os check-ins anteriores neste dispositivo não estavam associados a uma conta. Por privacidade, não são exibidos nem incluídos na exportação.",
     deleted: 'Check-ins locais excluídos.',
     outcomeDisclaimer: 'Essas pontuações não diagnosticam, não são uma triagem clínica e não comprovam eficácia. Converse sobre mudanças importantes com um profissional qualificado.',
     exportTitle: 'Exportar ou compartilhar progresso',
@@ -241,10 +254,20 @@ export function createWellbeingOutcome({ wellbeing, distress, functioning, recor
   };
 }
 
-export function readWellbeingOutcomes(storage) {
-  const target = resolveStorage(storage);
+export function hasUnassignedWellbeingOutcomes(storage) {
   try {
-    const parsed = JSON.parse(target?.getItem(WELLBEING_OUTCOME_STORAGE_KEY) || '[]');
+    return resolveStorage(storage)?.getItem(WELLBEING_OUTCOME_STORAGE_KEY) != null;
+  } catch (_) {
+    return false;
+  }
+}
+
+export function readWellbeingOutcomes(userId, storage) {
+  const target = resolveStorage(storage);
+  const key = wellbeingOutcomeStorageKey(userId);
+  if (!key || !target) return [];
+  try {
+    const parsed = JSON.parse(target.getItem(key) || '[]');
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((item) =>
       item && !Number.isNaN(Date.parse(item.recordedAt))
@@ -255,22 +278,25 @@ export function readWellbeingOutcomes(storage) {
   }
 }
 
-export function appendWellbeingOutcome(outcome, storage) {
+export function appendWellbeingOutcome(userId, outcome, storage) {
   const target = resolveStorage(storage);
-  if (!target) return false;
+  const key = wellbeingOutcomeStorageKey(userId);
+  if (!key || !target) return false;
   try {
-    const next = [...readWellbeingOutcomes(target), createWellbeingOutcome(outcome)].slice(-365);
-    target.setItem(WELLBEING_OUTCOME_STORAGE_KEY, JSON.stringify(next));
+    const next = [...readWellbeingOutcomes(userId, target), createWellbeingOutcome(outcome)].slice(-365);
+    target.setItem(key, JSON.stringify(next));
     return true;
   } catch (_) {
     return false;
   }
 }
 
-export function clearWellbeingOutcomes(storage) {
+export function clearWellbeingOutcomes(userId, storage) {
   const target = resolveStorage(storage);
+  const key = wellbeingOutcomeStorageKey(userId);
+  if (!key || !target) return false;
   try {
-    target?.removeItem(WELLBEING_OUTCOME_STORAGE_KEY);
+    target.removeItem(key);
     return true;
   } catch (_) {
     return false;

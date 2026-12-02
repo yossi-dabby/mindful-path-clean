@@ -330,9 +330,9 @@ describe('Fix 5 – email login completes the custom-auth navigation', () => {
 
   it('requires the SDK access token before completing sign-in', () => {
     expect(loginSource).toContain(
-      'const loginResult = await base44.auth.loginViaEmailPassword(email.trim(), password)',
+      'startLoginAttempt(base44.auth, email.trim(), password)',
     );
-    expect(loginSource).toContain('if (!loginResult?.access_token)');
+    expect(loginSource).toContain('await attempt.promise'); // Token validation and stale-response protection are behavior-tested in runtimeRecovery.test.js.
   });
 
   it('navigates through the bounded same-origin return target after sign-in', () => {

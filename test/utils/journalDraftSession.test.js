@@ -26,3 +26,13 @@ describe('journal drafts across screen changes', () => {
     expect(readJournalDraft(store.forUser('a'), 'new')).toBeNull();
   });
 });
+
+it('a late save cannot clear a newly started draft with identical text', () => {
+  store.clear(); store.setOwner('a'); const lease=store.forUser('a');
+  const data={situation:'same text'};
+  lease.write('new',JSON.stringify({formData:data,step:5,writeOperation:{requestId:'new-operation'}}));
+  clearSavedJournalDraft(lease,'new',data,'old-operation');
+  expect(readJournalDraft(lease,'new').writeOperation.requestId).toBe('new-operation');
+  clearSavedJournalDraft(lease,'new',data,'new-operation');
+  expect(readJournalDraft(lease,'new')).toBeNull();
+});

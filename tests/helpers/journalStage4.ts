@@ -33,7 +33,7 @@ export async function prepareJournalStage4(page: Page, { language = 'en', theme 
   });
   base.db.Exercise=[{id:'journal-qa-exercise',title:'QA breathing practice',category:'breathing',description:'Synthetic UI exercise',duration_minutes:2}];
   for(const row of journalTemplateCatalogRows.filter(row=>row[0].endsWith('.name'))){const key=row[0].split('.')[2];base.db.JournalTemplate.push({id:'catalog-'+key,slug:key.replaceAll('_','-'),name:row[1],entry_type:'custom',is_default:true,created_by:'test@example.com',created_date:now,fields:[],language});}
-  const state = { ...base, writes: [] as any[], failWrites: {} as Record<string, number>, holdNextWrite: '', releaseHeldWrite: undefined as undefined | (() => void), failReads: {} as Record<string,number>, holdNextRead:'', releaseRead:undefined as undefined | (()=>void), failAi: false, holdNextAi:false, releaseAi:undefined as undefined | (()=>void), aiCalls: 0, uploads: [] as string[], longAi: false, holdNextUpload:false, releaseUpload:undefined as undefined | (()=>void) };
+  const state = { ...base, writes: [] as any[], failWrites: {} as Record<string, number>, failWriteStatus: 503, holdNextWrite: '', releaseHeldWrite: undefined as undefined | (() => void), failReads: {} as Record<string,number>, holdNextRead:'', releaseRead:undefined as undefined | (()=>void), failAi: false, holdNextAi:false, releaseAi:undefined as undefined | (()=>void), aiCalls: 0, uploads: [] as string[], longAi: false, holdNextUpload:false, releaseUpload:undefined as undefined | (()=>void) };
   await page.route(/\/api\/apps\/[^/]+\/entities\/(?:ThoughtJournal|SessionSummary|JournalTemplate|JournalReminder)(?:[/?]|$)/, async route => {
     const request = route.request(), url = new URL(request.url());
     const [,entity,id] = url.pathname.match(/\/entities\/([^/]+)(?:\/([^/]+))?/)!;
@@ -47,7 +47,7 @@ export async function prepareJournalStage4(page: Page, { language = 'en', theme 
     const data = request.postData() ? request.postDataJSON() : {};
     state.writes.push({ entity, id, method: request.method(), data });
     if (state.holdNextWrite === entity) { state.holdNextWrite = ''; await new Promise<void>(resolve => { state.releaseHeldWrite = resolve; }); }
-    if (state.failWrites[entity] > 0) { state.failWrites[entity]--; return route.fulfill({ status: 503, json: { message: 'Synthetic QA save failure' } }); }
+    if (state.failWrites[entity] > 0) { state.failWrites[entity]--; return route.fulfill({ status: state.failWriteStatus, json: { message: 'Synthetic QA save failure' } }); }
     if (request.method() === 'DELETE') { state.db[entity] = rows.filter(row => row.id !== id); return route.fulfill({ json: { success: true } }); }
     const row = id ? rows.find(row => row.id === id)! : { id: `qa-${entity}-${state.writes.length}`, created_by: 'test@example.com', created_date: new Date().toISOString() };
     Object.assign(row, data); if (!id) rows.push(row);
@@ -113,11 +113,11 @@ export async function closeJournalDialog(page: Page, opener?: Locator) {
   if (opener) await expect(opener).toBeFocused();
 }
 
-export async function openJournalTemplate(page: Page, language: string, name: string) {
+export async function openJournalTemplate(page: Page, language: string, name: string, { editorCount = 2 } = {}) {
   await page.getByRole('button',{name:language==='he'?'תבניות':'Templates',exact:true}).click();
   const manager=page.getByRole('dialog');
   await manager.getByRole('heading',{name,exact:true}).locator('..').getByRole('button',{name:journalCopy(language).templates.use,exact:true}).click();
-  await expect(page.getByRole('dialog').locator('.ql-editor')).toHaveCount(2);
+  await expect(page.getByRole('dialog').locator('.ql-editor')).toHaveCount(editorCount);
   return page.getByRole('dialog');
 }
 

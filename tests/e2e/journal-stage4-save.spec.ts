@@ -2,13 +2,14 @@ import { test, expect } from '@playwright/test';
 import { prepareJournalStage4, journalCopy, openJournalTemplate, advanceJournalToSave, closeJournalDialog } from '../helpers/journalStage4';
 
 for(const language of ['en','he']) for(const width of [360,768,1440]){
-  test(`Stage 4 pending and failed Journal save remains retryable ${language}/${width}`,async({page})=>{
+  test(`Stage 4 pending and explicitly rejected Journal save remains retryable ${language}/${width}`,async({page})=>{
     test.setTimeout(90000);page.setDefaultTimeout(20000);
     await page.setViewportSize({width,height:width===768?1024:640});
     const state=await prepareJournalStage4(page,{language,theme:width===360?'dark':'light',populated:false}),copy=journalCopy(language);
     await page.goto('/Journal');await expect(page.getByTestId('journal-page')).toBeVisible({timeout:20000});
     await openJournalTemplate(page,language,copy.templates.default.cbt.name);
     const dialog=await advanceJournalToSave(page,language);
+    state.failWriteStatus=429; // Explicit rejection: safe to submit again, unlike an ambiguous 5xx.
     state.holdNextWrite='ThoughtJournal';state.failWrites.ThoughtJournal=1;
     const save=dialog.getByRole('button',{name:copy.form.save_entry,exact:true});await save.click();
     await expect.poll(()=>typeof state.releaseHeldWrite).toBe('function');

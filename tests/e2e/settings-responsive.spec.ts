@@ -24,6 +24,29 @@ async function prepareSettings(page, language = 'en', viewport = { width: 390, h
 }
 
 test.describe('Premium settings and mobile menu', () => {
+  for (const language of ['en', 'he']) {
+    test('partial privacy export is visibly incomplete and full export recovers: ' + language, async ({ page }) => {
+      await prepareSettings(page, language);
+      let complete = false;
+      await page.route(/\/functions\/exportMyData(?:[/?]|$)/, route => route.fulfill({
+        json: { schema_version: '1.0', data: { entities: {} }, integrity: { complete, warnings: complete ? [] : ['MoodEntry: export unavailable'] } }
+      }));
+      const trigger = page.getByTestId('export-data-btn');
+      const result = page.getByTestId('data-privacy-message');
+      const firstDownload = page.waitForEvent('download');
+      await trigger.click();
+      expect((await firstDownload).suggestedFilename()).toMatch(/^mindful-path-export-/);
+      await expect(result).toHaveAttribute('role', 'alert');
+      await expect(result).toContainText(language === 'he' ? 'הייצוא אינו מלא' : 'export is incomplete');
+      complete = true;
+      const secondDownload = page.waitForEvent('download');
+      await trigger.click();
+      await secondDownload;
+      await expect(result).toHaveAttribute('role', 'status');
+      await expect(result).toContainText(language === 'he' ? 'הנתונים יוצאו בהצלחה' : 'Data exported successfully');
+    });
+  }
+
   test('privacy settings expose one cleanup action and one server result', async ({ page }) => {
     await prepareSettings(page);
     let calls = 0;

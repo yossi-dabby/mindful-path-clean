@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { requestFileDeletion } from './fileDeletionQueue.js';
-import { checkLegacyReferences } from './legacyFiles.js';
+import { checkLegacyReferences, hasUnmanagedAttachments } from './legacyFiles.js';
 
 const USER_OWNED_ENTITIES = [
   'Goal',
@@ -39,7 +39,9 @@ const USER_OWNED_ENTITIES = [
   'MindGameActivity',
   'DailyFlow',
   'DailyChallenge',
-  'ConsentRecord'
+  'ConsentRecord',
+  'StarterPath',
+  'CommunityReaction'
 ];
 
 const BATCH_SIZE = 100;
@@ -57,10 +59,19 @@ async function deleteAllOwnedRecords(base44, entityName, email, subjectUserId = 
       0
     );
 
+    // The earlier inventory is not an authorization proof for a later read.
+    // Validate the entire current batch before issuing any destructive call.
+    if (!Array.isArray(records) || records.some(record =>
+      !record?.id || (subjectUserId
+        ? record.subject_user_id !== subjectUserId
+        : record.created_by !== email)
+    )) throw new Error('Deletion ownership mismatch');
+    if (!subjectUserId && records.some(hasUnmanagedAttachments)) {
+      throw new Error('Manual file inventory required');
+    }
     if (records.length === 0) return deleted;
 
     for (const record of records) {
-      if (subjectUserId && record.subject_user_id !== subjectUserId) throw new Error('Account access ownership mismatch');
       await entityApi.delete(record.id);
       deleted += 1;
     }
@@ -77,7 +88,7 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
 
-    if (!user) {
+    if (!user?.id || typeof user.email !== 'string' || !user.email.trim()) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

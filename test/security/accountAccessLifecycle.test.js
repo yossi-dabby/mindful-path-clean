@@ -132,8 +132,13 @@ describe('round 3 data lifecycle isolation (synthetic records only)', () => {
     expect(JSON.stringify(body)).not.toContain('SYNTHETIC_PRIVATE_FOREIGN');
   });
 
-  it.each([null, {}, [{ id: 'missing-owner' }], [{ created_by: 'a@example.test' }]])(
-    'fails closed on invalid ordinary export rows: %j', async rows => {
+  it.each([
+    { name: 'null', rows: null },
+    { name: 'object instead of list', rows: {} },
+    { name: 'missing owner', rows: [{ id: 'missing-owner' }] },
+    { name: 'missing ID', rows: [{ created_by: 'a@example.test' }] },
+  ])(
+    'fails closed on invalid ordinary export rows: $name', async ({ rows }) => {
       const f = setup([]);
       install(f, { MoodEntry: { filter: vi.fn(async () => rows) } });
       const body = await (await handlerFor('exportMyData', f.client)(request())).json();

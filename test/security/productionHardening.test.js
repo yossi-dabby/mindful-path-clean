@@ -136,6 +136,14 @@ describe('production security hardening', () => {
     for (const field of ['situation', 'automatic_thoughts', 'evidence_for', 'evidence_against', 'balanced_thought']) {
       expect(source, field).toContain(`${field}: sanitizeJournalRichText(`);
     }
-    expect(source.match(/\.\.\.sanitizeJournalRichTextFields\(data\)/g)).toHaveLength(2);
+    // Validation is now shared by the save and optimistic-creation paths.
+    // Assert the actual sanitized payload wiring rather than counting copies.
+    expect(source).toContain('function normalizeJournalForm(data)');
+    expect(source).toContain('...sanitizeJournalRichTextFields(data)');
+    expect(source).toContain('const validatedData = normalizeJournalForm(data)');
+    expect(source).toContain('data: validatedData, normalize: record => normalizeJournalForm(buildEntryForm(record))');
+    expect(source).toContain('data: validatedData,');
+    expect(source).toContain('...normalizeJournalForm(data)');
+    expect(source).toContain('normalizeJournalForm(buildEntryForm(entry))');
   });
 });

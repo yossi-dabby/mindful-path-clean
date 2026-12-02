@@ -1,5 +1,7 @@
 import { journalDraftSession, readJournalDraft, clearSavedJournalDraft } from '@/lib/journalDraftSession';
 import { newJournalWrite, saveJournalEntry } from '@/lib/journalWrite';
+import { saveJournalEdit, rebaseJournalDraft } from '@/lib/journalConcurrentEdit';
+import { emitInvalidation } from '@/components/utils/crossTabSync';
 import { getRuntimeRecoveryCopy } from '@/lib/runtimeRecoveryCopy';
 import { getMobileUxCopy } from '@/lib/mobileUxCopy';
 import { uploadPrivateAttachment } from '@/lib/privateAttachments';
@@ -43,6 +45,14 @@ function sanitizeJournalRichTextFields(data) {
   return sanitized;
 }
 
+function normalizeJournalForm(data) {
+  return {
+    ...sanitizeJournalRichTextFields(data),
+    emotion_intensity: Math.max(1, Math.min(10, data.emotion_intensity || 5)),
+    outcome_emotion_intensity: Math.max(1, Math.min(10, data.outcome_emotion_intensity || 5))
+  };
+}
+
 const cognitiveDistortions = [
   ['All-or-Nothing Thinking', 'all_or_nothing_thinking'],
   ['Overgeneralization', 'overgeneralization'],
@@ -72,26 +82,33 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
     t
   ));
   const [uploadError, setUploadError] = useState(null);
-  const [formData, setFormData] = useState({
-    entry_type: entry?.entry_type || template?.entry_type || 'cbt_standard',
-    template_id: entry?.template_id || template?.id || null,
-    template_name: entry?.template_name || localizeJournalTemplate(template, t)?.name || null,
-    situation: sanitizeJournalRichText(entry?.situation || initialSituation || ''),
-    automatic_thoughts: sanitizeJournalRichText(entry?.automatic_thoughts || ''),
-    emotions: entry?.emotions || [],
-    emotion_intensity: entry?.emotion_intensity || 5,
-    cognitive_distortions: entry?.cognitive_distortions || [],
-    evidence_for: sanitizeJournalRichText(entry?.evidence_for || ''),
-    evidence_against: sanitizeJournalRichText(entry?.evidence_against || ''),
-    balanced_thought: sanitizeJournalRichText(entry?.balanced_thought || ''),
-    outcome_emotion_intensity: entry?.outcome_emotion_intensity || 5,
-    custom_fields: entry?.custom_fields || {},
-    tags: entry?.tags || [],
-    images: entry?.images || [],
-    audio_notes: entry?.audio_notes || [],
-    linked_goal_id: entry?.linked_goal_id || null,
-    ...(restoredDraft?.formData || {})
+  const buildEntryForm = (source) => ({
+    entry_type: source?.entry_type || template?.entry_type || 'cbt_standard',
+    template_id: source?.template_id || template?.id || null,
+    template_name: source?.template_name || localizeJournalTemplate(template, t)?.name || null,
+    situation: sanitizeJournalRichText(source?.situation || initialSituation || ''),
+    automatic_thoughts: sanitizeJournalRichText(source?.automatic_thoughts || ''),
+    emotions: source?.emotions || [],
+    emotion_intensity: source?.emotion_intensity || 5,
+    cognitive_distortions: source?.cognitive_distortions || [],
+    evidence_for: sanitizeJournalRichText(source?.evidence_for || ''),
+    evidence_against: sanitizeJournalRichText(source?.evidence_against || ''),
+    balanced_thought: sanitizeJournalRichText(source?.balanced_thought || ''),
+    outcome_emotion_intensity: source?.outcome_emotion_intensity || 5,
+    custom_fields: source?.custom_fields || {},
+    tags: source?.tags || [],
+    images: source?.images || [],
+    audio_notes: source?.audio_notes || [],
+    linked_goal_id: source?.linked_goal_id || null
   });
+  // Keep the original edit baseline when the dialog closes and reopens.
+  // The journal draft store is session-local; no text enters browser storage.
+  const [editBaseline, setEditBaseline] = useState(() => entry
+    ? restoredDraft?.editBaseline || normalizeJournalForm(buildEntryForm(entry))
+    : null);
+  const [formData, setFormData] = useState(() => ({
+    ...buildEntryForm(entry), ...(restoredDraft?.formData || {})
+  }));
 
   const [uploadingFile, setUploadingFile] = useState(false);
   const [newTag, setNewTag] = useState('');
@@ -101,6 +118,7 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
   const [savedEntry, setSavedEntry] = useState(null);
   const [showDistortionAnalysis, setShowDistortionAnalysis] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [editConflict, setEditConflict] = useState(null);
   const [showAuthError, setShowAuthError] = useState(false);
   const saveErrorRef = React.useRef(null);
   const isSavingRef = React.useRef(false);
@@ -116,9 +134,9 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
 
   useEffect(() => {
     if (!savedEntry && step < 6) {
-      draftLease.write(draftKey, JSON.stringify({ formData, step, writeOperation }));
+      draftLease.write(draftKey, JSON.stringify({ formData, step, writeOperation, editBaseline }));
     }
-  }, [draftLease, draftKey, formData, step, savedEntry, writeOperation]);
+  }, [draftLease, draftKey, formData, step, savedEntry, writeOperation, editBaseline]);
 
   const userQuery = useQuery({
     queryKey: ['currentUser'],
@@ -137,14 +155,12 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
 
   const saveMutation = useMutation({
     mutationFn: (data) => {
-      // Validate ranges before saving
-      const validatedData = {
-        ...sanitizeJournalRichTextFields(data),
-        emotion_intensity: Math.max(1, Math.min(10, data.emotion_intensity || 5)),
-        outcome_emotion_intensity: Math.max(1, Math.min(10, data.outcome_emotion_intensity || 5))
-      };
-      return entry 
-        ? base44.entities.ThoughtJournal.update(entry.id, validatedData)
+      const validatedData = normalizeJournalForm(data);
+      return entry
+        ? saveJournalEdit(base44.entities.ThoughtJournal, {
+          id: entry.id, ownerEmail: userEmail, baseline: editBaseline,
+          data: validatedData, normalize: record => normalizeJournalForm(buildEntryForm(record)),
+        })
         : saveJournalEntry(base44.entities.ThoughtJournal, {
           ownerEmail: userEmail,
           operation: writeOperation,
@@ -159,6 +175,9 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
         });
     },
     onMutate: async (data) => {
+      // Existing records need a fresh preflight. Avoid showing an unconfirmed
+      // optimistic overwrite or rolling back another tab's newer snapshot.
+      if (entry) return { snapshots: [] };
       // Cancel outgoing refetches
       const journalKey = ['thoughtJournals', userEmail];
       await queryClient.cancelQueries({ queryKey: journalKey });
@@ -166,33 +185,19 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
       // Snapshot previous values
       const snapshots = queryClient.getQueriesData({ queryKey: journalKey });
 
-      // Optimistically update
-      const validatedData = {
-        ...sanitizeJournalRichTextFields(data),
-        emotion_intensity: Math.max(1, Math.min(10, data.emotion_intensity || 5)),
-        outcome_emotion_intensity: Math.max(1, Math.min(10, data.outcome_emotion_intensity || 5))
+      // Optimistic creation retains the existing single-draft behavior.
+      const optimisticEntry = {
+        id: 'temp-' + Date.now(),
+        ...normalizeJournalForm(data),
+        created_date: new Date().toISOString()
       };
-
-      if (entry) {
-        // Update existing entry
-        queryClient.setQueriesData({ queryKey: journalKey }, (old) => {
-          if (!old) return old;
-          return old.map(e => e.id === entry.id ? { ...e, ...validatedData } : e);
-        });
-      } else {
-        // Add new entry
-        const optimisticEntry = {
-          id: 'temp-' + Date.now(),
-          ...validatedData,
-          created_date: new Date().toISOString()
-        };
-        queryClient.setQueriesData({ queryKey: journalKey }, (old) => [optimisticEntry, ...(old || [])]);
-      }
+      queryClient.setQueriesData({ queryKey: journalKey }, (old) => [optimisticEntry, ...(old || [])]);
 
       return { snapshots };
     },
     onSuccess: (data, submittedData) => {
       clearSavedJournalDraft(draftLease, draftKey, submittedData, writeOperation.requestId);
+      emitInvalidation([['thoughtJournals']]);
       if (!mountedRef.current) return;
       isSavingRef.current = false;
       
@@ -208,7 +213,12 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
       context?.snapshots?.forEach(([key, value]) => queryClient.setQueryData(key, value));
       setStep(5);
       
-      if (isAuthError(error)) {
+      if (error?.code === 'JOURNAL_EDIT_CONFLICT') {
+        setEditConflict(error);
+        setSaveError(recoveryCopy.editConflict);
+      } else if (error?.code === 'JOURNAL_EDIT_MISSING') {
+        setSaveError(recoveryCopy.editMissing);
+      } else if (isAuthError(error)) {
         setShowAuthError(true);
       } else {
         setSaveError((error?.code === 'JOURNAL_SAVE_UNCONFIRMED' || (!entry && writeOperation.state === 'unconfirmed')) ? recoveryCopy.saveUnconfirmed : t('journal_ui.form.save_error'));
@@ -987,7 +997,19 @@ Provide:
 
               {saveError && (
                 <div ref={saveErrorRef} tabIndex={-1} role="alert" className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-sm text-foreground mb-3">
-                  {saveError}
+                  <span>{saveError}</span>
+                  {editConflict && (
+                    <Button type="button" variant="outline" className="mt-2 h-auto min-h-11 w-full whitespace-normal" onClick={() => {
+                      const latest = editConflict.latest;
+                      setFormData(previous => rebaseJournalDraft({
+                        draft: previous, normalizedDraft: normalizeJournalForm(previous),
+                        baseline: editBaseline, latest, conflicts: editConflict.fields,
+                      }));
+                      setEditBaseline(latest);
+                      setEditConflict(null);
+                      setSaveError(null);
+                    }}>{recoveryCopy.resolveEditConflict}</Button>
+                  )}
                 </div>
               )}
               <div className="flex gap-3">
@@ -999,6 +1021,7 @@ Provide:
                     if (isSavingRef.current || saveMutation.isPending || uploadingFile) return;
                     isSavingRef.current = true;
                     setSaveError(null);
+                    setEditConflict(null);
                     
                     // Use a snapshot of formData at click time
                     const dataToSave = { ...formData };

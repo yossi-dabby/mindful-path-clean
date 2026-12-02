@@ -18,6 +18,7 @@ import ReminderManager from '../components/journal/ReminderManager';
 import AiJournalPrompts from '../components/journal/AiJournalPrompts';
 import AiTrendsSummary from '../components/journal/AiTrendsSummary';
 import PullToRefresh from '../components/utils/PullToRefresh';
+import { useCrossTabInvalidation } from '../components/utils/useCrossTabInvalidation';
 
 const actionClass = 'min-h-11 rounded-2xl gap-2 text-sm font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2';
 
@@ -54,25 +55,27 @@ export default function Journal() {
     staleTime: 300000
   });
   const userEmail = userQuery.data?.email;
+  useCrossTabInvalidation(Boolean(userEmail));
 
   const journalQuery = useQuery({
     queryKey: ['thoughtJournals', userEmail],
     queryFn: () => base44.entities.ThoughtJournal.filter({ created_by: userEmail }, '-created_date', 100),
     enabled: Boolean(userEmail),
-    refetchOnWindowFocus: false
+    refetchOnWindowFocus: 'always'
   });
 
   const summariesQuery = useQuery({
     queryKey: ['sessionSummaries', userEmail],
     queryFn: () => base44.entities.SessionSummary.filter({ created_by: userEmail }, '-session_date', 100),
     enabled: Boolean(userEmail),
-    refetchOnWindowFocus: false
+    refetchOnWindowFocus: 'always'
   });
 
   const templatesQuery = useQuery({
     queryKey: ['journalTemplates', userEmail],
     queryFn: () => base44.entities.JournalTemplate.filter({ created_by: userEmail }, '-created_date', 100),
     enabled: Boolean(userEmail),
+    refetchOnWindowFocus: 'always',
   });
 
   const entries = useMemo(() => {

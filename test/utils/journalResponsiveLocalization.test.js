@@ -128,7 +128,7 @@ describe('Journal production UX safeguards', () => {
     expect(manager).toContain('language: isCustomizingDefault ? language : template?.language || language');
     const form = read('src/components/journal/ThoughtRecordForm.jsx');
     expect(form).toContain("import { localizeJournalTemplate } from './journalTemplateCatalog'");
-    expect(form).toContain('template_name: entry?.template_name || localizeJournalTemplate(template, t)?.name');
+    expect(form).toContain('template_name: source?.template_name || localizeJournalTemplate(template, t)?.name');
     for (const legacyEnglish of ['Standard CBT', 'Gratitude journal', 'Anxiety log', 'Mood journal']) {
       expect(manager).not.toContain(legacyEnglish);
     }

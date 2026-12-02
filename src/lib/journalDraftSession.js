@@ -13,8 +13,9 @@ export function readJournalDraft(lease, key) {
   } catch { return null; }
 }
 
-export function clearSavedJournalDraft(lease, key, submittedData) {
+export function clearSavedJournalDraft(lease, key, submittedData, requestId) {
   const current = readJournalDraft(lease, key);
+  if (requestId && current?.writeOperation?.requestId !== requestId) return;
   // A late server response must not erase edits made after this submission.
   if (current && JSON.stringify(current.formData) === JSON.stringify(submittedData)) lease.forget(key);
 }

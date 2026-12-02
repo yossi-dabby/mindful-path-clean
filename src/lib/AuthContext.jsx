@@ -1,6 +1,6 @@
 import { journalDraftSession } from './journalDraftSession.js';
 import { chatDraftSession } from '@/lib/chatDraftSession';
-import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { AUTH_CHECK_TIMEOUT_MS, withTimeout } from '@/lib/promiseTimeout';
 import { shouldRecoverAuthOnOnline } from '@/lib/authRecovery';
@@ -14,8 +14,9 @@ export const AuthProvider = ({ children }) => {
   const [isLoadingPublicSettings] = useState(false); // No longer blocks render
   const [authError, setAuthError] = useState(null);
   const [appPublicSettings] = useState(null);
+  const authGeneration = useRef(0);
 
-  const checkAuth = useCallback(async function checkAuth(retryCount = 0) {
+  const checkAuth = useCallback(async function checkAuth(retryCount = 0, generation = ++authGeneration.current) {
     try {
       setIsLoadingAuth(true);
       setAuthError(null);
@@ -24,11 +25,13 @@ export const AuthProvider = ({ children }) => {
         AUTH_CHECK_TIMEOUT_MS,
         'Authentication check timed out',
       );
+      if (generation !== authGeneration.current) return;
       chatDraftSession.setOwner(currentUser?.id);
       journalDraftSession.setOwner(currentUser?.id);
       setUser(currentUser);
       setIsAuthenticated(true);
     } catch (error) {
+      if (generation !== authGeneration.current) return;
       const status = error?.status || error?.response?.status;
 
       // Check user_not_registered BEFORE the generic 401/403 guard.
@@ -47,7 +50,9 @@ export const AuthProvider = ({ children }) => {
       // before treating it as unauthenticated.
       if ((status === 401 || status === 403) && retryCount < 1) {
         await new Promise(resolve => setTimeout(resolve, 800));
-        return checkAuth(retryCount + 1);
+        if (generation !== authGeneration.current) return;
+        // Await the retry before this attempt's finally releases the route guard.
+        return await checkAuth(retryCount + 1, generation);
       }
 
       setIsAuthenticated(false);
@@ -71,12 +76,13 @@ export const AuthProvider = ({ children }) => {
 
       setAuthError({ type: 'unknown', message: error.message || 'Failed to load app' });
     } finally {
-      setIsLoadingAuth(false);
+      if (generation === authGeneration.current) setIsLoadingAuth(false);
     }
   }, []);
 
   useEffect(() => {
     checkAuth();
+    return () => { authGeneration.current++; };
   }, [checkAuth]);
 
   useEffect(() => {
@@ -93,6 +99,7 @@ export const AuthProvider = ({ children }) => {
   }, [authError, checkAuth]);
 
   const logout = (shouldRedirect = true) => {
+    authGeneration.current++;
     chatDraftSession.clear();
     journalDraftSession.clear();
     setUser(null);

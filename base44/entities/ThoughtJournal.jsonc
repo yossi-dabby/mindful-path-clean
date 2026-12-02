@@ -147,6 +147,11 @@
       "type": "string",
       "maxLength": 1000,
       "description": "Optional notes about this journal entry record"
+    },
+    "client_request_id": {
+      "type": "string",
+      "maxLength": 36,
+      "description": "Stable random draft identifier for reconciling a save whose acknowledgement was lost."
     }
   },
   "required": [],

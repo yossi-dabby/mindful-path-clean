@@ -1,5 +1,5 @@
 import { publicLegalUrl } from '@/lib/publicLegalUrls';
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Mail, Lock, Loader2 } from "lucide-react";
@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import AuthLayout from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/SocialAuthButtons";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import { startLoginAttempt } from "@/lib/loginAttempt";
+import { getRuntimeRecoveryCopy } from "@/lib/runtimeRecoveryCopy";
 
 export default function Login() {
   const { t, i18n } = useTranslation();
@@ -17,18 +19,25 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const attemptRef = useRef(null);
+  const copy = getRuntimeRecoveryCopy(i18n.resolvedLanguage || i18n.language);
+  useEffect(() => () => { attemptRef.current?.cancel(); attemptRef.current = null; }, []);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if(loading) return;
+    if(attemptRef.current) return;
     setError("");
     setLoading(true);
+    const attempt = startLoginAttempt(base44.auth, email.trim(), password);
+    attemptRef.current = attempt;
     try {
-      const loginResult = await base44.auth.loginViaEmailPassword(email.trim(), password);
-      if (!loginResult?.access_token) throw new Error("incomplete");
+      await attempt.promise;
+      if (attemptRef.current !== attempt) return;
       window.location.replace(safeReturnTo());
     } catch (loginError) {
-      setError(loginError?.message === "incomplete" ? t("auth.login.incomplete") : t("auth.login.failed"));
+      if (attemptRef.current !== attempt || loginError?.name === 'AbortError') return;
+      setError(loginError?.code === 'PROMISE_TIMEOUT' ? copy.loginTimeout : loginError?.message === "incomplete" ? t("auth.login.incomplete") : t("auth.login.failed"));
+      attemptRef.current = null;
       setLoading(false);
     }
   };

@@ -15,6 +15,7 @@ import AiEntrySummary from './AiEntrySummary';
 import { journalNumberOrNull } from './journalPresentation';
 import DOMPurify from 'dompurify';
 import { sanitizeJournalRichText } from './journalRichText';
+import { emitInvalidation } from '@/components/utils/crossTabSync';
 
 const stripHtml = (html) => {
   if (!html) return '';
@@ -46,6 +47,7 @@ function ThoughtRecordCard({ entry, onEdit }) {
     // Keep the card mounted until the server confirms deletion so a failure
     // retains its actions and error message for a retry.
     onSuccess: (_data, id) => {
+      emitInvalidation([['thoughtJournals']]);
       queryClient.setQueriesData({ queryKey: ['thoughtJournals'] }, (old = []) =>
         Array.isArray(old) ? old.filter((journal) => journal.id !== id) : old
       );
@@ -71,6 +73,7 @@ function ThoughtRecordCard({ entry, onEdit }) {
             ) : hasSummary ? (
               <AiEntrySummary entry={entry} onSummaryGenerated={() => {
                 setHasSummary(true);
+                emitInvalidation([['thoughtJournals']]);
                 queryClient.invalidateQueries({ queryKey: ['thoughtJournals'] });
               }} />
             ) : (

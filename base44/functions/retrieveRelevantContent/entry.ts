@@ -37,6 +37,50 @@ const ALLOWED_ENTITY_TYPES = ['Exercise', 'Resource', 'JournalTemplate', 'Psycho
 const DEFAULT_TOP_K = 5;
 const MAX_TOP_K = 20;
 const SUPPORTED_LANGUAGES = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
+const PROVIDER_TIMEOUT_MS = 10_000;
+
+// Provider bodies and exception messages may contain credentials or private
+// query text. Keep only controlled diagnostics at the response/log boundary.
+class RetrievalProviderError extends Error {
+  constructor(stage, kind, upstreamStatus = null) {
+    super('Knowledge provider request failed');
+    this.stage = stage;
+    this.kind = kind;
+    this.upstreamStatus = upstreamStatus;
+  }
+}
+
+// Bound both the response headers and the JSON body. Never retry automatically:
+// retries on rate limits/outages can amplify load and cost.
+async function providerJson(stage, url, options) {
+  const controller = new AbortController();
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new RetrievalProviderError(stage, 'timeout'));
+      controller.abort();
+    }, PROVIDER_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([
+      deadline,
+      (async () => {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        if (!response.ok) {
+          // Do not read, log, or return an untrusted upstream error body.
+          throw new RetrievalProviderError(stage, 'http', response.status);
+        }
+        return await response.json();
+      })(),
+    ]);
+  } catch (error) {
+    if (error instanceof RetrievalProviderError) throw error;
+    throw new RetrievalProviderError(stage, controller.signal.aborted ? 'timeout' : 'transport');
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+}
 
 // ─── FEATURE FLAG ─────────────────────────────────────────────────────────────
 function isRetrievalEnabled() {
@@ -59,7 +103,7 @@ function getProviderConfig() {
 // consistent vector space alignment.
 async function generateQueryEmbedding(text, config) {
   if (config.provider === 'openai_pinecone' || config.provider === 'openai_qdrant') {
-    const res = await fetch('https://api.openai.com/v1/embeddings', {
+    const data = await providerJson('embedding', 'https://api.openai.com/v1/embeddings', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -67,12 +111,11 @@ async function generateQueryEmbedding(text, config) {
       },
       body: JSON.stringify({ model: 'text-embedding-3-small', input: text }),
     });
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`OpenAI embedding failed (${res.status}): ${err.slice(0, 200)}`);
+    const embedding = data?.data?.[0]?.embedding;
+    if (!Array.isArray(embedding) || !embedding.length || !embedding.every(Number.isFinite)) {
+      throw new RetrievalProviderError('embedding', 'invalid_response');
     }
-    const data = await res.json();
-    return data.data[0].embedding;
+    return embedding;
   }
 
   // cohere_weaviate — not yet implemented.
@@ -88,7 +131,7 @@ async function searchVectors(query_embedding, filters, top_k, config) {
       language: { '$eq': filters.language },
     };
 
-    const res = await fetch(`${config.index_host}/query`, {
+    const data = await providerJson('search', `${config.index_host}/query`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -102,13 +145,10 @@ async function searchVectors(query_embedding, filters, top_k, config) {
         namespace: config.index_name,
       }),
     });
-    if (!res.ok) {
-      const err = await res.text();
-      throw new Error(`Pinecone query failed (${res.status}): ${err.slice(0, 200)}`);
+    if (!Array.isArray(data?.matches)) {
+      throw new RetrievalProviderError('search', 'invalid_response');
     }
-    const data = await res.json();
-
-    return (data.matches || []).map(match => ({
+    return data.matches.map(match => ({
       chunk_id: match.id,
       document_id: match.metadata?.document_id || '',
       entity_type: match.metadata?.entity_type || '',
@@ -143,12 +183,19 @@ Deno.serve(async (req) => {
     // Requires authentication — any authenticated user.
     // Admin is NOT required: this function will be callable by agents (any user)
     // once connected in Stage 4.
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch(error => {
+      const status = Number(error?.status ?? error?.response?.status);
+      if (status === 401 || status === 403) return null;
+      throw error;
+    });
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return Response.json({ error: 'Invalid request body' }, { status: 400 });
+    }
     const {
       query,
       entity_types,
@@ -253,7 +300,16 @@ Deno.serve(async (req) => {
     });
 
   } catch (error) {
-    console.error(`[KB:RETRIEVE:ERROR] ${error.message}`);
-    return Response.json({ error: error.message }, { status: 500 });
+    if (error instanceof RetrievalProviderError) {
+      console.error(`[KB:RETRIEVE:ERROR] stage=${error.stage} kind=${error.kind} status=${error.upstreamStatus ?? 'none'}`);
+      const status = error.kind === 'timeout' ? 504
+        : error.upstreamStatus === 429 || error.upstreamStatus >= 500 ? 503 : 502;
+      return Response.json({
+        error: 'Knowledge retrieval is temporarily unavailable. Please try again.',
+        code: error.kind === 'timeout' ? 'KNOWLEDGE_PROVIDER_TIMEOUT' : 'KNOWLEDGE_PROVIDER_UNAVAILABLE',
+      }, { status });
+    }
+    console.error('[KB:RETRIEVE:ERROR] internal');
+    return Response.json({ error: 'Knowledge retrieval failed', code: 'KNOWLEDGE_RETRIEVAL_FAILED' }, { status: 500 });
   }
 });

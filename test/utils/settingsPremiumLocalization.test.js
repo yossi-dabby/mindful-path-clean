@@ -4,6 +4,7 @@ import { applySettingsUiTranslations } from '../../src/components/i18n/settingsU
 
 const languages = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 const requiredPaths = [
+  'settings.data_privacy.export_partial',
   'settings_ui.hero_title',
   'settings_ui.hero_subtitle',
   'settings_ui.quick_navigation',

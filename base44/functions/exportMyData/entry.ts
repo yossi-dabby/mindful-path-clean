@@ -9,7 +9,8 @@ const EXPORTABLE_ENTITIES = [
   'VideoProgress', 'PlaylistVideo', 'Playlist', 'UserJourneyProgress',
   'ExerciseRecommendationFeedback', 'SessionSummary', 'CompanionMemory',
   'TherapyFeedback', 'CrisisAlert', 'CaseFormulation', 'MindGameActivity',
-  'DailyFlow', 'DailyChallenge', 'ConsentRecord'
+  'DailyFlow', 'DailyChallenge', 'ConsentRecord', 'StarterPath',
+  'CommunityReaction', 'UserExerciseProgress'
 ];
 
 const PAGE_SIZE = 500;
@@ -26,7 +27,13 @@ async function readAllOwnedRecords(base44, entityName, email, subjectUserId = nu
       PAGE_SIZE,
       page * PAGE_SIZE
     );
-    if (subjectUserId && batch.some(record => record.subject_user_id !== subjectUserId)) throw new Error('Account access ownership mismatch');
+    // Service-role filters are not a substitute for checking every returned row.
+    // Reject the entire entity export on a malformed or foreign batch.
+    if (!Array.isArray(batch) || batch.some(record =>
+      !record?.id || (subjectUserId
+        ? record.subject_user_id !== subjectUserId
+        : record.created_by !== email)
+    )) throw new Error('Export ownership mismatch');
     records.push(...batch);
     if (batch.length < PAGE_SIZE) return { records, truncated: false };
   }
@@ -65,12 +72,16 @@ function sanitizeConversation(conversation) {
 }
 
 Deno.serve(async (req) => {
+  const reply = (data, status = 200) => Response.json(data, {
+    status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Authorization' }
+  });
+  if (req.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
 
-    if (!user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user?.id || typeof user.email !== 'string' || !user.email.trim()) {
+      return reply({ error: 'Unauthorized' }, 401);
     }
 
     const entities = {};
@@ -82,9 +93,9 @@ Deno.serve(async (req) => {
         const result = await readAllOwnedRecords(base44, entityName, user.email);
         entities[entityName] = result.records;
         if (result.truncated) truncatedEntities.push(entityName);
-      } catch (error) {
+      } catch {
         entities[entityName] = [];
-        warnings.push(`${entityName}: ${error.message}`);
+        warnings.push(`${entityName}: export unavailable`);
       }
     }
 
@@ -131,11 +142,11 @@ Deno.serve(async (req) => {
     try {
       const conversations = await base44.agents.getConversations();
       agentConversations = conversations.map(sanitizeConversation);
-    } catch (error) {
-      warnings.push(`Agent conversations: ${error.message}`);
+    } catch {
+      warnings.push('Agent conversations: export unavailable');
     }
 
-    return Response.json({
+    return reply({
       schema_version: '1.0',
       exported_at: new Date().toISOString(),
       account: {
@@ -162,7 +173,7 @@ Deno.serve(async (req) => {
         ]
       }
     });
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    return reply({ error: 'Data export could not be completed. Contact support or retry.' }, 500);
   }
 });

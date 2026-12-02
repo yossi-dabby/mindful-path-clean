@@ -67,10 +67,15 @@ export default function DataPrivacy({ user }) {
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
 
-      setActionMessage({ type: 'success', text: t('settings.data_privacy.export_success') });
-      setTimeout(() => setActionMessage(current => current?.type === 'success' ? null : current), 3000);
-    } catch (error) {
-      console.error('Export error:', error);
+      if (exportData.integrity?.complete === true) {
+        setActionMessage({ type: 'success', text: t('settings.data_privacy.export_success') });
+        setTimeout(() => setActionMessage(current => current?.type === 'success' ? null : current), 3000);
+      } else {
+        // A downloadable partial result is not a complete export.
+        setActionMessage({ type: 'warning', text: t('settings.data_privacy.export_partial') });
+      }
+    } catch {
+      console.error('Data export failed');
       setActionMessage({ type: 'error', text: t('settings.data_privacy.export_failed') });
     } finally {
       setExportingData(false);
@@ -103,9 +108,11 @@ export default function DataPrivacy({ user }) {
               className={`flex items-center gap-2 p-3 rounded-lg ${
                 actionMessage.type === 'success'
                   ? 'bg-green-50 text-green-800'
-                  : 'bg-red-50 text-red-800'
+                  : actionMessage.type === 'warning'
+                    ? 'bg-amber-50 text-amber-900'
+                    : 'bg-red-50 text-red-800'
               }`}
-              role={actionMessage.type === 'error' ? 'alert' : 'status'}
+              role={actionMessage.type === 'success' ? 'status' : 'alert'}
               data-testid="data-privacy-message"
             >
               {actionMessage.type === 'success' ? (

@@ -1,5 +1,5 @@
 import { requestFileDeletion } from '../../base44/functions/deleteMyAccount/fileDeletionQueue.js';
-import { checkLegacyReferences } from '../../base44/functions/deleteMyAccount/legacyFiles.js';
+import { checkLegacyReferences, hasUnmanagedAttachments } from '../../base44/functions/deleteMyAccount/legacyFiles.js';
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -8,7 +8,7 @@ function handlerFor(name, client) {
   const source = readFileSync(`base44/functions/${name}/entry.ts`, 'utf8').replace(/^import .*;\n/gm, '');
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   let handler;
-  new Function('Deno', 'createClientFromRequest', 'requestFileDeletion', 'checkLegacyReferences', js)({ serve: fn => { handler = fn; } }, () => client, requestFileDeletion, checkLegacyReferences);
+  new Function('Deno', 'createClientFromRequest', 'requestFileDeletion', 'checkLegacyReferences', 'hasUnmanagedAttachments', js)({ serve: fn => { handler = fn; } }, () => client, requestFileDeletion, checkLegacyReferences, hasUnmanagedAttachments);
   return handler;
 }
 function setup(rows = [{ id: 'own-row', subject_user_id: 'adult-a', adult_status: 'confirmed', policy_version: '2026-11-11', forms_review_allowed: true, forms_updated_by: 'private-admin-id' }]) {
@@ -104,5 +104,116 @@ describe('account deletion retains support-assisted storage evidence', () => {
     f.client.asServiceRole.entities = new Proxy(f.client.asServiceRole.entities, { get: (target, name) => name === 'Goal' ? legacy : target[name] });
     expect((await handlerFor('deleteMyAccount', f.client)(request())).status).toBe(500);
     expect(legacy.delete).not.toHaveBeenCalled(); expect(f.user.update).not.toHaveBeenCalled(); expect(f.user.delete).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('round 3 data lifecycle isolation (synthetic records only)', () => {
+  function install(f, replacements) {
+    f.client.asServiceRole.entities = new Proxy(f.client.asServiceRole.entities, {
+      get: (target, name) => replacements[name] ?? target[name],
+    });
+  }
+
+  it('discards the entire ordinary entity export when a batch contains another owner', async () => {
+    const f = setup([]);
+    const journal = { filter: vi.fn(async () => [
+      { id: 'own', created_by: 'a@example.test', situation: 'Synthetic owned note' },
+      { id: 'foreign', created_by: 'b@example.test', situation: 'SYNTHETIC_PRIVATE_FOREIGN' },
+    ]) };
+    install(f, { ThoughtJournal: journal });
+    const response = await handlerFor('exportMyData', f.client)(request());
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    expect(body.data.entities.ThoughtJournal).toEqual([]);
+    expect(body.integrity.complete).toBe(false);
+    expect(body.integrity.warnings).toContain('ThoughtJournal: export unavailable');
+    expect(JSON.stringify(body)).not.toContain('SYNTHETIC_PRIVATE_FOREIGN');
+  });
+
+  it.each([null, {}, [{ id: 'missing-owner' }], [{ created_by: 'a@example.test' }]])(
+    'fails closed on invalid ordinary export rows: %j', async rows => {
+      const f = setup([]);
+      install(f, { MoodEntry: { filter: vi.fn(async () => rows) } });
+      const body = await (await handlerFor('exportMyData', f.client)(request())).json();
+      expect(body.data.entities.MoodEntry).toEqual([]);
+      expect(body.integrity.complete).toBe(false);
+    }
+  );
+
+  it('does not expose provider exceptions from records, conversations, or authentication', async () => {
+    const f = setup([]);
+    const fail = async () => { throw new Error('SYNTHETIC_INTERNAL_SECRET'); };
+    install(f, { MoodEntry: { filter: fail } });
+    f.client.agents.getConversations = fail;
+    const body = await (await handlerFor('exportMyData', f.client)(request())).json();
+    expect(body.integrity.complete).toBe(false);
+    expect(body.integrity.warnings).toContain('MoodEntry: export unavailable');
+    expect(body.integrity.warnings).toContain('Agent conversations: export unavailable');
+    expect(JSON.stringify(body)).not.toContain('SYNTHETIC_INTERNAL_SECRET');
+    f.client.auth.me = fail;
+    const response = await handlerFor('exportMyData', f.client)(request());
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('SYNTHETIC_INTERNAL_SECRET');
+  });
+
+  it('revalidates the whole destructive batch after the legacy-file inventory', async () => {
+    const f = setup([]);
+    const goals = {
+      filter: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([
+        { id: 'own', created_by: 'a@example.test' },
+        { id: 'foreign', created_by: 'b@example.test' },
+      ]),
+      delete: vi.fn(),
+    };
+    install(f, { Goal: goals });
+    const response = await handlerFor('deleteMyAccount', f.client)(request());
+    expect(response.status).toBe(500);
+    expect(goals.filter).toHaveBeenCalledTimes(2);
+    expect(goals.delete).not.toHaveBeenCalled();
+    expect(f.user.delete).not.toHaveBeenCalled();
+  });
+
+  it('preserves a newly appearing unmanaged file reference after the inventory', async () => {
+    const f = setup([]);
+    const goals = {
+      filter: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([
+        { id: 'own', created_by: 'a@example.test', attachments: [{ file_url: 'https://old.example.test/synthetic.pdf' }] },
+      ]),
+      delete: vi.fn(),
+    };
+    install(f, { Goal: goals });
+    expect((await handlerFor('deleteMyAccount', f.client)(request())).status).toBe(500);
+    expect(goals.delete).not.toHaveBeenCalled();
+    expect(f.user.delete).not.toHaveBeenCalled();
+  });
+
+  it('exports all three missing personal record types and deletes the two omitted types', async () => {
+    const f = setup([]);
+    const names = ['StarterPath', 'CommunityReaction', 'UserExerciseProgress'];
+    const apis = Object.fromEntries(names.map(name => {
+      const rows = [{ id: name + '-own', created_by: 'a@example.test', description: 'Synthetic record' }];
+      return [name, { filter: vi.fn(async () => rows), delete: vi.fn(async () => {}) }];
+    }));
+    install(f, apis);
+    const exported = await (await handlerFor('exportMyData', f.client)(request())).json();
+    expect(exported.integrity.complete).toBe(true);
+    for (const name of names) expect(exported.data.entities[name]).toEqual([
+      { id: name + '-own', created_by: 'a@example.test', description: 'Synthetic record' }
+    ]);
+    const response = await handlerFor('deleteMyAccount', f.client)(request());
+    expect(response.status).toBe(200);
+    for (const name of names) expect(apis[name].delete).toHaveBeenCalledWith(name + '-own');
+    expect(f.user.delete).toHaveBeenCalledWith('adult-a');
+  });
+
+  it('rejects malformed authenticated identities before service-role work', async () => {
+    const f = setup([]);
+    f.client.auth.me = async () => ({ id: 'adult-a', role: 'user' });
+    expect((await handlerFor('exportMyData', f.client)(request())).status).toBe(401);
+    expect((await handlerFor('deleteMyAccount', f.client)(request())).status).toBe(401);
+    expect(f.user.delete).not.toHaveBeenCalled();
+    expect(f.account.filter).not.toHaveBeenCalled();
   });
 });

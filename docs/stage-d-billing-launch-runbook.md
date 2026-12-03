@@ -72,6 +72,7 @@ STRIPE_WEBHOOK_SECRET=
 STRIPE_PREMIUM_MONTHLY_PRICE_ID=
 REVENUECAT_SECRET_API_KEY=
 REVENUECAT_WEBHOOK_AUTHORIZATION=
+REVENUECAT_ALLOW_SANDBOX=false
 REVENUECAT_ENTITLEMENT_ID=premium
 REVENUECAT_ALLOWED_PRODUCT_IDS=mindful_path_premium_monthly
 ```
@@ -80,7 +81,7 @@ RevenueCat public Apple/Google SDK keys may be present in the compiled native ap
 
 ## Activation order
 
-1. Keep all three feature flags false.
+1. Keep all three feature flags false in production. Enable REVENUECAT_ALLOW_SANDBOX only in an isolated test app, never on the public production app.
 2. Complete Apple sandbox and Google license-tester purchases.
 3. Test purchase, restore, renewal, cancellation, expiration, refund, billing failure and grace period.
 4. Complete Stripe test-mode Checkout and signed webhook tests.

@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -45,7 +46,7 @@ export default function TherapyStateMachine({ onComplete }) {
     try {
       if (selectedOption === 2 || selectedOption === 3) {
         // Create journal entry
-        const today = new Date().toISOString().split('T')[0];
+        const today = localCalendarDate();
         const entry = await base44.entities.ThoughtJournal.create({
           date: today,
           situation: selectedOption === 2 ? t('chat.flow.situation_thought') : t('chat.flow.situation_reflection'),
@@ -381,7 +382,7 @@ export default function TherapyStateMachine({ onComplete }) {
             <Button
               onClick={() => {
                 base44.entities.ThoughtJournal.create({
-                  date: new Date().toISOString().split('T')[0],
+                  date: localCalendarDate(),
                   situation: t('chat.flow.situation_grounding'),
                   automatic_thoughts: userInput,
                   emotions: [],

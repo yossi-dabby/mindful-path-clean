@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -53,7 +54,7 @@ export default function JournalAutoRun({ thoughtText, onComplete }) {
 
   const saveJournalMutation = useMutation({
     mutationFn: async (alternativeText) => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       
       await base44.entities.ThoughtJournal.create({
         date: today,

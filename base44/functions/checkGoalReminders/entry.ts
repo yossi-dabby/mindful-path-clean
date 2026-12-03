@@ -147,6 +147,14 @@ export default async function(req) {
         // Recheck recipient and account-deletion/age latch before dispatch.
         const owners = await entities.User.filter({ email: goalOwner }, '-created_date', 2);
         if (!Array.isArray(owners) || owners.length !== 1 || !isEligibleOwner(owners[0], goalOwner)) continue;
+        // Re-read after the potentially slow owner lookup. A reminder that
+        // was disabled, deleted, edited, or dispatched in the meantime must
+        // not send based on the stale initial list.
+        const freshRows = await entities.GoalReminder.filter({ id: reminder.id, active: true }, '-created_date', 2);
+        const fresh = Array.isArray(freshRows) && freshRows.length === 1 ? freshRows[0] : null;
+        const fields = ['id', 'created_by', 'goal_id', 'active', 'last_sent', 'next_send_date', 'time_zone',
+          'reminder_type', 'notification_method', 'frequency', 'days_before', 'milestone_index', 'custom_message'];
+        if (!fresh || fields.some(key => fresh[key] !== reminder[key])) continue;
         const updates = { last_sent: now.toISOString() };
         if (reminder.frequency === 'once') updates.active = false;
         else updates.next_send_date = nextSendDate(reminder.frequency, now, zone);

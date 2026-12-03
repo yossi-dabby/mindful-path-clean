@@ -8,6 +8,7 @@ import PremiumMoodIcon from '@/components/ui/PremiumMoodIcon';
 import { Button } from '@/components/ui/button';
 import { completeTimeToFirstValue } from '@/lib/timeToFirstValue';
 import { saveHomeDailyCheckIn } from '@/lib/homeDailyCheckIn';
+import { localCalendarDate } from '@/lib/localCalendarDate';
 
 const moods = ['very_low', 'low', 'okay', 'good', 'excellent'];
 const energyLevels = ['very_low', 'low', 'moderate', 'high', 'very_high'];
@@ -26,8 +27,10 @@ export default function HomeDailyCheckIn({ initialMood, onClose }) {
     mutationFn: () => saveHomeDailyCheckIn(base44, data),
     onSuccess: ({ mood, flow }) => {
       completeTimeToFirstValue({ valueType: 'checkin_saved', locale: i18n.resolvedLanguage || i18n.language });
-      queryClient.setQueryData(['todayMood'], mood);
-      queryClient.setQueryData(['todayFlow'], flow);
+      if (mood?.date === localCalendarDate()) queryClient.setQueryData(['todayMood'], mood);
+      if (flow?.date === localCalendarDate()) queryClient.setQueryData(['todayFlow'], flow);
+      queryClient.invalidateQueries({ queryKey: ['todayMood'] });
+      queryClient.invalidateQueries({ queryKey: ['todayFlow'] });
       queryClient.invalidateQueries({ queryKey: ['moodEntries'] });
       queryClient.invalidateQueries({ queryKey: ['todayExercise'] });
       queryClient.invalidateQueries({ queryKey: ['dailyRecords'] });

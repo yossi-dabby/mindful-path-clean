@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import NavigationTracker from '@/lib/NavigationTracker'
+import { LocalDayProvider } from '@/lib/LocalDayProvider'
 import RouteMetadata from '@/components/seo/RouteMetadata'
 import AccessibilityManager from '@/components/accessibility/AccessibilityManager'
 import AndroidNativeBridge from '@/components/native/AndroidNativeBridge'
@@ -101,7 +102,7 @@ const AuthenticatedApp = () => {
   }
 
   if (!isLoadingPublicSettings && !isLoadingAuth && authError) {
-    return <StartupErrorScreen message={authError.message} onRetry={() => checkAppState()} />;
+    return <StartupErrorScreen message={authError.type === 'auth_timeout' ? 'AUTH_TIMEOUT' : 'AUTH_UNAVAILABLE'} onRetry={() => checkAppState()} />;
   }
 
   // Always render the main app routes so that the Layout shell (including
@@ -163,7 +164,7 @@ const AuthenticatedApp = () => {
 const ProtectedApp = () => (
   <AuthProvider>
     <NavigationTracker />
-    <AuthenticatedApp />
+    <LocalDayProvider><AuthenticatedApp /></LocalDayProvider>
   </AuthProvider>
 );
 

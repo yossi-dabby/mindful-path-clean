@@ -150,6 +150,8 @@ export function isPremiumSubscription(subscription, now = Date.now()) {
   const end = subscription.status === 'trial'
     ? (subscription.trial_end || subscription.current_period_end)
     : subscription.current_period_end;
+  // Native monthly subscriptions always require a verified expiry.
+  if (subscription.billing_provider === 'revenuecat' && end == null) return false;
   if (end != null) {
     const expiry = Date.parse(end);
     if (!Number.isFinite(expiry) || expiry <= now) return false;

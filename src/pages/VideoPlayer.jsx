@@ -1,6 +1,9 @@
 import LibraryPageHeader from '@/components/ui/LibraryPageHeader';
 import React, { useRef, useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { readVideoProgress, saveVideoProgress, videoPercent } from '@/lib/videoProgress';
+import { pauseVideoOnBackground } from '@/lib/videoLifecycle';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '../utils';
@@ -12,6 +15,8 @@ import { useTranslation } from 'react-i18next';
 export default function VideoPlayer() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
+  const ownerEmail = isAuthenticated ? user?.email : null;
   const [mediaError, setMediaError] = useState(false);
   const videoRef = useRef(null);
   const queryClient = useQueryClient();
@@ -20,83 +25,67 @@ export default function VideoPlayer() {
   const title = urlParams.get('title') || t('home_practice.media.video');
   const videoId = urlParams.get('videoId');
 
-  // Get current progress
+  const scope = JSON.stringify([isAuthenticated ? user?.id : null, ownerEmail, videoId, videoUrl]);
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const [failedWrite, setFailedWrite] = useState(null);
+  const retryRef = useRef(null);
+
   const { data: videoProgress } = useQuery({
-    queryKey: ['videoProgress', videoId],
-    queryFn: async () => {
-      if (!videoId) return null;
-      try {
-        const progress = await base44.entities.VideoProgress.filter({ video_id: videoId });
-        return progress[0] || null;
-      } catch (error) {
-        console.error('Error fetching video progress:', error);
-        return null;
-      }
-    },
-    enabled: !!videoId
+    queryKey: ['videoProgress', user?.id, videoId],
+    queryFn: () => readVideoProgress(base44.entities.VideoProgress, ownerEmail, videoId),
+    enabled: Boolean(ownerEmail && videoId),
+    refetchOnWindowFocus: 'always'
   });
 
-  // Update progress mutation
-  const updateProgressMutation = useMutation({
-    mutationFn: async ({ progress, completed }) => {
-      if (!videoId) return;
-
-      try {
-        if (videoProgress) {
-          await base44.entities.VideoProgress.update(videoProgress.id, {
-            progress,
-            completed,
-            last_watched_at: new Date().toISOString()
-          });
-        } else {
-          await base44.entities.VideoProgress.create({
-            video_id: videoId,
-            progress,
-            completed,
-            last_watched_at: new Date().toISOString()
-          });
-        }
-      } catch (error) {
-        console.error('Error updating video progress:', error);
-      }
-    },
-    onSuccess: () => {
+  const { mutate: updateProgress, isPending } = useMutation({
+    mutationFn: request => saveVideoProgress(base44.entities.VideoProgress, request),
+    onSuccess: (_result, request) => {
+      if (!request.isCurrent()) return;
+      setFailedWrite(null);
       queryClient.invalidateQueries({ queryKey: ['videoProgress'] });
       queryClient.invalidateQueries({ queryKey: ['allVideoProgress'] });
+    },
+    onError: (_error, request) => {
+      if (request.isCurrent()) setFailedWrite(scopeRef.current);
     }
   });
 
-  // Track video progress
+  // The listener survives refetches; only the authenticated playback scope
+  // changes it. A late callback cannot submit a write for another account.
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !videoId) return;
-
+    setMediaError(false);
+    setFailedWrite(null);
+    retryRef.current = null;
+    if (!video) return;
+    const stopPause = pauseVideoOnBackground(video, window, document);
+    if (!ownerEmail || !videoId) return stopPause;
+    let active = true;
     let lastUpdate = 0;
-
+    const submit = (progress, completed) => {
+      if (!active || scopeRef.current !== scope) return;
+      const request = { ownerEmail, videoId, progress, completed, isCurrent: () => active && scopeRef.current === scope };
+      retryRef.current = request;
+      updateProgress(request);
+    };
     const handleTimeUpdate = () => {
-      const currentProgress = (video.currentTime / video.duration) * 100;
-      const roundedProgress = Math.floor(currentProgress);
-
-      // Update every 5%
-      if (roundedProgress - lastUpdate >= 5) {
-        lastUpdate = roundedProgress;
-        const completed = currentProgress >= 95;
-        updateProgressMutation.mutate({ progress: roundedProgress, completed });
+      const percent = videoPercent(video.currentTime, video.duration);
+      if (percent !== null && percent - lastUpdate >= 5) {
+        lastUpdate = percent;
+        submit(percent, percent >= 95);
       }
     };
-
-    const handleEnded = () => {
-      updateProgressMutation.mutate({ progress: 100, completed: true });
-    };
-
+    const handleEnded = () => { lastUpdate = 100; submit(100, true); };
     video.addEventListener('timeupdate', handleTimeUpdate);
     video.addEventListener('ended', handleEnded);
-
     return () => {
+      active = false;
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleEnded);
+      stopPause();
     };
-  }, [videoId, videoProgress]);
+  }, [scope, ownerEmail, videoId, updateProgress]);
 
   const handleBack = () => {
     navigate(createPageUrl('Videos'));
@@ -150,6 +139,7 @@ export default function VideoPlayer() {
                 </video>
               </div>
               {mediaError && <div role="alert" className="space-y-3 p-4 text-foreground"><p>{t('tools_stage5.media_error')}</p><Button variant="outline" onClick={() => { setMediaError(false); videoRef.current?.load(); }}>{t('tools_stage5.retry')}</Button></div>}
+              {failedWrite === scope && <div role="alert" className="space-y-3 p-4 text-foreground"><p>{t('tools_stage5.video_progress_error')}</p><Button variant="outline" disabled={isPending} onClick={() => { if (retryRef.current?.isCurrent()) updateProgress(retryRef.current); }}>{t('tools_stage5.retry')}</Button></div>}
               {videoProgress && videoProgress.progress > 0 && (
                 <div className="p-4">
                   <div className="flex items-center justify-between mb-2">

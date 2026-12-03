@@ -1,6 +1,7 @@
 // Stage 5 interface copy. Clinical prompts and generated content are unchanged.
 export const toolsStage5UiCopy = {
   "en": {
+    "video_progress_error": "Video progress could not be saved. Retry to confirm your progress.",
     "step": "Step {{step}} of {{total}}",
     "retry": "Try again",
     "load_error": "We couldn't load this content. Please try again.",
@@ -96,6 +97,7 @@ export const toolsStage5UiCopy = {
     "video": "Video"
   },
   "he": {
+    "video_progress_error": "לא ניתן לאשר שהתקדמות הצפייה נשמרה. נסו שוב כדי לאשר את השמירה.",
     "step": "שלב {{step}} מתוך {{total}}",
     "retry": "נסה שוב",
     "load_error": "לא הצלחנו לטעון את התוכן. אנא נסה שוב.",
@@ -191,6 +193,7 @@ export const toolsStage5UiCopy = {
     "video": "וידאו"
   },
   "es": {
+    "video_progress_error": "No se pudo guardar el progreso del vídeo. Inténtalo de nuevo para confirmarlo.",
     "step": "Paso {{step}} de {{total}}",
     "retry": "Reintentar",
     "load_error": "No pudimos cargar este contenido. Inténtalo de nuevo.",
@@ -286,6 +289,7 @@ export const toolsStage5UiCopy = {
     "video": "Vídeo"
   },
   "fr": {
+    "video_progress_error": "La progression de la vidéo n’a pas pu être enregistrée. Réessayez pour la confirmer.",
     "step": "Étape {{step}} sur {{total}}",
     "retry": "Réessayer",
     "load_error": "Impossible de charger ce contenu. Réessayez.",
@@ -381,6 +385,7 @@ export const toolsStage5UiCopy = {
     "video": "Vidéo"
   },
   "de": {
+    "video_progress_error": "Der Videofortschritt konnte nicht gespeichert werden. Versuchen Sie es erneut.",
     "step": "Schritt {{step}} von {{total}}",
     "retry": "Erneut versuchen",
     "load_error": "Dieser Inhalt konnte nicht geladen werden. Bitte erneut versuchen.",
@@ -476,6 +481,7 @@ export const toolsStage5UiCopy = {
     "video": "Video"
   },
   "it": {
+    "video_progress_error": "Impossibile salvare i progressi del video. Riprova per confermarli.",
     "step": "Passaggio {{step}} di {{total}}",
     "retry": "Riprova",
     "load_error": "Impossibile caricare questo contenuto. Riprova.",
@@ -571,6 +577,7 @@ export const toolsStage5UiCopy = {
     "video": "Video"
   },
   "pt": {
+    "video_progress_error": "Não foi possível guardar o progresso do vídeo. Tente novamente para o confirmar.",
     "step": "Etapa {{step}} de {{total}}",
     "retry": "Tentar novamente",
     "load_error": "Não foi possível carregar este conteúdo. Tente novamente.",

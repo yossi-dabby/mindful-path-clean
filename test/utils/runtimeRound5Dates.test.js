@@ -53,6 +53,15 @@ describe('actual goal reminder handler: calendar and ownership',()=>{
   it.each(['completed','paused'])('does not send reminders for a %s goal',async status=>{
     const h=setup({goal:{status}});expect((await h.run()).body.remindersSent).toBe(0);expect(h.send).not.toHaveBeenCalled();
   });
+  it('does not deliver after cancellation or modification during the owner lookup',async()=>{
+    for (const replacement of [[], [{id:'r',active:false}], [{id:'r',active:true,last_sent:'2026-12-02T22:45:00Z'}]]) {
+      const h=setup();
+      h.entities.GoalReminder.filter.mockResolvedValueOnce(await h.entities.GoalReminder.filter()).mockResolvedValueOnce(replacement);
+      expect((await h.run()).body.remindersSent).toBe(0);
+      expect(h.send).not.toHaveBeenCalled();
+      expect(h.entities.ProactiveReminder.create).not.toHaveBeenCalled();
+    }
+  });
   it('does not dispatch an inactive reminder',async()=>{
     const h=setup({reminder:{active:false}});expect((await h.run()).body.remindersSent).toBe(0);expect(h.send).not.toHaveBeenCalled();
   });

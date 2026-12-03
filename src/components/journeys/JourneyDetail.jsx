@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -73,7 +74,7 @@ export default function JourneyDetail({
       completed_steps: updatedCompletedSteps,
       current_step: isLastStep ? stepIndex : stepIndex + 1,
       status: isLastStep ? 'completed' : 'in_progress',
-      completed_date: isLastStep ? new Date().toISOString().split('T')[0] : null,
+      completed_date: isLastStep ? localCalendarDate() : null,
     };
     const optimisticProgress = { ...localProgress, ...updates };
 

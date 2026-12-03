@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -27,7 +28,7 @@ export default function StarterPathCard() {
 
   const startPathMutation = useMutation({
     mutationFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       return await base44.entities.StarterPath.create({
         current_day: 1,
         started_date: today

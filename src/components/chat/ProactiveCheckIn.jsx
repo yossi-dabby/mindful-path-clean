@@ -1,3 +1,4 @@
+import { useLocalDay } from '@/lib/LocalDayProvider';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -18,7 +19,7 @@ export default function ProactiveCheckIn({ onSendMessage, className = '' }) {
       return [];
     }
   });
-  const today = new Date().toISOString().split('T')[0];
+  const today = useLocalDay();
 
   const persistDismissedIds = (ids) => {
     setDismissedSuggestionIds(ids);

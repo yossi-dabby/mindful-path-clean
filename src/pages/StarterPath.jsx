@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -115,7 +116,7 @@ export default function StarterPath() {
       if (!starterPath) {
         await base44.entities.StarterPath.create({
           current_day: 1,
-          started_date: new Date().toISOString().split('T')[0],
+          started_date: localCalendarDate(),
           completed: false,
           day_exercises: {}
         });
@@ -210,7 +211,7 @@ RULES:
   // Complete day mutation
   const completeDayMutation = useMutation({
     mutationFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
 
       // Generate takeaway with AI
       const takeawayPrompt = `Based on this CBT exercise response, generate ONE clear, actionable takeaway (1 sentence):
@@ -254,7 +255,7 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
       if (action === 'restart') {
         await base44.entities.StarterPath.update(starterPath.id, {
           current_day: 1,
-          started_date: new Date().toISOString().split('T')[0],
+          started_date: localCalendarDate(),
           completed: false,
           day_exercises: {}
         });

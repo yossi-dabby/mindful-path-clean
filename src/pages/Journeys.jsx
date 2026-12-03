@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -95,7 +96,7 @@ export default function JourneysPage() {
       journey_id: journey.id,
       journey_title: journey.title,
       status: 'in_progress',
-      started_date: new Date().toISOString().split('T')[0],
+      started_date: localCalendarDate(),
       current_step: 0,
       completed_steps: [],
       total_steps: journey.steps?.length || 0,
@@ -109,7 +110,7 @@ export default function JourneysPage() {
         journey_id: journey.id,
         journey_title: journey.title,
         status: 'in_progress',
-        started_date: new Date().toISOString().split('T')[0],
+        started_date: localCalendarDate(),
         current_step: 0,
         completed_steps: [],
         total_steps: journey.steps?.length || 0,
@@ -160,7 +161,7 @@ export default function JourneysPage() {
       if (action === 'restart') {
         return base44.entities.UserJourneyProgress.update(progress.id, {
           status: 'in_progress',
-          started_date: new Date().toISOString().split('T')[0],
+          started_date: localCalendarDate(),
           current_step: 0,
           completed_steps: []
         });

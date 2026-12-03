@@ -14,7 +14,7 @@ function asRows(value: unknown): any[] {
   if (value && typeof value === 'object' && Array.isArray((value as any).results)) {
     return (value as any).results;
   }
-  return [];
+  throw new Error('Invalid subscription list');
 }
 
 async function secureEquals(left: string, right: string): Promise<boolean> {
@@ -102,7 +102,11 @@ Deno.serve(async (req) => {
     try {
       user = await base44.asServiceRole.entities.User.get(appUserId);
     } catch {
-      console.error('[revenueCatWebhook] Unknown Base44 user:', appUserId);
+      console.error('[revenueCatWebhook] User unavailable');
+      return Response.json({ received: true, ignored: true });
+    }
+
+    if (!user?.email || user.id !== appUserId || user.disabled === true || user.mp_account_deletion_pending === true) {
       return Response.json({ received: true, ignored: true });
     }
 
@@ -113,6 +117,7 @@ Deno.serve(async (req) => {
           Authorization: `Bearer ${secret}`,
           Accept: 'application/json',
         },
+        signal: AbortSignal.timeout(15000),
       },
     );
     if (!response.ok) {
@@ -121,21 +126,36 @@ Deno.serve(async (req) => {
     }
 
     const payload = await response.json();
-    const subscriber = payload?.subscriber || {};
+    const subscriber = payload?.subscriber;
+    if (!subscriber || typeof subscriber !== 'object' || Array.isArray(subscriber) ||
+        !subscriber.entitlements || typeof subscriber.entitlements !== 'object' || Array.isArray(subscriber.entitlements)) {
+      return Response.json({ error: 'Invalid billing provider response.' }, { status: 502 });
+    }
     const entitlement = subscriber?.entitlements?.[ENTITLEMENT_ID] || null;
     const expiresAt = parseDate(entitlement?.expires_date);
     const productId = typeof entitlement?.product_identifier === 'string'
       ? entitlement.product_identifier
       : '';
     const productIsAllowed = Boolean(productId && EXPECTED_PRODUCT_IDS.has(productId));
-    const active = Boolean(
-      entitlement &&
-      productIsAllowed &&
-      (!expiresAt || expiresAt.getTime() > Date.now())
-    );
     const productSubscription = productId
       ? subscriber?.subscriptions?.[productId] || {}
       : {};
+    // This app sells a monthly subscription, not a lifetime product.
+    // Missing or malformed expiry must not grant access or overwrite a
+    // previously verified record with an unconfirmed provider snapshot.
+    if (entitlement && productIsAllowed && !expiresAt) {
+      return Response.json({ error: 'Unconfirmed subscription expiry.' }, { status: 502 });
+    }
+    const sandbox = productSubscription?.is_sandbox;
+    const store = normalizeStore(productSubscription?.store);
+    const unexpired = Boolean(entitlement && productIsAllowed && expiresAt && expiresAt.getTime() > Date.now());
+    if (unexpired && (typeof sandbox !== 'boolean' || !['app_store', 'play_store'].includes(store))) {
+      return Response.json({ error: 'Unconfirmed subscription environment.' }, { status: 502 });
+    }
+    if (sandbox === true && Deno.env.get('REVENUECAT_ALLOW_SANDBOX') !== 'true') {
+      return Response.json({ error: 'Sandbox purchase is not enabled here.' }, { status: 409 });
+    }
+    const active = unexpired;
     const billingIssue = Boolean(productSubscription?.billing_issues_detected_at);
     const unsubscribed = Boolean(productSubscription?.unsubscribe_detected_at);
 
@@ -173,7 +193,19 @@ Deno.serve(async (req) => {
     const legacy = owned.length === 0 && user?.email
       ? asRows(await base44.asServiceRole.entities.Subscription.filter({ created_by: user.email }))
       : [];
-    const existing = owned[0] || legacy[0];
+    // Service-role filters must not be treated as proof of ownership.
+    const candidates = [...owned, ...legacy];
+    if (candidates.length > 1 || candidates.some(row =>
+      !row?.id || row.created_by !== user.email ||
+      (row.owner_user_id && row.owner_user_id !== appUserId)
+    ) || owned.some(row => row.owner_user_id !== appUserId)) {
+      return Response.json({ error: 'Subscription ownership could not be verified.' }, { status: 409 });
+    }
+    const existing = candidates[0];
+    // Do not let a native restore erase access from another billing channel.
+    if (existing?.billing_provider && existing.billing_provider !== 'revenuecat') {
+      return Response.json({ error: 'Subscription belongs to another billing provider.' }, { status: 409 });
+    }
 
     if (existing) {
       await base44.asServiceRole.entities.Subscription.update(existing.id, subscriptionData);
@@ -197,7 +229,7 @@ Deno.serve(async (req) => {
   } catch (error) {
     console.error(
       '[revenueCatWebhook] Failed:',
-      error instanceof Error ? error.message : 'Unknown error',
+      'provider_or_storage_failure',
     );
     return Response.json({ error: 'Unable to process event.' }, { status: 500 });
   }

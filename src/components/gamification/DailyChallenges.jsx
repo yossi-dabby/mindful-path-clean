@@ -1,3 +1,4 @@
+import { useLocalDay } from '@/lib/LocalDayProvider';
 import React from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -26,7 +27,7 @@ const difficultyColors = {
 
 export default function DailyChallenges() {
   const queryClient = useQueryClient();
-  const today = new Date().toISOString().split('T')[0];
+  const today = useLocalDay();
 
   const { data: challenges, isLoading } = useQuery({
     queryKey: ['dailyChallenges', today],

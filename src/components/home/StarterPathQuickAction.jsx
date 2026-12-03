@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -62,7 +63,7 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
 
   const startPathMutation = useMutation({
     mutationFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       return base44.entities.StarterPath.create({
         current_day: 1,
         started_date: today,
@@ -82,7 +83,7 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
   const resetPathMutation = useMutation({
     mutationFn: async () => {
       if (!starterPath?.id) throw new Error('Starter path is unavailable');
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       return base44.entities.StarterPath.update(starterPath.id, {
         current_day: 1,
         started_date: today,
@@ -94,7 +95,7 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
       setFeedback(null);
       await queryClient.cancelQueries({ queryKey: ['starterPath'] });
       const previousPath = queryClient.getQueryData(['starterPath']);
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       queryClient.setQueryData(['starterPath'], (current) => current ? ({
         ...current,
         current_day: 1,

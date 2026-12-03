@@ -73,6 +73,7 @@ import { deleteAccount } from '../../src/lib/platform.js';
 import { base44 } from '@/api/base44Client';
 import { queryClientInstance } from '@/lib/query-client';
 import { chatDraftSession } from '../../src/lib/chatDraftSession.js';
+import { appendWellbeingOutcome, readWellbeingOutcomes, WELLBEING_OUTCOME_STORAGE_KEY } from '../../src/lib/progressDataTools.js';
 
 // ── Tests ──────────────────────────────────────────────────────────────────
 
@@ -157,3 +158,28 @@ describe('platform.deleteAccount', () => {
   });
 });
 
+
+
+describe('account deletion local wellbeing cleanup', () => {
+  const sample = { wellbeing: 4, distress: 6, functioning: 5, recordedAt: '2026-12-01T12:00:00Z' };
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+  it('removes only the confirmed deleted account’s check-ins', async () => {
+    appendWellbeingOutcome('account-a', sample);
+    appendWellbeingOutcome('account-b', sample);
+    localStorage.setItem(WELLBEING_OUTCOME_STORAGE_KEY, JSON.stringify([sample]));
+    base44.functions.invoke.mockResolvedValueOnce({ data: { success: true, accountDeleted: true } });
+    await deleteAccount('account-a');
+    expect(readWellbeingOutcomes('account-a')).toEqual([]);
+    expect(readWellbeingOutcomes('account-b')).toHaveLength(1);
+    expect(localStorage.getItem(WELLBEING_OUTCOME_STORAGE_KEY)).toBeTruthy();
+  });
+  it('preserves local check-ins if deletion was not confirmed', async () => {
+    appendWellbeingOutcome('account-a', sample);
+    base44.functions.invoke.mockResolvedValueOnce({ data: { success: false, accountDeleted: false } });
+    await expect(deleteAccount('account-a')).rejects.toThrow();
+    expect(readWellbeingOutcomes('account-a')).toHaveLength(1);
+  });
+});

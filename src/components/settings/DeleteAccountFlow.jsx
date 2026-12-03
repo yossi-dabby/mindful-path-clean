@@ -14,18 +14,20 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { deleteAccount } from '@/lib/platform';
+import { useAuth } from '@/lib/AuthContext';
 import { Trash2, ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 export default function DeleteAccountFlow({ userRole }) {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const [confirmationText, setConfirmationText] = useState('');
   const [open, setOpen] = useState(false);
   const isAdmin = userRole === 'admin';
 
   const deleteAccountMutation = useMutation({
     mutationFn: async () => {
-      await deleteAccount();
+      await deleteAccount(user?.id);
     },
     // The global deletion boundary replaces authenticated screens with the
     // server-confirmed result, so it survives clearing this page’s query cache.

@@ -3,6 +3,8 @@ import { SUPPORTED_APP_LOCALES } from '../../src/components/i18n/appLocale.js';
 import {
   PROGRESS_DATA_COPY,
   WELLBEING_OUTCOME_STORAGE_KEY,
+  wellbeingOutcomeStorageKey,
+  hasUnassignedWellbeingOutcomes,
   appendWellbeingOutcome,
   buildLocalProgressExport,
   clearWellbeingOutcomes,
@@ -37,8 +39,8 @@ describe('progressDataTools', () => {
 
   it('stores bounded, device-local outcome records and clears them', () => {
     const storage = memoryStorage();
-    expect(appendWellbeingOutcome({ wellbeing: 12, distress: -2, functioning: 6, recordedAt: '2026-09-01T10:00:00.000Z' }, storage)).toBe(true);
-    const records = readWellbeingOutcomes(storage);
+    expect(appendWellbeingOutcome('account-a', { wellbeing: 12, distress: -2, functioning: 6, recordedAt: '2026-09-01T10:00:00.000Z' }, storage)).toBe(true);
+    const records = readWellbeingOutcomes('account-a', storage);
     expect(records).toEqual([{
       version: '2026-09-06.1',
       recordedAt: '2026-09-01T10:00:00.000Z',
@@ -46,9 +48,9 @@ describe('progressDataTools', () => {
       distress: 0,
       functioning: 6
     }]);
-    expect(storage.getItem(WELLBEING_OUTCOME_STORAGE_KEY)).toBeTruthy();
-    expect(clearWellbeingOutcomes(storage)).toBe(true);
-    expect(readWellbeingOutcomes(storage)).toEqual([]);
+    expect(storage.getItem(wellbeingOutcomeStorageKey('account-a'))).toBeTruthy();
+    expect(clearWellbeingOutcomes('account-a', storage)).toBe(true);
+    expect(readWellbeingOutcomes('account-a', storage)).toEqual([]);
   });
 
   it('calculates transparent first-to-latest deltas without efficacy claims', () => {
@@ -110,5 +112,43 @@ describe('progressDataTools', () => {
     expect(payload.privacy.narrativeIncluded).toBe(true);
     expect(payload.data.journals[0]).toMatchObject({ situation: 'chosen text', automatic_thoughts: 'thought' });
     expect(payload.data.journals[0]).not.toHaveProperty('dangerous_internal');
+  });
+});
+
+
+describe('account-scoped device wellbeing storage', () => {
+  const sample = { wellbeing: 3, distress: 8, functioning: 4, recordedAt: '2026-12-01T12:00:00Z' };
+  it('never reads account A outcomes in account B or exports them from B', () => {
+    const storage = memoryStorage();
+    expect(appendWellbeingOutcome('account-a', sample, storage)).toBe(true);
+    expect(readWellbeingOutcomes('account-b', storage)).toEqual([]);
+    expect(buildLocalProgressExport({ outcomeEntries: readWellbeingOutcomes('account-b', storage) }).data.wellbeingOutcomes).toEqual([]);
+    expect(appendWellbeingOutcome('account-b', { ...sample, wellbeing: 7 }, storage)).toBe(true);
+    expect(readWellbeingOutcomes('account-a', storage)[0].wellbeing).toBe(3);
+    expect(readWellbeingOutcomes('account-b', storage)[0].wellbeing).toBe(7);
+  });
+  it('does not silently assign or remove earlier device-only records', () => {
+    const storage = memoryStorage();
+    const old = JSON.stringify([sample]);
+    storage.setItem(WELLBEING_OUTCOME_STORAGE_KEY, old);
+    expect(hasUnassignedWellbeingOutcomes(storage)).toBe(true);
+    expect(readWellbeingOutcomes('account-a', storage)).toEqual([]);
+    expect(clearWellbeingOutcomes('account-a', storage)).toBe(true);
+    expect(storage.getItem(WELLBEING_OUTCOME_STORAGE_KEY)).toBe(old);
+  });
+  it.each([null, undefined, '', '  '])('rejects operations without an account: %j', id => {
+    const storage = memoryStorage();
+    expect(wellbeingOutcomeStorageKey(id)).toBeNull();
+    expect(appendWellbeingOutcome(id, sample, storage)).toBe(false);
+    expect(readWellbeingOutcomes(id, storage)).toEqual([]);
+    expect(clearWellbeingOutcomes(id, storage)).toBe(false);
+  });
+  it('clears one account without removing another account’s records', () => {
+    const storage = memoryStorage();
+    appendWellbeingOutcome('account-a', sample, storage);
+    appendWellbeingOutcome('account-b', sample, storage);
+    expect(clearWellbeingOutcomes('account-a', storage)).toBe(true);
+    expect(readWellbeingOutcomes('account-a', storage)).toEqual([]);
+    expect(readWellbeingOutcomes('account-b', storage)).toHaveLength(1);
   });
 });

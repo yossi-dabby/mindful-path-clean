@@ -9,6 +9,7 @@ import {
   clearWellbeingOutcomes,
   createWellbeingOutcome,
   getProgressDataCopy,
+  hasUnassignedWellbeingOutcomes,
   readWellbeingOutcomes,
   summarizeWellbeingOutcomes
 } from '../../lib/progressDataTools.js';
@@ -38,7 +39,7 @@ function createProgressFile(payload) {
   return { blob, filename, file: new File([blob], filename, { type: 'application/json' }) };
 }
 
-export default function ProgressDataPanel({ moodEntries, journalEntries, goals, exercises }) {
+export default function ProgressDataPanel({ userId, moodEntries, journalEntries, goals, exercises }) {
   const { i18n } = useTranslation();
   const locale = getCurrentAppLocale(i18n);
   const copy = getProgressDataCopy(locale);
@@ -46,7 +47,8 @@ export default function ProgressDataPanel({ moodEntries, journalEntries, goals, 
   const [wellbeing, setWellbeing] = useState(5);
   const [distress, setDistress] = useState(5);
   const [functioning, setFunctioning] = useState(5);
-  const [outcomes, setOutcomes] = useState(() => readWellbeingOutcomes());
+  const [outcomes, setOutcomes] = useState(() => readWellbeingOutcomes(userId));
+  const [hasLegacy] = useState(() => hasUnassignedWellbeingOutcomes());
   const [outcomeMessage, setOutcomeMessage] = useState('');
   const [exportConsent, setExportConsent] = useState(false);
   const [includeNarrative, setIncludeNarrative] = useState(false);
@@ -57,17 +59,17 @@ export default function ProgressDataPanel({ moodEntries, journalEntries, goals, 
 
   const saveOutcome = () => {
     const outcome = createWellbeingOutcome({ wellbeing, distress, functioning });
-    if (!appendWellbeingOutcome(outcome)) {
+    if (!appendWellbeingOutcome(userId, outcome)) {
       setOutcomeMessage(copy.saveFailed);
       return;
     }
-    setOutcomes(readWellbeingOutcomes());
+    setOutcomes(readWellbeingOutcomes(userId));
     setOutcomeMessage(copy.saved);
   };
 
   const deleteOutcomes = () => {
     if (!globalThis.confirm?.(copy.deleteConfirm)) return;
-    if (clearWellbeingOutcomes()) {
+    if (clearWellbeingOutcomes(userId)) {
       setOutcomes([]);
       setOutcomeMessage(copy.deleted);
     }
@@ -137,6 +139,7 @@ export default function ProgressDataPanel({ moodEntries, journalEntries, goals, 
             {copy.outcomeTitle}
           </CardTitle>
           <p className="text-sm leading-6 text-muted-foreground">{copy.outcomeDescription}</p>
+          {hasLegacy && <p role="status" className="text-xs leading-5 text-muted-foreground">{copy.legacyNotice}</p>}
         </CardHeader>
         <CardContent className="space-y-5 p-4 pt-0 sm:p-6 sm:pt-0">
           <SliderField label={copy.wellbeing} value={wellbeing} onChange={setWellbeing} copy={copy} />

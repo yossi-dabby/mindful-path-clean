@@ -4,6 +4,7 @@ import React, { createContext, useState, useContext, useEffect, useCallback, use
 import { base44 } from '@/api/base44Client';
 import { AUTH_CHECK_TIMEOUT_MS, withTimeout } from '@/lib/promiseTimeout';
 import { shouldRecoverAuthOnOnline } from '@/lib/authRecovery';
+import { setQueryCacheOwner } from '@/lib/query-client';
 
 const AuthContext = createContext();
 
@@ -26,6 +27,10 @@ export const AuthProvider = ({ children }) => {
         'Authentication check timed out',
       );
       if (generation !== authGeneration.current) return;
+      if (!currentUser?.id || !currentUser?.email) throw Object.assign(new Error('AUTH_REQUIRED'), { status: 401 });
+      // Shared query keys predate owner-scoped queries. Clear prior snapshots
+      // before making a different authenticated identity visible.
+      setQueryCacheOwner(currentUser.id);
       chatDraftSession.setOwner(currentUser?.id);
       journalDraftSession.setOwner(currentUser?.id);
       setUser(currentUser);
@@ -37,6 +42,7 @@ export const AuthProvider = ({ children }) => {
       // Check user_not_registered BEFORE the generic 401/403 guard.
       if (error?.data?.extra_data?.reason === 'user_not_registered') {
         setIsAuthenticated(false);
+        setQueryCacheOwner(null);
         chatDraftSession.clear();
         journalDraftSession.clear();
         setUser(null);
@@ -58,6 +64,7 @@ export const AuthProvider = ({ children }) => {
       setIsAuthenticated(false);
 
       if (status === 401 || status === 403) {
+        setQueryCacheOwner(null);
         chatDraftSession.clear();
         journalDraftSession.clear();
         setUser(null);
@@ -100,6 +107,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = (shouldRedirect = true) => {
     authGeneration.current++;
+    setQueryCacheOwner(null);
     chatDraftSession.clear();
     journalDraftSession.clear();
     setUser(null);

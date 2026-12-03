@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { getGoalReminderCopy, prepareGoalReminder, localReminderInput } from '@/lib/goalReminderForm';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,6 +35,8 @@ const FREQUENCY_OPTIONS = [
 
 export default function ReminderSettings({ goal, onClose }) {
   const { t, i18n } = useTranslation();
+  const copy = getGoalReminderCopy(i18n.resolvedLanguage || i18n.language);
+  const [formError, setFormError] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newReminder, setNewReminder] = useState({
     reminder_type: 'goal_deadline',
@@ -48,7 +51,7 @@ export default function ReminderSettings({ goal, onClose }) {
   const frequencies = FREQUENCY_OPTIONS.map(option => ({ ...option, label: t(`path_ui.${option.value}`) }));
   const queryClient = useQueryClient();
 
-  const { data: reminders = [], isLoading } = useQuery({
+  const { data: reminders = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['goalReminders', goal.id],
     queryFn: () => base44.entities.GoalReminder.filter({ goal_id: goal.id })
   });
@@ -69,6 +72,7 @@ export default function ReminderSettings({ goal, onClose }) {
       return { previousReminders };
     },
     onSuccess: () => {
+      setFormError(false);
       setShowAddForm(false);
       setNewReminder({
         reminder_type: 'goal_deadline',
@@ -127,14 +131,13 @@ export default function ReminderSettings({ goal, onClose }) {
   });
 
   const handleAddReminder = () => {
-    const reminderData = { ...newReminder };
-    
-    if (newReminder.reminder_type === 'weekly_checkin') {
-      reminderData.frequency = 'weekly';
-      delete reminderData.days_before;
+    try {
+      const reminderData = prepareGoalReminder(newReminder, goal);
+      setFormError(false);
+      createReminder.mutate(reminderData);
+    } catch {
+      setFormError(true);
     }
-    
-    createReminder.mutate(reminderData);
   };
 
   const getReminderTypeLabel = (type) => {
@@ -166,8 +169,11 @@ export default function ReminderSettings({ goal, onClose }) {
         <CardContent className="space-y-4">
           {isLoading ? (
             <p className="text-sm text-muted-foreground">{t('path_ui.loading_reminders')}</p>
+          ) : isError ? (
+            <div role="alert" className="space-y-2"><p>{copy.loadError}</p><Button variant="outline" onClick={() => refetch()}>{t('tools_stage5.retry')}</Button></div>
           ) : (
             <>
+              {(formError || createReminder.isError || toggleReminder.isError || deleteReminder.isError) && <p role="alert" className="text-sm text-destructive">{copy.saveError}</p>}
               {reminders.length > 0 && (
                 <div className="space-y-2">
                   {reminders.map((reminder) => (
@@ -202,7 +208,9 @@ export default function ReminderSettings({ goal, onClose }) {
                       </div>
                       <div className="flex items-center gap-2">
                         <Switch
+                          aria-label={`${t('path_ui.reminders')}: ${getReminderTypeLabel(reminder.reminder_type)}`}
                           checked={reminder.active}
+                          disabled={toggleReminder.isPending || deleteReminder.isPending}
                           onCheckedChange={(active) => 
                             toggleReminder.mutate({ id: reminder.id, active })
                           }
@@ -210,6 +218,7 @@ export default function ReminderSettings({ goal, onClose }) {
                         <Button
                           variant="ghost"
                           size="icon"
+                          disabled={toggleReminder.isPending || deleteReminder.isPending}
                           onClick={() => {
                             if (confirm(t('path_ui.delete_confirm'))) {
                               deleteReminder.mutate(reminder.id);
@@ -251,10 +260,13 @@ export default function ReminderSettings({ goal, onClose }) {
                   {(newReminder.reminder_type === 'goal_deadline' || 
                     newReminder.reminder_type === 'milestone_deadline') && (
                     <div className="space-y-2">
-                      <Label>{t('path_ui.days_before')}</Label>
+                      <Label htmlFor="goal-reminder-days">{t('path_ui.days_before')}</Label>
                       <Input
+                        id="goal-reminder-days"
                         type="number"
                         min="0"
+                        max="365"
+                        step="1"
                         value={newReminder.days_before}
                         onChange={(e) => 
                           setNewReminder({ ...newReminder, days_before: parseInt(e.target.value) })
@@ -283,14 +295,21 @@ export default function ReminderSettings({ goal, onClose }) {
 
                   {newReminder.reminder_type === 'custom' && (
                     <div className="space-y-2">
-                      <Label>{t('path_ui.message')}</Label>
+                      <Label htmlFor="goal-reminder-message">{t('path_ui.message')}</Label>
                       <Input
+                        id="goal-reminder-message"
+                        maxLength={4000}
                         placeholder={t('path_ui.message_placeholder')}
                         value={newReminder.custom_message || ''}
                         onChange={(e) => 
                           setNewReminder({ ...newReminder, custom_message: e.target.value })
                         }
                       />
+                      <Label htmlFor="goal-reminder-time">{copy.schedule}</Label>
+                      <Input id="goal-reminder-time" type="datetime-local" min={localReminderInput(new Date())}
+                        value={newReminder.scheduled_local || ''}
+                        onChange={e => setNewReminder({ ...newReminder, scheduled_local: e.target.value })} />
+                      <p className="text-xs text-muted-foreground">{copy.scheduleNote}</p>
                     </div>
                   )}
 

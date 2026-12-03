@@ -1,0 +1,115 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+import { localCalendarDate } from '../../src/lib/localCalendarDate.js';
+import { dailyRecordDate } from '../../src/lib/dailyRecords.js';
+import { prepareGoalReminder, localReminderInput, getGoalReminderCopy } from '../../src/lib/goalReminderForm.js';
+
+const source=readFileSync('base44/functions/checkGoalReminders/entry.ts','utf8');
+const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+function setup({date='2026-12-02T22:30:00Z',reminder={},goal={},owner={},caller={id:'admin',email:'admin@example.test',role:'admin'}}={}) {
+  vi.useFakeTimers();vi.setSystemTime(new Date(date));
+  const row={id:'r',active:true,created_by:'member@example.test',goal_id:'g',reminder_type:'goal_deadline',notification_method:'both',frequency:'once',days_before:0,time_zone:'Asia/Jerusalem',...reminder};
+  const entities={
+    GoalReminder:{filter:vi.fn(async()=>[row]),update:vi.fn(async()=>({}))},
+    Goal:{get:vi.fn(async()=>({id:'g',created_by:'member@example.test',status:'active',title:'SYNTHETIC_PRIVATE_GOAL',target_date:'2026-12-03',progress:10,...goal}))},
+    User:{filter:vi.fn(async()=>[{id:'member',email:'member@example.test',mp_adult_policy:'2026-11-11',mp_account_deletion_pending:false,...owner}])},
+    ProactiveReminder:{create:vi.fn(async()=>({}))},
+  };
+  const send=vi.fn(async()=>({messageId:'synthetic'}));
+  const exports={};
+  new Function('exports','require',compiled)(exports,name=>name.includes('sdk')?{createClientFromRequest:()=>({auth:{me:async()=>caller},asServiceRole:{entities}})}:{sendBusinessEmail:send});
+  return {entities,send,run:async()=>{const response=await exports.default(new Request('https://synthetic.example.test/',{method:'POST',body:'{}'}));return {status:response.status,body:await response.json()}}};
+}
+afterEach(()=>vi.useRealTimers());
+
+describe('actual goal reminder handler: calendar and ownership',()=>{
+  it('sends the deadline-day reminder after local midnight but before UTC midnight',async()=>{
+    const h=setup();const result=await h.run();
+    expect(result.body.remindersSent).toBe(1);
+    expect(h.send).toHaveBeenCalledTimes(1);
+    expect(h.entities.ProactiveReminder.create).toHaveBeenCalledWith(expect.objectContaining({scheduled_date:'2026-12-03'}));
+    expect(JSON.stringify(result.body)).not.toContain('SYNTHETIC_PRIVATE_GOAL');
+  });
+  it('does not resend on the same local day across UTC midnight',async()=>{
+    const h=setup({date:'2026-12-03T01:30:00Z',reminder:{last_sent:'2026-12-02T22:45:00Z'}});
+    expect((await h.run()).body.remindersSent).toBe(0);expect(h.send).not.toHaveBeenCalled();
+  });
+  it('does not send a deadline reminder a day too early',async()=>{
+    const h=setup({date:'2026-12-02T20:00:00Z'});
+    expect((await h.run()).body.remindersSent).toBe(0);
+  });
+  it('preserves UTC calendar semantics for legacy reminders without a zone',async()=>{
+    const h=setup({reminder:{time_zone:undefined,days_before:1}});
+    expect((await h.run()).body.remindersSent).toBe(1);
+  });
+  it('does not send to the owner of a foreign goal',async()=>{
+    const h=setup({goal:{created_by:'other@example.test'}});
+    expect((await h.run()).body.remindersSent).toBe(0);expect(h.send).not.toHaveBeenCalled();expect(h.entities.ProactiveReminder.create).not.toHaveBeenCalled();
+  });
+  it.each([{mp_account_deletion_pending:true},{mp_adult_policy:''},{disabled:true},{email:'other@example.test'}])('blocks an ineligible or mismatched owner: %j',async owner=>{
+    const h=setup({owner});expect((await h.run()).body.remindersSent).toBe(0);expect(h.send).not.toHaveBeenCalled();
+  });
+  it.each(['completed','paused'])('does not send reminders for a %s goal',async status=>{
+    const h=setup({goal:{status}});expect((await h.run()).body.remindersSent).toBe(0);expect(h.send).not.toHaveBeenCalled();
+  });
+  it('does not dispatch an inactive reminder',async()=>{
+    const h=setup({reminder:{active:false}});expect((await h.run()).body.remindersSent).toBe(0);expect(h.send).not.toHaveBeenCalled();
+  });
+  it('checks milestone dates on the local calendar',async()=>{
+    const h=setup({reminder:{reminder_type:'milestone_deadline',milestone_index:0},goal:{milestones:[{title:'step',due_date:'2026-12-03',completed:false}]}});
+    expect((await h.run()).body.remindersSent).toBe(1);
+  });
+  it('rejects impossible dates',async()=>{
+    const h=setup({goal:{target_date:'2026-02-30'},date:'2026-03-02T12:00:00Z'});
+    expect((await h.run()).body.remindersSent).toBe(0);
+  });
+  it('clamps a monthly recurrence on January 31',async()=>{
+    const h=setup({date:'2026-01-31T12:00:00Z',reminder:{time_zone:'UTC',reminder_type:'custom',frequency:'monthly',custom_message:'synthetic',next_send_date:'2026-01-31T10:00:00Z'}});
+    expect((await h.run()).body.remindersSent).toBe(1);
+    expect(h.entities.GoalReminder.update).toHaveBeenCalledWith('r',expect.objectContaining({next_send_date:'2026-02-28T12:00:00.000Z'}));
+  });
+  it('retains a local daily hour across the New York spring DST change',async()=>{
+    const h=setup({date:'2026-03-07T14:00:00Z',reminder:{time_zone:'America/New_York',reminder_type:'custom',frequency:'daily',custom_message:'synthetic',next_send_date:'2026-03-07T13:00:00Z'}});
+    expect((await h.run()).body.remindersSent).toBe(1);
+    expect(h.entities.GoalReminder.update).toHaveBeenCalledWith('r',expect.objectContaining({next_send_date:'2026-03-08T13:00:00.000Z'}));
+  });
+  it('reports provider failures without exposing message content or claiming success',async()=>{
+    const h=setup();h.send.mockRejectedValueOnce(new Error('SYNTHETIC_PRIVATE_TOKEN'));
+    const result=await h.run();expect(result.body.success).toBe(false);
+    expect(JSON.stringify(result.body)).not.toContain('SYNTHETIC_PRIVATE_TOKEN');
+    expect(h.entities.GoalReminder.update).not.toHaveBeenCalled();
+  });
+  it('keeps the service-role workflow admin-only',async()=>{
+    const h=setup({caller:{id:'member',email:'member@example.test',role:'user'}});
+    expect((await h.run()).status).toBe(403);expect(h.entities.GoalReminder.filter).not.toHaveBeenCalled();
+  });
+});
+
+describe('device calendar and reminder form',()=>{
+  it('formats date-only fields using local calendar components',()=>{
+    const date=new Date(2026,11,3,0,30);
+    expect(localCalendarDate(date)).toBe('2026-12-03');
+    expect(dailyRecordDate(date)).toBe('2026-12-03');
+    expect(localCalendarDate(new Date('invalid'))).toBe('');
+  });
+  it('stores a real scheduled timestamp and the configured IANA zone for custom reminders',()=>{
+    const now=new Date(2026,11,3,8);
+    const future=new Date(2026,11,3,12,15);
+    const saved=prepareGoalReminder({reminder_type:'custom',notification_method:'in_app',frequency:'once',custom_message:' synthetic ',scheduled_local:localReminderInput(future)}, {}, now);
+    expect(saved).toMatchObject({custom_message:'synthetic',next_send_date:future.toISOString(),time_zone:expect.any(String)});
+    expect(saved).not.toHaveProperty('scheduled_local');
+  });
+  it('rejects a custom reminder without a future date',()=>{
+    expect(()=>prepareGoalReminder({reminder_type:'custom',notification_method:'email',frequency:'once',custom_message:'synthetic'},{})).toThrow();
+  });
+  it.each([-1,NaN,2.5,366])('rejects an invalid days-before setting: %s',days_before=>{
+    expect(()=>prepareGoalReminder({reminder_type:'goal_deadline',notification_method:'email',frequency:'once',days_before},{target_date:'2026-12-03'})).toThrow();
+  });
+  it('requires an unfinished dated milestone',()=>{
+    expect(()=>prepareGoalReminder({reminder_type:'milestone_deadline',notification_method:'email',frequency:'once',days_before:1,milestone_index:0},{milestones:[{completed:true,due_date:'2026-12-03'}]})).toThrow();
+  });
+  it.each(['en','he','es','fr','de','it','pt'])('has localized scheduling copy in %s', locale=>{
+    expect(Object.values(getGoalReminderCopy(locale)).every(Boolean)).toBe(true);
+  });
+});

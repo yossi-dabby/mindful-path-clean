@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import PremiumOverlay from '@/components/ui/PremiumOverlay';
 import React, { useState } from 'react';
 import PremiumMoodIcon from '@/components/ui/PremiumMoodIcon';
@@ -37,7 +38,7 @@ const commonActivities = [
 export default function MoodCheckIn({ onClose, onComplete }) {
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
-    date: new Date().toISOString().split('T')[0],
+    date: localCalendarDate(),
     mood: '',
     emotions: [],
     intensity: 5,

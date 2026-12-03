@@ -1,5 +1,6 @@
 import { LOCAL_EXERCISES, mergeExercises } from '../components/exercises/exercisesData.jsx';
 import { mergeExerciseProgress } from './exerciseProgress.js';
+import { localCalendarDate } from './localCalendarDate.js';
 
 // Built-in practices have stable IDs but are not rows in the remote catalog.
 export async function loadRecommendedExercise(client, exerciseId) {
@@ -15,7 +16,7 @@ export async function loadRecommendedExercise(client, exerciseId) {
 // Writes run only after the user explicitly submits the check-in. Retrying a
 // partial failure updates today's existing mood/flow instead of duplicating it.
 export async function saveHomeDailyCheckIn(client, data) {
-  const date = new Date().toISOString().slice(0, 10);
+  const date = localCalendarDate();
   const [moods, flows, catalog] = await Promise.all([
     client.entities.MoodEntry.filter({ date }, '-created_date', 1),
     client.entities.DailyFlow.filter({ date }, '-created_date', 1),

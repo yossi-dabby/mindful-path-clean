@@ -54,6 +54,11 @@
       "default": true,
       "description": "Whether reminder is active"
     },
+    "time_zone": {
+      "type": "string",
+      "maxLength": 100,
+      "description": "IANA time zone of the device when this reminder was configured; legacy records without a zone use UTC"
+    },
     "last_sent": {
       "type": "string",
       "format": "date-time",

@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
@@ -63,7 +64,7 @@ export default function StandaloneDailyCheckIn() {
   const { data: todayMood, isLoading } = useQuery({
     queryKey: ['todayMood'],
     queryFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       const moods = await base44.entities.MoodEntry.filter({ date: today });
       return moods[0] || null;
     },
@@ -77,7 +78,7 @@ export default function StandaloneDailyCheckIn() {
         throw new Error('Already submitting');
       }
       isSubmittingRef.current = true;
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
 
       // Save MoodEntry
       const moodEntry = await base44.entities.MoodEntry.create({
@@ -129,7 +130,7 @@ export default function StandaloneDailyCheckIn() {
       const previousFlow = queryClient.getQueryData(['todayFlow']);
 
       // Optimistically update
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       const optimisticMood = {
         id: 'temp-' + Date.now(),
         date: today,
@@ -178,7 +179,7 @@ export default function StandaloneDailyCheckIn() {
       await base44.entities.MoodEntry.delete(todayMood.id);
 
       // Also update DailyFlow
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       const flows = await base44.entities.DailyFlow.filter({ date: today });
       if (flows.length > 0) {
         await base44.entities.DailyFlow.update(flows[0].id, {

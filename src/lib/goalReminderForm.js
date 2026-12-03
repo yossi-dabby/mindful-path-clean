@@ -1,0 +1,81 @@
+import { localCalendarDate } from './localCalendarDate.js';
+const copy = {
+  "en": [
+    "Reminder date and time",
+    "Delivery occurs on the next scheduled check, up to six hours after the selected time.",
+    "Could not save this reminder. Check its date, time, and other fields, then try again.",
+    "Could not load reminders."
+  ],
+  "he": [
+    "תאריך ושעת התזכורת",
+    "התזכורת תישלח בבדיקה המתוזמנת הבאה, עד כשש שעות אחרי המועד שנבחר.",
+    "לא ניתן לשמור את התזכורת. בדקו את התאריך, השעה והשדות ונסו שוב.",
+    "לא ניתן לטעון את התזכורות."
+  ],
+  "es": [
+    "Fecha y hora del recordatorio",
+    "Se enviará en la siguiente comprobación programada, hasta seis horas después de la hora seleccionada.",
+    "No se pudo guardar el recordatorio. Revisa la fecha, la hora y los campos.",
+    "No se pudieron cargar los recordatorios."
+  ],
+  "fr": [
+    "Date et heure du rappel",
+    "Le rappel sera envoyé lors de la prochaine vérification planifiée, jusqu’à six heures après l’heure choisie.",
+    "Impossible d’enregistrer le rappel. Vérifiez la date, l’heure et les champs.",
+    "Impossible de charger les rappels."
+  ],
+  "de": [
+    "Datum und Uhrzeit der Erinnerung",
+    "Die Erinnerung wird bei der nächsten geplanten Prüfung gesendet, bis zu sechs Stunden nach der gewählten Uhrzeit.",
+    "Erinnerung konnte nicht gespeichert werden. Prüfen Sie Datum, Uhrzeit und Felder.",
+    "Erinnerungen konnten nicht geladen werden."
+  ],
+  "it": [
+    "Data e ora del promemoria",
+    "Il promemoria verrà inviato al prossimo controllo programmato, fino a sei ore dopo l’orario selezionato.",
+    "Impossibile salvare il promemoria. Controlla data, ora e campi.",
+    "Impossibile caricare i promemoria."
+  ],
+  "pt": [
+    "Data e hora do lembrete",
+    "O lembrete será enviado na próxima verificação programada, até seis horas após a hora selecionada.",
+    "Não foi possível guardar o lembrete. Verifique a data, a hora e os campos.",
+    "Não foi possível carregar os lembretes."
+  ]
+};
+export function getGoalReminderCopy(locale) {
+  const values = copy[String(locale || 'en').toLowerCase().split(/[-_]/)[0]] || copy.en;
+  const [schedule,scheduleNote,saveError,loadError] = values;
+  return {schedule,scheduleNote,saveError,loadError};
+}
+export function localReminderInput(value) {
+  return localCalendarDate(value)+'T'+String(value.getHours()).padStart(2,'0')+':'+String(value.getMinutes()).padStart(2,'0');
+}
+export function prepareGoalReminder(draft, goal, now = new Date()) {
+  const method = draft.notification_method;
+  if (!['email','in_app','both'].includes(method)) throw new Error('REMINDER_METHOD_INVALID');
+  const type = draft.reminder_type;
+  let frequency = type === 'weekly_checkin' ? 'weekly' : draft.frequency;
+  if (!['once','daily','weekly','monthly'].includes(frequency)) throw new Error('REMINDER_FREQUENCY_INVALID');
+  const result = {reminder_type:type, notification_method:method, frequency, active:true,
+    time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'};
+  if (type === 'goal_deadline' || type === 'milestone_deadline') {
+    if (!Number.isInteger(draft.days_before) || draft.days_before < 0 || draft.days_before > 365) throw new Error('REMINDER_DAYS_INVALID');
+    result.days_before = draft.days_before;
+    if (type === 'goal_deadline' && !goal?.target_date) throw new Error('GOAL_DATE_REQUIRED');
+    if (type === 'milestone_deadline') {
+      const index = draft.milestone_index;
+      const milestone = Number.isInteger(index) && goal?.milestones?.[index];
+      if (!milestone?.due_date || milestone.completed) throw new Error('MILESTONE_REQUIRED');
+      result.milestone_index = index;
+    }
+  } else if (type === 'custom') {
+    const message = typeof draft.custom_message === 'string' ? draft.custom_message.trim() : '';
+    const date = new Date(draft.scheduled_local || '');
+    if (!message || message.length > 4000 || !Number.isFinite(date.getTime()) ||
+      date <= now || localReminderInput(date) !== draft.scheduled_local) throw new Error('REMINDER_SCHEDULE_INVALID');
+    result.custom_message = message;
+    result.next_send_date = date.toISOString();
+  } else if (type !== 'weekly_checkin') throw new Error('REMINDER_TYPE_INVALID');
+  return result;
+}

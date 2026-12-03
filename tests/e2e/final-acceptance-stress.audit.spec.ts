@@ -6,7 +6,8 @@ import { mockApi } from '../helpers/ui';
 test('final acceptance: repeated navigation with populated synthetic records',async({page})=>{
   test.setTimeout(105000);
   const allowed=new URL(String(process.env.PLAYWRIGHT_TEST_BASE_URL||'http://127.0.0.1:5173')).origin;
-  await page.route('**/*',route=>route.request().url().startsWith(allowed+'/')?route.fallback():route.abort());
+  // Explicitly intercept only off-origin requests; local mocks retain priority.
+  await page.route(url => (url.protocol === 'http:' || url.protocol === 'https:') && url.origin !== allowed, route => route.abort());
   await mockApi(page);
   const errors:string[]=[];
   page.on('pageerror',error=>errors.push(error.name));

@@ -20,6 +20,8 @@ export default function usePersonalAnalytics(user, window, enabled) {
         capped: moods.length >= 500 || progress.length >= 500 || catalog.length >= 500 };
     },
     staleTime: 30000,
-    refetchOnWindowFocus: true,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
   });
 }

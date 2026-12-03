@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -68,7 +69,7 @@ export default function Home() {
   const { data: todayMood, isError: moodError, refetch: refetchMood } = useQuery({
     queryKey: ['todayMood'],
     queryFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       const moods = await base44.entities.MoodEntry.filter({ date: today }, '-created_date', 1);
       return moods[0] || null;
     },
@@ -106,7 +107,7 @@ export default function Home() {
   const { data: todayFlow, isLoading: flowLoading, isError: flowError, refetch: refetchFlow } = useQuery({
     queryKey: ['todayFlow'],
     queryFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       const flows = await base44.entities.DailyFlow.filter({ date: today }, '-created_date', 1);
       return flows[0] || null;
     },

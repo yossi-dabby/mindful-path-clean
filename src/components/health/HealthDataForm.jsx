@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -15,7 +16,7 @@ const numberOrEmpty = (value) => value === '' ? '' : Number(value);
 export default function HealthDataForm({ metric, onClose }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [formData, setFormData] = useState(metric || { date: new Date().toISOString().split('T')[0], sleep_hours: '', sleep_quality: '', steps: '', active_minutes: '', heart_rate_avg: '', heart_rate_resting: '', exercise_type: '', exercise_duration: '', water_intake: '', caffeine_mg: '', source: 'manual', notes: '' });
+  const [formData, setFormData] = useState(metric || { date: localCalendarDate(), sleep_hours: '', sleep_quality: '', steps: '', active_minutes: '', heart_rate_avg: '', heart_rate_resting: '', exercise_type: '', exercise_duration: '', water_intake: '', caffeine_mg: '', source: 'manual', notes: '' });
   const sleepQualityOptions = useMemo(() => ['poor', 'fair', 'good', 'excellent'].map((value) => ({ value, label: t(`progress_ui.quality.${value}`) })), [t]);
 
 

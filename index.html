@@ -8,10 +8,14 @@
     <meta name="theme-color" content="#26a69a" />
     <script>
       (function () {
-        var storedLanguage = localStorage.getItem('language') || 'en';
+        var storedLanguage = 'en', stored = null;
+        try {
+          storedLanguage = (localStorage.getItem('language') || 'en').toLowerCase().split(/[-_]/)[0];
+          stored = localStorage.getItem('theme');
+        } catch (_) {}
+        if (['en', 'he', 'es', 'fr', 'de', 'it', 'pt'].indexOf(storedLanguage) < 0) storedLanguage = 'en';
         document.documentElement.lang = storedLanguage;
         document.documentElement.dir = storedLanguage === 'he' ? 'rtl' : 'ltr';
-        var stored = localStorage.getItem('theme');
         var isDark = stored === 'dark' || (stored !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (isDark) document.documentElement.classList.add('dark');
         var meta = document.querySelector('meta[name="theme-color"]');
@@ -23,11 +27,6 @@
         var state = { mounted: false, errors: [], watchdogId: null };
         window.__MINDFUL_PATH_DIAGNOSTICS__ = state;
 
-        function describe(value) {
-          if (!value) return 'Unknown startup error';
-          if (typeof value === 'string') return value;
-          return value.stack || value.message || String(value);
-        }
 
         function showFailure(record) {
           if (state.mounted) return;
@@ -37,7 +36,8 @@
             var root = document.getElementById('root');
             if (!root) return;
 
-            var isHebrew = document.documentElement.lang === 'he';
+            var copies = {"en":["Mindful Path could not start","The app encountered a startup error. Please reload and try again.","Reload"],"he":["לא הצלחנו להפעיל את Mindful Path","אירעה תקלה בזמן הפעלת האפליקציה. נסה לטעון אותה מחדש.","טען מחדש"],"es":["Mindful Path no pudo iniciarse","Se produjo un error al iniciar la aplicación. Vuelve a cargarla e inténtalo de nuevo.","Recargar"],"fr":["Mindful Path n’a pas pu démarrer","Une erreur est survenue au démarrage. Rechargez l’application et réessayez.","Recharger"],"de":["Mindful Path konnte nicht gestartet werden","Beim Start ist ein Fehler aufgetreten. Laden Sie die App erneut.","Neu laden"],"it":["Mindful Path non si è avviata","Si è verificato un errore di avvio. Ricarica l’app e riprova.","Ricarica"],"pt":["Não foi possível iniciar Mindful Path","Ocorreu um erro ao iniciar a aplicação. Recarregue-a e tente novamente.","Recarregar"]};
+            var copy = copies[document.documentElement.lang] || copies.en;
             root.innerHTML = [
               '<main id="startup-error-fallback" role="alert" style="box-sizing:border-box;min-height:100vh;padding:24px;display:flex;align-items:center;justify-content:center;background:#f8f8f6;color:#172033;font-family:Arial,sans-serif">',
               '<section style="box-sizing:border-box;width:100%;max-width:440px;padding:24px;border:1px solid #d9e0e7;border-radius:18px;background:#fff;text-align:center">',
@@ -48,15 +48,11 @@
               '</section></main>'
             ].join('');
 
-            root.querySelector('h1').textContent = isHebrew
-              ? 'לא הצלחנו להפעיל את Mindful Path'
-              : 'Mindful Path could not start';
-            root.querySelector('[data-startup-message]').textContent = isHebrew
-              ? 'אירעה תקלה בזמן הפעלת האפליקציה. נסה לטעון אותה מחדש.'
-              : 'The app encountered a startup error. Please reload and try again.';
+            root.querySelector('h1').textContent = copy[0];
+            root.querySelector('[data-startup-message]').textContent = copy[1];
             root.querySelector('[data-startup-detail]').textContent = 'Diagnostic code: ' + record.kind;
             var button = root.querySelector('button');
-            button.textContent = isHebrew ? 'טען מחדש' : 'Reload';
+            button.textContent = copy[2];
             button.addEventListener('click', function () { window.location.reload(); });
           }
 
@@ -67,15 +63,16 @@
           }
         }
 
-        function capture(kind, value) {
-          var record = {
-            kind: kind,
-            detail: describe(value).slice(0, 2000),
-            timestamp: new Date().toISOString()
-          };
-          state.errors.push(record);
-          console.error('[Mindful Path startup]', record);
-          showFailure(record);
+        function capture(kind) {
+          // Startup diagnostics are bounded and contain no error messages,
+          // stack traces, signed URLs, tokens or user-entered text.
+          if (state.mounted) return;
+          var record = { kind: kind, timestamp: new Date().toISOString() };
+          if (state.errors.length < 20) state.errors.push(record);
+          if (state.errors.length === 1) {
+            console.error('[Mindful Path startup]', record);
+            showFailure(record);
+          }
         }
 
         window.__MINDFUL_PATH_MARK_MOUNTED__ = function () {
@@ -91,20 +88,22 @@
           );
 
           if (isCriticalResource) {
-            capture('resource_error', target.src || target.href);
+            capture('resource_error');
             return;
           }
 
-          capture('javascript_error', event.error || event.message);
+          // Optional image, font and media failures must not replace the app shell.
+          if (target && target !== window && target.nodeType === 1) return;
+          capture('javascript_error');
         }, true);
 
         window.addEventListener('unhandledrejection', function (event) {
-          capture('unhandled_rejection', event.reason);
+          capture('unhandled_rejection');
         });
 
         document.addEventListener('DOMContentLoaded', function () {
           state.watchdogId = window.setTimeout(function () {
-            if (!state.mounted) capture('startup_timeout', 'React did not mount within 20 seconds');
+            if (!state.mounted) capture('startup_timeout');
           }, 20000);
         }, { once: true });
       })();

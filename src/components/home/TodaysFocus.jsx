@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,7 +16,7 @@ export default function TodaysFocus({ onStartCheckIn, onStartExercise, onStartRe
   const { data: todayFlow, isLoading } = useQuery({
     queryKey: ['todayFlow'],
     queryFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       const flows = await base44.entities.DailyFlow.filter({ date: today });
       return flows[0] || null;
     }
@@ -25,7 +26,7 @@ export default function TodaysFocus({ onStartCheckIn, onStartExercise, onStartRe
   const { data: todayMood } = useQuery({
     queryKey: ['todayMood'],
     queryFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localCalendarDate();
       const moods = await base44.entities.MoodEntry.filter({ date: today });
       return moods[0] || null;
     }

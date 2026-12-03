@@ -1,3 +1,4 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -282,7 +283,7 @@ ${t('goals.form.ai_prompt_request')}`,
                       value={formData.target_date}
                       onChange={(date) => setFormData({ ...formData, target_date: date })}
                       placeholder={t('goals.form.select_target_date')}
-                      minDate={new Date().toISOString().split('T')[0]}
+                      minDate={localCalendarDate()}
                     />
                   </div>
                 </div>
@@ -483,7 +484,7 @@ ${t('goals.form.ai_prompt_request')}`,
                             value={milestone.due_date || ''}
                             onChange={(date) => updateMilestone(index, 'due_date', date)}
                             placeholder={t('goals.form.due_date')}
-                            minDate={new Date().toISOString().split('T')[0]}
+                            minDate={localCalendarDate()}
                           />
                         </div>
                       </div>

@@ -26,9 +26,12 @@ export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
       if (pathname.startsWith('/api/') || /^\/(server|base44|content|src|node_modules)(\/|$)/.test(pathname)) {
         res.writeHead(404); res.end(); return;
       }
+      // The app shell must be revalidated after a deployment. Unknown assets
+      // from an earlier bundle must return 404, never the SPA HTML.
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
       await serveHandler(req, res, {
         public: distRoot || fileURLToPath(new URL('../dist/', import.meta.url)),
-        rewrites: [{ source: '**', destination: '/index.html' }],
+        rewrites: pathname.startsWith('/assets/') ? [] : [{ source: '**', destination: '/index.html' }],
         headers: securityHeaders,
         directoryListing: false,
         symlinks: false,

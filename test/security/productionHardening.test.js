@@ -34,7 +34,9 @@ describe('production security hardening', () => {
   it('makes goal reminder processing admin-only and idempotent per day', () => {
     const source = read('base44/functions/checkGoalReminders/entry.ts');
     expect(source).toContain("caller.role !== 'admin'");
-    expect(source).toContain("lastSent.toISOString().slice(0, 10) === now.toISOString().slice(0, 10)");
+    expect(source).toContain("dayKey(lastSent, zone) === today");
+    expect(source).toContain("goal.created_by !== reminder.created_by");
+    expect(source).toContain("isEligibleOwner(owners[0], goalOwner)");
   });
 
   it('requires authentication and session ownership for phase transitions', () => {

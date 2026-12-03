@@ -1,7 +1,9 @@
 const PAGE_SIZE = 25;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export const dailyRecordDate = () => new Date().toISOString().slice(0, 10);
+import { localCalendarDate } from './localCalendarDate.js';
+
+export const dailyRecordDate = localCalendarDate;
 
 function validDate(date) {
   if (!DATE_PATTERN.test(date || '')) return false;

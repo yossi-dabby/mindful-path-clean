@@ -380,6 +380,12 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
                 {t('starter_path.return_home')}
                 </Button>
               </Link>
+              {starterPath.completed && (
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <Button variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending}>{copy.starter.restart}</Button>
+                  <Button variant="outline" onClick={handleRemovePath} disabled={managePathMutation.isPending}>{copy.starter.remove}</Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </motion.div>

@@ -35,6 +35,35 @@
       "type": "string",
       "maxLength": 1000,
       "description": "Optional notes about this starter path record"
+    },
+    "personalization": {
+      "type": "object",
+      "description": "Optional selections explicitly saved with the owner's starter path",
+      "properties": {
+        "concerns": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "enum": [
+              "anxiety",
+              "stress",
+              "mood",
+              "self_esteem",
+              "sleep",
+              "relationships"
+            ]
+          }
+        },
+        "goals": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
     }
   },
   "required": [],

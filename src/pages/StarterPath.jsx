@@ -1,4 +1,7 @@
 import { localCalendarDate } from '@/lib/localCalendarDate';
+import { useAuth } from '@/lib/AuthContext';
+import { withTimeout } from '@/lib/promiseTimeout';
+import { readStarterPath, startStarterPath, starterPathNeedsSetup, starterPathDay, normalizeStarterPreferences, validateStarterExercise } from '@/lib/starterPathLifecycle';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -73,64 +76,61 @@ export default function StarterPath() {
   const [step, setStep] = useState('loading'); // loading, intro, exercise, complete
   const [userResponse, setUserResponse] = useState('');
   const [generatedContent, setGeneratedContent] = useState(null);
-  const [showPersonalization, setShowPersonalization] = useState(false);
-  const [userPreferences, setUserPreferences] = useState(null);
+  const { user, isAuthenticated } = useAuth();
+  const ownerId = isAuthenticated ? user?.id : null;
+  const mounted = useRef(false);
+  const ownerRef = useRef(ownerId);
+  ownerRef.current = ownerId;
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const completionHeading = useRef(null);
   const queryClient = useQueryClient();
 
-  // Get starter path progress
-  const { data: starterPath } = useQuery({
+  // Fetching progress must not set local component state. A cached null
+  // still represents a new user who can start, even after navigating away.
+  const pathQuery = useQuery({
     queryKey: ['starterPath'],
-    queryFn: async () => {
-      const paths = await base44.entities.StarterPath.list();
-      const user = await base44.auth.me();
-      if (user.starter_path_preferences) {
-        setUserPreferences(user.starter_path_preferences);
-      } else if (paths.length === 0) {
-        setShowPersonalization(true);
-      }
-      return paths[0] || null;
-    }
+    queryFn: () => readStarterPath(base44.entities.StarterPath),
+    enabled: Boolean(ownerId),
+    refetchOnMount: 'always',
+    retry: false,
   });
+  const starterPath = pathQuery.data;
+  const userPreferences = normalizeStarterPreferences(starterPath?.personalization || user?.starter_path_preferences);
 
-  // Get user context for AI generation
-  const { data: userContext } = useQuery({
-    queryKey: ['userContext'],
+  const { data: userContext, isFetching: contextFetching } = useQuery({
+    queryKey: ['userContext', ownerId],
+    enabled: Boolean(ownerId && starterPath && !starterPathNeedsSetup(starterPath)),
     queryFn: async () => {
-      const recentMoods = await base44.entities.MoodEntry.list('-created_date', 7);
-      const recentJournals = await base44.entities.ThoughtJournal.list('-created_date', 5);
+      const [recentMoods, recentJournals] = await Promise.all([
+        withTimeout(base44.entities.MoodEntry.list('-created_date', 7), 10_000),
+        withTimeout(base44.entities.ThoughtJournal.list('-created_date', 5), 10_000),
+      ]);
       return { recentMoods, recentJournals };
     },
-    initialData: { recentMoods: [], recentJournals: [] }
+    initialData: { recentMoods: [], recentJournals: [] },
+    retry: false,
   });
 
-  const currentDay = starterPath?.current_day || 1;
+  const currentDay = starterPathDay(starterPath) || 1;
   const dayStructure = DAY_STRUCTURE[currentDay - 1];
 
-  // Handle personalization complete
-  const handlePersonalizationComplete = async (preferences) => {
-    try {
-      await base44.auth.updateMe({
-        starter_path_preferences: preferences
-      });
-      if (!starterPath) {
-        await base44.entities.StarterPath.create({
-          current_day: 1,
-          started_date: localCalendarDate(),
-          completed: false,
-          day_exercises: {}
-        });
-      }
-      setUserPreferences(preferences);
-      setShowPersonalization(false);
+  // Store the selections on the owner-protected path itself, not on an
+  // undeclared User field. A single confirmed write starts the path.
+  const startMutation = useMutation({
+    mutationFn: preferences => startStarterPath(
+      base44.entities.StarterPath, ownerId, preferences,
+      () => mounted.current && ownerRef.current === ownerId
+    ),
+    onSuccess: (path) => {
+      if (!mounted.current || ownerRef.current !== ownerId) return;
       setGeneratedContent(null);
+      setUserResponse('');
       setStep('loading');
+      queryClient.setQueryData(['starterPath'], path);
       queryClient.invalidateQueries({ queryKey: ['starterPath'] });
-    } catch (error) {
-      console.error('Error saving preferences:', error);
-    }
-  };
-
+    },
+  });
+  
   // Generate daily content with AI
   const generateContentMutation = useMutation({
     mutationFn: async () => {
@@ -186,7 +186,7 @@ RULES:
 - Make it feel personal and directly relevant
 - IMPORTANT: Write ALL text content in the following language: ${i18n.language}`;
 
-      const result = await base44.integrations.Core.InvokeLLM({
+      const result = await withTimeout(base44.integrations.Core.InvokeLLM({
         prompt,
         response_json_schema: {
           type: "object",
@@ -198,11 +198,12 @@ RULES:
           },
           required: ["introduction", "main_prompt", "guidance"]
         }
-      });
+      }), 30_000);
 
-      return result;
+      return validateStarterExercise(result);
     },
     onSuccess: (data) => {
+      if (!mounted.current || ownerRef.current !== ownerId) return;
       setGeneratedContent(data);
       setStep('intro');
     }
@@ -222,9 +223,10 @@ User response: ${userResponse}
 Generate a concise insight or action the user can apply today.
 IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
 
-      const takeawayResult = await base44.integrations.Core.InvokeLLM({
+      const takeawayResult = await withTimeout(base44.integrations.Core.InvokeLLM({
         prompt: takeawayPrompt
-      });
+      }), 30_000);
+      if (!mounted.current || ownerRef.current !== ownerId) throw new Error('AUTH_REQUIRED');
 
       // Update starter path
       const updates = {
@@ -267,7 +269,9 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
       setGeneratedContent(null);
       setUserResponse('');
       setStep('loading');
-      if (action === 'remove') setShowPersonalization(true);
+      generateContentMutation.reset();
+      startMutation.reset();
+      if (action === 'remove') queryClient.setQueryData(['starterPath'], null);
       queryClient.invalidateQueries({ queryKey: ['starterPath'] });
     },
     onError: () => alert(copy.starter.actionError)
@@ -281,12 +285,18 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
     if (window.confirm(copy.starter.removeConfirm)) managePathMutation.mutate('remove');
   };
 
-  // Generate content on mount
+  // Run one bounded generation attempt per loaded path; an explicit retry
+  // handles failures rather than silently leaving a perpetual spinner.
   useEffect(() => {
-    if (starterPath && !generatedContent && step === 'loading') {
+    if (ownerId && starterPath && !starterPathNeedsSetup(starterPath) &&
+        starterPathDay(starterPath) && !starterPath.completed && !pathQuery.isFetching &&
+        !contextFetching && !generatedContent && step === 'loading' &&
+        generateContentMutation.isIdle && !managePathMutation.isPending) {
       generateContentMutation.mutate();
     }
-  }, [starterPath?.id, step]);
+  }, [ownerId, starterPath?.id, starterPath?.current_day, starterPath?.completed,
+    pathQuery.isFetching, contextFetching, generatedContent, step, generateContentMutation.isIdle,
+    managePathMutation.isPending]);
 
   useEffect(() => {
     if (step === 'complete') {
@@ -295,22 +305,41 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
     }
   }, [step]);
 
-  if (showPersonalization && !starterPath) {
-    return <PersonalizationSetup onComplete={handlePersonalizationComplete} />;
+  const backToPath = <Link className="inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-primary" to={createPageUrl('MyPath')}>{t('my_path.title')}</Link>;
+  if (pathQuery.isError || (starterPath && !starterPathNeedsSetup(starterPath) && !starterPathDay(starterPath))) {
+    return <div className="mx-auto max-w-xl space-y-3 p-6 text-foreground" data-testid="starter-path-load-error">
+      <p role="alert">{t('starter_path.premium.load_error')}</p>
+      <Button onClick={() => pathQuery.refetch()} disabled={pathQuery.isFetching}>{t('tools_stage5.retry')}</Button>
+      {backToPath}
+    </div>;
+  }
+  if (ownerId && !pathQuery.isPending && !pathQuery.isFetching && starterPathNeedsSetup(starterPath)) {
+    return <PersonalizationSetup onComplete={preferences => startMutation.mutate(preferences)}
+      initialPreferences={userPreferences} isPending={startMutation.isPending}
+      error={startMutation.isError ? t('starter_path.premium.start_error') : ''}
+      backLink={backToPath} />;
+  }
+  if (generateContentMutation.isError && step === 'loading') {
+    return <div className="mx-auto max-w-xl space-y-3 p-6 text-foreground" data-testid="starter-path-generation-error">
+      <p role="alert">{t('starter_path.premium.exercise_error')}</p>
+      <Button onClick={() => generateContentMutation.mutate()}>{t('tools_stage5.retry')}</Button>
+      {backToPath}
+    </div>;
   }
 
-  if (!starterPath || step === 'loading' || generateContentMutation.isPending) {
+  if (!starterPath || pathQuery.isPending || (step === 'loading' && !starterPath.completed) || generateContentMutation.isPending) {
     return (
-      <div className="min-h-dvh flex items-center justify-center">
-        <div className="text-center">
+      <div className="min-h-dvh flex items-center justify-center" data-testid="starter-path-loading">
+        <div className="text-center" role="status">
           <Loader2 className="w-8 h-8 mx-auto mb-4 animate-spin" style={{ color: 'rgb(var(--calm))' }} strokeWidth={2} />
           <p style={{ color: 'rgb(var(--theme-muted))' }}>{t('starter_path.loading')}</p>
+          {backToPath}
         </div>
       </div>);
 
   }
 
-  if (step === 'complete') {
+  if (step === 'complete' || starterPath.completed) {
     const completedDay = completeDayMutation.data?.completedDay ?? currentDay;
     return (
       <div className="min-h-[calc(100dvh-var(--mobile-header-height,60px)-var(--mobile-bottom-nav-height,76px))] md:min-h-dvh flex items-center justify-center p-4">
@@ -360,11 +389,7 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
 
   return (
     <div data-testid="starter-path-page" className="min-h-dvh p-4">
-      {showPersonalization &&
-      <PersonalizationSetup onComplete={handlePersonalizationComplete} />
-      }
-      
-      <div className="max-w-3xl mx-auto py-8">
+            <div className="max-w-3xl mx-auto py-8">
         {/* Header */}
         <div className="mb-6">
           <Link to={createPageUrl('Home')}>
@@ -501,9 +526,11 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
                   }} />
                 
 
+                  {completeDayMutation.isError && <p role="alert" className="mb-3 text-sm text-destructive">{copy.starter.actionError}</p>}
                   <div className="flex gap-3">
                     <Button
                     variant="outline"
+                    disabled={completeDayMutation.isPending}
                     onClick={() => setStep('intro')}
                     className="flex-1"
                     style={{ borderRadius: 'var(--r-md)' }}>

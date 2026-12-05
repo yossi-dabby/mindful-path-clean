@@ -1,5 +1,5 @@
 import PremiumOverlay from '@/components/ui/PremiumOverlay';
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Target, Brain, Heart, TrendingUp, Sparkles, ArrowRight } from 'lucide-react';
@@ -7,11 +7,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 
-export default function PersonalizationSetup({ onComplete }) {
+export default function PersonalizationSetup({ onComplete, initialPreferences, isPending = false, error = '', backLink }) {
   const { t } = useTranslation();
   const [step, setStep] = useState(1);
-  const [selectedConcerns, setSelectedConcerns] = useState([]);
-  const [selectedGoals, setSelectedGoals] = useState([]);
+  const [selectedConcerns, setSelectedConcerns] = useState(() => initialPreferences?.concerns || []);
+  const [selectedGoals, setSelectedGoals] = useState(() => initialPreferences?.goals || []);
+  const clicked = useRef(false);
+  React.useEffect(() => { if (!isPending) clicked.current = false; }, [isPending]);
 
   const primaryConcerns = [
     { id: 'anxiety', label: t('personalization.concerns.anxiety.label'), icon: Brain, color: '#4299E1', description: t('personalization.concerns.anxiety.description') },
@@ -46,14 +48,13 @@ export default function PersonalizationSetup({ onComplete }) {
   };
 
   const handleComplete = () => {
-    onComplete({
-      concerns: selectedConcerns,
-      goals: selectedGoals
-    });
+    if (clicked.current || isPending || !selectedConcerns.length || selectedConcerns.length > 3 || !selectedGoals.length) return;
+    clicked.current = true;
+    onComplete({ concerns: selectedConcerns, goals: selectedGoals });
   };
 
   return (
-    <PremiumOverlay className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-6" style={{
+    <PremiumOverlay role="dialog" aria-modal="true" aria-label={t('my_path.starter')} data-testid="starter-path-setup" className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-6" style={{
       background: 'hsl(var(--overlay) / 0.34)',
       backdropFilter: 'blur(8px)'
     }}>
@@ -68,6 +69,7 @@ export default function PersonalizationSetup({ onComplete }) {
           boxShadow: 'var(--shadow-lg)'
         }}>
           <CardContent className="p-6 sm:p-8">
+            {backLink}
             {/* Progress Indicator */}
             <div className="flex items-center gap-2 mb-6">
               {[1, 2].map((s) => (
@@ -190,6 +192,7 @@ export default function PersonalizationSetup({ onComplete }) {
                           type="button"
                           variant="outline"
                           aria-pressed={isSelected}
+                          disabled={isPending}
                           key={goal}
                           onClick={() => toggleGoal(goal)}
                           className={cn(
@@ -213,8 +216,10 @@ export default function PersonalizationSetup({ onComplete }) {
                     })}
                   </div>
 
+                  {error && <p role="alert" data-testid="starter-path-start-error" className="text-sm text-destructive">{error}</p>}
                   <div className="flex gap-3">
                     <Button
+                      disabled={isPending}
                       onClick={() => setStep(1)}
                       variant="outline"
                       className="flex-1 py-6"
@@ -224,7 +229,8 @@ export default function PersonalizationSetup({ onComplete }) {
                     </Button>
                     <Button
                       onClick={handleComplete}
-                      disabled={selectedGoals.length === 0}
+                      disabled={selectedGoals.length === 0 || isPending}
+                      data-testid="starter-path-start"
                       className="flex-1 py-6 text-white"
                       style={{
                         borderRadius: '20px',
@@ -232,7 +238,7 @@ export default function PersonalizationSetup({ onComplete }) {
                         boxShadow: '0 8px 24px rgba(159, 122, 234, 0.3)'
                       }}
                     >
-                      {t('personalization.btn_start')}
+                      {isPending ? t('starter_path.card_btn_starting') : t('personalization.btn_start')}
                       <Sparkles className="w-5 h-5 ml-2" />
                     </Button>
                   </div>

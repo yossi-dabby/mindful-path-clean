@@ -22,7 +22,10 @@ const requiredPaths = [
   'starter_path.premium.reset_cancel',
   'starter_path.premium.reset_confirm',
   'starter_path.premium.reset_success',
-  'starter_path.premium.reset_error'
+  'starter_path.premium.reset_error',
+  'starter_path.premium.exercise_error',
+  'starter_path.premium.start_error',
+  'starter_path.premium.load_error'
 ];
 
 function readPath(source, path) {

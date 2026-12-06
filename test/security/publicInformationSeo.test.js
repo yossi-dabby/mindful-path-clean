@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { request } from 'node:http';
+import { gunzipSync } from 'node:zlib';
 import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,14 +13,17 @@ import { SHARE_ASSETS, shareImagePath } from '../../server/introduction/share-ca
 const host = 'info.mindful-path.me';
 const legacy = 'mindful-path-production-7704.up.railway.app';
 let server, port, dist;
-function send(path, { hostname = host, method = 'GET', forwardedHost } = {}) {
+function send(path, { hostname = host, method = 'GET', forwardedHost, headers = {} } = {}) {
   return new Promise((resolve, reject) => {
     const req = request({ hostname: '127.0.0.1', port, path, method,
-      headers: { Host: hostname, ...(forwardedHost ? { 'X-Forwarded-Host': forwardedHost } : {}) } },
+      headers: { Host: hostname, ...(forwardedHost ? { 'X-Forwarded-Host': forwardedHost } : {}), ...headers } },
       res => {
         const chunks = [];
         res.on('data', chunk => chunks.push(chunk));
-        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
+        res.on('end', () => {
+          const bytes = Buffer.concat(chunks);
+          resolve({ status: res.statusCode, headers: res.headers, bytes, body: bytes.toString('utf8') });
+        });
       });
     req.on('error', reject);
     req.end();
@@ -33,6 +37,8 @@ beforeAll(async () => {
   for (const asset of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
     await writeFile(join(dist, 'icons', asset), await readFile(new URL('../../public/icons/' + asset, import.meta.url)));
   }
+  await mkdir(join(dist,'art','botanical'),{recursive:true});
+  await writeFile(join(dist,'art','botanical','garden-path-v2.webp'),await readFile(new URL('../../public/art/botanical/garden-path-v2.webp',import.meta.url)));
   await mkdir(join(dist,'art','tour'),{recursive:true});
   for(const asset of TOUR_ASSETS) await writeFile(join(dist,asset.slice(1)),await readFile(new URL('../../public'+asset,import.meta.url)));
   await mkdir(join(dist,'art','share','v1'),{recursive:true});
@@ -228,6 +234,153 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
       expect(r.status).toBe(200);
       expect(r.body).toContain('<link rel="canonical" href="' + discoveryUrl('/about','en') + '">');
       expect(r.body).not.toMatch(/<script>|evil\.test/);
+    }
+  });
+});
+
+describe('phase 6B: public delivery performance and unchanged privacy boundaries', () => {
+  const gzipHeaders = { 'Accept-Encoding': 'gzip' };
+  const versionedArt = ['/art/botanical/garden-path-v2.webp', ...SHARE_ASSETS];
+  const publicTtl = 'public, max-age=86400, must-revalidate';
+  const revalidate = 'no-cache, must-revalidate';
+
+  it('compresses all 154 public documents losslessly without changing HTML, CSP or cache policy', async () => {
+    let count = 0, rawTotal = 0, gzipTotal = 0;
+    for (const path of DISCOVERY_PATHS) {
+      for (const lang of discoveryLanguages(path)) {
+        const url = path + '?lang=' + lang;
+        const plain = await send(url);
+        const zipped = await send(url, { headers: gzipHeaders });
+        expect(plain.status, url).toBe(200);
+        expect(zipped.status, url).toBe(200);
+        expect(plain.headers['content-encoding'], url).toBeUndefined();
+        expect(zipped.headers['content-encoding'], url).toBe('gzip');
+        expect(gunzipSync(zipped.bytes).equals(plain.bytes), url).toBe(true);
+        for (const response of [plain, zipped]) {
+          expect(response.headers.vary, url).toBe('Accept-Encoding');
+          expect(response.headers['cache-control'], url).toBe('no-store');
+          expect(response.headers['set-cookie'], url).toBeUndefined();
+          expect(Number(response.headers['content-length']), url).toBe(response.bytes.length);
+        }
+        expect(zipped.headers['content-security-policy'], url).toBe(plain.headers['content-security-policy']);
+        expect(zipped.headers['referrer-policy'], url).toBe(plain.headers['referrer-policy']);
+        expect(zipped.headers['content-type'], url).toBe(plain.headers['content-type']);
+        rawTotal += plain.bytes.length;
+        gzipTotal += zipped.bytes.length;
+        count++;
+      }
+    }
+    expect(count).toBe(154);
+    expect(gzipTotal / rawTotal).toBeLessThan(0.45);
+  }, 30000);
+
+  it('negotiates gzip, identity, wildcard, quality values and explicit refusals', async () => {
+    for (const [value, expected] of [
+      ['', 'identity'], ['br', 'identity'], ['GZIP', 'gzip'],
+      ['gzip, br', 'gzip'], ['gzip;q=0', 'identity'],
+      ['gzip;q=0, *;q=1', 'identity'], ['gzip;q=0.3, identity;q=1', 'identity'],
+      ['gzip;q=1, identity;q=0', 'gzip'], ['*;q=0.5, identity;q=0', 'gzip'],
+      ['gzip;q=0, gzip;q=1', 'identity'], ['gzip;q=invalid', 'identity'],
+      ['gzip;q=0, identity;q=0', null], ['*;q=0', null],
+      ['identity;q=0, br;q=1', null],
+    ]) {
+      const response = await send('/?lang=he', { headers: { 'Accept-Encoding': value } });
+      expect(response.headers.vary, value).toBe('Accept-Encoding');
+      expect(response.headers['cache-control'], value).toBe('no-store');
+      expect(response.status, value).toBe(expected ? 200 : 406);
+      expect(response.headers['content-encoding'], value).toBe(expected === 'gzip' ? 'gzip' : undefined);
+      if (!expected) expect(response.bytes.length, value).toBe(0);
+    }
+  });
+
+  it('returns correct representation headers for HEAD and normalizes cache keys', async () => {
+    const base = await send('/about?lang=en', { headers: gzipHeaders });
+    const alias = await send('/about/?lang=unsupported&unused=arbitrary', { headers: gzipHeaders });
+    expect(alias.bytes.equals(base.bytes)).toBe(true);
+    for (const headers of [gzipHeaders, { 'Accept-Encoding': 'identity' }]) {
+      const get = await send('/knowledge/cbt-basics?lang=he', { headers });
+      const head = await send('/knowledge/cbt-basics?lang=he', { headers, method: 'HEAD' });
+      expect(head.status).toBe(200);
+      expect(head.bytes.length).toBe(0);
+      for (const key of ['content-encoding','content-length','content-type','cache-control','vary','content-security-policy']) {
+        expect(head.headers[key]).toBe(get.headers[key]);
+      }
+    }
+    expect((await send('/?lang=he', { method: 'POST', headers: gzipHeaders })).status).toBe(405);
+    expect((await send('/knowledge/not-a-real-article', { headers: gzipHeaders })).status).toBe(404);
+  });
+
+  it('caches only existing versioned public artwork on the canonical public host', async () => {
+    for (const path of versionedArt) {
+      const get = await send(path);
+      const head = await send(path, { method: 'HEAD' });
+      expect(get.status, path).toBe(200);
+      expect(head.status, path).toBe(200);
+      expect(get.headers['cache-control'], path).toBe(publicTtl);
+      expect(head.headers['cache-control'], path).toBe(publicTtl);
+      expect(head.bytes.length, path).toBe(0);
+      expect(get.bytes.equals(await readFile(new URL('../../public' + path, import.meta.url))), path).toBe(true);
+      expect(get.headers['content-encoding'], path).toBeUndefined();
+    }
+    const art = versionedArt[0];
+    for (const path of ['/icons/icon-192.png', TOUR_ASSETS[0]]) {
+      expect((await send(path)).headers['cache-control']).toBe(revalidate);
+    }
+    for (const hostname of ['app.mindful-path.me', legacy, 'info.mindful-path.me.evil.test']) {
+      const r = await send(art, { hostname, forwardedHost: host });
+      expect(r.headers['cache-control']).toBe(revalidate);
+    }
+    for (const headers of [{ Cookie: 'test=synthetic' }, { Authorization: 'Bearer synthetic-fixture' }]) {
+      expect((await send(art, { headers })).headers['cache-control']).toBe(revalidate);
+    }
+    const partial = await send(art, { headers: { Range: 'bytes=0-9' } });
+    expect(partial.status).toBe(206);
+    expect(partial.bytes.length).toBe(10);
+    expect(partial.headers['cache-control']).toBe(revalidate);
+    const unknown = await send('/art/share/v1/unknown.jpg');
+    expect(unknown.status).toBe(404);
+    expect(unknown.headers['cache-control']).toBe(revalidate);
+    expect(unknown.body).not.toContain('PRIVATE APP SHELL FIXTURE');
+  });
+
+  it('does not cache or rewrite a missing allowlisted image', async () => {
+    // Remove one real file from the disposable fixture only, then restore it.
+    const path = '/art/botanical/garden-path-v2.webp';
+    const target = join(dist, path.slice(1));
+    const bytes = await readFile(target);
+    await rm(target);
+    try {
+      const missing = await send(path);
+      expect(missing.status).toBe(404);
+      expect(missing.headers['cache-control']).toBe(revalidate);
+      expect(missing.body).not.toContain('PRIVATE APP SHELL FIXTURE');
+    } finally {
+      await writeFile(target, bytes);
+    }
+  });
+
+  it('keeps private, legacy, discovery and protected routes outside the optimization', async () => {
+    for (const hostname of ['app.mindful-path.me', legacy, 'info.mindful-path.me.evil.test']) {
+      const legal = await send('/privacy?lang=he', { hostname, forwardedHost: host, headers: gzipHeaders });
+      expect(legal.status).toBe(200);
+      expect(legal.headers['content-encoding']).toBeUndefined();
+      expect(legal.headers['cache-control']).toBe('no-store');
+      const shell = await send('/', { hostname, forwardedHost: host, headers: gzipHeaders });
+      expect(shell.headers['content-encoding']).toBeUndefined();
+      expect(shell.headers['cache-control']).toBe(revalidate);
+      expect(shell.headers['x-robots-tag']).toBe('noindex, nofollow');
+    }
+    for (const path of ['/robots.txt','/sitemap.xml']) {
+      const response = await send(path, { headers: gzipHeaders });
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['content-encoding']).toBeUndefined();
+    }
+    for (const [path, status] of [['/api/hebrew-forms-pilot/catalog',401], ['/server/private/forms/example.pdf',404], ['/base44/entities/PrivateAttachment.jsonc',404]]) {
+      const response = await send(path, { headers: gzipHeaders });
+      expect(response.status, path).toBe(status);
+      expect(response.headers['content-encoding'], path).toBeUndefined();
+      expect(response.headers['cache-control'], path).not.toContain('public, max-age');
     }
   });
 });

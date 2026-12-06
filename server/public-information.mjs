@@ -1,8 +1,9 @@
+import { gzipSync } from 'node:zlib';
 import { COMMERCIAL_OFFER, getCommercialCopy } from '../src/components/legal/commercialContent.js';
 import { getLegalCopy, LEGAL_EFFECTIVE_DATE, LEGAL_CONTACT_EMAIL } from '../src/components/legal/legalContent.js';
 import { stage6UiCopy } from '../src/components/i18n/stage6UiTranslations.js';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
-import { isPublicInformationHost, publicSeoHead } from './public-seo.mjs';
+import { DISCOVERY_PATHS, isPublicInformationHost, publicSeoHead } from './public-seo.mjs';
 import { renderIntroduction } from './introduction/render.mjs';
 import { getIntroductionCopy } from './introduction/copy.mjs';
 import { isTrustPath } from './introduction/trust-copy.mjs';
@@ -89,6 +90,48 @@ export function renderPublicInformation(pathname, language = 'en') {
     </style></head><body><a class="legal-skip" href="#main">${escapeHtml(c.skip)}</a><div class="legal-document"><header><a href="https://info.mindful-path.me/?lang=${lang}"><strong>Mindful Path</strong></a><nav aria-label="${escapeHtml(c.language)}">${languages}</nav></header><main id="main" tabindex="-1"><h1>${escapeHtml(title)}</h1>${body}</main><footer><nav aria-label="${escapeHtml(c.infoNav)}">${navigation}</nav><p>${emailLink}</p><a href="https://app.mindful-path.me">${escapeHtml(copy.common.back)}</a></footer></div></body></html>`;
 }
 
+// Public documents contain only release-owned, deterministic content. The cache
+// is keyed by the allowlisted route and normalized language, never raw queries,
+// cookies, authorization, or other request-controlled values.
+const compressedPublicDocuments = new Map();
+const maxCompressedDocuments = DISCOVERY_PATHS.length * INFORMATION_LANGUAGES.length;
+
+function publicContentEncoding(header) {
+  // Preserve the uncompressed representation for clients without a preference.
+  if (typeof header !== 'string' || !header.trim()) return 'identity';
+  const qualities = new Map();
+  for (const member of header.split(',')) {
+    const [name, ...parameters] = member.trim().split(';');
+    const coding = name.trim().toLowerCase();
+    if (!coding) continue;
+    let quality = 1;
+    for (const parameter of parameters) {
+      const [key, value] = parameter.split('=').map(part => part.trim());
+      if (key.toLowerCase() === 'q') {
+        quality = /^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.test(value || '') ? Number(value) : 0;
+      }
+    }
+    // An explicit refusal cannot be overridden by a duplicate or wildcard.
+    qualities.set(coding, Math.min(qualities.get(coding) ?? 1, quality));
+  }
+  const gzip = qualities.get('gzip') ?? qualities.get('*') ?? 0;
+  const identity = qualities.get('identity') ?? (qualities.get('*') === 0 ? 0 : 1);
+  if (gzip > 0 && (!qualities.has('identity') || gzip >= identity)) return 'gzip';
+  return identity > 0 ? 'identity' : null;
+}
+
+function publicDocumentBytes(pathname, language, encoding) {
+  if (encoding === 'identity') return Buffer.from(renderPublicInformation(pathname, language));
+  const key = pathname + '?lang=' + language;
+  const cached = compressedPublicDocuments.get(key);
+  if (cached) return cached;
+  const bytes = gzipSync(Buffer.from(renderPublicInformation(pathname, language)));
+  if (compressedPublicDocuments.size < maxCompressedDocuments) {
+    compressedPublicDocuments.set(key, bytes);
+  }
+  return bytes;
+}
+
 export function handlePublicInformation(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const pathname = url.pathname.replace(/\/$/, '') || '/';
@@ -111,6 +154,20 @@ export function handlePublicInformation(req, res) {
     res.writeHead(405, { ...headers, Allow: 'GET, HEAD' }); res.end(); return true;
   }
   const requested = getLegalCopy(url.searchParams.get('lang') || 'en').language;
+  // Never compress the app shell, private API responses, or other host routes.
+  if (infoHost && DISCOVERY_PATHS.includes(pathname)) {
+    const encoding = publicContentEncoding(req.headers['accept-encoding']);
+    const representationHeaders = { ...headers, Vary: 'Accept-Encoding' };
+    if (!encoding) {
+      res.writeHead(406, representationHeaders); res.end(); return true;
+    }
+    const bytes = publicDocumentBytes(pathname, requested, encoding);
+    if (encoding === 'gzip') representationHeaders['Content-Encoding'] = 'gzip';
+    representationHeaders['Content-Length'] = bytes.length;
+    res.writeHead(200, representationHeaders);
+    res.end(req.method === 'HEAD' ? undefined : bytes);
+    return true;
+  }
   const html = renderPublicInformation(pathname, requested);
   res.writeHead(200, headers);
   res.end(req.method === 'HEAD' ? undefined : html);

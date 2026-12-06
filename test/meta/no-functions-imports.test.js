@@ -49,6 +49,8 @@ const PORTABLE_ACCESS = [
   '../base44/functions/fileDeletion/queue.js',
   '../base44/functions/fileDeletion/accountAccessGuard.js',
   '../base44/functions/deleteMyAccount/fileDeletionQueue.js',
+  '../base44/functions/deleteMyAccount/providerErasureQueue.js',
+  '../base44/functions/providerErasure/accountAccessGuard.js',
   '../base44/functions/deleteMyAccount/legacyFiles.js',
   '../base44/functions/uploadAttachment/fileDeletionQueue.js',
   '../base44/functions/transcribeMobileAudio/accountAccessGuard.js',
@@ -56,6 +58,7 @@ const PORTABLE_ACCESS = [
 const REPORT_HANDLER = path.resolve(TEST_DIR, '../base44/functions/aiContentReports/handler.js');
 const RETENTION_HANDLER = path.resolve(TEST_DIR, '../base44/functions/retentionCleanup/handler.js');
 const LEGACY_FILES_IMPORT = "import { hasUnmanagedAttachments } from './legacyFiles.js';";
+const PROVIDER_ERASURE_HANDLER = path.resolve(TEST_DIR, '../base44/functions/providerErasure/handler.js');
 const DELETION_HANDLER = path.resolve(TEST_DIR, '../base44/functions/fileDeletion/handler.js');
 const DELETION_IMPORT = "import { deletionError, ownedAttachments, openDeletionRequests, collectManifest, manifestHash, requestFileDeletion, publicDeletionStatus } from './queue.js';";
 const FILE_QUEUE_IMPORT = "import { assertNoFileDeletion } from './fileDeletionQueue.js';";
@@ -113,6 +116,10 @@ describe('meta: no test file imports from functions/ (Deno runtime code)', () =>
     expect(source.replace(DELETION_IMPORT, '').replace(ACCESS_GUARD_IMPORT, '')).not.toMatch(/\b(?:import|require|Deno)\b/);
   });
 
+  it('the provider erasure handler only uses the packaged access guard', () => {
+    expect(fs.readFileSync(PROVIDER_ERASURE_HANDLER, 'utf8').replace(ACCESS_GUARD_IMPORT, '')).not.toMatch(/\b(?:import|require|Deno)\b/);
+  });
+
   for (const filePath of testFiles) {
     // Skip this guard file itself — its source contains the regex as a literal
     // string, which would otherwise match its own pattern.
@@ -125,7 +132,7 @@ describe('meta: no test file imports from functions/ (Deno runtime code)', () =>
       const source = fs.readFileSync(filePath, 'utf8');
       for (const match of source.matchAll(FUNCTIONS_IMPORT_RE)) {
         expect(
-          [PORTABLE_HELPER, PORTABLE_RELEASE, PORTABLE_TRAINING_LIMITS, DELETION_HANDLER, REPORT_HANDLER, RETENTION_HANDLER, ...PORTABLE_ATTACHMENTS, ...PORTABLE_ACCESS],
+          [PORTABLE_HELPER, PORTABLE_RELEASE, PORTABLE_TRAINING_LIMITS, DELETION_HANDLER, PROVIDER_ERASURE_HANDLER, REPORT_HANDLER, RETENTION_HANDLER, ...PORTABLE_ATTACHMENTS, ...PORTABLE_ACCESS],
           `Found forbidden platform functions/ import in ${relativePath}: "${match[0]}"`
         ).toContain(path.resolve(path.dirname(filePath), match[1]));
       }

@@ -1,0 +1,139 @@
+{
+  "name": "ProviderErasureRequest",
+  "type": "object",
+  "properties": {
+    "subject_user_id": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "requested_at": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "requested",
+        "submitted",
+        "confirmed",
+        "references_cleared"
+      ]
+    },
+    "coverage": {
+      "type": "string",
+      "enum": [
+        "account_wide_agent_support"
+      ]
+    },
+    "ticket_reference": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "submitted_at": {
+      "type": "string"
+    },
+    "provider_confirmed_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "conversation_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "agents_covered": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "maxLength": 100
+      }
+    },
+    "confirmed_at": {
+      "type": "string"
+    },
+    "conversation_files": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "deleted_confirmed",
+        "none_verified"
+      ]
+    },
+    "agent_memories": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "deleted_confirmed",
+        "none_verified"
+      ]
+    },
+    "cleared_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "subject_user_id",
+    "requested_at",
+    "status",
+    "coverage",
+    "conversation_files",
+    "agent_memories"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$and": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$and": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$and": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    }
+  }
+}

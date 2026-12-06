@@ -14,6 +14,7 @@ export function presentAccountDeletionReceipt(result) {
     filesPending: result.fileDeletionPending === true,
     requestId: /^[a-zA-Z0-9_-]{1,100}$/.test(result.fileDeletionRequestId || '') ? result.fileDeletionRequestId : null,
     providerConfirmed: result.providerConversationErasure === 'confirmed',
+    providerRequestId: /^[a-zA-Z0-9_-]{1,100}$/.test(result.providerErasureRequestId || '') ? result.providerErasureRequestId : null,
   };
   listeners.forEach(listener => listener());
   return true;

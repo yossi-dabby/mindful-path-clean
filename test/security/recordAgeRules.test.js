@@ -48,7 +48,7 @@ describe('direct entity age enforcement', () => {
     }
   });
   it('keeps the deletion queue service-only, including create/update', () => {
-    for (const role of ['user', 'admin']) for (const rule of Object.values(schema('FileDeletionRequest').rls)) expect(matches(rule, { ...adult, role })).toBe(false);
+    for (const role of ['user', 'admin']) for (const rule of [...Object.values(schema('FileDeletionRequest').rls), ...Object.values(schema('ProviderErasureRequest').rls)]) expect(matches(rule, { ...adult, role })).toBe(false);
   });
   it('supplies the same nonempty workflow copy in all seven languages', () => {
     const keys = Object.keys(fileDeletionTranslations.en).sort();

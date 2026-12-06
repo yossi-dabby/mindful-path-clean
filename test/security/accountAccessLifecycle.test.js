@@ -1,3 +1,4 @@
+import { queueProviderErasure } from '../../base44/functions/deleteMyAccount/providerErasureQueue.js';
 import { requestFileDeletion } from '../../base44/functions/deleteMyAccount/fileDeletionQueue.js';
 import { checkLegacyReferences, hasUnmanagedAttachments } from '../../base44/functions/deleteMyAccount/legacyFiles.js';
 import { describe, it, expect, vi } from 'vitest';
@@ -8,19 +9,21 @@ function handlerFor(name, client) {
   const source = readFileSync(`base44/functions/${name}/entry.ts`, 'utf8').replace(/^import .*;\n/gm, '');
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   let handler;
-  new Function('Deno', 'createClientFromRequest', 'requestFileDeletion', 'checkLegacyReferences', 'hasUnmanagedAttachments', js)({ serve: fn => { handler = fn; } }, () => client, requestFileDeletion, checkLegacyReferences, hasUnmanagedAttachments);
+  new Function('Deno', 'createClientFromRequest', 'requestFileDeletion', 'checkLegacyReferences', 'hasUnmanagedAttachments', 'queueProviderErasure', js)({ serve: fn => { handler = fn; } }, () => client, requestFileDeletion, checkLegacyReferences, hasUnmanagedAttachments, queueProviderErasure);
   return handler;
 }
 function setup(rows = [{ id: 'own-row', subject_user_id: 'adult-a', adult_status: 'confirmed', policy_version: '2026-11-11', forms_review_allowed: true, forms_updated_by: 'private-admin-id' }]) {
   const empty = { filter: vi.fn(async () => []), delete: vi.fn() };
   const account = { filter: vi.fn(async () => rows), delete: vi.fn(async () => {}) };
   const user = { delete: vi.fn(async () => {}), update: vi.fn(async () => ({})) };
+  const providerRows = [];
+  const provider = { filter: vi.fn(async () => providerRows), create: vi.fn(async data => { const row = { id: 'provider-request-a', ...data }; providerRows.push(row); return row; }) };
   const client = {
     auth: { me: async () => ({ id: 'adult-a', email: 'a@example.test', role: 'user' }) },
     agents: { getConversations: async () => [] },
-    asServiceRole: { entities: new Proxy({}, { get: (_target, name) => name === 'AccountAccess' ? account : name === 'User' ? user : empty }) },
+    asServiceRole: { entities: new Proxy({}, { get: (_target, name) => name === 'AccountAccess' ? account : name === 'User' ? user : name === 'ProviderErasureRequest' ? provider : empty }) },
   };
-  return { account, user, client };
+  return { account, user, client, provider, providerRows };
 }
 const request = () => new Request('https://app.test/function', { method: 'POST', body: '{}' });
 
@@ -92,6 +95,10 @@ describe('account deletion retains support-assisted storage evidence', () => {
     const response = await handlerFor('deleteMyAccount', f.client)(request());
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'request-a', providerConversationErasure: 'unconfirmed' });
+    expect(f.providerRows).toHaveLength(1);
+    expect(f.providerRows[0]).toMatchObject({ subject_user_id: 'adult-a', status: 'requested' });
+    expect(f.providerRows[0]).not.toHaveProperty('subject_email');
+    expect(f.provider.create.mock.invocationCallOrder[0]).toBeLessThan(f.user.delete.mock.invocationCallOrder[0]);
     expect(queue[0].file_uris).toEqual(['private/synthetic/current.bin', 'private/synthetic/old.pdf']);
     expect(requests.create.mock.invocationCallOrder[0]).toBeLessThan(f.user.delete.mock.invocationCallOrder[0]);
     expect(f.user.update).toHaveBeenCalledWith('adult-a', { mp_account_deletion_pending: true, mp_adult_policy: '' });
@@ -220,5 +227,24 @@ describe('round 3 data lifecycle isolation (synthetic records only)', () => {
     expect((await handlerFor('deleteMyAccount', f.client)(request())).status).toBe(401);
     expect(f.user.delete).not.toHaveBeenCalled();
     expect(f.account.filter).not.toHaveBeenCalled();
+  });
+});
+
+ describe('provider erasure handoff before account removal', () => {
+  it('fails closed when a durable request cannot be created', async () => {
+    const f = setup([]);
+    f.provider.create.mockRejectedValue(new Error('unavailable'));
+    expect((await handlerFor('deleteMyAccount', f.client)(request())).status).toBe(500);
+    expect(f.user.delete).not.toHaveBeenCalled();
+    expect(f.user.update).not.toHaveBeenCalled();
+  });
+  it('reuses a pre-existing valid request and returns only its reference', async () => {
+    const f = setup([]);
+    f.providerRows.push({ id:'existing-request',subject_user_id:'adult-a',status:'requested',coverage:'account_wide_agent_support' });
+    const res = await handlerFor('deleteMyAccount', f.client)(request());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({accountDeleted:true,providerErasurePending:true,providerErasureRequestId:'existing-request',providerConversationErasure:'unconfirmed'});
+    expect(f.provider.create).not.toHaveBeenCalled();
+    expect(res.headers.get('Cache-Control')).toContain('no-store');
   });
 });

@@ -35,7 +35,7 @@ export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
       if (!isPublicDiscoveryAsset(pathname)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       await serveHandler(req, res, {
         public: distRoot || fileURLToPath(new URL('../dist/', import.meta.url)),
-        rewrites: pathname.startsWith('/assets/') ? [] : [{ source: '**', destination: '/index.html' }],
+        rewrites: (pathname.startsWith('/assets/') || pathname.startsWith('/art/share/')) ? [] : [{ source: '**', destination: '/index.html' }],
         headers: securityHeaders,
         directoryListing: false,
         symlinks: false,

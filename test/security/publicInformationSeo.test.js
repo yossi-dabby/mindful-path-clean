@@ -7,6 +7,7 @@ import { createAppServer } from '../../server/index.mjs';
 import { DISCOVERY_PATHS, PUBLIC_DISCOVERY_ORIGIN, discoveryUrl, discoveryLanguages, renderDiscoverySitemap, renderDiscoveryRobots } from '../../server/public-seo.mjs';
 import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
 import { TOUR_ASSETS } from '../../server/introduction/tour-copy.mjs';
+import { SHARE_ASSETS, shareImagePath } from '../../server/introduction/share-cards.mjs';
 
 const host = 'info.mindful-path.me';
 const legacy = 'mindful-path-production-7704.up.railway.app';
@@ -34,6 +35,8 @@ beforeAll(async () => {
   }
   await mkdir(join(dist,'art','tour'),{recursive:true});
   for(const asset of TOUR_ASSETS) await writeFile(join(dist,asset.slice(1)),await readFile(new URL('../../public'+asset,import.meta.url)));
+  await mkdir(join(dist,'art','share','v1'),{recursive:true});
+  for(const asset of SHARE_ASSETS) await writeFile(join(dist,asset.slice(1)),await readFile(new URL('../../public'+asset,import.meta.url)));
   server = await createAppServer({ distRoot: dist, verifyAdmin: async () => ({ status: 401 }) });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   port = server.address().port;
@@ -72,8 +75,8 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
         expect(result.body).toMatch(/<title>[^<]*Mindful Path[^<]*<\/title>/);
         expect(result.body).toContain('<meta property="og:url" content="' + discoveryUrl(path, language) + '">');
         expect(result.body).toContain('<meta property="og:description" content="' + desc + '">');
-        expect(result.body).toContain('<meta property="og:image" content="' + PUBLIC_DISCOVERY_ORIGIN + '/icons/icon-512.png">');
-        expect(result.body).toContain('<meta name="twitter:card" content="summary">');
+        expect(result.body).toContain('<meta property="og:image" content="' + PUBLIC_DISCOVERY_ORIGIN + shareImagePath(path, language) + '">');
+        expect(result.body).toContain('<meta name="twitter:card" content="summary_large_image">');
         expect(result.body).not.toMatch(/<script|<form|noindex|buy\.paddle\.com|undefined/);
         expect(result.headers['content-security-policy']).toContain("default-src 'none'");
         expect(result.headers['content-security-policy']).toContain("form-action 'none'");
@@ -146,6 +149,22 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     for(const hostname of ['app.mindful-path.me',legacy]){
       expect((await send('/robots.txt',{hostname})).body).not.toContain('Allow: /tour$');
       expect((await send('/tour?lang=he',{hostname})).headers['x-robots-tag']).toBe('noindex, nofollow');
+    }
+  });
+
+  it('serves the share asset allowlist and never rewrites missing share images to the app shell', async()=>{
+    for(const path of SHARE_ASSETS){
+      const r=await send(path,{method:'HEAD'});
+      expect(r.status).toBe(200);
+      expect(r.headers['content-type']).toContain('image/jpeg');
+      expect(r.headers['x-robots-tag']).toBeUndefined();
+      expect(r.body).toBe('');
+    }
+    for(const path of ['/art/share/v1/unknown.jpg','/art/share/does-not-exist.jpg']){
+      const r=await send(path);
+      expect(r.status).toBe(404);
+      expect(r.body).not.toContain('PRIVATE APP SHELL FIXTURE');
+      expect(r.headers['x-robots-tag']).toBe('noindex, nofollow');
     }
   });
 

@@ -9,6 +9,7 @@ import { getTrustCopy, getTrustMeta, isTrustPath } from './trust-copy.mjs';
 import { renderFaq, renderStart, renderFaqTeaser, renderStartTeaser } from './trust.mjs';
 import { TRUST_CSS } from './trust-styles.mjs';
 import { publicSeoHead } from '../public-seo.mjs';
+import { siteScope, publisherScope, websiteProperties, publisherProperties } from './structured-data.mjs';
 import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,9 +50,10 @@ function header(c, lang, pathname) {
     +'<nav class="navlinks" aria-label="'+esc(c.nav)+'"><a href="'+home+'#tools">'+esc(knowledge.navTools)+'</a><a href="'+pathFor('/tour',lang)+'"'+(pathname==='/tour'?' aria-current="page"':'')+'>'+esc(knowledge.navTour)+'</a><a href="'+home+'#path">'+esc(knowledge.navPath)+'</a><a href="'+pathFor('/knowledge',lang)+'"'+(isKnowledgePath(pathname)?' aria-current="page"':'')+'>'+esc(knowledge.navKnowledge)+'</a><a href="'+pathFor('/faq',lang)+'"'+(pathname==='/faq'?' aria-current="page"':'')+'>'+esc(trustCopy.nav)+'</a></nav>'
     +'<div class="actions"><details class="locale"><summary aria-label="'+esc(c.language+': '+localeNames[lang])+'">'+icon('globe')+'<span lang="'+lang+'">'+localeNames[lang]+'</span></summary><div class="locale-menu">'+localeLinks+'</div></details>'+button(c.open,appUrl,'primary',false,true)+'</div></div></header>';
 }
-function footer(c, lang, copy, ui, commerce) {
+function footer(c, lang, copy, ui, commerce, pathname) {
   const links=[['/about',ui.about_title],['/features',c.allTools],['/tour',getTourCopy(lang).nav],['/knowledge',getKnowledgeCopy(lang).nav],['/faq',getTrustCopy(lang).nav],['/start',getTrustCopy(lang).start],['/pricing',commerce.pricing],['/refunds',commerce.refunds],['/privacy',copy.common.privacy],['/terms',copy.common.terms],['/account-deletion',ui.account_delete_title],['/data-deletion',ui.data_delete_title],['/contact',copy.common.contact]];
-  return '<footer class="footer"><div class="wrap"><div class="footer-row">'+brand(lang)+'<nav class="footer-links" aria-label="'+esc(c.infoNav)+'">'+links.map(([path,name])=>'<a href="'+pathFor(path,lang)+'">'+esc(name)+'</a>').join('')+'</nav></div>'
+  const home=pathname==='/';
+  return '<footer class="footer"'+(home?publisherScope:'')+'>'+(home?publisherProperties():'')+'<div class="wrap"><div class="footer-row">'+brand(lang)+'<nav class="footer-links" aria-label="'+esc(c.infoNav)+'">'+links.map(([path,name])=>'<a href="'+pathFor(path,lang)+'">'+esc(name)+'</a>').join('')+'</nav></div>'
     +'<div class="business"><h2>'+esc(copy.businessDetails.title)+'</h2>'+copy.businessDetails.paragraphs.map(p).join('')+'<a class="inline-link" dir="ltr" href="mailto:contact@mindful-path.me">contact@mindful-path.me</a></div><p class="footer-note">'+esc(ui.about_limits)+'</p></div></footer>';
 }
 function phone(c, dir) {
@@ -105,5 +107,5 @@ export function renderIntroduction({ pathname, copy, ui, commerce, offer }) {
   const lang=copy.language, dir=copy.direction, c=getIntroductionCopy(lang);
   const title=isTrustPath(pathname)?getTrustMeta(pathname,lang).title:isKnowledgePath(pathname)?getKnowledgeMeta(pathname,lang).title:pathname==='/tour'?getTourCopy(lang).title:pathname==='/features'?c.detailTitle:'Mindful Path';
   const body=pathname==='/faq'?renderFaq(c,lang,copy,ui,commerce,offer):pathname==='/start'?renderStart(c,lang,copy,ui,commerce):isKnowledgePath(pathname)?renderKnowledge(c,lang,pathname):pathname==='/tour'?renderTour(c,lang):pathname==='/features'?details(c,lang,commerce):home(c,lang,dir,ui,copy,commerce,offer);
-  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+'</style></head><body>'+header(c,lang,pathname)+body+footer(c,lang,copy,ui,commerce)+'</body></html>';
+  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
 }

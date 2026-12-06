@@ -48,6 +48,14 @@ try{
    assert.equal(await page.locator('html').getAttribute('lang'),lang);
    assert.equal(await page.locator('html').getAttribute('dir'),lang==='he'?'rtl':'ltr');
    assert.equal(await page.locator('.article-toc a').count(),7);
+   const cover=page.locator('img.article-cover[itemprop="image"]');
+   assert.equal(await cover.count(),1);
+   await cover.evaluate(e=>e.decode());
+   const coverSize=await cover.evaluate(e=>({width:e.naturalWidth,height:e.naturalHeight}));
+   assert.deepEqual(coverSize,{width:1200,height:630});
+   const coverBounds=await cover.boundingBox();
+   assert.ok(coverBounds&&coverBounds.x>=-1&&coverBounds.x+coverBounds.width<=width+1,'Article image overflow');
+   assert.equal(await page.locator('.article-breadcrumb [itemprop="itemListElement"]').count(),2);
    assert.equal(await page.locator('.article-sources li a').count(),article.sources.length);
    assert.equal(await page.locator('script,form,input,textarea').count(),0);
    const result=await page.evaluate(()=>{

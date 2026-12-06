@@ -9,6 +9,7 @@ on:
       - 'server/index.mjs'
       - 'public/art/botanical/**'
       - 'public/art/tour/**'
+      - 'public/art/share/**'
       - 'public/icons/**'
       - 'public/sitemap.xml'
       - 'public/robots.txt'
@@ -18,12 +19,14 @@ on:
       - 'test/security/publicIntroduction.test.js'
       - 'test/security/publicKnowledge.test.js'
       - 'test/security/publicTrust.test.js'
+      - 'test/security/publicAdvancedSeo.test.js'
       - 'test/security/publicInformation*.test.js'
       - 'scripts/audit-public-introduction.mjs'
       - 'scripts/audit-public-knowledge.mjs'
       - 'scripts/audit-public-accessibility.mjs'
       - 'scripts/audit-public-keyboard.mjs'
       - 'scripts/capture-public-tour.mjs'
+      - 'scripts/generate-public-share-art.mjs'
       - '.github/workflows/public-introduction.yml'
       - 'package*.json'
   workflow_dispatch:
@@ -50,7 +53,7 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE44_APP_ID: test-app-id
-      - run: npx vitest run test/security/publicInformation.test.js test/security/publicInformationSeo.test.js test/security/publicIntroduction.test.js test/security/publicKnowledge.test.js test/security/publicTrust.test.js
+      - run: npx vitest run test/security/publicInformation.test.js test/security/publicInformationSeo.test.js test/security/publicIntroduction.test.js test/security/publicKnowledge.test.js test/security/publicTrust.test.js test/security/publicAdvancedSeo.test.js
       - run: node scripts/audit-public-introduction.mjs
         env:
           INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction

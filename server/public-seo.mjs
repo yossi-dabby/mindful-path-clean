@@ -2,6 +2,8 @@
 // Never derive a canonical URL from Host, forwarded headers or user input.
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { getIntroductionCopy } from './introduction/copy.mjs';
+import { SHARE_ASSETS, SHARE_WIDTH, SHARE_HEIGHT, shareImagePath } from './introduction/share-cards.mjs';
+import { getSearchCopy } from './introduction/seo-copy.mjs';
 import { getTourCopy, TOUR_ASSETS } from './introduction/tour-copy.mjs';
 import { TRUST_PATHS, isTrustPath, getTrustMeta } from './introduction/trust-copy.mjs';
 import { KNOWLEDGE_PATHS, isArticlePath, isKnowledgePath, ARTICLE_LANGUAGES, articleLanguage, getKnowledgeMeta } from './introduction/knowledge/catalog.mjs';
@@ -10,8 +12,8 @@ export const PUBLIC_DISCOVERY_ORIGIN = 'https://info.mindful-path.me';
 const LEGACY_INFORMATION_HOST = 'mindful-path-production-7704.up.railway.app';
 export const DISCOVERY_PATHS = Object.freeze(['/', '/features', '/tour', ...KNOWLEDGE_PATHS, ...TRUST_PATHS, '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS]);
 const IMAGE_PATH = '/icons/icon-512.png';
-const SHARE_IMAGE = PUBLIC_DISCOVERY_ORIGIN + IMAGE_PATH;
-const DISCOVERY_ASSETS = Object.freeze([IMAGE_PATH, '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/art/botanical/garden-path-v2.webp', '/art/botanical/landscape.svg', '/art/botanical/leaves.svg', ...TOUR_ASSETS]);
+const socialLocales = Object.freeze({en:'en_GB',he:'he_IL',es:'es_ES',fr:'fr_FR',de:'de_DE',it:'it_IT',pt:'pt_PT'});
+const DISCOVERY_ASSETS = Object.freeze([IMAGE_PATH, '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/art/botanical/garden-path-v2.webp', '/art/botanical/landscape.svg', '/art/botanical/leaves.svg', ...TOUR_ASSETS, ...SHARE_ASSETS]);
 const homeCopy = {
   en: ['CBT-informed self-help & mental wellness', 'Explore Mindful Path: guided self-help exercises, mindfulness, thought journaling, mood tracking and AI-assisted reflection for adults.'],
   he: ['כלים לרווחה נפשית, CBT וקשיבות', 'הכירו את Mindful Path: תרגילים מודרכים לעזרה עצמית, קשיבות, יומן מחשבות, מעקב מצב רוח והתבוננות בסיוע AI למבוגרים.'],
@@ -53,7 +55,11 @@ export function isPublicDiscoveryAsset(pathname) {
 export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerce }) {
   const lang = normalizeLocale(language);
   const canonical = discoveryUrl(pathname, lang);
-  const title = pathname === '/' ? 'Mindful Path | ' + homeCopy[lang][0] : (pageTitle.includes('Mindful Path') ? pageTitle : pageTitle + ' | Mindful Path');
+  const search = getSearchCopy(pathname,lang);
+  const selectedTitle=search.title || pageTitle;
+  const title = pathname === '/' ? 'Mindful Path | ' + homeCopy[lang][0] : (selectedTitle.includes('Mindful Path') ? selectedTitle : selectedTitle + ' | Mindful Path');
+  const shareImage=PUBLIC_DISCOVERY_ORIGIN+shareImagePath(pathname,lang);
+  const shareAlt='Mindful Path — '+(pathname==='/'?homeCopy[lang][0]:selectedTitle);
   const descriptions = {
     '/': homeCopy[lang][1],
     '/features': getIntroductionCopy(lang).detailLead,
@@ -67,7 +73,7 @@ export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerc
     '/account-deletion': ui.account_delete_intro,
     '/data-deletion': ui.data_delete_intro,
   };
-  const description = isTrustPath(pathname) ? getTrustMeta(pathname,lang).description : isKnowledgePath(pathname) ? getKnowledgeMeta(pathname,lang).description : descriptions[pathname];
+  const description = search.description || (isTrustPath(pathname) ? getTrustMeta(pathname,lang).description : isKnowledgePath(pathname) ? getKnowledgeMeta(pathname,lang).description : descriptions[pathname]);
   const alternates = [...discoveryLanguages(pathname), 'x-default'].map(code =>
     '<link rel="alternate" hreflang="' + code + '" href="' + xml(discoveryUrl(pathname, code)) + '">').join('');
   const meta = (key, value, property = false) => '<meta ' + (property ? 'property' : 'name') + '="' + key + '" content="' + xml(value) + '">';
@@ -78,19 +84,24 @@ export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerc
     + '<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">'
     + '<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">'
     + meta('theme-color', '#124d49')
+    + meta('robots', 'max-image-preview:large')
     + meta('og:type', isArticlePath(pathname) ? 'article' : 'website', true)
     + meta('og:site_name', 'Mindful Path', true)
     + meta('og:title', title, true)
     + meta('og:description', description, true)
     + meta('og:url', canonical, true)
-    + meta('og:image', SHARE_IMAGE, true)
-    + meta('og:image:width', '512', true)
-    + meta('og:image:height', '512', true)
-    + meta('og:image:alt', 'Mindful Path', true)
-    + meta('twitter:card', 'summary')
+    + meta('og:locale', socialLocales[lang], true)
+    + discoveryLanguages(pathname).filter(code=>code!==lang).map(code=>meta('og:locale:alternate', socialLocales[code], true)).join('')
+    + meta('og:image', shareImage, true)
+    + meta('og:image:type', 'image/jpeg', true)
+    + meta('og:image:width', SHARE_WIDTH, true)
+    + meta('og:image:height', SHARE_HEIGHT, true)
+    + meta('og:image:alt', shareAlt, true)
+    + meta('twitter:card', 'summary_large_image')
     + meta('twitter:title', title)
     + meta('twitter:description', description)
-    + meta('twitter:image', SHARE_IMAGE);
+    + meta('twitter:image', shareImage)
+    + meta('twitter:image:alt', shareAlt);
 }
 
 export function renderDiscoverySitemap() {
@@ -112,7 +123,7 @@ export function renderDiscoveryRobots(host) {
       lines.push('Allow: ' + path + '$', 'Allow: ' + path + '?lang=');
       if (path !== '/') lines.push('Allow: ' + path + '/$', 'Allow: ' + path + '/?lang=');
     }
-    lines.push(...DISCOVERY_ASSETS.map(path => 'Allow: ' + path + '$'));
+    lines.push(...DISCOVERY_ASSETS.filter(path=>canonical || !SHARE_ASSETS.includes(path)).map(path => 'Allow: ' + path + '$'));
   }
   if (canonical) lines.push('Allow: /sitemap.xml$', 'Sitemap: ' + PUBLIC_DISCOVERY_ORIGIN + '/sitemap.xml');
   return lines.join('\n') + '\n';

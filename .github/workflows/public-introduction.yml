@@ -8,6 +8,7 @@ on:
       - 'server/public-seo.mjs'
       - 'server/index.mjs'
       - 'public/art/botanical/**'
+      - 'public/art/tour/**'
       - 'public/icons/**'
       - 'public/sitemap.xml'
       - 'public/robots.txt'
@@ -17,6 +18,7 @@ on:
       - 'test/security/publicIntroduction.test.js'
       - 'test/security/publicInformation*.test.js'
       - 'scripts/audit-public-introduction.mjs'
+      - 'scripts/capture-public-tour.mjs'
       - '.github/workflows/public-introduction.yml'
       - 'package*.json'
   workflow_dispatch:

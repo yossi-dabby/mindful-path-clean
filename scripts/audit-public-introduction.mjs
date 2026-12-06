@@ -24,17 +24,17 @@ try {
    });
    const page=await ctx.newPage();
    page.on('pageerror',e=>errors.push(e.message));
-   for(const path of ['/','/features']){
+   for(const path of ['/','/features','/tour']){
      const res=await page.goto(origin+path+'?lang='+lang,{waitUntil:'load',timeout:20000});
      assert.equal(res.status(),200);
      assert.equal(await page.locator('h1').count(),1);
-     assert.equal(await page.locator('[data-feature]').count(),10);
+     assert.equal(await page.locator('[data-feature]').count(),path==='/tour'?0:10);
      assert.equal(await page.locator('html').getAttribute('dir'),lang==='he'?'rtl':'ltr');
      assert.equal(await page.locator('html').getAttribute('lang'),lang);
      const geometry=await page.evaluate(()=>{
        const rect=e=>e.getBoundingClientRect();
        const visible=e=>{const r=rect(e);const s=getComputedStyle(e);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'};
-       const bad=[...document.querySelectorAll('main h1, main h2, main h3, main p, main article, main li, header .actions, header nav')].filter(visible).filter(e=>rect(e).left<-2||rect(e).right>innerWidth+2||e.scrollWidth>e.clientWidth+3).map(e=>({tag:e.tagName,class:e.className,text:e.textContent.slice(0,60),w:e.clientWidth,sw:e.scrollWidth,l:rect(e).left,r:rect(e).right}));
+       const bad=[...document.querySelectorAll('main h1, main h2, main h3, main p, main article, main li, main figure, main summary, main table, header .actions, header nav')].filter(visible).filter(e=>rect(e).left<-2||rect(e).right>innerWidth+2||e.scrollWidth>e.clientWidth+3).map(e=>({tag:e.tagName,class:e.className,text:e.textContent.slice(0,60),w:e.clientWidth,sw:e.scrollWidth,l:rect(e).left,r:rect(e).right}));
        const img=[...document.images].filter(e=>e.getAttribute('loading')!=='lazy').map(e=>({src:e.getAttribute('src'),ok:e.complete&&e.naturalWidth>0}));
        const firstCta=rect(document.querySelector('.hero-buttons a'));
        return {overflow:document.documentElement.scrollWidth>innerWidth+1,bad,img,words:document.querySelector('main').innerText.trim().split(/\s+/).length,bodyWords:document.body.innerText.trim().split(/\s+/).length,height:document.documentElement.scrollHeight,ctaY:firstCta.top,ctaBottom:firstCta.bottom};
@@ -51,12 +51,16 @@ try {
        assert.ok(page.url().endsWith('/features?lang='+lang+'#journal'));
        assert.equal(await page.locator('#journal').count(),1);
        await page.goto(origin+'/?lang='+lang,{waitUntil:'load'});
+       await page.locator('#tour-preview a[href="/tour?lang='+lang+'"]').click();
+       assert.ok(page.url().endsWith('/tour?lang='+lang));
+       assert.equal(await page.locator('[data-demo]').count(),4);
+       await page.goto(origin+'/?lang='+lang,{waitUntil:'load'});
        if(['en','he'].includes(lang)&&[390,1440].includes(width)){
          await page.screenshot({path:dir+'/'+lang+'-'+width+'-hero.jpg',type:'jpeg',quality:68,animations:'disabled'});
          await page.locator('#tools').scrollIntoViewIfNeeded();
          await page.screenshot({path:dir+'/'+lang+'-'+width+'-tools.jpg',type:'jpeg',quality:68,animations:'disabled'});
        }
-     } else {
+     } else if(path==='/features'){
        assert.equal(await page.locator('.detail-index a').count(),10);
        await page.locator('.detail-index a[href="#analytics"]').click();
        assert.ok(page.url().endsWith('#analytics'));
@@ -64,6 +68,46 @@ try {
        if(['en','he'].includes(lang)&&[390,1440].includes(width)){
          await page.goto(origin+'/features?lang='+lang,{waitUntil:'load'});
          await page.screenshot({path:dir+'/'+lang+'-'+width+'-features.jpg',type:'jpeg',quality:68,animations:'disabled'});
+       }
+     }
+     if(path==='/tour'){
+       assert.equal(await page.locator('[data-demo]').count(),4);
+       assert.equal(await page.locator('[data-demo-step]').count(),15);
+       assert.equal(await page.locator('.tour-screen-grid img').count(),4);
+       assert.equal(await page.locator('form,input,textarea,script').count(),0);
+       for (const img of await page.locator('.tour-screen-grid img').all()){
+         await img.scrollIntoViewIfNeeded();
+         await img.evaluate(e=>e.decode());
+         assert.ok(await img.evaluate(e=>e.naturalWidth===390&&e.naturalHeight===844));
+       }
+       const storageBefore=await page.evaluate(()=>({local:Object.entries(localStorage),session:Object.entries(sessionStorage),cookies:document.cookie}));
+       const toggle=async id=>{
+         const d=page.locator('[data-demo-step="'+id+'"]');
+         await d.locator('summary').focus();
+         await page.keyboard.press('Enter');
+         assert.equal(await d.getAttribute('open'),'');
+         assert.ok(await d.locator('.demo-content').isVisible());
+         return d;
+       };
+       for(const id of ['event','thought','perspective','week','fortnight','notice','breathing','return','day-1','day-2','day-3','day-4','day-5','day-6','day-7']){
+         await toggle(id);
+       }
+       assert.equal(await page.locator('[data-demo-step="week"]').getAttribute('open'),null);
+       assert.equal(await page.locator('[data-demo-step="fortnight"] tbody tr').count(),14);
+       assert.equal(await page.locator('[data-demo-step="week"] tbody tr').count(),7);
+       assert.equal(await page.locator('[data-demo-step="day-7"]').getAttribute('open'),'');
+       const bad=await page.evaluate(()=>[...document.querySelectorAll('main h1, main h2, main h3, main p, main article, main li, main figure, main summary, main table')].filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).filter(e=>e.getBoundingClientRect().left < -2||e.getBoundingClientRect().right>innerWidth+2||e.scrollWidth>e.clientWidth+3).map(e=>({tag:e.tagName,text:e.textContent.slice(0,40)})));
+       assert.deepEqual(bad,[],lang+' '+width+' tour open content overflow');
+       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+       assert.deepEqual(await page.evaluate(()=>({local:Object.entries(localStorage),session:Object.entries(sessionStorage),cookies:document.cookie})),storageBefore);
+       if(['en','he'].includes(lang)&&[390,1440].includes(width)){
+         await page.goto(origin+'/tour?lang='+lang,{waitUntil:'load'});
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-tour.jpg',type:'jpeg',quality:68,animations:'disabled'});
+         await page.locator('#screens').scrollIntoViewIfNeeded();
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-screens.jpg',type:'jpeg',quality:68,animations:'disabled'});
+         await toggle('week');
+         await page.locator('#mood-demo').scrollIntoViewIfNeeded();
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-demo.jpg',type:'jpeg',quality:68,animations:'disabled'});
        }
      }
      results.push({lang,width,path,...geometry,bad:undefined,img:undefined});

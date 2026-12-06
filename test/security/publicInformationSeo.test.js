@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createAppServer } from '../../server/index.mjs';
 import { DISCOVERY_PATHS, PUBLIC_DISCOVERY_ORIGIN, discoveryUrl, renderDiscoverySitemap, renderDiscoveryRobots } from '../../server/public-seo.mjs';
 import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
+import { TOUR_ASSETS } from '../../server/introduction/tour-copy.mjs';
 
 const host = 'info.mindful-path.me';
 const legacy = 'mindful-path-production-7704.up.railway.app';
@@ -31,6 +32,8 @@ beforeAll(async () => {
   for (const asset of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
     await writeFile(join(dist, 'icons', asset), await readFile(new URL('../../public/icons/' + asset, import.meta.url)));
   }
+  await mkdir(join(dist,'art','tour'),{recursive:true});
+  for(const asset of TOUR_ASSETS) await writeFile(join(dist,asset.slice(1)),await readFile(new URL('../../public'+asset,import.meta.url)));
   server = await createAppServer({ distRoot: dist, verifyAdmin: async () => ({ status: 401 }) });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   port = server.address().port;
@@ -77,13 +80,13 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     });
   }
 
-  it('publishes exactly 70 unique branded canonical URLs, with no auth or private paths', async () => {
+  it('publishes exactly 77 unique branded canonical URLs, with no auth or private paths', async () => {
     const r = await send('/sitemap.xml');
     expect(r.status).toBe(200);
     expect(r.headers['content-type']).toContain('application/xml');
     const urls = [...r.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-    expect(urls).toHaveLength(70);
-    expect(new Set(urls).size).toBe(70);
+    expect(urls).toHaveLength(77);
+    expect(new Set(urls).size).toBe(77);
     expect(urls).toEqual(DISCOVERY_PATHS.flatMap(path => INFORMATION_LANGUAGES.map(lang => discoveryUrl(path, lang))));
     expect(r.body).not.toMatch(/up\.railway\.app|\/login|\/register|\/api\/|\/Home/);
     expect(r.body).toBe(renderDiscoverySitemap());
@@ -128,6 +131,21 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     expect(r.status).toBe(200);
     expect(r.body).toContain('<link rel="canonical" href="' + discoveryUrl('/privacy','he') + '">');
     expect(r.body).not.toContain('evil.test');
+  });
+
+  it('serves only the actual synthetic tour JPEG assets for discovery and rejects writes to the tour', async () => {
+    for(const asset of TOUR_ASSETS){
+      const r=await send(asset,{method:'HEAD'});
+      expect(r.status).toBe(200);
+      expect(r.headers['content-type']).toContain('image/jpeg');
+      expect(r.headers['x-robots-tag']).toBeUndefined();
+    }
+    expect((await send('/tour?lang=he',{method:'POST'})).status).toBe(405);
+    expect((await send('/tour?lang=he',{method:'HEAD'})).body).toBe('');
+    for(const hostname of ['app.mindful-path.me',legacy]){
+      expect((await send('/robots.txt',{hostname})).body).not.toContain('Allow: /tour$');
+      expect((await send('/tour?lang=he',{hostname})).headers['x-robots-tag']).toBe('noindex, nofollow');
+    }
   });
 
   it('returns HEAD without a body and rejects writes to discovery endpoints', async () => {

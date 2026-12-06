@@ -108,9 +108,6 @@ export function handlePublicInformation(req, res) {
     res.writeHead(405, { ...headers, Allow: 'GET, HEAD' }); res.end(); return true;
   }
   const requested = getLegalCopy(url.searchParams.get('lang') || 'en').language;
-  if (isArticlePath(pathname) && requested !== articleLanguage(requested)) {
-    res.writeHead(302, { ...headers, Location: pathname + '?lang=en' }); res.end(); return true;
-  }
   const html = renderPublicInformation(pathname, requested);
   res.writeHead(200, headers);
   res.end(req.method === 'HEAD' ? undefined : html);

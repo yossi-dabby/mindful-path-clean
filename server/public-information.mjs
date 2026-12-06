@@ -3,6 +3,7 @@ import { getLegalCopy, LEGAL_EFFECTIVE_DATE, LEGAL_CONTACT_EMAIL } from '../src/
 import { stage6UiCopy } from '../src/components/i18n/stage6UiTranslations.js';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { isPublicInformationHost, publicSeoHead } from './public-seo.mjs';
+import { renderIntroduction } from './introduction/render.mjs';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const paragraph = (text) => `<p>${escapeHtml(text)}</p>`;
@@ -15,6 +16,9 @@ export function renderPublicInformation(pathname, language = 'en') {
   const lang = copy.language;
   const ui = stage6UiCopy[lang];
   const commerce = getCommercialCopy(lang);
+  if (pathname === '/' || pathname === '/features') {
+    return renderIntroduction({ pathname, copy, ui, commerce, offer: COMMERCIAL_OFFER });
+  }
   const policyLinks = `<nav><a href="/pricing?lang=${lang}">${escapeHtml(commerce.pricing)}</a><a href="/refunds?lang=${lang}">${escapeHtml(commerce.refunds)}</a><a href="/privacy?lang=${lang}">${escapeHtml(copy.common.privacy)}</a><a href="/terms?lang=${lang}">${escapeHtml(copy.common.terms)}</a></nav>`;
   const availabilityNotice = `<aside class="notice" role="note">${paragraph(commerce.availability)}</aside>`;
   const emailLink = `<a dir="ltr" href="mailto:${LEGAL_CONTACT_EMAIL}">${LEGAL_CONTACT_EMAIL}</a>`;
@@ -36,18 +40,11 @@ export function renderPublicInformation(pathname, language = 'en') {
       + paragraph(commerce.rights)
       + section(copy.businessDetails.title, copy.businessDetails.paragraphs.map(paragraph).join(''))
       + section(commerce.policies, policyLinks);
-  } else if (pathname === '/about' || pathname === '/') {
-    title = pathname === '/' ? 'Mindful Path' : ui.about_title;
+  } else if (pathname === '/about') {
+    title = ui.about_title;
     body = ['about_intro', 'about_routines', 'about_limits'].map((key) => paragraph(ui[key])).join('')
       + section(commerce.toolsTitle, paragraph(commerce.tools))
       + section(commerce.howTitle, paragraph(commerce.how));
-    if (pathname === '/') {
-      const price = `${new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(COMMERCIAL_OFFER.monthlyUsd)} USD`;
-      body += section(commerce.priceTitle, `<p class="price"><bdi dir="ltr">${escapeHtml(price)}</bdi></p>` + paragraph(commerce.priceDetail))
-        + section(commerce.includedTitle, paragraph(commerce.included))
-        + availabilityNotice
-        + section(commerce.refundTitle, paragraph(commerce.refund));
-    }
     body += policyLinks
       + section(copy.businessDetails.title, copy.businessDetails.paragraphs.map(paragraph).join(''))
       + `<p><a href="https://app.mindful-path.me/login">${escapeHtml(copy.common.back)}</a></p>`;
@@ -92,8 +89,8 @@ export function handlePublicInformation(req, res) {
   const pathname = url.pathname.replace(/\/$/, '') || '/';
   // The information site's root must be readable without JavaScript or a login.
   // Keep the SPA entry point on the shared service's other hosts unchanged.
-  const informationHomepage = pathname === '/' && isPublicInformationHost(req.headers.host);
-  if (!informationHomepage && !['/about', ...PUBLIC_COMMERCIAL_PATHS].includes(pathname) && !PUBLIC_INFORMATION_PATHS.includes(pathname)) return false;
+  const informationExperience = ['/', '/features'].includes(pathname) && isPublicInformationHost(req.headers.host);
+  if (!informationExperience && !['/about', ...PUBLIC_COMMERCIAL_PATHS].includes(pathname) && !PUBLIC_INFORMATION_PATHS.includes(pathname)) return false;
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',

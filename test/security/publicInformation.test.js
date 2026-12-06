@@ -41,7 +41,8 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(response.headers.get('set-cookie')).toBeNull();
     const html = await response.text();
     expect(html).toContain(`<html lang="${lang}" dir="${lang === 'he' ? 'rtl' : 'ltr'}">`);
-    expect(html).toContain('<h1>Mindful Path</h1>');
+    expect(html).toContain('<h1 id="intro-heading">');
+    expect(html).toContain('<span>Mindful Path</span>');
     expect(html).toContain(getCommercialCopy(lang).toolsTitle);
     expect(html).toContain(getCommercialCopy(lang).includedTitle);
     expect(html).toContain('USD');

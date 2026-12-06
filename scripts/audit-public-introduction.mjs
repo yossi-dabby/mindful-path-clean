@@ -1,0 +1,89 @@
+import { chromium } from 'playwright';
+import { createAppServer } from '../server/index.mjs';
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+const target=await createAppServer({verifyAdmin:async()=>({status:401})});
+target.prependListener('request',req=>{req.headers.host='info.mindful-path.me'});
+await new Promise(resolve=>target.listen(0,'127.0.0.1',resolve));
+const origin='http://127.0.0.1:'+target.address().port;
+const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+const locales=['en','he','es','fr','de','it','pt'];
+const widths=[320,390,768,1440];
+const dir=process.env.INTRO_AUDIT_OUTPUT_DIR || '/tmp/mp-phase3-visual';
+await mkdir(dir,{recursive:true});
+const results=[];
+try {
+ for(const lang of locales) for(const width of widths) {
+   const ctx=await browser.newContext({viewport:{width,height:width<700?844:1000},deviceScaleFactor:1,javaScriptEnabled:false,reducedMotion:'reduce'});
+   const external=[],nonReads=[],errors=[];
+   await ctx.route('**/*',route=>{
+     const req=route.request();
+     if(!req.url().startsWith(origin+'/')){external.push(req.url());return route.abort();}
+     if(!['GET','HEAD'].includes(req.method())){nonReads.push(req.method());return route.abort();}
+     return route.continue();
+   });
+   const page=await ctx.newPage();
+   page.on('pageerror',e=>errors.push(e.message));
+   for(const path of ['/','/features']){
+     const res=await page.goto(origin+path+'?lang='+lang,{waitUntil:'load',timeout:20000});
+     assert.equal(res.status(),200);
+     assert.equal(await page.locator('h1').count(),1);
+     assert.equal(await page.locator('[data-feature]').count(),10);
+     assert.equal(await page.locator('html').getAttribute('dir'),lang==='he'?'rtl':'ltr');
+     assert.equal(await page.locator('html').getAttribute('lang'),lang);
+     const geometry=await page.evaluate(()=>{
+       const rect=e=>e.getBoundingClientRect();
+       const visible=e=>{const r=rect(e);const s=getComputedStyle(e);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'};
+       const bad=[...document.querySelectorAll('main h1, main h2, main h3, main p, main article, main li, header .actions, header nav')].filter(visible).filter(e=>rect(e).left<-2||rect(e).right>innerWidth+2||e.scrollWidth>e.clientWidth+3).map(e=>({tag:e.tagName,class:e.className,text:e.textContent.slice(0,60),w:e.clientWidth,sw:e.scrollWidth,l:rect(e).left,r:rect(e).right}));
+       const img=[...document.images].filter(e=>e.getAttribute('loading')!=='lazy').map(e=>({src:e.getAttribute('src'),ok:e.complete&&e.naturalWidth>0}));
+       const firstCta=rect(document.querySelector('.hero-buttons a'));
+       return {overflow:document.documentElement.scrollWidth>innerWidth+1,bad,img,words:document.querySelector('main').innerText.trim().split(/\s+/).length,bodyWords:document.body.innerText.trim().split(/\s+/).length,height:document.documentElement.scrollHeight,ctaY:firstCta.top,ctaBottom:firstCta.bottom};
+     });
+     assert.equal(geometry.overflow,false,lang+' '+width+' '+path+' document overflow');
+     assert.deepEqual(geometry.bad,[],lang+' '+width+' '+path+' text/box overflow '+JSON.stringify(geometry.bad));
+     assert.ok(geometry.img.every(i=>i.ok),lang+' '+width+' '+path+' image load '+JSON.stringify(geometry.img));
+     if(path==='/'){
+       assert.equal(await page.locator('[data-day]').count(),7);
+       assert.ok(geometry.ctaBottom<= (width<700?844:1000),lang+' '+width+' first CTA below fold');
+       await page.locator('.hero-buttons a[href="#tools"]').click();
+       assert.ok(page.url().endsWith('#tools'));
+       await page.locator('[data-feature="journal"] a.more').click();
+       assert.ok(page.url().endsWith('/features?lang='+lang+'#journal'));
+       assert.equal(await page.locator('#journal').count(),1);
+       await page.goto(origin+'/?lang='+lang,{waitUntil:'load'});
+       if(['en','he'].includes(lang)&&[390,1440].includes(width)){
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-hero.jpg',type:'jpeg',quality:68,animations:'disabled'});
+         await page.locator('#tools').scrollIntoViewIfNeeded();
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-tools.jpg',type:'jpeg',quality:68,animations:'disabled'});
+       }
+     } else {
+       assert.equal(await page.locator('.detail-index a').count(),10);
+       await page.locator('.detail-index a[href="#analytics"]').click();
+       assert.ok(page.url().endsWith('#analytics'));
+       assert.equal(await page.locator('#analytics').count(),1);
+       if(['en','he'].includes(lang)&&[390,1440].includes(width)){
+         await page.goto(origin+'/features?lang='+lang,{waitUntil:'load'});
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-features.jpg',type:'jpeg',quality:68,animations:'disabled'});
+       }
+     }
+     results.push({lang,width,path,...geometry,bad:undefined,img:undefined});
+   }
+   await page.goto(origin+'/?lang='+lang,{waitUntil:'load'});
+   const summary=page.locator('.locale summary');
+   await summary.focus();
+   await page.keyboard.press('Enter');
+   assert.equal(await page.locator('.locale').getAttribute('open'),'');
+   assert.equal(await page.locator('.locale-menu a').count(),7);
+   const menuBounds=await page.locator('.locale-menu').boundingBox();
+   assert.ok(menuBounds && menuBounds.x >= -1 && menuBounds.x + menuBounds.width <= width+1, lang+' '+width+' locale menu outside viewport '+JSON.stringify(menuBounds));
+   const other=lang==='he'?'en':'he';
+   await page.locator('.locale-menu a[lang="'+other+'"]').click();
+   assert.equal(await page.locator('html').getAttribute('lang'),other);
+   assert.deepEqual(external,[]);
+   assert.deepEqual(nonReads,[]);
+   assert.deepEqual(errors,[]);
+   await ctx.close();
+ }
+ await writeFile(dir+'/results.json',JSON.stringify(results,null,2));
+ console.log(JSON.stringify({cases:results.length,locales:locales.length,widths,mainWords:results.filter(x=>x.width===1440&&['he','en'].includes(x.lang)).map(x=>({lang:x.lang,path:x.path,mainWords:x.words,bodyWords:x.bodyWords})),maxHeight:Math.max(...results.map(x=>x.height)),external:0,nonReads:0}));
+} finally {await browser.close();target.closeAllConnections();await new Promise(r=>target.close(r))}

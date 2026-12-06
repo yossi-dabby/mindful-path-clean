@@ -77,13 +77,13 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     });
   }
 
-  it('publishes exactly 63 unique branded canonical URLs, with no auth or private paths', async () => {
+  it('publishes exactly 70 unique branded canonical URLs, with no auth or private paths', async () => {
     const r = await send('/sitemap.xml');
     expect(r.status).toBe(200);
     expect(r.headers['content-type']).toContain('application/xml');
     const urls = [...r.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-    expect(urls).toHaveLength(63);
-    expect(new Set(urls).size).toBe(63);
+    expect(urls).toHaveLength(70);
+    expect(new Set(urls).size).toBe(70);
     expect(urls).toEqual(DISCOVERY_PATHS.flatMap(path => INFORMATION_LANGUAGES.map(lang => discoveryUrl(path, lang))));
     expect(r.body).not.toMatch(/up\.railway\.app|\/login|\/register|\/api\/|\/Home/);
     expect(r.body).toBe(renderDiscoverySitemap());

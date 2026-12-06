@@ -1,12 +1,14 @@
 // The information site is the verified public hostname during the staged rollout.
 // Never derive a canonical URL from Host, forwarded headers or user input.
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
+import { getIntroductionCopy } from './introduction/copy.mjs';
 
 export const PUBLIC_DISCOVERY_ORIGIN = 'https://info.mindful-path.me';
 const LEGACY_INFORMATION_HOST = 'mindful-path-production-7704.up.railway.app';
-export const DISCOVERY_PATHS = Object.freeze(['/', '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS]);
+export const DISCOVERY_PATHS = Object.freeze(['/', '/features', '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS]);
 const IMAGE_PATH = '/icons/icon-512.png';
 const SHARE_IMAGE = PUBLIC_DISCOVERY_ORIGIN + IMAGE_PATH;
+const DISCOVERY_ASSETS = Object.freeze([IMAGE_PATH, '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/art/botanical/garden-path-v2.webp', '/art/botanical/landscape.svg', '/art/botanical/leaves.svg']);
 const homeCopy = {
   en: ['CBT-informed self-help & mental wellness', 'Explore Mindful Path: guided self-help exercises, mindfulness, thought journaling, mood tracking and AI-assisted reflection for adults.'],
   he: ['כלים לרווחה נפשית, CBT וקשיבות', 'הכירו את Mindful Path: תרגילים מודרכים לעזרה עצמית, קשיבות, יומן מחשבות, מעקב מצב רוח והתבוננות בסיוע AI למבוגרים.'],
@@ -39,7 +41,7 @@ export function discoveryUrl(pathname, language = 'en') {
   return PUBLIC_DISCOVERY_ORIGIN + pathname + '?lang=' + normalizeLocale(language);
 }
 export function isPublicDiscoveryAsset(pathname) {
-  return pathname === IMAGE_PATH || pathname === '/icons/icon-192.png' || pathname === '/icons/apple-touch-icon.png';
+  return DISCOVERY_ASSETS.includes(pathname);
 }
 
 export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerce }) {
@@ -48,6 +50,7 @@ export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerc
   const title = pathname === '/' ? 'Mindful Path | ' + homeCopy[lang][0] : (pageTitle.includes('Mindful Path') ? pageTitle : pageTitle + ' | Mindful Path');
   const descriptions = {
     '/': homeCopy[lang][1],
+    '/features': getIntroductionCopy(lang).detailLead,
     '/about': ui.about_intro,
     '/pricing': commerce.availability,
     '/refunds': commerce.refund,
@@ -98,11 +101,11 @@ export function renderDiscoveryRobots(host) {
   // Robots rules are not access controls; the API and app auth boundaries remain.
   if (canonical || legacy) {
     for (const path of DISCOVERY_PATHS) {
-      if (path === '/' && !canonical) continue;
+      if (['/', '/features'].includes(path) && !canonical) continue;
       lines.push('Allow: ' + path + '$', 'Allow: ' + path + '?lang=');
       if (path !== '/') lines.push('Allow: ' + path + '/$', 'Allow: ' + path + '/?lang=');
     }
-    lines.push('Allow: /icons/icon-512.png$', 'Allow: /icons/icon-192.png$', 'Allow: /icons/apple-touch-icon.png$');
+    lines.push(...DISCOVERY_ASSETS.map(path => 'Allow: ' + path + '$'));
   }
   if (canonical) lines.push('Allow: /sitemap.xml$', 'Sitemap: ' + PUBLIC_DISCOVERY_ORIGIN + '/sitemap.xml');
   return lines.join('\n') + '\n';

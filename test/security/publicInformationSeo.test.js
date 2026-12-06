@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAppServer } from '../../server/index.mjs';
-import { DISCOVERY_PATHS, PUBLIC_DISCOVERY_ORIGIN, discoveryUrl, renderDiscoverySitemap, renderDiscoveryRobots } from '../../server/public-seo.mjs';
+import { DISCOVERY_PATHS, PUBLIC_DISCOVERY_ORIGIN, discoveryUrl, discoveryLanguages, renderDiscoverySitemap, renderDiscoveryRobots } from '../../server/public-seo.mjs';
 import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
 import { TOUR_ASSETS } from '../../server/introduction/tour-copy.mjs';
 
@@ -51,6 +51,7 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     it('serves complete indexable metadata and reciprocal alternates for every public route in ' + language, async () => {
       const descriptions = new Set();
       for (const path of DISCOVERY_PATHS) {
+        if (!discoveryLanguages(path).includes(language)) continue;
         const result = await send(path + '?lang=' + language);
         expect(result.status).toBe(200);
         expect(result.headers['x-robots-tag']).toBeUndefined();
@@ -59,8 +60,8 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
         expect(result.body).toContain('<html lang="' + language + '" dir="' + (language === 'he' ? 'rtl' : 'ltr') + '">');
         expect(result.body).toContain('<link rel="canonical" href="' + discoveryUrl(path, language) + '">');
         expect(result.body.match(/<link rel="canonical"/g)).toHaveLength(1);
-        expect(result.body.match(/<link rel="alternate" hreflang=/g)).toHaveLength(8);
-        for (const other of [...INFORMATION_LANGUAGES, 'x-default']) {
+        expect(result.body.match(/<link rel="alternate" hreflang=/g)).toHaveLength(discoveryLanguages(path).length+1);
+        for (const other of [...discoveryLanguages(path), 'x-default']) {
           expect(result.body).toContain('<link rel="alternate" hreflang="' + other + '" href="' + discoveryUrl(path, other) + '">');
         }
         const desc = result.body.match(/<meta name="description" content="([^"]+)">/)?.[1];
@@ -80,14 +81,14 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     });
   }
 
-  it('publishes exactly 77 unique branded canonical URLs, with no auth or private paths', async () => {
+  it('publishes exactly 100 unique branded canonical URLs, with no auth or private paths', async () => {
     const r = await send('/sitemap.xml');
     expect(r.status).toBe(200);
     expect(r.headers['content-type']).toContain('application/xml');
     const urls = [...r.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-    expect(urls).toHaveLength(77);
-    expect(new Set(urls).size).toBe(77);
-    expect(urls).toEqual(DISCOVERY_PATHS.flatMap(path => INFORMATION_LANGUAGES.map(lang => discoveryUrl(path, lang))));
+    expect(urls).toHaveLength(100);
+    expect(new Set(urls).size).toBe(100);
+    expect(urls).toEqual(DISCOVERY_PATHS.flatMap(path => discoveryLanguages(path).map(lang => discoveryUrl(path, lang))));
     expect(r.body).not.toMatch(/up\.railway\.app|\/login|\/register|\/api\/|\/Home/);
     expect(r.body).toBe(renderDiscoverySitemap());
     expect(await readFile(new URL('../../public/sitemap.xml', import.meta.url), 'utf8')).toBe(r.body);
@@ -146,6 +147,21 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
       expect((await send('/robots.txt',{hostname})).body).not.toContain('Allow: /tour$');
       expect((await send('/tour?lang=he',{hostname})).headers['x-robots-tag']).toBe('noindex, nofollow');
     }
+  });
+
+  it('redirects unavailable article translations to an existing canonical language and never serves unknown articles', async () => {
+    for(const path of DISCOVERY_PATHS.filter(p=>p.startsWith('/knowledge/'))){
+      for(const lang of ['es','fr','de','it','pt']){
+        const r=await send(path+'?lang='+lang);
+        expect(r.status).toBe(302);
+        expect(r.headers.location).toBe(path+'?lang=en');
+        expect(r.body).toBe('');
+      }
+      expect((await send(path+'?lang=he',{method:'HEAD'})).body).toBe('');
+      expect((await send(path+'?lang=he',{method:'POST'})).status).toBe(405);
+    }
+    expect((await send('/knowledge/not-a-real-article')).status).toBe(404);
+    expect((await send('/knowledge/not-a-real-article')).headers['x-robots-tag']).toBe('noindex, nofollow');
   });
 
   it('returns HEAD without a body and rejects writes to discovery endpoints', async () => {

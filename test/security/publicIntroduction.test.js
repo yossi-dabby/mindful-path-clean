@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { getIntroductionCopy, featureInventory } from '../../server/introduction/copy.mjs';
+import { renderPublicInformation, handlePublicInformation } from '../../server/public-information.mjs';
+import { renderDiscoveryRobots } from '../../server/public-seo.mjs';
+import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
+import { getCommercialCopy, COMMERCIAL_OFFER } from '../../src/components/legal/commercialContent.js';
+
+const ids = ['journal','mood','practice','ai','goals','journeys','games','videos','resources','analytics'];
+const read = path => readFileSync(new URL('../../'+path,import.meta.url),'utf8');
+const escape = value => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+
+describe('Premium public introduction — approved design, feature scope and discovery', () => {
+  it('maps the ten feature families to existing app pages and excludes restricted forms', () => {
+    expect(featureInventory.map(f => f.id)).toEqual(ids);
+    expect(featureInventory.filter(f => f.premium).map(f => f.id)).toEqual(['analytics']);
+    for (const feature of featureInventory) {
+      for (const route of feature.routes) expect(read('src/pages/'+route+'.jsx')).toBeTruthy();
+      expect(feature.routes).not.toContain('TherapeuticForms');
+      for (const key of ['title','summary','detail','example']) {
+        expect(feature[key]).toHaveLength(7);
+        for (const value of feature[key]) expect(value.trim().length).toBeGreaterThan(0);
+      }
+    }
+    expect(JSON.parse(read('src/data/therapeuticForms/content-status.json')).contentAvailable).toBe(false);
+  });
+  it.each(INFORMATION_LANGUAGES)('renders complete localized home and detail documents in %s', lang => {
+    const c = getIntroductionCopy(lang);
+    const commerce = getCommercialCopy(lang);
+    for (const value of Object.values(c)) if (typeof value === 'string') expect(value.trim()).not.toBe('');
+    expect(c.days).toHaveLength(7);
+    const home = renderPublicInformation('/',lang);
+    const detail = renderPublicInformation('/features',lang);
+    for (const html of [home,detail]) {
+      expect(html.match(/<h1\b/g)).toHaveLength(1);
+      expect(html.match(/data-feature=/g)).toHaveLength(10);
+      expect(html).toContain('<html lang="'+lang+'" dir="'+(lang==='he'?'rtl':'ltr')+'">');
+      expect(html).toContain(escape(c.adult));
+      expect(html).toContain('href="https://app.mindful-path.me/login"');
+      expect(html).toContain('href="/account-deletion?lang='+lang+'"');
+      expect(html).toContain('href="/data-deletion?lang='+lang+'"');
+      expect(html).toContain('href="/privacy?lang='+lang+'"');
+      expect(html).toContain(escape(c.premiumLabel));
+      expect(html).not.toMatch(/<script|<form|<input|<iframe|onload=|onclick=|undefined|checkout\.stripe\.com|buy\.paddle\.com|\/api\//i);
+      for (const code of INFORMATION_LANGUAGES) expect(html).toContain('hreflang="'+code+'"');
+    }
+    expect(home).toContain(escape(commerce.availability));
+    expect(home).toContain(escape(commerce.how));
+    expect(home).toContain(escape(commerce.included));
+    expect(home).toContain(escape(commerce.priceDetail));
+    expect(home).toContain(escape(commerce.refund));
+    expect(home).toContain(new Intl.NumberFormat(lang,{minimumFractionDigits:2,maximumFractionDigits:2}).format(COMMERCIAL_OFFER.monthlyUsd)+' USD');
+    expect(home).toContain('/art/botanical/garden-path-v2.webp');
+    expect(home).toContain(escape(c.sample));
+    expect(home.match(/data-day=/g)).toHaveLength(7);
+    for (let i=0;i<7;i++) {
+      expect(home).toContain('data-day="'+(i+1)+'"');
+      expect(home).toContain(escape(c.days[i].title));
+      expect(home).toContain(escape(c.days[i].description));
+    }
+    for (const f of c.features) {
+      expect(home).toContain('/features?lang='+lang+'#'+f.id);
+      expect(home).toContain(escape(f.summary));
+      expect(detail).toContain('id="'+f.id+'" data-feature="'+f.id+'"');
+      expect(detail).toContain(escape(f.detail));
+      expect(detail).toContain(escape(f.example));
+    }
+  });
+  it('keeps the expanded public experience limited to the canonical information host', () => {
+    for (const host of ['mindful-path.me','app.mindful-path.me','mindful-path-production-7704.up.railway.app','info.mindful-path.me.evil.test']) {
+      expect(handlePublicInformation({url:'/features?lang=he',headers:{host,'x-forwarded-host':'info.mindful-path.me'},method:'GET'},{})).toBe(false);
+      expect(renderDiscoveryRobots(host)).not.toContain('Allow: /features$');
+    }
+    const robots=renderDiscoveryRobots('info.mindful-path.me');
+    expect(robots).toContain('Allow: /features$');
+    expect(robots).toContain('Allow: /art/botanical/garden-path-v2.webp$');
+  });
+  it('retains the approved illustration-only design and safe localization defaults',()=>{
+    const english=renderPublicInformation('/','en');
+    for (const bad of ['__proto__','constructor','<script>bad</script>']) {
+      expect(renderPublicInformation('/',bad)).toBe(english);
+    }
+    expect(english).toContain('prefers-reduced-motion');
+    expect(english).toContain('class="skip" href="#main"');
+    expect(english).toContain('id="main"');
+    expect(english).toContain('class="locale"');
+    expect(english).not.toMatch(/100% private|clinically proven|cure anxiety|free trial now/i);
+  });
+});

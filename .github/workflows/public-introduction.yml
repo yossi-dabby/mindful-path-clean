@@ -1,0 +1,56 @@
+name: Public Introduction
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server/introduction/**'
+      - 'server/public-information.mjs'
+      - 'server/public-seo.mjs'
+      - 'server/index.mjs'
+      - 'public/art/botanical/**'
+      - 'public/icons/**'
+      - 'public/sitemap.xml'
+      - 'public/robots.txt'
+      - 'src/components/legal/**'
+      - 'src/components/i18n/stage6UiTranslations.js'
+      - 'src/lib/publicLegalUrls.js'
+      - 'test/security/publicIntroduction.test.js'
+      - 'test/security/publicInformation*.test.js'
+      - 'scripts/audit-public-introduction.mjs'
+      - '.github/workflows/public-introduction.yml'
+      - 'package*.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-experience:
+    name: Public introduction — anonymous, responsive, seven languages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        env:
+          VITE_BASE44_APP_ID: test-app-id
+      - run: npx vitest run test/security/publicInformation.test.js test/security/publicInformationSeo.test.js test/security/publicIntroduction.test.js
+      - run: node scripts/audit-public-introduction.mjs
+        env:
+          INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-introduction-visual-audit
+          path: test-results/public-introduction/
+          if-no-files-found: ignore
+          retention-days: 7

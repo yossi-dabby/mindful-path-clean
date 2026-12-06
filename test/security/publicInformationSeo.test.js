@@ -380,7 +380,7 @@ describe('phase 6B: public delivery performance and unchanged privacy boundaries
       const response = await send(path, { headers: gzipHeaders });
       expect(response.status, path).toBe(status);
       expect(response.headers['content-encoding'], path).toBeUndefined();
-      expect(response.headers['cache-control'], path).not.toContain('public, max-age');
+      expect(response.headers['cache-control'] || '', path).not.toContain('public, max-age');
     }
   });
 });

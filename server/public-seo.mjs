@@ -3,10 +3,11 @@
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { getIntroductionCopy } from './introduction/copy.mjs';
 import { getTourCopy, TOUR_ASSETS } from './introduction/tour-copy.mjs';
+import { KNOWLEDGE_PATHS, isArticlePath, isKnowledgePath, ARTICLE_LANGUAGES, articleLanguage, getKnowledgeMeta } from './introduction/knowledge/catalog.mjs';
 
 export const PUBLIC_DISCOVERY_ORIGIN = 'https://info.mindful-path.me';
 const LEGACY_INFORMATION_HOST = 'mindful-path-production-7704.up.railway.app';
-export const DISCOVERY_PATHS = Object.freeze(['/', '/features', '/tour', '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS]);
+export const DISCOVERY_PATHS = Object.freeze(['/', '/features', '/tour', ...KNOWLEDGE_PATHS, '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS]);
 const IMAGE_PATH = '/icons/icon-512.png';
 const SHARE_IMAGE = PUBLIC_DISCOVERY_ORIGIN + IMAGE_PATH;
 const DISCOVERY_ASSETS = Object.freeze([IMAGE_PATH, '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/art/botanical/garden-path-v2.webp', '/art/botanical/landscape.svg', '/art/botanical/leaves.svg', ...TOUR_ASSETS]);
@@ -37,9 +38,12 @@ export function isPublicInformationHost(host) {
 function isLegacyInformationHost(host) {
   return String(host || '').toLowerCase().replace(/:\d+$/, '') === LEGACY_INFORMATION_HOST;
 }
+export function discoveryLanguages(pathname) {
+  return isArticlePath(pathname) ? ARTICLE_LANGUAGES : INFORMATION_LANGUAGES;
+}
 export function discoveryUrl(pathname, language = 'en') {
   if (!DISCOVERY_PATHS.includes(pathname)) throw new Error('Unknown public discovery path');
-  return PUBLIC_DISCOVERY_ORIGIN + pathname + '?lang=' + normalizeLocale(language);
+  return PUBLIC_DISCOVERY_ORIGIN + pathname + '?lang=' + (isArticlePath(pathname) ? articleLanguage(normalizeLocale(language)) : normalizeLocale(language));
 }
 export function isPublicDiscoveryAsset(pathname) {
   return DISCOVERY_ASSETS.includes(pathname);
@@ -62,8 +66,8 @@ export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerc
     '/account-deletion': ui.account_delete_intro,
     '/data-deletion': ui.data_delete_intro,
   };
-  const description = descriptions[pathname];
-  const alternates = [...INFORMATION_LANGUAGES, 'x-default'].map(code =>
+  const description = isKnowledgePath(pathname) ? getKnowledgeMeta(pathname,lang).description : descriptions[pathname];
+  const alternates = [...discoveryLanguages(pathname), 'x-default'].map(code =>
     '<link rel="alternate" hreflang="' + code + '" href="' + xml(discoveryUrl(pathname, code)) + '">').join('');
   const meta = (key, value, property = false) => '<meta ' + (property ? 'property' : 'name') + '="' + key + '" content="' + xml(value) + '">';
   return '<title>' + xml(title) + '</title>'
@@ -73,7 +77,7 @@ export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerc
     + '<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">'
     + '<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">'
     + meta('theme-color', '#124d49')
-    + meta('og:type', 'website', true)
+    + meta('og:type', isArticlePath(pathname) ? 'article' : 'website', true)
     + meta('og:site_name', 'Mindful Path', true)
     + meta('og:title', title, true)
     + meta('og:description', description, true)
@@ -90,7 +94,7 @@ export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerc
 
 export function renderDiscoverySitemap() {
   // Alternate languages are declared bidirectionally in HTML, not duplicated in XML.
-  const urls = DISCOVERY_PATHS.flatMap(path => INFORMATION_LANGUAGES.map(lang =>
+  const urls = DISCOVERY_PATHS.flatMap(path => discoveryLanguages(path).map(lang =>
     '  <url><loc>' + xml(discoveryUrl(path, lang)) + '</loc></url>'));
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.join('\n') + '\n</urlset>\n';
 }
@@ -103,7 +107,7 @@ export function renderDiscoveryRobots(host) {
   // Robots rules are not access controls; the API and app auth boundaries remain.
   if (canonical || legacy) {
     for (const path of DISCOVERY_PATHS) {
-      if (['/', '/features', '/tour'].includes(path) && !canonical) continue;
+      if ((['/', '/features', '/tour'].includes(path) || isKnowledgePath(path)) && !canonical) continue;
       lines.push('Allow: ' + path + '$', 'Allow: ' + path + '?lang=');
       if (path !== '/') lines.push('Allow: ' + path + '/$', 'Allow: ' + path + '/?lang=');
     }

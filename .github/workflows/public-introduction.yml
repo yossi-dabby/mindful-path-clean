@@ -16,8 +16,10 @@ on:
       - 'src/components/i18n/stage6UiTranslations.js'
       - 'src/lib/publicLegalUrls.js'
       - 'test/security/publicIntroduction.test.js'
+      - 'test/security/publicKnowledge.test.js'
       - 'test/security/publicInformation*.test.js'
       - 'scripts/audit-public-introduction.mjs'
+      - 'scripts/audit-public-knowledge.mjs'
       - 'scripts/capture-public-tour.mjs'
       - '.github/workflows/public-introduction.yml'
       - 'package*.json'
@@ -45,8 +47,11 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE44_APP_ID: test-app-id
-      - run: npx vitest run test/security/publicInformation.test.js test/security/publicInformationSeo.test.js test/security/publicIntroduction.test.js
+      - run: npx vitest run test/security/publicInformation.test.js test/security/publicInformationSeo.test.js test/security/publicIntroduction.test.js test/security/publicKnowledge.test.js
       - run: node scripts/audit-public-introduction.mjs
+        env:
+          INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction
+      - run: node scripts/audit-public-knowledge.mjs
         env:
           INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction
       - uses: actions/upload-artifact@v4

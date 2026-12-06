@@ -1,0 +1,74 @@
+import { chromium } from 'playwright';
+import { createAppServer } from '../server/index.mjs';
+import { KNOWLEDGE_ARTICLES, getArticle, ARTICLE_LANGUAGES } from '../server/introduction/knowledge/catalog.mjs';
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+const server=await createAppServer({verifyAdmin:async()=>({status:401})});
+server.prependListener('request',req=>{req.headers.host='info.mindful-path.me'});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const origin='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+const out=process.env.INTRO_AUDIT_OUTPUT_DIR || '/tmp/mp-knowledge-visual';
+await mkdir(out,{recursive:true});
+const results=[];
+try{
+ for(const lang of ARTICLE_LANGUAGES) for(const width of [320,390,768,1440]){
+  const context=await browser.newContext({viewport:{width,height:width<700?844:1000},deviceScaleFactor:1,javaScriptEnabled:false,reducedMotion:'reduce'});
+  const external=[],nonReads=[],errors=[];
+  await context.route('**/*',r=>{
+   const req=r.request();
+   if(!req.url().startsWith(origin+'/')){external.push(req.url());return r.abort();}
+   if(!['GET','HEAD'].includes(req.method())){nonReads.push(req.method());return r.abort();}
+   return r.continue();
+  });
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(e.message));
+  for(const item of KNOWLEDGE_ARTICLES){
+   const path='/knowledge/'+item.slug,article=getArticle(path,lang);
+   const response=await page.goto(origin+path+'?lang='+lang,{waitUntil:'load',timeout:20000});
+   assert.equal(response.status(),200);
+   assert.equal(await page.locator('h1').count(),1);
+   assert.equal(await page.locator('h1').innerText(),article.title);
+   assert.equal(await page.locator('html').getAttribute('lang'),lang);
+   assert.equal(await page.locator('html').getAttribute('dir'),lang==='he'?'rtl':'ltr');
+   assert.equal(await page.locator('.article-toc a').count(),7);
+   assert.equal(await page.locator('.article-sources li a').count(),article.sources.length);
+   assert.equal(await page.locator('script,form,input,textarea').count(),0);
+   const result=await page.evaluate(()=>{
+     const visible=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'};
+     const bad=[...document.querySelectorAll('main h1,main h2,main h3,main p,main article,main aside,main nav,main li,header nav,header .actions')].filter(visible).filter(e=>e.getBoundingClientRect().left< -2||e.getBoundingClientRect().right>innerWidth+2||e.scrollWidth>e.clientWidth+3).map(e=>({tag:e.tagName,text:e.textContent.slice(0,65)}));
+     return {overflow:document.documentElement.scrollWidth>innerWidth+1,bad,bodyHeight:document.documentElement.scrollHeight};
+   });
+   assert.equal(result.overflow,false,lang+' '+width+' '+item.slug+' document overflow');
+   assert.deepEqual(result.bad,[],lang+' '+width+' '+item.slug+' content overflow');
+   const storage=await page.evaluate(()=>({local:Object.entries(localStorage),session:Object.entries(sessionStorage),cookies:document.cookie}));
+   const toc=page.locator('.article-toc a[href="#part-3"]');
+   await toc.focus();await page.keyboard.press('Enter');
+   assert.ok(page.url().endsWith('#part-3'));
+   await page.locator('.article-toc a[href="#article-sources"]').click();
+   assert.ok(page.url().endsWith('#article-sources'));
+   assert.deepEqual(await page.evaluate(()=>({local:Object.entries(localStorage),session:Object.entries(sessionStorage),cookies:document.cookie})),storage);
+   for(const source of article.sources)assert.equal(await page.locator('.article-sources a[href="'+source.url+'"]').count(),1);
+   if(item.slug==='cbt-basics'&&[390,1440].includes(width)){
+     await page.goto(origin+path+'?lang='+lang,{waitUntil:'load'});
+     await page.screenshot({path:out+'/'+lang+'-'+width+'-article.jpg',type:'jpeg',quality:70,animations:'disabled'});
+     await page.locator('#article-example').scrollIntoViewIfNeeded();
+     await page.screenshot({path:out+'/'+lang+'-'+width+'-article-example.jpg',type:'jpeg',quality:70,animations:'disabled'});
+   }
+   await page.locator('.article-tool a[href="/features?lang='+lang+'#'+item.feature+'"]').click();
+   assert.ok(page.url().endsWith('/features?lang='+lang+'#'+item.feature));
+   assert.equal(await page.locator('#'+item.feature).count(),1);
+   if(item.demo){
+     await page.goto(origin+path+'?lang='+lang,{waitUntil:'load'});
+     await page.locator('.article-tool a[href="/tour?lang='+lang+'#'+item.demo+'"]').click();
+     assert.ok(page.url().endsWith('/tour?lang='+lang+'#'+item.demo));
+     assert.equal(await page.locator('#'+item.demo).count(),1);
+   }
+   results.push({lang,width,path,...result,bad:undefined});
+  }
+  assert.deepEqual(external,[]);assert.deepEqual(nonReads,[]);assert.deepEqual(errors,[]);
+  await context.close();
+ }
+ await writeFile(out+'/knowledge-article-results.json',JSON.stringify(results,null,2));
+ console.log(JSON.stringify({cases:results.length,articles:KNOWLEDGE_ARTICLES.length,languages:ARTICLE_LANGUAGES,widths:[320,390,768,1440],external:0,nonReads:0}));
+}finally{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

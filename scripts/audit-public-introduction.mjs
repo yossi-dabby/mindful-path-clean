@@ -24,11 +24,11 @@ try {
    });
    const page=await ctx.newPage();
    page.on('pageerror',e=>errors.push(e.message));
-   for(const path of ['/','/features','/tour']){
+   for(const path of ['/','/features','/tour','/knowledge']){
      const res=await page.goto(origin+path+'?lang='+lang,{waitUntil:'load',timeout:20000});
      assert.equal(res.status(),200);
      assert.equal(await page.locator('h1').count(),1);
-     assert.equal(await page.locator('[data-feature]').count(),path==='/tour'?0:10);
+     assert.equal(await page.locator('[data-feature]').count(),['/','/features'].includes(path)?10:0);
      assert.equal(await page.locator('html').getAttribute('dir'),lang==='he'?'rtl':'ltr');
      assert.equal(await page.locator('html').getAttribute('lang'),lang);
      const geometry=await page.evaluate(()=>{
@@ -108,6 +108,26 @@ try {
          await toggle('week');
          await page.locator('#mood-demo').scrollIntoViewIfNeeded();
          await page.screenshot({path:dir+'/'+lang+'-'+width+'-demo.jpg',type:'jpeg',quality:68,animations:'disabled'});
+       }
+     }
+     if(path==='/knowledge'){
+       assert.equal(await page.locator('[data-article]').count(),8);
+       const cards=page.locator('.knowledge-topic .knowledge-card');
+       const readingLang=['en','he'].includes(lang)?lang:'en';
+       const url=await cards.first().locator('a.article-read').first().getAttribute('href');
+       assert.ok(url.endsWith('?lang='+readingLang));
+       await cards.first().locator('a.article-read').first().click();
+       assert.ok(page.url().endsWith(url));
+       assert.equal(await page.locator('[data-knowledge-article]').count(),1);
+       assert.equal(await page.locator('html').getAttribute('lang'),readingLang);
+       assert.equal(await page.locator('.locale-menu a').count(),2);
+       await page.locator('.article-header a[href="/knowledge?lang='+readingLang+'"]').click();
+       assert.ok(page.url().endsWith('/knowledge?lang='+readingLang));
+       if(['en','he'].includes(lang)&&[390,1440].includes(width)){
+         await page.goto(origin+'/knowledge?lang='+lang,{waitUntil:'load'});
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-knowledge.jpg',type:'jpeg',quality:68,animations:'disabled'});
+         await page.locator('.knowledge-topic').first().scrollIntoViewIfNeeded();
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-article-cards.jpg',type:'jpeg',quality:68,animations:'disabled'});
        }
      }
      results.push({lang,width,path,...geometry,bad:undefined,img:undefined});

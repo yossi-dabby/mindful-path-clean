@@ -4,6 +4,7 @@ import { stage6UiCopy } from '../src/components/i18n/stage6UiTranslations.js';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { isPublicInformationHost, publicSeoHead } from './public-seo.mjs';
 import { renderIntroduction } from './introduction/render.mjs';
+import { isKnowledgePath, isArticlePath, articleLanguage } from './introduction/knowledge/catalog.mjs';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const paragraph = (text) => `<p>${escapeHtml(text)}</p>`;
@@ -12,11 +13,12 @@ const section = (title, content) => `<section><h2>${escapeHtml(title)}</h2>${con
 const languageNames = { en: 'English', he: 'עברית', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
 
 export function renderPublicInformation(pathname, language = 'en') {
-  const copy = getLegalCopy(language);
+  const requested = getLegalCopy(language).language;
+  const copy = getLegalCopy(isArticlePath(pathname) ? articleLanguage(requested) : requested);
   const lang = copy.language;
   const ui = stage6UiCopy[lang];
   const commerce = getCommercialCopy(lang);
-  if (['/', '/features', '/tour'].includes(pathname)) {
+  if (['/', '/features', '/tour'].includes(pathname) || isKnowledgePath(pathname)) {
     return renderIntroduction({ pathname, copy, ui, commerce, offer: COMMERCIAL_OFFER });
   }
   const policyLinks = `<nav><a href="/pricing?lang=${lang}">${escapeHtml(commerce.pricing)}</a><a href="/refunds?lang=${lang}">${escapeHtml(commerce.refunds)}</a><a href="/privacy?lang=${lang}">${escapeHtml(copy.common.privacy)}</a><a href="/terms?lang=${lang}">${escapeHtml(copy.common.terms)}</a></nav>`;
@@ -89,7 +91,11 @@ export function handlePublicInformation(req, res) {
   const pathname = url.pathname.replace(/\/$/, '') || '/';
   // The information site's root must be readable without JavaScript or a login.
   // Keep the SPA entry point on the shared service's other hosts unchanged.
-  const informationExperience = ['/', '/features', '/tour'].includes(pathname) && isPublicInformationHost(req.headers.host);
+  const infoHost = isPublicInformationHost(req.headers.host);
+  const informationExperience = (['/', '/features', '/tour'].includes(pathname) || isKnowledgePath(pathname)) && infoHost;
+  if (infoHost && pathname.startsWith('/knowledge/') && !isKnowledgePath(pathname)) {
+    res.writeHead(404, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' }); res.end(); return true;
+  }
   if (!informationExperience && !['/about', ...PUBLIC_COMMERCIAL_PATHS].includes(pathname) && !PUBLIC_INFORMATION_PATHS.includes(pathname)) return false;
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
@@ -101,7 +107,11 @@ export function handlePublicInformation(req, res) {
   if (!['GET', 'HEAD'].includes(req.method)) {
     res.writeHead(405, { ...headers, Allow: 'GET, HEAD' }); res.end(); return true;
   }
-  const html = renderPublicInformation(pathname, url.searchParams.get('lang') || 'en');
+  const requested = getLegalCopy(url.searchParams.get('lang') || 'en').language;
+  if (isArticlePath(pathname) && requested !== articleLanguage(requested)) {
+    res.writeHead(302, { ...headers, Location: pathname + '?lang=en' }); res.end(); return true;
+  }
+  const html = renderPublicInformation(pathname, requested);
   res.writeHead(200, headers);
   res.end(req.method === 'HEAD' ? undefined : html);
   return true;

@@ -3,11 +3,12 @@
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { getIntroductionCopy } from './introduction/copy.mjs';
 import { getTourCopy, TOUR_ASSETS } from './introduction/tour-copy.mjs';
+import { TRUST_PATHS, isTrustPath, getTrustMeta } from './introduction/trust-copy.mjs';
 import { KNOWLEDGE_PATHS, isArticlePath, isKnowledgePath, ARTICLE_LANGUAGES, articleLanguage, getKnowledgeMeta } from './introduction/knowledge/catalog.mjs';
 
 export const PUBLIC_DISCOVERY_ORIGIN = 'https://info.mindful-path.me';
 const LEGACY_INFORMATION_HOST = 'mindful-path-production-7704.up.railway.app';
-export const DISCOVERY_PATHS = Object.freeze(['/', '/features', '/tour', ...KNOWLEDGE_PATHS, '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS]);
+export const DISCOVERY_PATHS = Object.freeze(['/', '/features', '/tour', ...KNOWLEDGE_PATHS, ...TRUST_PATHS, '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS]);
 const IMAGE_PATH = '/icons/icon-512.png';
 const SHARE_IMAGE = PUBLIC_DISCOVERY_ORIGIN + IMAGE_PATH;
 const DISCOVERY_ASSETS = Object.freeze([IMAGE_PATH, '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/art/botanical/garden-path-v2.webp', '/art/botanical/landscape.svg', '/art/botanical/leaves.svg', ...TOUR_ASSETS]);
@@ -66,7 +67,7 @@ export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerc
     '/account-deletion': ui.account_delete_intro,
     '/data-deletion': ui.data_delete_intro,
   };
-  const description = isKnowledgePath(pathname) ? getKnowledgeMeta(pathname,lang).description : descriptions[pathname];
+  const description = isTrustPath(pathname) ? getTrustMeta(pathname,lang).description : isKnowledgePath(pathname) ? getKnowledgeMeta(pathname,lang).description : descriptions[pathname];
   const alternates = [...discoveryLanguages(pathname), 'x-default'].map(code =>
     '<link rel="alternate" hreflang="' + code + '" href="' + xml(discoveryUrl(pathname, code)) + '">').join('');
   const meta = (key, value, property = false) => '<meta ' + (property ? 'property' : 'name') + '="' + key + '" content="' + xml(value) + '">';
@@ -107,7 +108,7 @@ export function renderDiscoveryRobots(host) {
   // Robots rules are not access controls; the API and app auth boundaries remain.
   if (canonical || legacy) {
     for (const path of DISCOVERY_PATHS) {
-      if ((['/', '/features', '/tour'].includes(path) || isKnowledgePath(path)) && !canonical) continue;
+      if ((['/', '/features', '/tour'].includes(path) || isKnowledgePath(path) || isTrustPath(path)) && !canonical) continue;
       lines.push('Allow: ' + path + '$', 'Allow: ' + path + '?lang=');
       if (path !== '/') lines.push('Allow: ' + path + '/$', 'Allow: ' + path + '/?lang=');
     }

@@ -4,6 +4,7 @@ import { stage6UiCopy } from '../src/components/i18n/stage6UiTranslations.js';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { isPublicInformationHost, publicSeoHead } from './public-seo.mjs';
 import { renderIntroduction } from './introduction/render.mjs';
+import { isTrustPath } from './introduction/trust-copy.mjs';
 import { isKnowledgePath, isArticlePath, articleLanguage } from './introduction/knowledge/catalog.mjs';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +19,7 @@ export function renderPublicInformation(pathname, language = 'en') {
   const lang = copy.language;
   const ui = stage6UiCopy[lang];
   const commerce = getCommercialCopy(lang);
-  if (['/', '/features', '/tour'].includes(pathname) || isKnowledgePath(pathname)) {
+  if (['/', '/features', '/tour'].includes(pathname) || isKnowledgePath(pathname) || isTrustPath(pathname)) {
     return renderIntroduction({ pathname, copy, ui, commerce, offer: COMMERCIAL_OFFER });
   }
   const policyLinks = `<nav><a href="/pricing?lang=${lang}">${escapeHtml(commerce.pricing)}</a><a href="/refunds?lang=${lang}">${escapeHtml(commerce.refunds)}</a><a href="/privacy?lang=${lang}">${escapeHtml(copy.common.privacy)}</a><a href="/terms?lang=${lang}">${escapeHtml(copy.common.terms)}</a></nav>`;
@@ -92,7 +93,7 @@ export function handlePublicInformation(req, res) {
   // The information site's root must be readable without JavaScript or a login.
   // Keep the SPA entry point on the shared service's other hosts unchanged.
   const infoHost = isPublicInformationHost(req.headers.host);
-  const informationExperience = (['/', '/features', '/tour'].includes(pathname) || isKnowledgePath(pathname)) && infoHost;
+  const informationExperience = (['/', '/features', '/tour'].includes(pathname) || isKnowledgePath(pathname) || isTrustPath(pathname)) && infoHost;
   if (infoHost && pathname.startsWith('/knowledge/') && !isKnowledgePath(pathname)) {
     res.writeHead(404, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' }); res.end(); return true;
   }

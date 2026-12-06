@@ -1,0 +1,127 @@
+// The information site is the verified public hostname during the staged rollout.
+// Never derive a canonical URL from Host, forwarded headers or user input.
+import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
+
+export const PUBLIC_DISCOVERY_ORIGIN = 'https://info.mindful-path.me';
+const LEGACY_INFORMATION_HOST = 'mindful-path-production-7704.up.railway.app';
+export const DISCOVERY_PATHS = Object.freeze(['/', '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS]);
+const IMAGE_PATH = '/icons/icon-512.png';
+const SHARE_IMAGE = PUBLIC_DISCOVERY_ORIGIN + IMAGE_PATH;
+const homeCopy = {
+  en: ['CBT-informed self-help & mental wellness', 'Explore Mindful Path: guided self-help exercises, mindfulness, thought journaling, mood tracking and AI-assisted reflection for adults.'],
+  he: ['כלים לרווחה נפשית, CBT וקשיבות', 'הכירו את Mindful Path: תרגילים מודרכים לעזרה עצמית, קשיבות, יומן מחשבות, מעקב מצב רוח והתבוננות בסיוע AI למבוגרים.'],
+  es: ['Autoayuda basada en TCC y bienestar emocional', 'Conoce Mindful Path: ejercicios guiados, atención plena, diario de pensamientos, seguimiento del ánimo y reflexión con IA para adultos.'],
+  fr: ['Bien-être mental et auto-assistance inspirée des TCC', 'Découvrez Mindful Path : exercices guidés, pleine conscience, journal de pensées, suivi de l’humeur et réflexion avec l’IA pour adultes.'],
+  de: ['Mentales Wohlbefinden und KVT-orientierte Selbsthilfe', 'Entdecken Sie Mindful Path: angeleitete Übungen, Achtsamkeit, Gedankentagebuch, Stimmungserfassung und KI-gestützte Reflexion für Erwachsene.'],
+  it: ['Benessere mentale e auto-aiuto ispirato alla CBT', 'Scopri Mindful Path: esercizi guidati, consapevolezza, diario dei pensieri, monitoraggio dell’umore e riflessione con IA per adulti.'],
+  pt: ['Bem-estar mental e autoajuda inspirada na TCC', 'Conheça Mindful Path: exercícios guiados, atenção plena, diário de pensamentos, registo do humor e reflexão com IA para adultos.'],
+};
+const contactCopy = {
+  en: 'Contact Mindful Path for product information, support and privacy-related requests.',
+  he: 'פנו אל Mindful Path לקבלת מידע על האפליקציה, תמיכה ובקשות הנוגעות לפרטיות.',
+  es: 'Contacta con Mindful Path para información sobre la aplicación, soporte y solicitudes de privacidad.',
+  fr: 'Contactez Mindful Path pour des informations sur l’application, une assistance ou une demande de confidentialité.',
+  de: 'Kontaktieren Sie Mindful Path für Produktinformationen, Unterstützung und Datenschutzanfragen.',
+  it: 'Contatta Mindful Path per informazioni sull’app, assistenza e richieste relative alla privacy.',
+  pt: 'Contacte o Mindful Path para informações sobre a aplicação, apoio e pedidos de privacidade.',
+};
+const xml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+const normalizeLocale = language => INFORMATION_LANGUAGES.includes(language) ? language : 'en';
+
+export function isPublicInformationHost(host) {
+  return /^info\.mindful-path\.me(?::\d+)?$/i.test(host || '');
+}
+function isLegacyInformationHost(host) {
+  return String(host || '').toLowerCase().replace(/:\d+$/, '') === LEGACY_INFORMATION_HOST;
+}
+export function discoveryUrl(pathname, language = 'en') {
+  if (!DISCOVERY_PATHS.includes(pathname)) throw new Error('Unknown public discovery path');
+  return PUBLIC_DISCOVERY_ORIGIN + pathname + '?lang=' + normalizeLocale(language);
+}
+export function isPublicDiscoveryAsset(pathname) {
+  return pathname === IMAGE_PATH || pathname === '/icons/icon-192.png' || pathname === '/icons/apple-touch-icon.png';
+}
+
+export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerce }) {
+  const lang = normalizeLocale(language);
+  const canonical = discoveryUrl(pathname, lang);
+  const title = pathname === '/' ? 'Mindful Path | ' + homeCopy[lang][0] : (pageTitle.includes('Mindful Path') ? pageTitle : pageTitle + ' | Mindful Path');
+  const descriptions = {
+    '/': homeCopy[lang][1],
+    '/about': ui.about_intro,
+    '/pricing': commerce.availability,
+    '/refunds': commerce.refund,
+    '/privacy': copy.privacy.intro,
+    '/terms': copy.terms.intro,
+    '/contact': contactCopy[lang],
+    '/account-deletion': ui.account_delete_intro,
+    '/data-deletion': ui.data_delete_intro,
+  };
+  const description = descriptions[pathname];
+  const alternates = [...INFORMATION_LANGUAGES, 'x-default'].map(code =>
+    '<link rel="alternate" hreflang="' + code + '" href="' + xml(discoveryUrl(pathname, code)) + '">').join('');
+  const meta = (key, value, property = false) => '<meta ' + (property ? 'property' : 'name') + '="' + key + '" content="' + xml(value) + '">';
+  return '<title>' + xml(title) + '</title>'
+    + meta('description', description)
+    + '<link rel="canonical" href="' + xml(canonical) + '">'
+    + alternates
+    + '<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">'
+    + '<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">'
+    + meta('theme-color', '#124d49')
+    + meta('og:type', 'website', true)
+    + meta('og:site_name', 'Mindful Path', true)
+    + meta('og:title', title, true)
+    + meta('og:description', description, true)
+    + meta('og:url', canonical, true)
+    + meta('og:image', SHARE_IMAGE, true)
+    + meta('og:image:width', '512', true)
+    + meta('og:image:height', '512', true)
+    + meta('og:image:alt', 'Mindful Path', true)
+    + meta('twitter:card', 'summary')
+    + meta('twitter:title', title)
+    + meta('twitter:description', description)
+    + meta('twitter:image', SHARE_IMAGE);
+}
+
+export function renderDiscoverySitemap() {
+  // Alternate languages are declared bidirectionally in HTML, not duplicated in XML.
+  const urls = DISCOVERY_PATHS.flatMap(path => INFORMATION_LANGUAGES.map(lang =>
+    '  <url><loc>' + xml(discoveryUrl(path, lang)) + '</loc></url>'));
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.join('\n') + '\n</urlset>\n';
+}
+
+export function renderDiscoveryRobots(host) {
+  const canonical = isPublicInformationHost(host);
+  const legacy = isLegacyInformationHost(host);
+  const lines = ['User-agent: *', 'Disallow: /'];
+  // Scope discovery to exact public document URLs, never the private SPA.
+  // Robots rules are not access controls; the API and app auth boundaries remain.
+  if (canonical || legacy) {
+    for (const path of DISCOVERY_PATHS) {
+      if (path === '/' && !canonical) continue;
+      lines.push('Allow: ' + path + '$', 'Allow: ' + path + '?lang=');
+      if (path !== '/') lines.push('Allow: ' + path + '/$', 'Allow: ' + path + '/?lang=');
+    }
+    lines.push('Allow: /icons/icon-512.png$', 'Allow: /icons/icon-192.png$', 'Allow: /icons/apple-touch-icon.png$');
+  }
+  if (canonical) lines.push('Allow: /sitemap.xml$', 'Sitemap: ' + PUBLIC_DISCOVERY_ORIGIN + '/sitemap.xml');
+  return lines.join('\n') + '\n';
+}
+
+export function handlePublicSeo(req, res) {
+  const { pathname } = new URL(req.url, 'http://localhost');
+  if (pathname !== '/robots.txt' && pathname !== '/sitemap.xml') return false;
+  const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  if (!['GET', 'HEAD'].includes(req.method)) {
+    res.writeHead(405, { ...headers, Allow: 'GET, HEAD' }); res.end(); return true;
+  }
+  const host = req.headers.host;
+  if (pathname === '/sitemap.xml' && !isPublicInformationHost(host)) {
+    res.writeHead(301, { ...headers, Location: PUBLIC_DISCOVERY_ORIGIN + '/sitemap.xml' });
+    res.end(); return true;
+  }
+  const sitemap = pathname === '/sitemap.xml';
+  res.writeHead(200, { ...headers, 'Content-Type': sitemap ? 'application/xml; charset=utf-8' : 'text/plain; charset=utf-8' });
+  res.end(req.method === 'HEAD' ? undefined : sitemap ? renderDiscoverySitemap() : renderDiscoveryRobots(host));
+  return true;
+}

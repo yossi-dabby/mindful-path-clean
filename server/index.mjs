@@ -5,6 +5,7 @@ import serveHandler from 'serve-handler';
 import { createAdminVerifier, createPilotHandler, loadPilot } from './hebrew-pilot.mjs';
 import { handleAppleAppSiteAssociation } from './apple-app-site-association.mjs';
 import { handlePublicInformation } from './public-information.mjs';
+import { handlePublicSeo, isPublicDiscoveryAsset } from './public-seo.mjs';
 import { createPrivateAttachmentHandler } from './private-attachments.mjs';
 
 export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
@@ -17,6 +18,7 @@ export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
   return createServer(async (req, res) => {
     try {
       if (handleAppleAppSiteAssociation(req, res)) return;
+      if (handlePublicSeo(req, res)) return;
       if (handlePublicInformation(req, res)) return;
       if (await handleAttachment(req, res)) return;
       if (await handlePilot(req, res)) return;
@@ -29,6 +31,8 @@ export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
       // The app shell must be revalidated after a deployment. Unknown assets
       // from an earlier bundle must return 404, never the SPA HTML.
       res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      // Fallback HTML is the private app shell, not a public discovery page.
+      if (!isPublicDiscoveryAsset(pathname)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       await serveHandler(req, res, {
         public: distRoot || fileURLToPath(new URL('../dist/', import.meta.url)),
         rewrites: pathname.startsWith('/assets/') ? [] : [{ source: '**', destination: '/index.html' }],

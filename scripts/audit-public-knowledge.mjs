@@ -11,6 +11,22 @@ const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disab
 const out=process.env.INTRO_AUDIT_OUTPUT_DIR || '/tmp/mp-knowledge-visual';
 await mkdir(out,{recursive:true});
 const results=[];
+
+// Fragment navigation can complete after the input action resolves, particularly
+// under CI load. Wait for the real destination, not a fixed sleep or a retry.
+async function followLink(page, locator, destination, context, keyboard=false) {
+ const expected=new URL(destination,origin).href;
+ try {
+  assert.equal(await locator.count(),1);
+  await Promise.all([
+   page.waitForURL(url=>url.href===expected,{waitUntil:'domcontentloaded',timeout:10000}),
+   keyboard?locator.press('Enter'):locator.click()
+  ]);
+  assert.equal(page.url(),expected);
+ }catch(error){
+  throw new Error(context+' navigation failed: expected '+expected+', actual '+page.url(),{cause:error});
+ }
+}
 try{
  for(const lang of ARTICLE_LANGUAGES) for(const width of [320,390,768,1440]){
   const context=await browser.newContext({viewport:{width,height:width<700?844:1000},deviceScaleFactor:1,javaScriptEnabled:false,reducedMotion:'reduce'});
@@ -42,11 +58,12 @@ try{
    assert.equal(result.overflow,false,lang+' '+width+' '+item.slug+' document overflow');
    assert.deepEqual(result.bad,[],lang+' '+width+' '+item.slug+' content overflow');
    const storage=await page.evaluate(()=>({local:Object.entries(localStorage),session:Object.entries(sessionStorage),cookies:document.cookie}));
+   const caseName=lang+' '+width+' '+item.slug;
    const toc=page.locator('.article-toc a[href="#part-3"]');
-   await toc.focus();await page.keyboard.press('Enter');
-   assert.ok(page.url().endsWith('#part-3'));
-   await page.locator('.article-toc a[href="#article-sources"]').click();
-   assert.ok(page.url().endsWith('#article-sources'));
+   await followLink(page,toc,path+'?lang='+lang+'#part-3',caseName,true);
+   assert.equal(await page.locator('#part-3').count(),1);
+   await followLink(page,page.locator('.article-toc a[href="#article-sources"]'),path+'?lang='+lang+'#article-sources',caseName);
+   assert.equal(await page.locator('#article-sources').count(),1);
    assert.deepEqual(await page.evaluate(()=>({local:Object.entries(localStorage),session:Object.entries(sessionStorage),cookies:document.cookie})),storage);
    for(const source of article.sources)assert.equal(await page.locator('.article-sources a[href="'+source.url+'"]').count(),1);
    if(item.slug==='cbt-basics'&&[390,1440].includes(width)){
@@ -55,13 +72,13 @@ try{
      await page.locator('#article-example').scrollIntoViewIfNeeded();
      await page.screenshot({path:out+'/'+lang+'-'+width+'-article-example.jpg',type:'jpeg',quality:70,animations:'disabled'});
    }
-   await page.locator('.article-tool a[href="/features?lang='+lang+'#'+item.feature+'"]').click();
-   assert.ok(page.url().endsWith('/features?lang='+lang+'#'+item.feature));
+   const featureUrl='/features?lang='+lang+'#'+item.feature;
+   await followLink(page,page.locator('.article-tool a[href="'+featureUrl+'"]'),featureUrl,caseName);
    assert.equal(await page.locator('#'+item.feature).count(),1);
    if(item.demo){
      await page.goto(origin+path+'?lang='+lang,{waitUntil:'load'});
-     await page.locator('.article-tool a[href="/tour?lang='+lang+'#'+item.demo+'"]').click();
-     assert.ok(page.url().endsWith('/tour?lang='+lang+'#'+item.demo));
+     const demoUrl='/tour?lang='+lang+'#'+item.demo;
+     await followLink(page,page.locator('.article-tool a[href="'+demoUrl+'"]'),demoUrl,caseName);
      assert.equal(await page.locator('#'+item.demo).count(),1);
    }
    results.push({lang,width,path,...result,bad:undefined});

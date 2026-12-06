@@ -81,13 +81,13 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     });
   }
 
-  it('publishes exactly 140 unique branded canonical URLs, with no auth or private paths', async () => {
+  it('publishes exactly 154 unique branded canonical URLs, with no auth or private paths', async () => {
     const r = await send('/sitemap.xml');
     expect(r.status).toBe(200);
     expect(r.headers['content-type']).toContain('application/xml');
     const urls = [...r.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-    expect(urls).toHaveLength(140);
-    expect(new Set(urls).size).toBe(140);
+    expect(urls).toHaveLength(154);
+    expect(new Set(urls).size).toBe(154);
     expect(urls).toEqual(DISCOVERY_PATHS.flatMap(path => discoveryLanguages(path).map(lang => discoveryUrl(path, lang))));
     expect(r.body).not.toMatch(/up\.railway\.app|\/login|\/register|\/api\/|\/Home/);
     expect(r.body).toBe(renderDiscoverySitemap());
@@ -169,6 +169,16 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     expect((await send('/knowledge/not-a-real-article')).headers['x-robots-tag']).toBe('noindex, nofollow');
   });
 
+  it('serves the new public trust pages only on the information host and rejects writes',async()=>{
+    for(const path of ['/faq','/start']){
+      expect((await send(path+'?lang=he',{method:'HEAD'})).body).toBe('');
+      expect((await send(path+'?lang=he',{method:'POST'})).status).toBe(405);
+      for(const hostname of ['app.mindful-path.me',legacy]){
+        expect((await send(path+'?lang=he',{hostname})).headers['x-robots-tag']).toBe('noindex, nofollow');
+        expect((await send('/robots.txt',{hostname})).body).not.toContain('Allow: '+path+'$');
+      }
+    }
+  });
   it('returns HEAD without a body and rejects writes to discovery endpoints', async () => {
     for (const path of ['/robots.txt','/sitemap.xml']) {
       const r = await send(path, { method: 'HEAD' });

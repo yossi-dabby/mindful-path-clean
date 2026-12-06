@@ -24,7 +24,7 @@ try {
    });
    const page=await ctx.newPage();
    page.on('pageerror',e=>errors.push(e.message));
-   for(const path of ['/','/features','/tour','/knowledge']){
+   for(const path of ['/','/features','/tour','/knowledge','/faq','/start']){
      const res=await page.goto(origin+path+'?lang='+lang,{waitUntil:'load',timeout:20000});
      assert.equal(res.status(),200);
      assert.equal(await page.locator('h1').count(),1);
@@ -44,11 +44,12 @@ try {
      assert.ok(geometry.img.every(i=>i.ok),lang+' '+width+' '+path+' image load '+JSON.stringify(geometry.img));
      if(path==='/'){
        assert.equal(await page.locator('[data-day]').count(),7);
+       assert.equal(await page.locator('#faq-preview [data-faq]').count(),4);
+       assert.equal(await page.locator('#faq-preview a[href="/faq?lang='+lang+'"]').count(),1);
+       assert.equal(await page.locator('.start-teaser a[href="/start?lang='+lang+'"]').count(),1);
        assert.ok(geometry.ctaBottom<= (width<700?844:1000),lang+' '+width+' first CTA below fold');
-       await page.locator('.hero-buttons a[href="#tools"]').click();
-       assert.ok(page.url().endsWith('#tools'));
-       await page.locator('[data-feature="journal"] a.more').click();
-       assert.ok(page.url().endsWith('/features?lang='+lang+'#journal'));
+       await Promise.all([page.waitForURL(origin+'/?lang='+lang+'#tools',{timeout:10000}),page.locator('.hero-buttons a[href="#tools"]').click()]);
+       await Promise.all([page.waitForURL(origin+'/features?lang='+lang+'#journal',{timeout:10000}),page.locator('[data-feature="journal"] a.more').click()]);
        assert.equal(await page.locator('#journal').count(),1);
        await page.goto(origin+'/?lang='+lang,{waitUntil:'load'});
        await page.locator('#tour-preview a[href="/tour?lang='+lang+'"]').click();
@@ -129,6 +130,52 @@ try {
          await page.locator('.knowledge-topic').first().scrollIntoViewIfNeeded();
          await page.screenshot({path:dir+'/'+lang+'-'+width+'-article-cards.jpg',type:'jpeg',quality:68,animations:'disabled'});
        }
+     }
+     if(path==='/faq'){
+       assert.equal(await page.locator('[data-faq]').count(),15);
+       assert.equal(await page.locator('form,input,textarea,script').count(),0);
+       const storageBefore=await page.evaluate(()=>({local:Object.entries(localStorage),session:Object.entries(sessionStorage),cookies:document.cookie}));
+       for(const item of await page.locator('[data-faq]').all()){
+         const summary=item.locator('summary');
+         assert.equal(await item.getAttribute('open'),null);
+         await summary.press('Enter');
+         assert.equal(await item.getAttribute('open'),'');
+         assert.ok(await item.locator('.faq-answer').isVisible());
+         const box=await item.boundingBox();
+         assert.ok(box&&box.x>=-1&&box.x+box.width<=width+1,lang+' '+width+' FAQ overflow');
+         assert.ok(await item.locator('.faq-answer').evaluate(e=>e.scrollWidth<=e.clientWidth+3));
+         await summary.press('Enter');
+         assert.equal(await item.getAttribute('open'),null);
+       }
+       assert.deepEqual(await page.evaluate(()=>({local:Object.entries(localStorage),session:Object.entries(sessionStorage),cookies:document.cookie})),storageBefore);
+       await page.locator('[data-faq="delete"] summary').press('Enter');
+       if(['en','he'].includes(lang)&&[390,1440].includes(width)){
+         await page.goto(origin+'/faq?lang='+lang,{waitUntil:'load'});
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-faq.jpg',type:'jpeg',quality:68,animations:'disabled'});
+         await page.locator('[data-faq="delete"] summary').press('Enter');
+         await page.locator('[data-faq="delete"]').scrollIntoViewIfNeeded();
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-faq-privacy.jpg',type:'jpeg',quality:68,animations:'disabled'});
+       }
+       const destination=origin+'/account-deletion?lang='+lang;
+       await Promise.all([page.waitForURL(u=>u.href===destination,{timeout:10000}),page.locator('[data-faq="delete"] a[href="/account-deletion?lang='+lang+'"]').click()]);
+       assert.equal(await page.locator('html').getAttribute('lang'),lang);
+       await page.goto(origin+'/faq?lang='+lang,{waitUntil:'load'});
+       await Promise.all([page.waitForURL(origin+'/start?lang='+lang,{timeout:10000}),page.locator('.start-teaser a[href="/start?lang='+lang+'"]').click()]);
+       assert.equal(await page.locator('[data-start]').count(),3);
+     }
+     if(path==='/start'){
+       assert.equal(await page.locator('[data-start]').count(),3);
+       assert.equal(await page.locator('form,input,textarea,script').count(),0);
+       for(const id of ['new','existing']){
+         assert.equal(await page.locator('[data-start="'+id+'"] a.btn').getAttribute('href'),'https://app.mindful-path.me/login');
+       }
+       if(['en','he'].includes(lang)&&[390,1440].includes(width)){
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-start.jpg',type:'jpeg',quality:68,animations:'disabled'});
+         await page.locator('#start-options').scrollIntoViewIfNeeded();
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-start-choices.jpg',type:'jpeg',quality:68,animations:'disabled'});
+       }
+       await Promise.all([page.waitForURL(origin+'/tour?lang='+lang,{timeout:10000}),page.locator('[data-start="explore"] a[href="/tour?lang='+lang+'"]').click()]);
+       assert.equal(await page.locator('[data-demo]').count(),4);
      }
      results.push({lang,width,path,...geometry,bad:undefined,img:undefined});
    }

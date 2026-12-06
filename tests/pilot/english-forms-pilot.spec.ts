@@ -14,7 +14,7 @@ async function session(page: Page, role = 'admin') {
   await mockAccountAccess(page, 'fixture-user', role === 'admin');
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.route('**/api/apps/*/entities/User/me', route => route.fulfill({ json: {
-    id: 'fixture-user', role, onboarding_completed: true,
+    id: 'fixture-user', email: 'fixture-user@example.test', role, onboarding_completed: true,
   } }));
   await page.route(proxy, async route => {
     await route.fulfill({ response: await route.fetch({ url: 'http://127.0.0.1:3006/' }) });
@@ -160,7 +160,7 @@ test('missing English release never requests Hebrew; regular users never request
   await page.goto(preview);
   await expect(page.getByRole('alert')).toHaveText('Forms are not yet available in this language.');
   expect(requests).toEqual(['catalog-en-series-03', 'catalog-en-series-02', 'catalog-en-series-01', 'catalog-en-mood-03']);
-  await page.route('**/api/apps/*/entities/User/me', route => route.fulfill({ json: { id: 'regular', role: 'user', onboarding_completed: true } }));
+  await page.route('**/api/apps/*/entities/User/me', route => route.fulfill({ json: { id: 'regular', email: 'regular@example.test', role: 'user', onboarding_completed: true } }));
   await mockAccountAccess(page, 'regular');
   for (const language of ['en', 'he']) {
     await page.goto(`/tests/fixtures/hebrew-pilot-preview.html?language=${language}`);

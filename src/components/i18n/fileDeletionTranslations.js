@@ -24,7 +24,7 @@ export const fileDeletionTranslations = {
     "support_confirm": "I have written support confirmation that every file in this exact manifest was deleted.",
     "confirm": "Record support confirmation",
     "clear": "Clear references after confirmation",
-    "account_notice": "This action removes your app account and supported records. Private-file deletion will be tracked separately with support. Complete erasure of provider-managed conversations, logs and backups is not confirmed. You may lose access to your data; contact support if deletion is incomplete.",
+    "account_notice": "This removes your app account and supported records. A support-assisted request for agent conversations, their files and saved memories will be recorded. Private attachments are tracked separately. Provider logs, backups and training-related copies are not confirmed erased. Contact support for follow-up.",
     "account_pending_title": "Account deletion in progress",
     "account_pending": "Your account deletion has started. Access to ordinary tools is paused. Contact support to complete the request; confirming your age again will not restore access."
   },
@@ -53,7 +53,7 @@ export const fileDeletionTranslations = {
     "support_confirm": "ברשותי אישור כתוב מהתמיכה שכל הקבצים ברשימה המדויקת הזו נמחקו.",
     "confirm": "רישום אישור התמיכה",
     "clear": "ניקוי ההפניות לאחר האישור",
-    "account_notice": "הפעולה מסירה את חשבונך באפליקציה ואת הרשומות הנתמכות. מחיקת הקבצים הפרטיים תטופל בנפרד מול התמיכה. מחיקה מלאה של שיחות המנוהלות אצל הספק, יומני מערכת וגיבויים טרם אושרה. ייתכן שלא תהיה לך עוד גישה לנתונים; אם המחיקה לא הושלמה יש לפנות לתמיכה.",
+    "account_notice": "הפעולה מסירה את החשבון והרשומות הנתמכות. תירשם בקשה לטיפול התמיכה במחיקת שיחות עם סוכנים, קבצים בשיחות וזיכרונות שמורים. קבצים פרטיים מטופלים בנפרד. מחיקת יומני מערכת, גיבויים ועותקים הקשורים לאימון אצל הספק טרם אושרה. להמשך מעקב פנו לתמיכה.",
     "account_pending_title": "מחיקת החשבון בטיפול",
     "account_pending": "מחיקת החשבון שלך החלה והגישה לכלים הושהתה. להשלמת הבקשה יש לפנות לתמיכה; אישור גיל חוזר לא יחזיר את הגישה."
   },
@@ -82,7 +82,7 @@ export const fileDeletionTranslations = {
     "support_confirm": "Tengo confirmación escrita de soporte de que se eliminó cada archivo de esta lista exacta.",
     "confirm": "Registrar confirmación",
     "clear": "Borrar referencias tras confirmar",
-    "account_notice": "Esta acción elimina tu cuenta de la aplicación y los registros compatibles. La eliminación de archivos privados se gestiona aparte con soporte. No se ha confirmado el borrado completo de conversaciones, registros técnicos y copias de seguridad del proveedor. Puedes perder el acceso a tus datos; contacta con soporte si la eliminación queda incompleta.",
+    "account_notice": "Se eliminan tu cuenta y los registros compatibles. Se registra una solicitud al soporte para conversaciones con agentes, sus archivos y memorias guardadas. Los adjuntos privados se gestionan aparte. No se ha confirmado el borrado de registros técnicos, copias de seguridad ni copias de entrenamiento del proveedor. Contacta con soporte.",
     "account_pending_title": "Eliminación de cuenta en curso",
     "account_pending": "La eliminación de tu cuenta ha comenzado y el acceso a las herramientas está pausado. Contacta con soporte para completarla; confirmar de nuevo tu edad no restablecerá el acceso."
   },
@@ -111,7 +111,7 @@ export const fileDeletionTranslations = {
     "support_confirm": "J’ai une confirmation écrite de l’assistance indiquant que chaque fichier de cette liste exacte a été supprimé.",
     "confirm": "Enregistrer la confirmation",
     "clear": "Effacer les références après confirmation",
-    "account_notice": "Cette action supprime votre compte dans l’application et les enregistrements pris en charge. La suppression des fichiers privés est suivie séparément avec l’assistance. L’effacement complet des conversations, journaux et sauvegardes du fournisseur n’est pas confirmé. Vous pouvez perdre l’accès à vos données ; contactez l’assistance si la suppression est incomplète.",
+    "account_notice": "Votre compte et les données prises en charge sont supprimés. Une demande au support est enregistrée pour les conversations avec les agents, leurs fichiers et leurs mémoires enregistrées. Les pièces jointes privées sont traitées séparément. L’effacement des journaux, sauvegardes et copies liées à l’entraînement du prestataire n’est pas confirmé. Contactez l’assistance.",
     "account_pending_title": "Suppression du compte en cours",
     "account_pending": "La suppression de votre compte a commencé et l’accès aux outils est suspendu. Contactez l’assistance pour terminer ; confirmer à nouveau votre âge ne rétablira pas l’accès."
   },
@@ -140,7 +140,7 @@ export const fileDeletionTranslations = {
     "support_confirm": "Mir liegt eine schriftliche Supportbestätigung vor, dass jede Datei in genau dieser Liste gelöscht wurde.",
     "confirm": "Bestätigung erfassen",
     "clear": "Verweise nach Bestätigung entfernen",
-    "account_notice": "Diese Aktion entfernt Ihr App-Konto und unterstützte Datensätze. Die Löschung privater Dateien wird separat mit dem Support verfolgt. Die vollständige Löschung der vom Anbieter verwalteten Gespräche, Protokolle und Sicherungen ist nicht bestätigt. Sie können den Zugriff auf Ihre Daten verlieren; kontaktieren Sie bei unvollständiger Löschung den Support.",
+    "account_notice": "Ihr Konto und die unterstützten Datensätze werden entfernt. Eine Supportanfrage für Agentengespräche, deren Dateien und gespeicherte Erinnerungen wird erfasst. Private Anhänge werden getrennt bearbeitet. Die Löschung von Protokollen, Backups und trainingsbezogenen Kopien des Anbieters ist nicht bestätigt. Wenden Sie sich an den Support.",
     "account_pending_title": "Kontolöschung läuft",
     "account_pending": "Die Kontolöschung hat begonnen; der Zugriff auf die Werkzeuge ist pausiert. Kontaktieren Sie den Support zum Abschluss. Eine erneute Altersbestätigung stellt den Zugriff nicht wieder her."
   },
@@ -169,7 +169,7 @@ export const fileDeletionTranslations = {
     "support_confirm": "Ho la conferma scritta dell’assistenza che ogni file di questo preciso elenco è stato eliminato.",
     "confirm": "Registra conferma",
     "clear": "Rimuovi riferimenti dopo la conferma",
-    "account_notice": "Questa azione rimuove il tuo account nell’app e i record supportati. L’eliminazione dei file privati viene gestita separatamente con l’assistenza. La cancellazione completa di conversazioni, registri e backup del fornitore non è confermata. Potresti perdere l’accesso ai dati; contatta l’assistenza se l’eliminazione è incompleta.",
+    "account_notice": "L’account e i record supportati vengono rimossi. Viene registrata una richiesta al supporto per conversazioni con gli agenti, relativi file e memorie salvate. Gli allegati privati sono gestiti separatamente. La cancellazione di log, backup e copie legate all’addestramento del fornitore non è confermata. Contatta l’assistenza.",
     "account_pending_title": "Eliminazione account in corso",
     "account_pending": "L’eliminazione dell’account è iniziata e l’accesso agli strumenti è sospeso. Contatta l’assistenza per completarla; confermare di nuovo l’età non ripristinerà l’accesso."
   },
@@ -198,7 +198,7 @@ export const fileDeletionTranslations = {
     "support_confirm": "Tenho confirmação escrita do suporte de que todos os arquivos desta lista exata foram excluídos.",
     "confirm": "Registrar confirmação",
     "clear": "Remover referências após confirmação",
-    "account_notice": "Esta ação remove sua conta no aplicativo e os registros compatíveis. A exclusão dos arquivos privados é acompanhada separadamente com o suporte. A exclusão completa das conversas, registros técnicos e backups do fornecedor não foi confirmada. Você pode perder o acesso aos dados; entre em contato com o suporte se a exclusão estiver incompleta.",
+    "account_notice": "Sua conta e os registros suportados são removidos. É registrada uma solicitação ao suporte para conversas com agentes, seus arquivos e memórias salvas. Anexos privados são tratados separadamente. A exclusão de logs, backups e cópias relacionadas ao treinamento do fornecedor não foi confirmada. Entre em contato com o suporte.",
     "account_pending_title": "Exclusão da conta em andamento",
     "account_pending": "A exclusão da conta começou e o acesso às ferramentas está pausado. Contate o suporte para concluir; confirmar a idade novamente não restaurará o acesso."
   }

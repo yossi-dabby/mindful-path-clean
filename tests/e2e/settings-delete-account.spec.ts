@@ -181,14 +181,14 @@ test.describe('Settings — Delete Account flow', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ success: true, accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'test-deletion-request', providerConversationErasure: 'unconfirmed' }),
+          body: JSON.stringify({ success: true, accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'test-deletion-request', providerConversationErasure: 'unconfirmed', providerErasurePending: true, providerErasureRequestId: 'test-provider-request' }),
         });
         return;
       }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ success: true, accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'test-deletion-request', providerConversationErasure: 'unconfirmed' }),
+        body: JSON.stringify({ success: true, accountDeleted: true, fileDeletionPending: true, fileDeletionRequestId: 'test-deletion-request', providerConversationErasure: 'unconfirmed', providerErasurePending: true, providerErasureRequestId: 'test-provider-request' }),
       });
     });
 
@@ -211,6 +211,8 @@ test.describe('Settings — Delete Account flow', () => {
     await expect(result).toContainText('Private-file deletion is still pending');
     await expect(result).toContainText('has not been confirmed');
     await expect(result).toContainText('test-deletion-request');
+    await expect(result).toContainText('test-provider-request');
+    await expect(result).toContainText('A request was recorded for support-assisted deletion');
     await expect(result.getByRole('heading')).toBeFocused();
     await expect(page.getByTestId('delete-account-button')).toHaveCount(0);
     await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')));

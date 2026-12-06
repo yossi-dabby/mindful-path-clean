@@ -17,7 +17,9 @@ export default function AccountDeletionBoundary({ children }) {
         <h1 id="deletion-result-title" ref={heading} tabIndex={-1} className="text-xl font-semibold">{copy.title}</h1>
         <p>{copy.account}</p>
         {receipt.filesPending && <p>{copy.files}</p>}
+        {receipt.providerRequestId && <p>{copy.providerQueued}</p>}
         {!receipt.providerConfirmed && <p>{copy.provider}</p>}
+        {receipt.providerRequestId && <p>{copy.providerReference}: <code className="break-all" dir="ltr">{receipt.providerRequestId}</code></p>}
         {receipt.requestId && <p>{copy.reference}: <code className="break-all" dir="ltr">{receipt.requestId}</code></p>}
         <a className="block min-h-11 text-primary underline" href="mailto:contact@mindful-path.me">contact@mindful-path.me</a>
         <button type="button" onClick={performLogout} className="min-h-11 rounded-xl bg-primary px-5 py-2 text-primary-foreground">{copy.done}</button>

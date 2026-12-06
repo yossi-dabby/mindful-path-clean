@@ -18,7 +18,7 @@ async function session(page, role = 'admin', token = 'pilot-admin-fixture') {
   await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', body: '' }));
   // External identity is stubbed. Catalog, authorization,
   // real PDF bytes, integrity checks and PDF.js rendering run through real code.
-  await page.route('**/api/apps/*/entities/User/me', (route) => route.fulfill({ json: { id: 'fixture-user', role } }));
+  await page.route('**/api/apps/*/entities/User/me', (route) => route.fulfill({ json: { id: 'fixture-user', email: 'fixture-user@example.test', role, onboarding_completed: true } }));
   await page.route('**/api/apps/*/functions/getHebrewFormsPilot', async (route) => {
     await route.fulfill({ response: await route.fetch({ url: 'http://127.0.0.1:3006/' }) });
   });
@@ -343,7 +343,10 @@ test('regular user and unsupported language never receive pilot catalog', async 
   await expect(page.getByTestId('hebrew-forms-pilot')).toHaveCount(0);
   await expect(page.getByTestId('forms-empty-state')).toBeVisible();
   await page.unroute('**/api/apps/*/entities/User/me');
-  await page.route('**/api/apps/*/entities/User/me', (route) => route.fulfill({ json: { id: 'fixture-admin', role: 'admin' } }));
+  await page.route('**/api/apps/*/entities/User/me', (route) => route.fulfill({ json: { id: 'fixture-admin', email: 'fixture-admin@example.test', role: 'admin', onboarding_completed: true } }));
+  // A fully authorized admin must also receive no catalog in an unsupported language.
+  await mockAccountAccess(page, 'fixture-admin', true);
+  await page.addInitScript(() => localStorage.setItem('base44_access_token', 'pilot-admin-fixture'));
   await page.goto(`${preview}?language=es`);
   await expect(page.getByTestId('hebrew-forms-pilot')).toHaveCount(0);
   await expect(page.getByTestId('forms-empty-state')).toBeVisible();

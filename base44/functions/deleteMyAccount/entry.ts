@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { requestFileDeletion } from './fileDeletionQueue.js';
 import { checkLegacyReferences, hasUnmanagedAttachments } from './legacyFiles.js';
+import { queueProviderErasure } from './providerErasureQueue.js';
 
 const USER_OWNED_ENTITIES = [
   'Goal',
@@ -103,6 +104,9 @@ Deno.serve(async (req) => {
     // Capture and retain private storage references before deleting any source
     // rows. Customer Care confirmation is a separate tracked operation.
     const fileRequest = await requestFileDeletion(base44, user);
+    // Preserve the exact app user ID in a service-only queue before removing
+    // account records. Submission is blocked until account removal is verified.
+    const providerRequest = await queueProviderErasure(base44, user);
     await base44.asServiceRole.entities.User.update(user.id, {
       mp_account_deletion_pending: true, mp_adult_policy: '',
     });
@@ -126,8 +130,10 @@ Deno.serve(async (req) => {
       fileDeletionPending: !!fileRequest,
       fileDeletionRequestId: fileRequest?.id || null,
       providerConversationErasure: 'unconfirmed',
+      providerErasureRequestId: providerRequest.id,
+      providerErasurePending: true,
       deletedByEntity
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store', Vary: 'Authorization' } });
   } catch (error) {
     return Response.json({ error: 'Account deletion could not be completed. Contact support or retry.' }, { status: 500 });
   }

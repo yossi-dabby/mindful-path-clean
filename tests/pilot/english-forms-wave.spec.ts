@@ -13,7 +13,7 @@ for (const track of ['MOOD', 'SELF', 'PERF', 'REG', 'EXEC', 'SOC', 'SLEEP', 'CHA
     await mockApi(page);
   await mockAccountAccess(page, 'fixture-user', true);
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
-    await page.route('**/api/apps/*/entities/User/me', route => route.fulfill({ json: { id: 'fixture-user', role: 'admin', onboarding_completed: true } }));
+    await page.route('**/api/apps/*/entities/User/me', route => route.fulfill({ json: { id: 'fixture-user', email: 'fixture-user@example.test', role: 'admin', onboarding_completed: true } }));
     await page.route('**/api/apps/*/functions/getHebrewFormsPilot', async route => {
       await route.fulfill({ response: await route.fetch({ url: 'http://127.0.0.1:3006/' }) });
     });

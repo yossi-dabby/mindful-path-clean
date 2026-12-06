@@ -59,6 +59,26 @@ try{
    assert.deepEqual(result.bad,[],lang+' '+width+' '+item.slug+' content overflow');
    const storage=await page.evaluate(()=>({local:Object.entries(localStorage),session:Object.entries(sessionStorage),cookies:document.cookie}));
    const caseName=lang+' '+width+' '+item.slug;
+   // Verify same-article language switching and actual translated content.
+   const menu=page.locator('.locale summary');
+   await menu.press('Enter');
+   assert.equal(await page.locator('.locale').getAttribute('open'),'');
+   assert.equal(await page.locator('.locale-menu a').count(),ARTICLE_LANGUAGES.length);
+   const menuBounds=await page.locator('.locale-menu').boundingBox();
+   assert.ok(menuBounds && menuBounds.x>=-1 && menuBounds.x+menuBounds.width<=width+1,caseName+' article language menu outside viewport');
+   for(const code of ARTICLE_LANGUAGES){
+     assert.equal(await page.locator('.locale-menu a[lang="'+code+'"]').getAttribute('href'),path+'?lang='+code);
+   }
+   const other=ARTICLE_LANGUAGES[(ARTICLE_LANGUAGES.indexOf(lang)+1)%ARTICLE_LANGUAGES.length];
+   if(item.slug==='cbt-basics'){
+     await followLink(page,page.locator('.locale-menu a[lang="'+other+'"]'),path+'?lang='+other,caseName);
+     assert.equal(await page.locator('html').getAttribute('lang'),other);
+     assert.equal(await page.locator('h1').innerText(),getArticle(path,other).title);
+     await page.goto(origin+path+'?lang='+lang,{waitUntil:'load'});
+   }else{
+     await menu.press('Enter');
+     assert.equal(await page.locator('.locale').getAttribute('open'),null);
+   }
    const toc=page.locator('.article-toc a[href="#part-3"]');
    await followLink(page,toc,path+'?lang='+lang+'#part-3',caseName,true);
    assert.equal(await page.locator('#part-3').count(),1);

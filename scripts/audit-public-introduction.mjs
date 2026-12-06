@@ -113,14 +113,14 @@ try {
      if(path==='/knowledge'){
        assert.equal(await page.locator('[data-article]').count(),8);
        const cards=page.locator('.knowledge-topic .knowledge-card');
-       const readingLang=['en','he'].includes(lang)?lang:'en';
+       const readingLang=lang;
        const url=await cards.first().locator('a.article-read').first().getAttribute('href');
        assert.ok(url.endsWith('?lang='+readingLang));
        await cards.first().locator('a.article-read').first().click();
        assert.ok(page.url().endsWith(url));
        assert.equal(await page.locator('[data-knowledge-article]').count(),1);
        assert.equal(await page.locator('html').getAttribute('lang'),readingLang);
-       assert.equal(await page.locator('.locale-menu a').count(),2);
+       assert.equal(await page.locator('.locale-menu a').count(),7);
        await page.locator('.article-header a[href="/knowledge?lang='+readingLang+'"]').click();
        assert.ok(page.url().endsWith('/knowledge?lang='+readingLang));
        if(['en','he'].includes(lang)&&[390,1440].includes(width)){

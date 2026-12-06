@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { KNOWLEDGE_ARTICLES, KNOWLEDGE_PATHS, ARTICLE_LANGUAGES, getArticle, getKnowledgeCards, getKnowledgeCopy, articleWords, articleMinutes } from '../../server/introduction/knowledge/catalog.mjs';
 import { renderPublicInformation, handlePublicInformation } from '../../server/public-information.mjs';
 import { discoveryLanguages, discoveryUrl, renderDiscoveryRobots } from '../../server/public-seo.mjs';
@@ -7,14 +8,28 @@ import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
 
 const escape = value => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 describe('Public knowledge center: honest multilingual availability, original articles and evidence',()=>{
-  it('publishes eight distinct articles in English and Hebrew, with reviewed source links',()=>{
+  it('publishes eight distinct full articles in all seven languages, with preserved source links',()=>{
     expect(KNOWLEDGE_ARTICLES).toHaveLength(8);
+    expect(ARTICLE_LANGUAGES).toEqual(INFORMATION_LANGUAGES);
     expect(new Set(KNOWLEDGE_ARTICLES.map(a=>a.slug)).size).toBe(8);
     expect(KNOWLEDGE_PATHS).toHaveLength(9);
     for(const a of KNOWLEDGE_ARTICLES){
       for(const lang of ARTICLE_LANGUAGES){
         const article=getArticle('/knowledge/'+a.slug,lang);
+        expect(article.language).toBe(lang);
+        expect(a[lang]).toBeTruthy();
+        expect(Object.keys(a[lang]).sort()).toEqual(Object.keys(a.en).sort());
         expect(article.sections).toHaveLength(5);
+        for(const pair of article.sections){
+          expect(pair).toHaveLength(2);
+          expect(pair[0].trim().length).toBeGreaterThan(0);
+          expect(pair[1].trim().length).toBeGreaterThan(180);
+        }
+        if(lang!=='en') {
+          for(const field of ['title','description','lead','exampleTitle','example','takeaway']) expect(article[field]).not.toBe(a.en[field]);
+          for(let i=0;i<5;i++)expect(article.sections[i][1]).not.toBe(a.en.sections[i][1]);
+        }
+        expect(article.sources).toEqual(getArticle('/knowledge/'+a.slug,'en').sources);
         expect(articleWords(article)).toBeGreaterThanOrEqual(lang==='en'?500:350);
         expect(articleMinutes(article)).toBeGreaterThanOrEqual(3);
         expect(article.sources.length).toBeGreaterThanOrEqual(2);
@@ -43,7 +58,7 @@ describe('Public knowledge center: honest multilingual availability, original ar
         if(a.demo)expect(html).toContain('href="/tour?lang='+lang+'#'+a.demo+'"');
         expect(html).not.toMatch(/<script|<form|<input|<iframe|undefined|clinically proven|100% private|buy\.paddle\.com/i);
         expect(discoveryLanguages('/knowledge/'+a.slug)).toEqual(ARTICLE_LANGUAGES);
-        expect(html.match(/<link rel="alternate" hreflang=/g)).toHaveLength(3);
+        expect(html.match(/<link rel="alternate" hreflang=/g)).toHaveLength(8);
         expect(html).toContain('href="'+discoveryUrl('/knowledge/'+a.slug,lang)+'"');
       }
     }
@@ -58,18 +73,36 @@ describe('Public knowledge center: honest multilingual availability, original ar
     expect(html).toContain(escape(k.editorialNote));
     expect(html).toContain(escape(k.lead));
     expect(html.match(/<link rel="alternate" hreflang=/g)).toHaveLength(8);
-    if(!ARTICLE_LANGUAGES.includes(lang))expect(html).toContain(escape(k.translation));
+    expect(html).not.toContain('class="knowledge-translation"');
     for(const card of cards){
       expect(html).toContain(escape(card.title));
       expect(html).toContain(escape(card.description));
-      if(!ARTICLE_LANGUAGES.includes(lang)){
-        expect(html).toContain('href="'+card.path+'?lang=en" hreflang="en"');
-        expect(html).toContain('href="'+card.path+'?lang=he" hreflang="he"');
-        expect(html).not.toContain('href="'+card.path+'?lang='+lang+'"');
-      }else expect(html).toContain('href="'+card.path+'?lang='+lang+'"');
+      expect(card.language).toBe(lang);
+      expect(card.title).toBe(getArticle(card.path,lang).title);
+      expect(html).toContain('href="'+card.path+'?lang='+lang+'"');
     }
     expect(renderPublicInformation('/',lang)).toContain('href="/knowledge?lang='+lang+'"');
     expect(html).not.toMatch(/<script|<form|<input|<iframe|undefined|buy\.paddle\.com/i);
+  });
+  it('keeps the full translations tied to the English source revision',()=>{
+    const digests=JSON.parse(readFileSync(new URL('../../server/introduction/knowledge/translations/source-digests.json',import.meta.url),'utf8'));
+    expect(Object.keys(digests).sort()).toEqual(KNOWLEDGE_ARTICLES.map(a=>a.slug).sort());
+    for(const a of KNOWLEDGE_ARTICLES){
+      expect(createHash('sha256').update(JSON.stringify(a.en)).digest('hex')).toBe(digests[a.slug]);
+      const bodies=ARTICLE_LANGUAGES.map(lang=>JSON.stringify(a[lang]));
+      expect(new Set(bodies).size).toBe(ARTICLE_LANGUAGES.length);
+      for(const lang of ARTICLE_LANGUAGES){
+        const translated=a[lang];
+        expect(translated.sections).toHaveLength(a.en.sections.length);
+        // Catch missing numeric example values; semantic review remains editorial.
+        if(a.slug==='mood-tracking')expect(translated.sections[2][1]).toContain('3, 4, 3, 2, 4, 5');
+        if(a.slug==='seven-day-start'&&lang!=='en'){
+          for(const [index,days] of [[0,['1','2']],[1,['3']],[2,['4','5']],[3,['6','7']]]) {
+            for(const day of days)expect(translated.sections[index][0]).toContain(day);
+          }
+        }
+      }
+    }
   });
   it('keeps knowledge routes limited to the information host, rejects unknown slugs and advertises no nonexistent language',()=>{
     for(const host of ['app.mindful-path.me','mindful-path.me','mindful-path-production-7704.up.railway.app','info.mindful-path.me.evil.test']){
@@ -79,7 +112,7 @@ describe('Public knowledge center: honest multilingual availability, original ar
       }
     }
     const sitemap=readFileSync(new URL('../../public/sitemap.xml',import.meta.url),'utf8');
-    for(const a of KNOWLEDGE_ARTICLES)for(const lang of ['es','fr','de','it','pt'])expect(sitemap).not.toContain('/knowledge/'+a.slug+'?lang='+lang);
+    for(const a of KNOWLEDGE_ARTICLES)for(const lang of INFORMATION_LANGUAGES)expect(sitemap).toContain('/knowledge/'+a.slug+'?lang='+lang+'</loc>');
     expect(getArticle('/knowledge/__proto__','en')).toBeNull();
   });
 });

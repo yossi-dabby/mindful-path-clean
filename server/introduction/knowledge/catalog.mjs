@@ -6,9 +6,17 @@ import a4 from './mood-tracking.mjs';
 import a5 from './mindful-breathing.mjs';
 import a6 from './ai-reflection.mjs';
 import a7 from './seven-day-start.mjs';
-// The full articles are deliberately available only in their complete languages.
-// Do not fabricate translated article routes or hreflang links.
-const locales=['en','he','es','fr','de','it','pt'];
+import t0 from './translations/cbt-basics.mjs';
+import t1 from './translations/thoughts-feelings-actions.mjs';
+import t2 from './translations/automatic-thoughts.mjs';
+import t3 from './translations/thought-journal.mjs';
+import t4 from './translations/mood-tracking.mjs';
+import t5 from './translations/mindful-breathing.mjs';
+import t6 from './translations/ai-reflection.mjs';
+import t7 from './translations/seven-day-start.mjs';
+import { INFORMATION_LANGUAGES } from '../../../src/lib/publicLegalUrls.js';
+// Every advertised article locale has a full, authored translation.
+const locales=INFORMATION_LANGUAGES;
 const rows=[
 ["navTools", "Tools", "כלים", "Herramientas", "Outils", "Werkzeuge", "Strumenti", "Ferramentas"],
 ["navTour", "App tour", "סיור באפליקציה", "Visita", "Visite", "Rundgang", "Visita", "Visita"],
@@ -176,36 +184,6 @@ const rows=[
     "min de leitura · estimativa"
   ],
   [
-    "translation",
-    "Full articles are currently available in English and Hebrew. The summaries below are in your selected language; the article links clearly identify the reading language.",
-    "המאמרים המלאים זמינים בשלב זה בעברית ובאנגלית. התקצירים כאן בשפה שבחרתם, ושפת הקריאה מצוינת ליד כל קישור.",
-    "Los artículos completos están disponibles por ahora en inglés y hebreo. Los resúmenes están en tu idioma y cada enlace identifica el idioma de lectura.",
-    "Les articles complets sont actuellement disponibles en anglais et en hébreu. Les résumés sont dans votre langue et les liens indiquent la langue de lecture.",
-    "Vollständige Artikel sind derzeit auf Englisch und Hebräisch verfügbar. Die Zusammenfassungen sind in Ihrer Sprache; die Links nennen die Lesesprache.",
-    "Gli articoli completi sono per ora disponibili in inglese ed ebraico. I riassunti sono nella tua lingua e i link indicano la lingua di lettura.",
-    "Os artigos completos estão disponíveis por agora em inglês e hebraico. Os resumos estão no idioma escolhido; os links indicam o idioma de leitura."
-  ],
-  [
-    "english",
-    "Read in English",
-    "קריאה באנגלית",
-    "Leer en inglés",
-    "Lire en anglais",
-    "Auf Englisch lesen",
-    "Leggi in inglese",
-    "Ler em inglês"
-  ],
-  [
-    "hebrew",
-    "Read in Hebrew",
-    "קריאה בעברית",
-    "Leer en hebreo",
-    "Lire en hébreu",
-    "Auf Hebräisch lesen",
-    "Leggi in ebraico",
-    "Ler em hebraico"
-  ],
-  [
     "editorial",
     "About these articles",
     "על המאמרים במרכז הידע",
@@ -336,186 +314,8 @@ const rows=[
     "Questões sobre o conteúdo?"
   ]
 ];
-const translatedSummaries={
-  "cbt-basics": [
-    [
-      "¿Qué es la TCC y cómo se relaciona con la vida diaria?",
-      "Una introducción a los pensamientos, emociones y acciones y a los límites de la autoayuda."
-    ],
-    [
-      "Qu’est-ce que la TCC et comment l’aborder au quotidien ?",
-      "Découvrez les liens entre pensées, émotions et actions et les limites de l’auto-assistance."
-    ],
-    [
-      "Was ist KVT, und wie passen ihre Ideen in den Alltag?",
-      "Ein Einstieg in Gedanken, Gefühle und Handlungen sowie die Grenzen der Selbsthilfe."
-    ],
-    [
-      "Cos’è la CBT e come si collega alla vita quotidiana?",
-      "Un’introduzione a pensieri, emozioni e azioni e ai limiti dell’auto-aiuto."
-    ],
-    [
-      "O que é a TCC e como se relaciona com o quotidiano?",
-      "Uma introdução a pensamentos, emoções e ações e aos limites da autoajuda."
-    ]
-  ],
-  "thoughts-feelings-actions": [
-    [
-      "Pensamientos, emociones y acciones: sus conexiones",
-      "Explora las relaciones entre interpretación, emoción y respuesta mediante un ejemplo ficticio."
-    ],
-    [
-      "Pensées, émotions et actions : comprendre leurs liens",
-      "Explorez les liens entre interprétation, ressenti et réaction avec un exemple fictif."
-    ],
-    [
-      "Gedanken, Gefühle und Handlungen: Zusammenhänge erkennen",
-      "Erkunden Sie anhand eines fiktiven Beispiels, wie Deutung, Gefühl und Reaktion zusammenwirken."
-    ],
-    [
-      "Pensieri, emozioni e azioni: comprendere i legami",
-      "Esplora i legami tra interpretazione, emozione e risposta con un esempio fittizio."
-    ],
-    [
-      "Pensamentos, emoções e ações: compreender as ligações",
-      "Explore relações entre interpretação, emoção e resposta com um exemplo fictício."
-    ]
-  ],
-  "automatic-thoughts": [
-    [
-      "Pensamientos automáticos: observar la primera interpretación",
-      "Aprende a distinguir una interpretación de los hechos sin forzar el pensamiento positivo."
-    ],
-    [
-      "Pensées automatiques : observer la première interprétation",
-      "Distinguez une interprétation des faits sans imposer une pensée positive."
-    ],
-    [
-      "Automatische Gedanken: die erste Deutung wahrnehmen",
-      "Unterscheiden Sie Deutung und Fakten, ohne positives Denken zu erzwingen."
-    ],
-    [
-      "Pensieri automatici: notare la prima interpretazione",
-      "Distingui interpretazione e fatti senza forzare pensieri positivi."
-    ],
-    [
-      "Pensamentos automáticos: observar a primeira interpretação",
-      "Distinga interpretação e factos sem forçar pensamentos positivos."
-    ]
-  ],
-  "thought-journal": [
-    [
-      "Cómo empezar un diario de pensamientos",
-      "Un ejemplo práctico de registro de un evento, su interpretación y una posible respuesta."
-    ],
-    [
-      "Comment commencer un journal de pensées ?",
-      "Un exemple pratique pour noter un événement, son interprétation et une réponse possible."
-    ],
-    [
-      "Wie beginne ich ein Gedankentagebuch?",
-      "Ein praktisches Beispiel zu einem Ereignis, seiner Deutung und einer möglichen Reaktion."
-    ],
-    [
-      "Come iniziare un diario dei pensieri",
-      "Un esempio pratico per registrare un evento, la sua interpretazione e una possibile risposta."
-    ],
-    [
-      "Como iniciar um diário de pensamentos",
-      "Um exemplo prático para registar um acontecimento, a sua interpretação e uma resposta possível."
-    ]
-  ],
-  "mood-tracking": [
-    [
-      "Seguimiento del ánimo: registros útiles, no diagnósticos",
-      "Cómo registrar el ánimo, leer tendencias y reconocer los límites de los datos."
-    ],
-    [
-      "Suivi de l’humeur : des observations, pas des diagnostics",
-      "Découvrez comment noter l’humeur, lire les tendances et reconnaître les limites des données."
-    ],
-    [
-      "Stimmung erfassen: hilfreiche Einträge statt Diagnosen",
-      "Stimmung dokumentieren, Trends lesen und Datengrenzen erkennen."
-    ],
-    [
-      "Monitoraggio dell’umore: registrazioni, non diagnosi",
-      "Come registrare l’umore, leggere gli andamenti e riconoscere i limiti dei dati."
-    ],
-    [
-      "Registo do humor: observações, não diagnósticos",
-      "Como registar o humor, ler tendências e reconhecer os limites dos dados."
-    ]
-  ],
-  "mindful-breathing": [
-    [
-      "Un momento de atención plena y respiración",
-      "Una introducción amable a la atención y a una práctica opcional sin objetivos de rendimiento."
-    ],
-    [
-      "Un moment de pleine conscience et de respiration",
-      "Une introduction douce à l’attention et à une pratique facultative sans objectif de performance."
-    ],
-    [
-      "Ein achtsamer Moment: Aufmerksamkeit und Atmung",
-      "Eine sanfte Einführung in Aufmerksamkeit und freiwillige Praxis ohne Leistungsziel."
-    ],
-    [
-      "Un momento di consapevolezza e respiro",
-      "Un’introduzione delicata all’attenzione e a una pratica facoltativa senza obiettivi di prestazione."
-    ],
-    [
-      "Um momento de atenção plena e respiração",
-      "Uma introdução suave à atenção e a uma prática opcional sem metas de desempenho."
-    ]
-  ],
-  "ai-reflection": [
-    [
-      "Reflexión con IA: posibilidades y límites",
-      "Cómo evaluar sugerencias, proteger tus datos y buscar apoyo humano cuando sea necesario."
-    ],
-    [
-      "Réflexion avec l’IA : possibilités et limites",
-      "Évaluer les suggestions, protéger ses données et demander une aide humaine si nécessaire."
-    ],
-    [
-      "KI-gestützte Reflexion: Möglichkeiten und Grenzen",
-      "Vorschläge bewerten, Daten schützen und bei Bedarf menschliche Hilfe suchen."
-    ],
-    [
-      "Riflessione con l’IA: possibilità e limiti",
-      "Valutare suggerimenti, proteggere i dati e cercare supporto umano quando necessario."
-    ],
-    [
-      "Reflexão com IA: possibilidades e limites",
-      "Avaliar sugestões, proteger os dados e procurar apoio humano quando necessário."
-    ]
-  ],
-  "seven-day-start": [
-    [
-      "Siete días para conocer tus formas de responder",
-      "Conoce los siete temas reales del camino inicial de Mindful Path y sus límites."
-    ],
-    [
-      "Sept jours pour découvrir vos façons de réagir",
-      "Découvrez les sept thèmes réels du parcours initial Mindful Path et ses limites."
-    ],
-    [
-      "Sieben Tage, um eigene Reaktionen kennenzulernen",
-      "Entdecken Sie die sieben tatsächlichen Themen des Mindful-Path-Einstiegs und seine Grenzen."
-    ],
-    [
-      "Sette giorni per conoscere le tue risposte",
-      "Scopri i sette temi reali del percorso iniziale Mindful Path e i suoi limiti."
-    ],
-    [
-      "Sete dias para conhecer as suas respostas",
-      "Conheça os sete temas reais do percurso inicial Mindful Path e os seus limites."
-    ]
-  ]
-};
-export const KNOWLEDGE_ARTICLES=Object.freeze([a0,a1,a2,a3,a4,a5,a6,a7]);
-export const ARTICLE_LANGUAGES=Object.freeze(['en','he']);
+export const KNOWLEDGE_ARTICLES=Object.freeze([Object.freeze({...a0,...t0}),Object.freeze({...a1,...t1}),Object.freeze({...a2,...t2}),Object.freeze({...a3,...t3}),Object.freeze({...a4,...t4}),Object.freeze({...a5,...t5}),Object.freeze({...a6,...t6}),Object.freeze({...a7,...t7})]);
+export const ARTICLE_LANGUAGES=Object.freeze([...INFORMATION_LANGUAGES]);
 export const KNOWLEDGE_PATHS=Object.freeze(['/knowledge',...KNOWLEDGE_ARTICLES.map(a=>'/knowledge/'+a.slug)]);
 export const KNOWLEDGE_PREPARED_DATE='2026-12-06';
 const byPath=new Map(KNOWLEDGE_ARTICLES.map(a=>['/knowledge/'+a.slug,a]));
@@ -588,5 +388,10 @@ export const articleLanguage=lang=>ARTICLE_LANGUAGES.includes(lang)?lang:'en';
 export const getArticle=(path,lang)=>{const a=byPath.get(path);if(!a)return null;const language=articleLanguage(lang);return {...a[language],language,slug:a.slug,category:a.category,feature:a.feature,demo:a.demo,sources:a.sourceIds.map(id=>sources[id])};};
 export const articleWords=article=>[article.lead,...article.sections.flat(),article.exampleTitle,article.example,article.takeaway].join(' ').trim().split(/\s+/u).length;
 export const articleMinutes=article=>Math.max(1,Math.ceil(articleWords(article)/170));
-export function getKnowledgeCards(lang){return KNOWLEDGE_ARTICLES.map(a=>{const path='/knowledge/'+a.slug,full=getArticle(path,lang);let title=full.title,description=full.description;if(!ARTICLE_LANGUAGES.includes(lang)){const i=['es','fr','de','it','pt'].indexOf(lang);if(i>=0)[title,description]=translatedSummaries[a.slug][i];}return {path,slug:a.slug,category:a.category,feature:a.feature,title,description,language:full.language,minutes:articleMinutes(full)};});}
+export function getKnowledgeCards(lang){
+  return KNOWLEDGE_ARTICLES.map(a=>{
+    const path='/knowledge/'+a.slug, full=getArticle(path,lang);
+    return {path,slug:a.slug,category:a.category,feature:a.feature,title:full.title,description:full.description,language:full.language,minutes:articleMinutes(full)};
+  });
+}
 export function getKnowledgeMeta(path,lang){if(path==='/knowledge'){const c=getKnowledgeCopy(lang);return {title:c.title+' | Mindful Path',description:c.lead};}const a=getArticle(path,lang);return a?{title:a.title,description:a.description}:null;}

@@ -81,13 +81,13 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     });
   }
 
-  it('publishes exactly 100 unique branded canonical URLs, with no auth or private paths', async () => {
+  it('publishes exactly 140 unique branded canonical URLs, with no auth or private paths', async () => {
     const r = await send('/sitemap.xml');
     expect(r.status).toBe(200);
     expect(r.headers['content-type']).toContain('application/xml');
     const urls = [...r.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-    expect(urls).toHaveLength(100);
-    expect(new Set(urls).size).toBe(100);
+    expect(urls).toHaveLength(140);
+    expect(new Set(urls).size).toBe(140);
     expect(urls).toEqual(DISCOVERY_PATHS.flatMap(path => discoveryLanguages(path).map(lang => discoveryUrl(path, lang))));
     expect(r.body).not.toMatch(/up\.railway\.app|\/login|\/register|\/api\/|\/Home/);
     expect(r.body).toBe(renderDiscoverySitemap());
@@ -149,14 +149,19 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     }
   });
 
-  it('redirects unavailable article translations to an existing canonical language and never serves unknown articles', async () => {
+  it('serves actual article translations and never serves unknown articles', async () => {
     for(const path of DISCOVERY_PATHS.filter(p=>p.startsWith('/knowledge/'))){
-      for(const lang of ['es','fr','de','it','pt']){
+      for(const lang of INFORMATION_LANGUAGES){
         const r=await send(path+'?lang='+lang);
-        expect(r.status).toBe(302);
-        expect(r.headers.location).toBe(path+'?lang=en');
-        expect(r.body).toBe('');
+        expect(r.status).toBe(200);
+        expect(r.headers.location).toBeUndefined();
+        expect(r.body).toContain('<html lang="'+lang+'"');
+        expect(r.body).toContain('rel="canonical" href="'+discoveryUrl(path,lang)+'"');
       }
+      const invalid=await send(path+'?lang=unsupported');
+      expect(invalid.status).toBe(200);
+      expect(invalid.body).toContain('<html lang="en"');
+      expect(invalid.body).toContain('rel="canonical" href="'+discoveryUrl(path,'en')+'"');
       expect((await send(path+'?lang=he',{method:'HEAD'})).body).toBe('');
       expect((await send(path+'?lang=he',{method:'POST'})).status).toBe(405);
     }

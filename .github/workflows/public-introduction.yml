@@ -21,6 +21,8 @@ on:
       - 'test/security/publicInformation*.test.js'
       - 'scripts/audit-public-introduction.mjs'
       - 'scripts/audit-public-knowledge.mjs'
+      - 'scripts/audit-public-accessibility.mjs'
+      - 'scripts/audit-public-keyboard.mjs'
       - 'scripts/capture-public-tour.mjs'
       - '.github/workflows/public-introduction.yml'
       - 'package*.json'
@@ -53,6 +55,15 @@ jobs:
         env:
           INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction
       - run: node scripts/audit-public-knowledge.mjs
+        env:
+          INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction
+      - name: Install pinned accessibility audit engine
+        run: npm install --prefix "$RUNNER_TEMP/mp-public-a11y" --ignore-scripts --no-audit --no-fund --save-exact axe-core@4.14.1
+      - run: node scripts/audit-public-accessibility.mjs
+        env:
+          AXE_CORE_PATH: ${{ runner.temp }}/mp-public-a11y/node_modules/axe-core/axe.min.js
+          INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction
+      - run: node scripts/audit-public-keyboard.mjs
         env:
           INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction
       - uses: actions/upload-artifact@v4

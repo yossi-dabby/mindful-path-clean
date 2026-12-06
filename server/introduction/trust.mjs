@@ -29,7 +29,7 @@ export function getFaqEntries(c,lang,copy,ui,commerce,offer){
  return t.questions.map(q=>({...q,paragraphs:q.answer?[q.answer]:special[q.id],links:q.links.map(([path,label])=>({href:href(path,lang),label:labels[label]}))}));
 }
 function disclosure(q){
- return '<details class="faq-question" id="faq-'+q.id+'" data-faq="'+q.id+'"><summary><span>'+esc(q.question)+'</span><span class="faq-plus" aria-hidden="true">+</span></summary><div class="faq-answer">'+q.paragraphs.map(p).join('')+'<div class="faq-links">'+q.links.map(item=>link(item.label,item.href)).join('')+(q.id==='support'?link(LEGAL_CONTACT_EMAIL,'mailto:'+LEGAL_CONTACT_EMAIL):'')+'</div></div></details>';
+ return '<details class="faq-question" id="faq-'+q.id+'" data-faq="'+q.id+'"><summary><span>'+esc(q.question)+'</span><span class="faq-plus" aria-hidden="true"></span></summary><div class="faq-answer">'+q.paragraphs.map(p).join('')+'<div class="faq-links">'+q.links.map(item=>link(item.label,item.href)).join('')+(q.id==='support'?link(LEGAL_CONTACT_EMAIL,'mailto:'+LEGAL_CONTACT_EMAIL):'')+'</div></div></details>';
 }
 function help(t,lang,copy){
  return '<aside class="trust-help"><div><h2>'+esc(t.helpTitle)+'</h2>'+p(t.helpText)+'</div><div>'+button(copy.common.contact,href('/contact',lang),'secondary')+'<p class="support-email"><a dir="ltr" href="mailto:'+esc(LEGAL_CONTACT_EMAIL)+'">'+esc(LEGAL_CONTACT_EMAIL)+'</a></p></div></aside>';

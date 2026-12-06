@@ -4,6 +4,7 @@ import { stage6UiCopy } from '../src/components/i18n/stage6UiTranslations.js';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { isPublicInformationHost, publicSeoHead } from './public-seo.mjs';
 import { renderIntroduction } from './introduction/render.mjs';
+import { getIntroductionCopy } from './introduction/copy.mjs';
 import { isTrustPath } from './introduction/trust-copy.mjs';
 import { isKnowledgePath, isArticlePath, articleLanguage } from './introduction/knowledge/catalog.mjs';
 
@@ -22,7 +23,8 @@ export function renderPublicInformation(pathname, language = 'en') {
   if (['/', '/features', '/tour'].includes(pathname) || isKnowledgePath(pathname) || isTrustPath(pathname)) {
     return renderIntroduction({ pathname, copy, ui, commerce, offer: COMMERCIAL_OFFER });
   }
-  const policyLinks = `<nav><a href="/pricing?lang=${lang}">${escapeHtml(commerce.pricing)}</a><a href="/refunds?lang=${lang}">${escapeHtml(commerce.refunds)}</a><a href="/privacy?lang=${lang}">${escapeHtml(copy.common.privacy)}</a><a href="/terms?lang=${lang}">${escapeHtml(copy.common.terms)}</a></nav>`;
+  const c = getIntroductionCopy(lang);
+  const policyLinks = `<nav aria-label="${escapeHtml(commerce.policies)}"><a href="/pricing?lang=${lang}">${escapeHtml(commerce.pricing)}</a><a href="/refunds?lang=${lang}">${escapeHtml(commerce.refunds)}</a><a href="/privacy?lang=${lang}">${escapeHtml(copy.common.privacy)}</a><a href="/terms?lang=${lang}">${escapeHtml(copy.common.terms)}</a></nav>`;
   const availabilityNotice = `<aside class="notice" role="note">${paragraph(commerce.availability)}</aside>`;
   const emailLink = `<a dir="ltr" href="mailto:${LEGAL_CONTACT_EMAIL}">${LEGAL_CONTACT_EMAIL}</a>`;
   let title, body;
@@ -37,7 +39,7 @@ export function renderPublicInformation(pathname, language = 'en') {
     }
     body += section(commerce.renewTitle, paragraph(commerce.renew))
       + section(commerce.refundTitle, paragraph(commerce.refund) + paragraph(commerce.renewalRefund))
-      + section(commerce.webTitle, paragraph(commerce.web) + `<nav><a href="https://paddle.net">paddle.net</a><a href="https://www.paddle.com/legal/checkout-buyer-terms">${escapeHtml(commerce.paddleTerms)}</a><a href="https://www.paddle.com/legal/refund-policy">${escapeHtml(commerce.paddleRefunds)}</a></nav>`)
+      + section(commerce.webTitle, paragraph(commerce.web) + `<nav aria-label="${escapeHtml(commerce.webTitle)}"><a href="https://paddle.net">paddle.net</a><a href="https://www.paddle.com/legal/checkout-buyer-terms">${escapeHtml(commerce.paddleTerms)}</a><a href="https://www.paddle.com/legal/refund-policy">${escapeHtml(commerce.paddleRefunds)}</a></nav>`)
       + section(commerce.storeTitle, paragraph(commerce.stores))
       + section(commerce.requestTitle, paragraph(commerce.request) + emailLink + paragraph(commerce.accessEnd))
       + paragraph(commerce.rights)
@@ -83,8 +85,8 @@ export function renderPublicInformation(pathname, language = 'en') {
   const navigation = aboutLink + commerceLinks + PUBLIC_INFORMATION_PATHS.map((path, i) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(labels[i])}</a>`).join('');
   const languages = INFORMATION_LANGUAGES.map((l) => `<a lang="${l}" href="${pathname}?lang=${l}"${l === lang ? ' aria-current="true"' : ''}>${languageNames[l]}</a>`).join('');
   return `<!doctype html><html lang="${lang}" dir="${copy.direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${publicSeoHead({ pathname, language: lang, pageTitle: title, copy, ui, commerce })}<style>
-    .notice{padding:12px 20px;background:#fff4d5;border:1px solid #b8943b;border-radius:12px;margin-block:24px}.price{font-size:2rem;font-weight:700}*{box-sizing:border-box}body{margin:0;color:#193b38;background:#eff5f1;font-family:system-ui,sans-serif;line-height:1.8}main{max-width:850px;margin:32px auto;padding:32px;background:#fff;border:1px solid #ccdcd3;border-radius:20px}h1{font-size:2rem;line-height:1.3}h2{font-size:1.2rem;margin:0 0 10px}section{margin:28px 0}a{color:#1f6259;overflow-wrap:anywhere}nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0}nav a{display:inline-flex;align-items:center;min-height:44px}a:focus-visible{outline:3px solid #318376;outline-offset:4px}[aria-current]{font-weight:700}header,footer{border-block-end:1px solid #ccdcd3}footer{border-block-start:1px solid #ccdcd3;border-block-end:0}p,li{overflow-wrap:anywhere}li{margin-block:8px}@media(max-width:600px){main{margin:12px;padding:20px}h1{font-size:1.7rem}}
-    </style></head><body><main><header><strong>Mindful Path</strong><nav aria-label="Language">${languages}</nav><h1>${escapeHtml(title)}</h1></header>${body}<footer><nav>${navigation}</nav><p>${emailLink}</p><a href="https://app.mindful-path.me">${escapeHtml(copy.common.back)}</a></footer></main></body></html>`;
+    .notice{padding:12px 20px;background:#fff4d5;border:1px solid #b8943b;border-radius:12px;margin-block:24px}.price{font-size:2rem;font-weight:700}*{box-sizing:border-box}body{margin:0;color:#193b38;background:#eff5f1;font-family:system-ui,sans-serif;line-height:1.8}.legal-document{max-width:850px;margin:32px auto;padding:32px;background:#fff;border:1px solid #ccdcd3;border-radius:20px}.legal-skip{position:absolute;top:8px;inset-inline-start:8px;transform:translateY(-180%);padding:10px;background:#fff;border:2px solid #193b38;z-index:10}.legal-skip:focus{transform:none}main:focus{outline:none}h1{font-size:2rem;line-height:1.3;overflow-wrap:anywhere}h2{font-size:1.2rem;margin:0 0 10px;overflow-wrap:anywhere}section{margin:28px 0}a{color:#1f6259;overflow-wrap:anywhere}nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0}nav a{display:inline-flex;align-items:center;min-height:44px}a:focus-visible{outline:3px solid #318376;outline-offset:4px}[aria-current]{font-weight:700}header,footer{border-block-end:1px solid #ccdcd3}footer{border-block-start:1px solid #ccdcd3;border-block-end:0}p,li{overflow-wrap:anywhere}li{margin-block:8px}@media(max-width:600px){.legal-document{margin:12px;padding:20px}h1{font-size:1.7rem}}
+    </style></head><body><a class="legal-skip" href="#main">${escapeHtml(c.skip)}</a><div class="legal-document"><header><a href="https://info.mindful-path.me/?lang=${lang}"><strong>Mindful Path</strong></a><nav aria-label="${escapeHtml(c.language)}">${languages}</nav></header><main id="main" tabindex="-1"><h1>${escapeHtml(title)}</h1>${body}</main><footer><nav aria-label="${escapeHtml(c.infoNav)}">${navigation}</nav><p>${emailLink}</p><a href="https://app.mindful-path.me">${escapeHtml(copy.common.back)}</a></footer></div></body></html>`;
 }
 
 export function handlePublicInformation(req, res) {

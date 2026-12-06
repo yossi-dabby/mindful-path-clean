@@ -5,7 +5,8 @@ import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, publicLegalUrl } from 
 import { stage6UiCopy } from '../../src/components/i18n/stage6UiTranslations.js';
 import { getLegalCopy } from '../../src/components/legal/legalContent.js';
 import { getCommercialCopy } from '../../src/components/legal/commercialContent.js';
-import { handlePublicInformation } from '../../server/public-information.mjs';
+import { handlePublicInformation, renderPublicInformation } from '../../server/public-information.mjs';
+import { getIntroductionCopy } from '../../server/introduction/copy.mjs';
 
 describe('public information HTTP access without a session or JavaScript', () => {
   let server, origin;
@@ -166,6 +167,24 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(copy.privacy.sections[4].paragraphs[0]).toContain('Base44');
     expect(copy.privacy.sections[5].paragraphs[1]).toContain('Base44');
     expect(copy.terms.effectiveDate).toBe('2026-12-01');
+  });
+});
+
+describe('accessible public policy and commercial documents',()=>{
+  it.each(INFORMATION_LANGUAGES)('has localized skip links and uniquely named navigation in %s',lang=>{
+    const c=getIntroductionCopy(lang);
+    for(const path of ['/about','/pricing','/refunds',...PUBLIC_INFORMATION_PATHS]){
+      const html=renderPublicInformation(path,lang);
+      expect(html).toContain('<main id="main" tabindex="-1">');
+      expect(html).toContain('href="#main"');
+      expect(html).toContain(c.skip);
+      expect(html).toContain('href="https://info.mindful-path.me/?lang='+lang+'"');
+      const labels=[...html.matchAll(/<nav aria-label="([^"]+)">/g)].map(m=>m[1]);
+      expect(labels.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(labels).size).toBe(labels.length);
+      expect(html.match(/<h1>/g)).toHaveLength(1);
+      expect(html).not.toMatch(/<script|<form|undefined/);
+    }
   });
 });
 

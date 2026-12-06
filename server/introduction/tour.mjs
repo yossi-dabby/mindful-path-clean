@@ -11,7 +11,7 @@ const screen = (c,t,lang,id,preview=false) => {
   const desc={home:t.homeDesc,journal:t.journalDesc,mood:t.moodDesc,path:t.pathDesc};
   return '<figure class="tour-screen'+(preview?' tour-screen-preview':'')+'"><div class="tour-device"><img src="/art/tour/'+screenshotLanguage+'-'+id+'.jpg" alt="'+esc(names[id]+'. '+desc[id])+'" width="390" height="844" loading="lazy" decoding="async"></div><figcaption><h3>'+esc(names[id])+'</h3><p>'+esc(desc[id])+'</p><small>'+esc(t.screenCaption)+'</small>'+(lang!==screenshotLanguage?'<small>'+esc(t.screenEnglish)+'</small>':'')+'</figcaption></figure>';
 };
-const disclosure=(id,title,body,group)=>'<details class="demo-disclosure" data-demo-step="'+id+'"'+(group?' name="'+group+'"':'')+'><summary><span>'+esc(title)+'</span><span class="demo-plus" aria-hidden="true">+</span></summary><div class="demo-content">'+body+'</div></details>';
+const disclosure=(id,title,body,group)=>'<details class="demo-disclosure" data-demo-step="'+id+'"'+(group?' name="'+group+'"':'')+'><summary><span>'+esc(title)+'</span><span class="demo-plus" aria-hidden="true"></span></summary><div class="demo-content">'+body+'</div></details>';
 function chart(t,values) {
   const points=values.map((n,i)=>[28+i*264/(values.length-1),113-(n-1)*22]);
   const coord=points.map(([x,y])=>x.toFixed(1)+','+y.toFixed(1)).join(' ');

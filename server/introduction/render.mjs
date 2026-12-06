@@ -62,9 +62,9 @@ function phone(c, dir) {
     +'</div><div class="phone-plot">'+esc(c.weekly)+plot+'</div><div class="phone-tabs">'+['home','chat','route','book','sprout'].map(icon).join('')+'</div></div>'
     +'<aside class="float-note" aria-hidden="true"><strong>'+esc(c.smallStep)+'</strong>'+esc(c.smallStepText)+'</aside><p class="mock-label">'+esc(c.illustrative)+'</p></div>';
 }
-function visual(c,id) {
+function visual(c,id,lang) {
   if (id==='journal') return '<div class="feature-art art-journal"><div class="journal-example"><div class="mini"><b>'+esc(c.firstThought)+'</b>'+esc(c.firstText)+'</div><div class="mini"><b>'+esc(c.balanced)+'</b>'+esc(c.balancedText)+'</div></div></div>';
-  if (id==='mood'||id==='analytics') return '<div class="feature-art"><span class="small">'+esc(c.weekly)+'</span>'+plot+'</div>';
+  if (id==='mood'||id==='analytics') return '<div class="feature-art"><span class="small">'+esc(c.weekly)+'</span>'+plot+'<a class="inline-link" href="'+pathFor('/tour',lang)+'#mood-demo">'+esc(getTourCopy(lang).moodTitle)+'</a></div>';
   if (id==='practice') return '<div class="feature-art"><div class="breath-visual"><div class="breath-circle" aria-hidden="true">'+icon('wind')+'</div><div class="breath-copy"><b>'+esc(c.breathTitle)+'</b><br>'+esc(c.breathText)+'</div></div></div>';
   if (id==='ai') return '<div class="feature-art"><div class="speech">'+esc(c.chatUser)+'</div><div class="speech reply">'+esc(c.chatReply)+'</div></div>';
   return '';
@@ -73,7 +73,7 @@ function sectionHeading(kicker,title,desc='') {
   return '<div class="section-heading"><div>'+label(kicker)+'<h2>'+esc(title)+'</h2></div>'+(desc?'<p class="lede">'+esc(desc)+'</p>':'')+'</div>';
 }
 function featureCard(c, f, lang, compact) {
-  const v=compact?'':visual(c,f.id);
+  const v=compact?'':visual(c,f.id,lang);
   return '<article class="feature'+(compact?' compact':'')+'" data-feature="'+f.id+'"><div class="feature-top">'+ico(f.icon)+'<h3>'+esc(f.title)+'</h3></div>'
     +'<p>'+esc(f.summary)+'</p><span class="tag">'+esc(f.premium?c.premiumLabel:c.inApp)+'</span>'+v
     +(v?'<p class="illustration-caption">'+esc(c.sample)+'</p>':'')+'<a class="more" href="'+pathFor('/features',lang)+'#'+f.id+'" aria-label="'+esc(c.learn+': '+f.title)+'">'+esc(c.learn)+arrow+'</a></article>';
@@ -93,13 +93,13 @@ function home(c,lang,dir,ui,copy,commerce,offer) {
     +'<section id="path" class="journey"><div class="wrap"><div class="journey-head">'+label(c.pathKicker)+'<h2>'+esc(c.pathTitle)+'</h2><p class="lede">'+esc(c.pathLead)+'</p></div><ol class="journey-grid">'+c.days.map((d,i)=>'<li class="day" data-day="'+(i+1)+'"><span class="day-n" aria-hidden="true">'+(i+1)+'</span><b>'+esc(d.title)+'</b><p>'+esc(d.description)+'</p></li>').join('')+'</ol></div></section>'
     +renderKnowledgeTeaser(c,lang)
     +'<section id="trust" class="section"><div class="wrap"><div class="trust"><div>'+label(c.trustKicker)+'<h2>'+esc(c.trustTitle)+'</h2><p class="lede">'+esc(c.trustLead)+'</p></div><div class="trust-list"><div class="trust-item">'+ico('shield')+'<div><b>'+esc(c.rightsTitle)+'</b>'+p(c.rightsText)+'<a class="inline-link" href="'+pathFor('/privacy',lang)+'">'+esc(copy.common.privacy)+'</a></div></div><div class="trust-item">'+ico('sprout')+'<div><b>'+esc(c.responsible)+'</b>'+p(ui.about_limits)+'</div></div><div class="trust-item">'+ico('globe')+'<div><b>'+esc(c.languagesTitle)+'</b>'+p(c.languagesText)+'</div></div></div></div></div></section>'
-    +'<section class="section section-tight"><div class="wrap"><div class="purpose-card"><h3>'+esc(commerce.howTitle)+'</h3>'+p(commerce.how)+'</div></div></section>'
+    +'<section class="section section-tight"><div class="wrap"><div class="purpose-card"><h2 class="compact-heading">'+esc(commerce.howTitle)+'</h2>'+p(commerce.how)+'</div></div></section>'
     +'<section id="pricing" class="section section-tight"><div class="wrap">'+sectionHeading(commerce.pricing,c.pricingHeading)+'<div class="pricing-card"><div><div class="notice" role="note">'+esc(commerce.availability)+'</div><h3>'+esc(commerce.priceTitle)+'</h3><div class="price"><bdi dir="ltr">'+esc(price)+'</bdi></div>'+p(commerce.priceDetail)+'<a class="inline-link" href="'+pathFor('/pricing',lang)+'">'+esc(c.pricingLink)+arrow+'</a></div><div><h3>'+esc(commerce.includedTitle)+'</h3>'+p(commerce.included)+'<h3>'+esc(commerce.refundTitle)+'</h3>'+p(commerce.refund)+'</div></div></div></section>'
     +renderFaqTeaser(c,lang,copy,ui,commerce,offer)+renderStartTeaser(c,lang)+'</main>';
 }
 function details(c,lang,commerce) {
   return '<main id="main" tabindex="-1"><section class="detail-hero"><div class="wrap"><a class="inline-link" href="'+pathFor('/',lang)+'">'+esc(c.backHome)+'</a>'+label(c.toolKicker)+'<h1 id="intro-heading">'+esc(c.detailTitle)+'</h1><p class="lede">'+esc(c.detailLead)+'</p><p class="micro">'+esc(c.adult)+'</p><nav class="detail-index" aria-label="'+esc(c.allTools)+'">'+c.features.map(f=>'<a href="#'+f.id+'">'+esc(f.title)+'</a>').join('')+'</nav></div></section>'
-    +'<section class="section section-tight"><div class="wrap detail-stack">'+c.features.map(f=>{const v=visual(c,f.id);return '<article class="detail-card" id="'+f.id+'" data-feature="'+f.id+'"><div><div class="feature-top">'+ico(f.icon)+'<h2>'+esc(f.title)+'</h2></div><p class="tag">'+esc(f.premium?c.premiumLabel:c.inApp)+'</p>'+p(f.summary)+p(f.detail)+'</div><aside class="example-box"><h3>'+esc(c.example)+'</h3>'+p(f.example)+v+(v?'<p class="illustration-caption">'+esc(c.sample)+'</p>':'')+'</aside></article>';}).join('')+'</div></section>'+closing(c,lang,commerce)+'</main>';
+    +'<section class="section section-tight"><div class="wrap detail-stack">'+c.features.map(f=>{const v=visual(c,f.id,lang);return '<article class="detail-card" id="'+f.id+'" data-feature="'+f.id+'"><div><div class="feature-top">'+ico(f.icon)+'<h2>'+esc(f.title)+'</h2></div><p class="tag">'+esc(f.premium?c.premiumLabel:c.inApp)+'</p>'+p(f.summary)+p(f.detail)+'</div><aside class="example-box"><h3>'+esc(c.example)+'</h3>'+p(f.example)+v+(v?'<p class="illustration-caption">'+esc(c.sample)+'</p>':'')+'</aside></article>';}).join('')+'</div></section>'+closing(c,lang,commerce)+'</main>';
 }
 export function renderIntroduction({ pathname, copy, ui, commerce, offer }) {
   const lang=copy.language, dir=copy.direction, c=getIntroductionCopy(lang);

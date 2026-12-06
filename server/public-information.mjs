@@ -16,7 +16,7 @@ export function renderPublicInformation(pathname, language = 'en') {
   const lang = copy.language;
   const ui = stage6UiCopy[lang];
   const commerce = getCommercialCopy(lang);
-  if (pathname === '/' || pathname === '/features') {
+  if (['/', '/features', '/tour'].includes(pathname)) {
     return renderIntroduction({ pathname, copy, ui, commerce, offer: COMMERCIAL_OFFER });
   }
   const policyLinks = `<nav><a href="/pricing?lang=${lang}">${escapeHtml(commerce.pricing)}</a><a href="/refunds?lang=${lang}">${escapeHtml(commerce.refunds)}</a><a href="/privacy?lang=${lang}">${escapeHtml(copy.common.privacy)}</a><a href="/terms?lang=${lang}">${escapeHtml(copy.common.terms)}</a></nav>`;
@@ -89,7 +89,7 @@ export function handlePublicInformation(req, res) {
   const pathname = url.pathname.replace(/\/$/, '') || '/';
   // The information site's root must be readable without JavaScript or a login.
   // Keep the SPA entry point on the shared service's other hosts unchanged.
-  const informationExperience = ['/', '/features'].includes(pathname) && isPublicInformationHost(req.headers.host);
+  const informationExperience = ['/', '/features', '/tour'].includes(pathname) && isPublicInformationHost(req.headers.host);
   if (!informationExperience && !['/about', ...PUBLIC_COMMERCIAL_PATHS].includes(pathname) && !PUBLIC_INFORMATION_PATHS.includes(pathname)) return false;
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',

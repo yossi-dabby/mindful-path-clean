@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { getIntroductionCopy, featureInventory } from '../../server/introduction/copy.mjs';
+import { getTourCopy, TOUR_ASSETS } from '../../server/introduction/tour-copy.mjs';
 import { renderPublicInformation, handlePublicInformation } from '../../server/public-information.mjs';
 import { renderDiscoveryRobots } from '../../server/public-seo.mjs';
 import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
@@ -85,5 +86,38 @@ describe('Premium public introduction — approved design, feature scope and dis
     expect(english).toContain('id="main"');
     expect(english).toContain('class="locale"');
     expect(english).not.toMatch(/100% private|clinically proven|cure anxiety|free trial now/i);
+  });
+});
+
+describe('Public tour — real synthetic screenshots and no-input examples',()=>{
+  it.each(INFORMATION_LANGUAGES)('has complete accessible public examples in %s',lang=>{
+    const c=getIntroductionCopy(lang),t=getTourCopy(lang),html=renderPublicInformation('/tour',lang);
+    for(const v of Object.values(t)) expect(v.trim()).not.toBe('');
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+    expect(html.match(/data-demo=/g)).toHaveLength(4);
+    expect(html.match(/data-demo-step=/g)).toHaveLength(15);
+    expect(html.match(/<summary\b/g)).toHaveLength(16);
+    expect(html).toContain(escape(t.noData));
+    expect(html).toContain(escape(t.screenNote));
+    expect(html).toContain(escape(c.adult));
+    expect(html).toContain('href="/privacy?lang='+lang+'"');
+    expect(html).not.toMatch(/<script|<form|<input|<textarea|<iframe|onload=|onclick=|undefined|\/api\//i);
+    const shotLang=lang==='he'?'he':'en';
+    for(const name of ['home','journal','mood','path']) expect(html).toContain('/art/tour/'+shotLang+'-'+name+'.jpg');
+    if(lang!==shotLang)expect(html).toContain(escape(t.screenEnglish));
+    for(const day of c.days)expect(html).toContain(escape(day.title));
+    expect(renderPublicInformation('/',lang)).toContain('href="/tour?lang='+lang+'"');
+  });
+  it('publishes an exact allowlist of eight JPEGs captured from the app fixture',()=>{
+    expect(TOUR_ASSETS).toHaveLength(8);
+    for(const asset of TOUR_ASSETS){
+      const b=readFileSync(new URL('../../public'+asset,import.meta.url));
+      expect(b.subarray(0,3).toString('hex')).toBe('ffd8ff');
+      expect(b.length).toBeLessThan(100000);
+      expect(renderDiscoveryRobots('info.mindful-path.me')).toContain('Allow: '+asset+'$');
+    }
+    for(const host of ['app.mindful-path.me','mindful-path.me','mindful-path-production-7704.up.railway.app','info.mindful-path.me.evil.test']){
+      expect(handlePublicInformation({url:'/tour?lang=he',headers:{host,'x-forwarded-host':'info.mindful-path.me'},method:'GET'},{})).toBe(false);
+    }
   });
 });

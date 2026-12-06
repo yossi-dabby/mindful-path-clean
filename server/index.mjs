@@ -1,12 +1,17 @@
 import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { readFile } from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import serveHandler from 'serve-handler';
 import { createAdminVerifier, createPilotHandler, loadPilot } from './hebrew-pilot.mjs';
 import { handleAppleAppSiteAssociation } from './apple-app-site-association.mjs';
 import { handlePublicInformation } from './public-information.mjs';
-import { handlePublicSeo, isPublicDiscoveryAsset } from './public-seo.mjs';
+import { handlePublicSeo, isPublicDiscoveryAsset, isPublicInformationHost } from './public-seo.mjs';
+import { SHARE_ASSETS } from './introduction/share-cards.mjs';
 import { createPrivateAttachmentHandler } from './private-attachments.mjs';
+
+// Only existing, explicitly versioned public art is eligible for a longer TTL.
+const versionedPublicArt = new Set(['/art/botanical/garden-path-v2.webp', ...SHARE_ASSETS]);
 
 export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
   const handlePilot = createPilotHandler({
@@ -30,12 +35,17 @@ export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
       }
       // The app shell must be revalidated after a deployment. Unknown assets
       // from an earlier bundle must return 404, never the SPA HTML.
-      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      const publicRoot = distRoot || fileURLToPath(new URL('../dist/', import.meta.url));
+      const versionedArt = isPublicInformationHost(req.headers.host) && versionedPublicArt.has(pathname);
+      const cacheableRequest = versionedArt && ['GET', 'HEAD'].includes(req.method)
+        && !req.headers.range && !req.headers.authorization && !req.headers.cookie;
+      const assetExists = cacheableRequest && (await lstat(join(publicRoot, pathname.slice(1))).catch(() => null))?.isFile();
+      res.setHeader('Cache-Control', assetExists ? 'public, max-age=86400, must-revalidate' : 'no-cache, must-revalidate');
       // Fallback HTML is the private app shell, not a public discovery page.
       if (!isPublicDiscoveryAsset(pathname)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       await serveHandler(req, res, {
-        public: distRoot || fileURLToPath(new URL('../dist/', import.meta.url)),
-        rewrites: (pathname.startsWith('/assets/') || pathname.startsWith('/art/share/')) ? [] : [{ source: '**', destination: '/index.html' }],
+        public: publicRoot,
+        rewrites: (versionedArt || pathname.startsWith('/assets/') || pathname.startsWith('/art/share/')) ? [] : [{ source: '**', destination: '/index.html' }],
         headers: securityHeaders,
         directoryListing: false,
         symlinks: false,

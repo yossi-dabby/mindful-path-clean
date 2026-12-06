@@ -24,7 +24,24 @@ All four SEO scores lost the robots.txt check because Chromium's Network.loadNet
 - Allow a conservative 24-hour public cache lifetime for the exact twenty versioned share JPEGs and the versioned garden WebP when the existing file is requested via anonymous GET/HEAD without a range. Missing assets must not be rewritten to the app shell or given the longer cache lifetime. Mutable icons, tour images, other hosts, the app shell and protected APIs keep their existing behavior.
 - No dependencies, layout, illustrations, translations, legal/editorial copy, canonical paths, sitemap, robots rules, CSP, authentication, billing, database or DNS changes. Gzip also reduces transfer of existing inline CSS without splitting styles or risking changes to responsive/keyboard/accessibility behavior.
 
-Expected transfer savings measured on the unchanged documents in a development-side simulation: Hebrew home 84,114 to 18,678 bytes; English home 78,589 to 18,039; Hebrew features 63,601 to 15,230; Hebrew tour 61,012 to 14,174; Hebrew CBT article 57,064 to 14,494.
+## Candidate validation (7 December 2026)
+
+An isolated working tree was assembled from the exact deployed PR71 merge and the phase 6B GitHub branch. All four branch file hashes were checked against the fetched Git blobs before executing tests. The application workspace was not modified.
+
+- Production build, targeted ESLint, Node syntax checks, and all 132 focused public/security tests passed, including the six new phase 6B tests. The complete regression suite passed: **11,992 tests in 414 files**.
+- Independent HTTP comparison with two local servers (PR71 baseline and phase 6B candidate): all 154 canonical documents in seven languages returned 200, and both candidate identity bodies and decompressed gzip bodies matched PR71 byte-for-byte. Content-Type, Cache-Control, CSP, Referrer-Policy and X-Content-Type-Options were unchanged; Vary: Accept-Encoding was present and no cookies were set.
+- Total HTML payload across the inventory: **6,208,925 bytes → 1,594,213 bytes (74.32% reduction)**. Individual reductions ranged from 62.69% to 77.79%. These are actual HTTP body measurements on the local candidate, not a prediction of field loading time.
+
+| Document | PR71 bytes | Phase 6B gzip bytes | Reduction |
+|---|---:|---:|---:|
+| Hebrew home | 84,114 | 18,678 | 77.79% |
+| English home | 78,589 | 18,039 | 77.05% |
+| Hebrew features | 63,601 | 15,230 | 76.05% |
+| Hebrew tour | 61,012 | 14,174 | 76.77% |
+| Hebrew CBT article | 57,064 | 14,494 | 74.60% |
+
+- All 21 eligible versioned artwork files (1,592,553 bytes total) matched baseline and built-file bytes exactly, returned 200, and carried the intended 24-hour anonymous cache policy. The assets themselves were not re-encoded.
+- Production acceptance remains pending merge and Railway deployment; do not interpret the isolated results as deployed improvements.
 
 ## Acceptance gates
 

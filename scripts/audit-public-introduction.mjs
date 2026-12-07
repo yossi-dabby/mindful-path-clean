@@ -1,9 +1,10 @@
+import { PUBLIC_DISCOVERY_ORIGIN } from '../server/public-seo.mjs';
 import { chromium } from 'playwright';
 import { createAppServer } from '../server/index.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 const target=await createAppServer({verifyAdmin:async()=>({status:401})});
-target.prependListener('request',req=>{req.headers.host='info.mindful-path.me'});
+target.prependListener('request',req=>{req.headers.host=new URL(PUBLIC_DISCOVERY_ORIGIN).hostname});
 await new Promise(resolve=>target.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+target.address().port;
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});

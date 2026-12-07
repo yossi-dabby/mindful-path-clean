@@ -6,7 +6,9 @@ import serveHandler from 'serve-handler';
 import { createAdminVerifier, createPilotHandler, loadPilot } from './hebrew-pilot.mjs';
 import { handleAppleAppSiteAssociation } from './apple-app-site-association.mjs';
 import { handlePublicInformation } from './public-information.mjs';
-import { handlePublicSeo, isPublicDiscoveryAsset, isPublicInformationHost } from './public-seo.mjs';
+import { handlePublicSeo, isPublicDiscoveryAsset } from './public-seo.mjs';
+import { isPublicMigrationHost, isPublicArtworkHost } from './public-site-mode.mjs';
+import { handlePublicDomainMigration } from './public-domain-migration.mjs';
 import { SHARE_ASSETS } from './introduction/share-cards.mjs';
 import { createPrivateAttachmentHandler } from './private-attachments.mjs';
 
@@ -22,11 +24,16 @@ export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
   const handleAttachment = createPrivateAttachmentHandler();
   return createServer(async (req, res) => {
     try {
+      if (handlePublicDomainMigration(req, res)) return;
+      const migrationHost = isPublicMigrationHost(req.headers.host);
       if (handleAppleAppSiteAssociation(req, res)) return;
       if (handlePublicSeo(req, res)) return;
       if (handlePublicInformation(req, res)) return;
-      if (await handleAttachment(req, res)) return;
-      if (await handlePilot(req, res)) return;
+      // Managed public hosts never enter authenticated/private handlers.
+      if (!migrationHost) {
+        if (await handleAttachment(req, res)) return;
+        if (await handlePilot(req, res)) return;
+      }
       // Only dist is public. Source files, private bundles and unknown API URLs
       // must never fall through to SPA fallback or directory listings.
       const pathname = new URL(req.url, 'http://localhost').pathname;
@@ -36,7 +43,7 @@ export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
       // The app shell must be revalidated after a deployment. Unknown assets
       // from an earlier bundle must return 404, never the SPA HTML.
       const publicRoot = distRoot || fileURLToPath(new URL('../dist/', import.meta.url));
-      const versionedArt = isPublicInformationHost(req.headers.host) && versionedPublicArt.has(pathname);
+      const versionedArt = isPublicArtworkHost(req.headers.host) && versionedPublicArt.has(pathname);
       const cacheableRequest = versionedArt && ['GET', 'HEAD'].includes(req.method)
         && !req.headers.range && !req.headers.authorization && !req.headers.cookie;
       const assetExists = cacheableRequest && (await lstat(join(publicRoot, pathname.slice(1))).catch(() => null))?.isFile();
@@ -45,7 +52,7 @@ export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
       if (!isPublicDiscoveryAsset(pathname)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       await serveHandler(req, res, {
         public: publicRoot,
-        rewrites: (versionedArt || pathname.startsWith('/assets/') || pathname.startsWith('/art/share/')) ? [] : [{ source: '**', destination: '/index.html' }],
+        rewrites: (migrationHost || versionedArt || pathname.startsWith('/assets/') || pathname.startsWith('/art/share/')) ? [] : [{ source: '**', destination: '/index.html' }],
         headers: securityHeaders,
         directoryListing: false,
         symlinks: false,

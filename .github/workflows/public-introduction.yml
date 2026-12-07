@@ -6,6 +6,8 @@ on:
       - 'server/introduction/**'
       - 'server/public-information.mjs'
       - 'server/public-seo.mjs'
+      - 'server/public-site-mode.mjs'
+      - 'server/public-domain-migration.mjs'
       - 'server/index.mjs'
       - 'public/art/botanical/**'
       - 'public/art/tour/**'
@@ -53,7 +55,7 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE44_APP_ID: test-app-id
-      - run: npx vitest run test/security/publicInformation.test.js test/security/publicInformationSeo.test.js test/security/publicIntroduction.test.js test/security/publicKnowledge.test.js test/security/publicTrust.test.js test/security/publicAdvancedSeo.test.js
+      - run: npx vitest run test/security/publicInformation.test.js test/security/publicInformationSeo.test.js test/security/publicIntroduction.test.js test/security/publicKnowledge.test.js test/security/publicTrust.test.js test/security/publicAdvancedSeo.test.js test/security/publicInformationMigration.test.js
       - run: node scripts/audit-public-introduction.mjs
         env:
           INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction
@@ -69,6 +71,16 @@ jobs:
       - run: node scripts/audit-public-keyboard.mjs
         env:
           INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction
+      - name: Audit the final apex candidate without DNS changes
+        run: |
+          node scripts/audit-public-introduction.mjs
+          node scripts/audit-public-knowledge.mjs
+          node scripts/audit-public-accessibility.mjs
+          node scripts/audit-public-keyboard.mjs
+        env:
+          PUBLIC_SITE_MIGRATION_MODE: apex-redirect
+          AXE_CORE_PATH: ${{ runner.temp }}/mp-public-a11y/node_modules/axe-core/axe.min.js
+          INTRO_AUDIT_OUTPUT_DIR: test-results/public-introduction/apex-candidate
       - uses: actions/upload-artifact@v4
         if: always()
         with:

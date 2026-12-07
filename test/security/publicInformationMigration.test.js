@@ -143,12 +143,17 @@ describe('phase 7C — guarded public host migration', () => {
     expect((await send('verify',apex,'/robots.txt')).body).toBe('User-agent: *\nDisallow: /\n');
     expect((await send('verify',www,'/features?lang=he')).headers.location).toBe(oldOrigin+'/features?lang=he#');
     expect((await send('verify',www,'/features?lang=he')).status).toBe(302);
+    for (const host of [apex,www]) {
+      const stagedSitemap = await send('verify',host,'/sitemap.xml');
+      expect(stagedSitemap.status).toBe(302);
+      expect(stagedSitemap.headers.location).toBe(oldOrigin+'/sitemap.xml#');
+    }
     const final = await send('final',apex,'/sitemap.xml');
     expect(final.body).toBe(before.body.replaceAll(oldOrigin,apexOrigin));
     expect([...final.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(x=>x[1])).toEqual(mapping.map(x=>x[1]));
     for(const host of [old,www]){
       const r=await send('final',host,'/sitemap.xml');
-      expect(r.status).toBe(301);expect(r.headers.location).toBe(apexOrigin+'/sitemap.xml');
+      expect(r.status).toBe(301);expect(r.headers.location).toBe(apexOrigin+'/sitemap.xml#');
     }
     for(const host of [apex,old,www]){
       const r=await send('final',host,'/robots.txt');

@@ -1,5 +1,4 @@
 import { test, expect, type Page } from '@playwright/test';
-import { mockApi } from '../helpers/ui';
 
 const email = 'auth-fixture@example.test';
 const password = 'synthetic-password-42';
@@ -9,10 +8,11 @@ const user = { id: 'auth-fixture-user', email, role: 'user', is_verified: true, 
 // All account operations use synthetic HTTP replies. Never contact a real
 // account, email provider or Base44 authentication endpoint in these UI tests.
 async function fixture(page: Page, baseURL: string) {
-  const origin = new URL(baseURL).origin;
+  const target = new URL(baseURL);
+  if (!['127.0.0.1', 'localhost'].includes(target.hostname)) throw new Error('Auth fixture requires local server');
+  const origin = target.origin;
   const calls: { path: string; body: any }[] = [];
   const results = new Map<string, { status?: number; body: any; delay?: number }>();
-  await mockApi(page);
   await page.addInitScript(() => {
     localStorage.setItem('language', 'en');
     localStorage.setItem('i18nextLng', 'en');
@@ -20,8 +20,7 @@ async function fixture(page: Page, baseURL: string) {
     (window as any).__TEST_APP_ID__ = 'test-app-id';
     (window as any).__DISABLE_ANALYTICS__ = true;
   });
-  // Last-registered page route takes precedence over generic UI fixtures.
-  // All unmatched external traffic is denied; mockApi remains available via fallback.
+  // Single closed-world request handler: all API calls and external traffic are intercepted.
   await page.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
     const match = url.pathname.match(/\/api\/apps\/[^/]+\/auth\/([^/]+)$/);
@@ -37,11 +36,21 @@ async function fixture(page: Page, baseURL: string) {
       return route.fulfill({ status: result.status || 200, json: result.body,
         headers: {'Access-Control-Allow-Origin': origin} });
     }
-    if (url.origin === origin || url.pathname.startsWith('/api/') || url.hostname === 'fonts.googleapis.com') return route.fallback();
+    if (url.pathname.startsWith('/api/')) {
+      const headers = { 'Access-Control-Allow-Origin': origin };
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: {
+        ...headers, 'Access-Control-Allow-Methods':'GET,POST,OPTIONS',
+        'Access-Control-Allow-Headers': req.headers()['access-control-request-headers'] || '*',
+      }});
+      if (url.pathname.includes('/public-settings/')) return route.fulfill({json:{id:'fixture',flags:{}},headers});
+      if (url.pathname.endsWith('/entities/User/me')) return route.fulfill({json:user,headers});
+      if (url.pathname.includes('/analytics/') || url.pathname.includes('/app-logs/')) return route.fulfill({status:204,headers});
+      return route.fulfill({json:[],headers});
+    }
+    if (url.origin === origin) return route.continue();
+    if (url.hostname === 'fonts.googleapis.com') return route.fulfill({status:200,contentType:'text/css',body:''});
     return route.abort();
   });
-  // A context-level final barrier also covers any request not handled by the page mocks.
-  await page.context().route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   return { calls, results };
 }
 

@@ -1,0 +1,47 @@
+name: Dedicated Auth Acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/check-dedicated-auth-acceptance.mjs'
+      - '.github/workflows/dedicated-auth-acceptance.yml'
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Confirm one existing dedicated test-account login (no reset or writes)
+        required: true
+        type: choice
+        options:
+          - DO_NOT_RUN
+          - RUN_DEDICATED_AUTH_SMOKE
+permissions:
+  contents: read
+concurrency:
+  group: dedicated-auth-acceptance
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.confirmation == 'RUN_DEDICATED_AUTH_SMOKE') ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/auth-native-acceptance-2026-12-07')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Verify existing synthetic-account session
+        env:
+          RUN_DEDICATED_AUTH_SMOKE: 'true'
+          NODE_ENV: production
+          BASE44_APP_ID: '69504b725a07f5aa75aeaf7d'
+          BASE44_LIVE_TEST_EMAIL: ${{ secrets.BASE44_LIVE_TEST_EMAIL }}
+          BASE44_LIVE_TEST_PASSWORD: ${{ secrets.BASE44_LIVE_TEST_PASSWORD }}
+        run: node scripts/check-dedicated-auth-acceptance.mjs

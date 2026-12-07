@@ -7,6 +7,13 @@ on:
       - 'package-lock.json'
       - 'capacitor.config.ts'
       - 'android/**'
+      - 'src/lib/nativeOAuth.js'
+      - 'src/components/native/AndroidNativeBridge.jsx'
+      - 'src/components/SocialAuthButtons.jsx'
+      - 'src/pages/Login.jsx'
+      - 'src/pages/Register.jsx'
+      - 'src/pages/ForgotPassword.jsx'
+      - 'src/pages/ResetPassword.jsx'
       - '.github/workflows/android-native-build.yml'
   workflow_dispatch:
 

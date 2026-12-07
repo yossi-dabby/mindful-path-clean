@@ -46,7 +46,9 @@ describe('Android startup diagnostics', () => {
     expect(manifest).toContain('android:pathPrefix="/native-auth-callback"');
     expect(bridge).toContain("CapacitorApp.addListener('appUrlOpen'");
     expect(bridge).toContain('CapacitorApp.getLaunchUrl()');
-    expect(bridge).toContain('base44.auth.setToken(callback.accessToken)');
+    expect(bridge).toContain('completeAndroidOAuthCallback(url');
+    expect(bridge).toContain('setToken: (token) => base44.auth.setToken(token)');
+    expect(bridge).not.toContain("'mindfulpath:native-url-open'");
 
     expect(target?.package_name).toBe('me.mindfulpath.app');
     expect(target?.sha256_cert_fingerprints).toContain(

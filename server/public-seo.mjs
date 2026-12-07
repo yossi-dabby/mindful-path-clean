@@ -8,7 +8,7 @@ import { getTourCopy, TOUR_ASSETS } from './introduction/tour-copy.mjs';
 import { TRUST_PATHS, isTrustPath, getTrustMeta } from './introduction/trust-copy.mjs';
 import { KNOWLEDGE_PATHS, isArticlePath, isKnowledgePath, ARTICLE_LANGUAGES, articleLanguage, getKnowledgeMeta } from './introduction/knowledge/catalog.mjs';
 
-import { CANONICAL_PUBLIC_HOST, CANONICAL_PUBLIC_ORIGIN, isServingPublicHost, isPublicCrawlerHost, normalizedPublicHost, PUBLIC_SITE_MODE, WWW_HOST } from './public-site-mode.mjs';
+import { CANONICAL_PUBLIC_HOST, CANONICAL_PUBLIC_ORIGIN, isServingPublicHost, isPublicCrawlerHost, normalizedPublicHost, PUBLIC_SITE_MODE, WWW_HOST, APEX_HOST, isPublicMigrationHost } from './public-site-mode.mjs';
 
 export const PUBLIC_DISCOVERY_ORIGIN = CANONICAL_PUBLIC_ORIGIN;
 const LEGACY_INFORMATION_HOST = 'mindful-path-production-7704.up.railway.app';
@@ -140,9 +140,10 @@ export function handlePublicSeo(req, res) {
   }
   const host = req.headers.host;
   if (pathname === '/sitemap.xml' && normalizedPublicHost(host) !== CANONICAL_PUBLIC_HOST) {
-    // The temporary www alias must not issue a permanent redirect during verification.
-    const status = PUBLIC_SITE_MODE === 'apex-verify' && normalizedPublicHost(host) === WWW_HOST ? 302 : 301;
-    res.writeHead(status, { ...headers, Location: PUBLIC_DISCOVERY_ORIGIN + '/sitemap.xml' });
+    // Neither proposed hostname issues a permanent sitemap redirect during verification.
+    const temporary = PUBLIC_SITE_MODE === 'apex-verify' && [APEX_HOST, WWW_HOST].includes(normalizedPublicHost(host));
+    const target = PUBLIC_DISCOVERY_ORIGIN + '/sitemap.xml' + (isPublicMigrationHost(host) ? '#' : '');
+    res.writeHead(temporary ? 302 : 301, { ...headers, Location: target });
     res.end(); return true;
   }
   const sitemap = pathname === '/sitemap.xml';

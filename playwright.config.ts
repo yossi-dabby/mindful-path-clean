@@ -21,6 +21,7 @@ export default defineConfig({
       name: 'ios-webkit-readiness',
       testMatch: [
         'e2e/store-readiness-shell.spec.ts',
+        'e2e/auth-native-acceptance.spec.ts',
         'e2e/mobile-audit-remediation.spec.ts',
         'e2e/readiness-controls.spec.ts',
         'e2e/pull-to-refresh.spec.ts',

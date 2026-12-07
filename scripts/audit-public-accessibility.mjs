@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { createAppServer } from '../server/index.mjs';
-import { DISCOVERY_PATHS, discoveryLanguages } from '../server/public-seo.mjs';
+import { DISCOVERY_PATHS, discoveryLanguages, PUBLIC_DISCOVERY_ORIGIN } from '../server/public-seo.mjs';
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ const axePath=process.env.AXE_CORE_PATH || require.resolve('axe-core/axe.min.js'
 const output=process.env.INTRO_AUDIT_OUTPUT_DIR || '/tmp/mp-5c-accessibility';
 await mkdir(output,{recursive:true});
 const server=await createAppServer({verifyAdmin:async()=>({status:401})});
-server.prependListener('request',req=>{req.headers.host='info.mindful-path.me'});
+server.prependListener('request',req=>{req.headers.host=new URL(PUBLIC_DISCOVERY_ORIGIN).hostname});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});

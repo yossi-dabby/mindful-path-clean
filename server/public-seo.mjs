@@ -8,7 +8,9 @@ import { getTourCopy, TOUR_ASSETS } from './introduction/tour-copy.mjs';
 import { TRUST_PATHS, isTrustPath, getTrustMeta } from './introduction/trust-copy.mjs';
 import { KNOWLEDGE_PATHS, isArticlePath, isKnowledgePath, ARTICLE_LANGUAGES, articleLanguage, getKnowledgeMeta } from './introduction/knowledge/catalog.mjs';
 
-export const PUBLIC_DISCOVERY_ORIGIN = 'https://info.mindful-path.me';
+import { CANONICAL_PUBLIC_HOST, CANONICAL_PUBLIC_ORIGIN, isServingPublicHost, isPublicCrawlerHost, normalizedPublicHost, PUBLIC_SITE_MODE, WWW_HOST } from './public-site-mode.mjs';
+
+export const PUBLIC_DISCOVERY_ORIGIN = CANONICAL_PUBLIC_ORIGIN;
 const LEGACY_INFORMATION_HOST = 'mindful-path-production-7704.up.railway.app';
 export const DISCOVERY_PATHS = Object.freeze(['/', '/features', '/tour', ...KNOWLEDGE_PATHS, ...TRUST_PATHS, '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS]);
 const IMAGE_PATH = '/icons/icon-512.png';
@@ -36,7 +38,7 @@ const xml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&a
 const normalizeLocale = language => INFORMATION_LANGUAGES.includes(language) ? language : 'en';
 
 export function isPublicInformationHost(host) {
-  return /^info\.mindful-path\.me(?::\d+)?$/i.test(host || '');
+  return isServingPublicHost(host);
 }
 function isLegacyInformationHost(host) {
   return String(host || '').toLowerCase().replace(/:\d+$/, '') === LEGACY_INFORMATION_HOST;
@@ -112,7 +114,7 @@ export function renderDiscoverySitemap() {
 }
 
 export function renderDiscoveryRobots(host) {
-  const canonical = isPublicInformationHost(host);
+  const canonical = isPublicCrawlerHost(host);
   const legacy = isLegacyInformationHost(host);
   const lines = ['User-agent: *', 'Disallow: /'];
   // Scope discovery to exact public document URLs, never the private SPA.
@@ -137,8 +139,10 @@ export function handlePublicSeo(req, res) {
     res.writeHead(405, { ...headers, Allow: 'GET, HEAD' }); res.end(); return true;
   }
   const host = req.headers.host;
-  if (pathname === '/sitemap.xml' && !isPublicInformationHost(host)) {
-    res.writeHead(301, { ...headers, Location: PUBLIC_DISCOVERY_ORIGIN + '/sitemap.xml' });
+  if (pathname === '/sitemap.xml' && normalizedPublicHost(host) !== CANONICAL_PUBLIC_HOST) {
+    // The temporary www alias must not issue a permanent redirect during verification.
+    const status = PUBLIC_SITE_MODE === 'apex-verify' && normalizedPublicHost(host) === WWW_HOST ? 302 : 301;
+    res.writeHead(status, { ...headers, Location: PUBLIC_DISCOVERY_ORIGIN + '/sitemap.xml' });
     res.end(); return true;
   }
   const sitemap = pathname === '/sitemap.xml';

@@ -1,12 +1,12 @@
 import { chromium } from 'playwright';
 import { createAppServer } from '../server/index.mjs';
-import { DISCOVERY_PATHS, discoveryLanguages } from '../server/public-seo.mjs';
+import { DISCOVERY_PATHS, discoveryLanguages, PUBLIC_DISCOVERY_ORIGIN } from '../server/public-seo.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const output=process.env.INTRO_AUDIT_OUTPUT_DIR||'/tmp/mp-5c-accessibility';
 await mkdir(output,{recursive:true});
 const server=await createAppServer({verifyAdmin:async()=>({status:401})});
-server.prependListener('request',req=>{req.headers.host='info.mindful-path.me'});
+server.prependListener('request',req=>{req.headers.host=new URL(PUBLIC_DISCOVERY_ORIGIN).hostname});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -108,8 +108,8 @@ try{
  const byUrl=new Map(results.map(c=>[c.path+'?lang='+c.lang,c]));
  let localLinks=0;
  for(const c of results)for(const href of c.links){
-   const dest=new URL(href,'https://info.mindful-path.me'+c.path+'?lang='+c.lang);
-   if(dest.origin!=='https://info.mindful-path.me')continue;
+   const dest=new URL(href,PUBLIC_DISCOVERY_ORIGIN+c.path+'?lang='+c.lang);
+   if(dest.origin!==PUBLIC_DISCOVERY_ORIGIN)continue;
    const target=byUrl.get(dest.pathname+dest.search);
    if(!target){if(!process.env.A11Y_SAMPLE)fail(c,'missing public link destination',href);continue;}
    localLinks++;

@@ -13,7 +13,7 @@ const link=(prop,url)=>'<link itemprop="'+prop+'" href="'+esc(url)+'">';
 const breadcrumbLabels=['Breadcrumb navigation','ניווט בנתיב ההיכרות','Ruta de navegación','Fil d’Ariane','Brotkrumennavigation','Percorso di navigazione','Caminho de navegação'];
 export const siteScope=' itemscope itemtype="https://schema.org/WebSite" itemid="'+siteId+'"';
 export const publisherScope=' itemscope itemprop="publisher" itemtype="https://schema.org/Organization" itemid="'+orgId+'"';
-export const websiteProperties=()=>meta('name','Mindful Path')+link('url',discoveryUrl('/','en'))+meta('alternateName','info.mindful-path.me');
+export const websiteProperties=()=>meta('name','Mindful Path')+link('url',discoveryUrl('/','en'))+meta('alternateName',new URL(PUBLIC_DISCOVERY_ORIGIN).hostname);
 export const publisherProperties=()=>meta('name','Mindful Path')+meta('legalName',BUSINESS_NAME)+link('url',discoveryUrl('/','en'))+link('logo',PUBLIC_DISCOVERY_ORIGIN+'/icons/icon-512.png')+meta('email',LEGAL_CONTACT_EMAIL);
 export const articlePublisher=()=>'<span class="article-publisher"'+publisherScope+'><span itemprop="name">Mindful Path</span>'+link('url',discoveryUrl('/','en'))+'</span>';
 export const articleProperties=(pathname,lang)=>link('mainEntityOfPage',discoveryUrl(pathname,lang))+meta('inLanguage',lang);

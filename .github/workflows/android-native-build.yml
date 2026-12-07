@@ -48,7 +48,7 @@ jobs:
         run: npm ci
       - name: Build web assets and sync Android
         env:
-          VITE_BASE44_APP_ID: '******'
+          VITE_BASE44_APP_ID: '69504b725a07f5aa75aeaf7d'
           VITE_BASE44_APP_BASE_URL: 'https://mindful-path-production-7704.up.railway.app'
           VITE_BASE44_AUTH_BASE_URL: 'https://mindful-path-75aeaf7d.base44.app'
         run: npm run android:build

@@ -17,6 +17,10 @@ const config: CapacitorConfig = {
     },
   },
   plugins: {
+    // Capacitor 8 supplies system-bar/cutout insets, including IME changes.
+    SystemBars: {
+      insetsHandling: 'css',
+    },
     App: {
       disableBackButtonHandler: false,
     },

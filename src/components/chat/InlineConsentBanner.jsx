@@ -99,7 +99,7 @@ export default function InlineConsentBanner({ onAccept }) {
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 id="consent-banner-title" className="text-base font-bold text-foreground">
+            <h2 id="consent-banner-title" tabIndex={-1} className="text-base font-bold text-foreground">
               {consent.title}
             </h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">{consent.description}</p>

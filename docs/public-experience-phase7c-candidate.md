@@ -1,0 +1,46 @@
+# Public Experience — phase 7C guarded migration candidate
+
+Date: 7 December 2026. Based on deployed PR74 merge 0206f311aac6dc8b48c6f5483d8e0933ee0729de. Preparation only. No DNS, Railway variables/service bindings, Base44 settings, credentials, billing, agent, customer-data or native application changes were made.
+
+## 7B closure evidence
+
+Owner-provided screenshots on 7 December confirmed Google Domain property ownership, successful processing of https://info.mindful-path.me/sitemap.xml (154 discovered URLs; last read 7 December), accepted indexing requests for English and Hebrew home and Hebrew CBT article, and actual indexed status for the Hebrew CBT article with valid HTTPS and one valid Breadcrumb item. Official Google Rich Results Test at 12:55:52 Israel time returned two valid items (Article and Breadcrumb), with noncritical Article warnings whose details were not shown. Do not invent authors, review credentials or publication dates to remove optional warnings. Technical 7B acceptance is complete; whole-site index coverage, field CWV and optional warning details remain to monitor. No claim that all 154 pages are indexed.
+
+## Process-start switch (not enabled in production)
+
+The server reads PUBLIC_SITE_MIGRATION_MODE once on process start; it defaults to info when absent or invalid. It is not a user-facing flag, not a query parameter, and not a dynamic request-controlled origin. A restart is needed so HTML gzip caches cannot mix canonical versions.
+
+| Mode | Canonical origin | info host | Apex | www (only if explicitly approved and bound) |
+|---|---|---|---|---|
+| info | https://info.mindful-path.me | Existing behavior | Existing behavior, unchanged by candidate | Existing behavior |
+| apex-verify | https://info.mindful-path.me | Continue serving all public docs | Serve identical public docs with noindex and robots disallow; no permanent new redirects | Temporary equivalent public redirects to info |
+| apex-redirect | https://mindful-path.me | One-to-one 301s for 154 public documents, old known art remains available | Serve canonical public documents | One-to-one 301s for equivalent public documents and art |
+
+Dynamic server-generated sitemap, robots, canonical/hreflang, sharing URLs, WebSite/Organization/Article microdata, and legal-header public origin stay consistent. The committed static sitemap stays on info for the unchanged default deployment; the Railway handler serves the dynamic mode-specific sitemap. Existing client publicLegalUrls.js deliberately retains the working legacy Railway public policy URLs, preserving compatibility with installed app builds. Do not replace that origin globally.
+
+In the enabled modes the three managed public hosts permit only exact approved document paths, exact public asset paths, robots/sitemap, and existing info-host association responses. Private attachment/pilot handlers are not entered and SPA rewrites are disabled on managed public hosts. Unrecognized/ambiguous paths are 404; writes are 405. No incoming forwarded-host header controls a redirect or canonical destination. Old info/www public redirects retain normalized lang only, discard other query parameters, and specify an empty fragment to prevent browser inheritance of source fragment data; bookmarks with section fragments will land on the corresponding page rather than the section. Public redirect responses use no-store. This reduces caching risk but does not make 301s instantly reversible.
+
+Legacy apex/www known app paths (34 registry entries), login/register/forgot-password use temporary fixed-destination redirects to app.mindful-path.me, with noindex and no-referrer. Plain allowlisted returnTo/from_url paths on login/register are preserved; arbitrary query strings, nested URLs, identifiers, and fragments are not forwarded. Old apex reset-password links redirect to the new forgot-password flow, not with their old token. This is an intentionally conservative proposed reissue policy, NOT tested equivalence of old reset links. Existing authenticated sessions on the old apex, deep links requiring query values, and OAuth/reset compatibility are explicit pre-cutover gates. Do not activate until an owner-approved compatibility policy and actual account/device/provider tests establish safe behavior. The existing native Railway callback host is unchanged; no new apex/www native associations are claimed.
+
+## Local candidate validation
+
+All changed code files copied from branch to isolated archive and Git blob hashes verified; original app workspace remained at PR74, clean.
+
+- Production build and targeted ESLint passed. Initial candidate focused suite: 140/140 (132 existing + 8 migration tests). Full final regression after accessibility correction: 12,001/12,001 tests, 415 files.
+- Migration matrix: all 154 documents compared under existing, verification and final states. Final canonical-only change relative to same candidate renderer; all 154 old info redirects, 154 HEADs, 154 www redirects match the exact effective target. Header, method, private route, host-spoof, alias, query, native callback, GZIP, and image-byte checks passed. Existing legacy and app routing tests use local fixtures, not authenticated real-device tests. All 21 versioned image bytes and TTL preserved in the final candidate on the old and new hosts.
+- Actual PR74 baseline comparison: before the separate contrast correction all 154 default-mode documents byte-identical, same sitemap/robots; after correction, 56 unchanged documents and 98 differ only by the two CSS additions described below. No changes to text, layout structure, assets, app or commercial/legal copy.
+- Chromium final-origin mode: 168 responsive introduction and 224 responsive article cases passed before the narrow CSS correction; full post-correction accessibility: 176 scans, 0 violations; 792 supplementary contrast measures, no failures/unresolved; keyboard/reflow: 154 cases, 5,474 controls, 5,383 links, zero failures. Dedicated CI now repeats complete default and final-mode browser matrices, including responsive cases after the correction. These are browser/lab checks, not real-device or screen-reader certification.
+- Discovered a pre-existing localized contrast concern at Hebrew home width 320: both unchanged-info and apex modes reproduced one axe partially-obscuring warning for the first purpose-card paragraph. Visual review showed a translucent decorative leaf behind readable text. With foreground temporarily transparent in a test-only DOM and screenshot-based background measurement, worst sampled background ratio was 4.32:1 (203 of 50,904 sampled pixels below 4.5); this is a conservative background test, not a claim every glyph failed. Added solid existing sage backdrop behind text and hid only that decorative leaf at widths <=360px. The corrected paragraph measured 5.115:1 and all sampled text rects were unobscured; full axe and keyboard checks then passed without weakening the audit. This is the sole deliberate visual difference. The rest of the botanical artwork is unchanged.
+- Existing strict CSP and no-store document policy retained. Actual new-host TLS, edge compression/cache behavior and Lighthouse measurements remain to verify after authorized staging/cutover; no field performance or indexing promise.
+
+## Go/no-go and rollback
+
+This PR can be reviewed and merged only after CI is green, with PUBLIC_SITE_MIGRATION_MODE unset (info). This is not an instruction to bind domains or set the flag in production.
+
+Before actual cutover: obtain owner-approved DNS snapshot including mail/verification records and exact prior bindings; confirm provider permits transferring the apex and optionally www; confirm no real-user session, reset, login/register/returnTo, provider callback, or installed-device regressions; resolve legacy query-dependent deep links/reset policy and the still-unconfigured Apple association; verify TLS and public policy routes. Keep app and legacy Railway hosts untouched. No new commercial activation or claim of regulatory/clinical readiness.
+
+Only with separate explicit approval, stage the new host in apex-verify and confirm all public documents, TLS, safe authentication and native flows. Then, only after final approval, use apex-redirect and verify the 154 destination responses and old redirect matrix from outside; submit the new canonical sitemap in the already verified Google Domain property. Keep the old info host and equivalent redirects active at least one year where feasible. Record actual index coverage and inspect new canonical selections.
+
+If any critical issue occurs after activation, use apex-verify to restore old info serving and canonical origin while retaining a public fallback at apex; restore verified original domain/service/DNS bindings and then the info default. If required, restore last known good deployment. Do not switch straight to info while apex still points at this Railway service and assume the public apex stays live. Restore DNS/mail unchanged and verify all prior public/auth/native routes. DNS caches and prior 301s can delay recovery.
+
+PR74's remaining clinical/editorial, provider privacy, real-device accessibility, iOS and Paddle/billing gates remain open; the public domain migration is not approval to launch paid or clinical services.

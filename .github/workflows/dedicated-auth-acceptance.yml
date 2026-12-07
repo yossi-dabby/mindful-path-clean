@@ -20,12 +20,9 @@ concurrency:
   group: dedicated-auth-acceptance
   cancel-in-progress: false
 jobs:
-  verify:
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.confirmation == 'RUN_DEDICATED_AUTH_SMOKE') ||
-      (github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.head_ref == 'codex/auth-native-acceptance-2026-12-07')
+  validate-runner:
+    name: Validate auth runner offline (live login not run)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -37,6 +34,50 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Verify runner syntax and fail-closed activation guard
+        run: |
+          node --check scripts/check-dedicated-auth-acceptance.mjs
+          # No credentials or provider calls in this PR check.
+          set +e
+          output="$(env -u RUN_DEDICATED_AUTH_SMOKE -u BASE44_LIVE_TEST_EMAIL -u BASE44_LIVE_TEST_PASSWORD NODE_ENV=production node scripts/check-dedicated-auth-acceptance.mjs 2>&1)"
+          status=$?
+          set -e
+          test "$status" -eq 1
+          printf '%s\n' "$output" | grep -Fx 'Dedicated authentication smoke failed at preflight'
+          echo 'Offline activation guard: PASS'
+          echo 'Live email authentication: NOT RUN — explicit manual acceptance with dedicated account secrets required before cutover.' >> "$GITHUB_STEP_SUMMARY"
+  verify:
+    name: Live dedicated-account authentication
+    if: github.event_name == 'workflow_dispatch' && inputs.confirmation == 'RUN_DEDICATED_AUTH_SMOKE'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Require dedicated test account configuration
+        env:
+          BASE44_LIVE_TEST_EMAIL: ${{ secrets.BASE44_LIVE_TEST_EMAIL }}
+          BASE44_LIVE_TEST_PASSWORD: ${{ secrets.BASE44_LIVE_TEST_PASSWORD }}
+        run: |
+          missing=0
+          if [ -z "${BASE44_LIVE_TEST_EMAIL:-}" ]; then
+            echo "::error::BASE44_LIVE_TEST_EMAIL is not available to this run."
+            missing=1
+          fi
+          if [ -z "${BASE44_LIVE_TEST_PASSWORD:-}" ]; then
+            echo "::error::BASE44_LIVE_TEST_PASSWORD is not available to this run."
+            missing=1
+          fi
+          if [ "$missing" -ne 0 ]; then
+            echo 'Live email authentication: BLOCKED — missing dedicated test-account configuration.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - name: Verify existing synthetic-account session
         env:
           RUN_DEDICATED_AUTH_SMOKE: 'true'
@@ -44,4 +85,6 @@ jobs:
           BASE44_APP_ID: '69504b725a07f5aa75aeaf7d'
           BASE44_LIVE_TEST_EMAIL: ${{ secrets.BASE44_LIVE_TEST_EMAIL }}
           BASE44_LIVE_TEST_PASSWORD: ${{ secrets.BASE44_LIVE_TEST_PASSWORD }}
-        run: node scripts/check-dedicated-auth-acceptance.mjs
+        run: |
+          node scripts/check-dedicated-auth-acceptance.mjs
+          echo 'Live dedicated-account email authentication and fresh-client session: PASS.' >> "$GITHUB_STEP_SUMMARY"

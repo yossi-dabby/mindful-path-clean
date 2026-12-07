@@ -10,6 +10,11 @@ on:
       - 'src/lib/nativeOAuth.js'
       - 'src/components/native/AndroidNativeBridge.jsx'
       - 'src/components/SocialAuthButtons.jsx'
+      - 'src/components/AuthLayout.jsx'
+      - 'src/globals.css'
+      - 'src/pages/Chat.jsx'
+      - 'src/components/chat/InlineConsentBanner.jsx'
+      - 'src/lib/chatConsent.js'
       - 'src/pages/Login.jsx'
       - 'src/pages/Register.jsx'
       - 'src/pages/ForgotPassword.jsx'
@@ -52,16 +57,24 @@ jobs:
         run: bash ./gradlew --no-daemon :app:assembleDebug :app:bundleRelease --stacktrace
 
 
-      - name: Verify packaged audio permissions and backup policy
+      - name: Verify release and diagnostic merged manifests
         run: |
           python3 - <<'PY'
-          import pathlib, xml.etree.ElementTree as ET
+          import pathlib, re, xml.etree.ElementTree as ET
           manifests = list(pathlib.Path('android/app/build/intermediates/merged_manifests').glob('**/AndroidManifest.xml'))
           assert manifests, 'No merged Android manifests found'
           android = '{http://schemas.android.com/apk/res/android}'
           required = {'android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'}
+          source = pathlib.Path('android/app/build.gradle').read_text()
+          expected_code = re.search(r'^\s*versionCode\s+(\d+)', source, re.M).group(1)
+          expected_name = re.search(r'^\s*versionName\s+"([^"]+)"', source, re.M).group(1)
+          packages = set()
           for manifest in manifests:
               root = ET.parse(manifest).getroot()
+              package = root.get('package')
+              packages.add(package)
+              assert root.get(android + 'versionCode') == expected_code, f'Version code mismatch: {manifest}'
+              assert root.get(android + 'versionName') == expected_name + ('-diagnostic' if package.endswith('.diagnostic') else ''), f'Version name mismatch: {manifest}'
               permissions = {node.get(android + 'name'): node for node in root.findall('uses-permission')}
               assert required <= permissions.keys(), f'Missing audio permissions: {manifest}'
               assert all(permissions[name].get(android + 'maxSdkVersion') is None for name in required)
@@ -72,7 +85,23 @@ jobs:
               assert app.get(android + 'fullBackupContent') == '@xml/backup_rules'
               assert app.get(android + 'dataExtractionRules') == '@xml/data_extraction_rules'
               print(f'Audio and backup policy verified: {manifest}')
+          assert {'me.mindfulpath.app', 'me.mindfulpath.app.diagnostic'} <= packages, packages
           PY
+
+      - name: Record exact build provenance
+        run: |
+          mkdir -p android-build-provenance
+          git rev-parse HEAD > android-build-provenance/commit.txt
+          grep -E '^[[:space:]]*version(Code|Name) ' android/app/build.gradle > android-build-provenance/version.txt
+          sha256sum android/app/build/outputs/apk/debug/*.apk android/app/build/outputs/bundle/release/*.aab > android-build-provenance/sha256.txt
+
+      - name: Upload build provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-provenance
+          path: android-build-provenance/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload diagnostic APK
         uses: actions/upload-artifact@v4

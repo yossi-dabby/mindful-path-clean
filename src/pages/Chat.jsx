@@ -424,6 +424,7 @@ export default function Chat() {
   const [showAuthError, setShowAuthError] = useState(false);
   const [showConsentBanner, setShowConsentBanner] = useState(false);
   const [isConsentResolved, setIsConsentResolved] = useState(false);
+  const canUseChatAI = isConsentResolved && !showConsentBanner;
   const [showRiskPanel, setShowRiskPanel] = useState(false);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [savePromptData, setSavePromptData] = useState(null);
@@ -2102,6 +2103,7 @@ export default function Chat() {
     // its length; allowing the normal chat autoscroll here would move the
     // focused alert above the viewport after it has already been revealed.
     if (showRiskPanel) return;
+    if (!canUseChatAI) return;
 
     const container = document.querySelector('[data-testid="chat-messages"]');
     if (!container) {
@@ -2115,7 +2117,7 @@ export default function Chat() {
     if (isNearBottom || isLoading) {
       scrollToBottom();
     }
-  }, [messages, isLoading, showRiskPanel]);
+  }, [messages, isLoading, showRiskPanel, canUseChatAI]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -2127,8 +2129,9 @@ export default function Chat() {
     };
   }, []);
 
-  // Handle intent from URL parameters - create conversation with intent metadata
+  // Do not consume or execute a URL intent until consent has resolved positively.
   useEffect(() => {
+    if (!canUseChatAI) return;
     const urlParams = new URLSearchParams(location.search);
     const intentParam = urlParams.get('intent');
 
@@ -2313,7 +2316,7 @@ export default function Chat() {
 
       handleIntent();
     }
-  }, [location.search]);
+  }, [location.search, canUseChatAI]);
 
   // Handle visibility changes - force check when page becomes visible
   useEffect(() => {
@@ -3061,6 +3064,10 @@ export default function Chat() {
   }, [currentConversationId, i18n.language, messages]);
 
   const startNewConversationWithIntent = async (intentParam) => {
+    if (!canUseChatAI) {
+      revealChatConsent();
+      return;
+    }
     if (conversationInitializingRef.current) return;
     beginTimeToFirstValue({
       entryPoint: intentParam ? `chat_intent_${intentParam}` : 'chat_new_session',
@@ -3362,6 +3369,7 @@ export default function Chat() {
   };
 
   const handleStartRecording = async () => {
+    if (!canUseChatAI) return;
     if (!navigator?.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') {
       toast({
         title: t('chat.errors.voice_unavailable_title'),
@@ -3625,6 +3633,7 @@ export default function Chat() {
   };
 
   const handleTranscribeRecording = async () => {
+    if (!canUseChatAI) return;
     if (!audioDraftFile || isTranscribingAudio) return;
     const localTranscript = typeof audioDraftTranscript === 'string' ? audioDraftTranscript.trim() : '';
     if (localTranscript && !isMobileBrowser()) {
@@ -3802,7 +3811,6 @@ export default function Chat() {
 
   const handleSendMessage = async (_opts = {}) => {
     if (!isConsentResolved || showConsentBanner) {
-      setShowConsentBanner(true);
       return;
     }
 
@@ -5040,6 +5048,7 @@ export default function Chat() {
     msgList,
     invoker = 'chat_conversation_switch',
   ) => {
+    if (!canUseChatAI) return false;
     return triggerConversationMemoryWriteOnce({
       writeTracker: conversationMemoryWrittenRef.current,
       conversationId: convId,
@@ -5054,7 +5063,7 @@ export default function Chat() {
   };
 
   const requestSummary = async () => {
-    if (!currentConversationId) return;
+    if (!canUseChatAI || !currentConversationId) return;
 
     setShowSummaryPrompt(false);
 
@@ -5186,7 +5195,7 @@ export default function Chat() {
     refetchConversations();
   };
   const handleCheckInComplete = async (checkinData) => {
-    if (!currentConversationId) return;
+    if (!canUseChatAI || !currentConversationId) return;
 
     const conversation = await base44.agents.getConversation(currentConversationId);
     setIsLoading(true);
@@ -5217,12 +5226,15 @@ export default function Chat() {
     // ProtectedRoute has already checked the account-bound age declaration.
     // Consent is resolved against an owner-scoped Base44 record. Local storage
     // is only a user-bound cache and can never transfer consent between accounts.
+    let consentLookupCancelled = false;
     resolveCurrentChatConsent(base44)
       .then((hasConsent) => {
+        if (consentLookupCancelled) return;
         setShowConsentBanner(!hasConsent);
         setIsConsentResolved(true);
       })
       .catch(() => {
+        if (consentLookupCancelled) return;
         setShowConsentBanner(true);
         setIsConsentResolved(true);
       });
@@ -5230,7 +5242,17 @@ export default function Chat() {
     // Non-blocking, account-scoped cleanup. Failed/partial runs remain retryable.
     if (appParams.appId) runRetentionCleanup(base44).catch(() => {});
 
+    return () => { consentLookupCancelled = true; };
   }, []);
+
+  const revealChatConsent = () => {
+    setShowSidebar(false);
+    requestAnimationFrame(() => {
+      const heading = document.querySelector('[data-testid="chat-root"] [data-testid="consent-banner"] h2');
+      heading?.scrollIntoView({ block: 'start' });
+      heading?.focus({ preventScroll: true });
+    });
+  };
 
   const handleConsentAccept = () => {
     setShowConsentBanner(false);
@@ -5291,9 +5313,9 @@ export default function Chat() {
           [data-chat-empty="true"] .garden-chat-content { flex: 0 0 auto; overflow: visible; }
           @media (max-width: 767px) and (max-height: 540px) {
             body:has([data-testid="therapist-chat-input"]:focus) [data-mobile-header] { display: none; }
-            body:has([data-testid="therapist-chat-input"]:focus) #app-scroll-container { padding-top: 0 !important; }
+            body:has([data-testid="therapist-chat-input"]:focus) #app-scroll-container { padding-top: var(--sat,0px) !important; }
             body:has([data-testid="therapist-chat-input"]:focus) [data-testid="chat-root"][data-chat-empty="false"] {
-              height: calc(100dvh - var(--mobile-bottom-nav-height, 80px)) !important;
+              height: calc(100dvh - var(--sat,0px) - var(--mobile-bottom-nav-height, 80px)) !important;
             }
             [data-testid="chat-header"] { min-height: 44px; padding-block: 0; }
             [data-testid="chat-human-support"] { width: 44px; min-width: 44px; gap: 0; padding-inline: 8px; }
@@ -5416,6 +5438,7 @@ export default function Chat() {
             <div
               data-testid="chat-empty-state-scroll"
               className="min-h-0 shrink-0 pb-3 sm:pb-4">
+              {showConsentBanner && <div className="mx-auto max-w-2xl p-2 sm:p-4"><InlineConsentBanner onAccept={handleConsentAccept} /></div>}
               {/* Welcome Section - Separate container */}
               <div data-testid="chat-empty-welcome-shell" className="p-1.5 flex items-start justify-center sm:p-4 lg:p-6">
                 <Card data-testid="chat-welcome" className="bg-[hsl(var(--card)/0.97)] text-primary p-2 sm:p-6 text-center rounded-3xl backdrop-blur-xl w-full max-w-md border border-border/70 shadow-[var(--shadow-lg)]">
@@ -5430,7 +5453,7 @@ export default function Chat() {
                   </p>
                   <Button
                     data-testid="chat-start-first-session"
-                    onClick={startNewConversation} className="bg-primary text-primary-foreground px-5 min-h-[44px] text-sm font-semibold tracking-[0.005em] rounded-xl inline-flex items-center justify-center gap-2 whitespace-normal border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 shadow-[var(--shadow-md)] hover:bg-primary hover:shadow-[var(--shadow-lg)] active:bg-primary w-full sm:w-auto">
+                    onClick={startNewConversation} disabled={!canUseChatAI || isConversationInitializing} className="bg-primary text-primary-foreground px-5 min-h-[44px] text-sm font-semibold tracking-[0.005em] rounded-xl inline-flex items-center justify-center gap-2 whitespace-normal border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 shadow-[var(--shadow-md)] hover:bg-primary hover:shadow-[var(--shadow-lg)] active:bg-primary w-full sm:w-auto">
 
 
                     {t('chat.welcome.start_session', 'Start Your First Session')}
@@ -5439,26 +5462,26 @@ export default function Chat() {
               </div>
 
               {/* Suggestions own their spacing, so no empty strip remains. */}
-                  <ErrorBoundary>
+                  {canUseChatAI && <ErrorBoundary>
                     <ProactiveCheckIn className="mx-auto max-w-2xl p-4 md:p-6" onSendMessage={async (prompt) => {
                       await startNewConversation();
                       setTimeout(() => {
                         setInputMessage(prompt);
                       }, 500);
                     }} />
-                  </ErrorBoundary>
+                  </ErrorBoundary>}
             </div> :
 
             <div data-testid="chat-messages" ref={messagesContainerRef} onScroll={handleMessagesScroll} className="my-1 flex-1 min-h-0 overflow-y-auto" style={{ backgroundColor: 'transparent', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
               {/* Therapy State Machine */}
-              {showTherapyFlow && messages.length === 0 &&
+              {canUseChatAI && showTherapyFlow && messages.length === 0 &&
               <div className="p-4 md:p-6" style={{ background: 'transparent' }}>
                   <TherapyStateMachine onComplete={() => setShowTherapyFlow(false)} />
                 </div>
               }
 
               {/* Insight Cards - Show if no flow active */}
-              {messages.length === 0 && !showTherapyFlow &&
+              {canUseChatAI && messages.length === 0 && !showTherapyFlow &&
                     <ErrorBoundary>
                       <ProactiveCheckIn className="mx-auto max-w-3xl p-4 md:p-6" onSendMessage={(prompt) => setInputMessage(prompt)} />
                     </ErrorBoundary>
@@ -5466,7 +5489,7 @@ export default function Chat() {
 
               {/* Active Chat Messages */}
               <div className="bg-transparent pb-8 p-3 sm:p-4 lg:p-6 space-y-3">
-                {/* Inline Consent Banner - Non-blocking, dismissible */}
+                {/* Required consent for further AI actions. */}
                 {showConsentBanner &&
                 <InlineConsentBanner onAccept={handleConsentAccept} />
                 }
@@ -5597,6 +5620,7 @@ export default function Chat() {
                           <div className="flex gap-2">
                             <Button
                             onClick={requestSummary}
+                            disabled={!canUseChatAI}
                             size="sm" className="bg-primary text-primary-foreground px-3 text-xs font-medium tracking-[0.005em] rounded-[var(--radius-control)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-8 min-h-[44px] md:min-h-0">
 
                               {t('chat.summary_prompt.yes')}
@@ -5632,6 +5656,7 @@ export default function Chat() {
                 </div>
                 <Button
                   onClick={startNewConversation}
+                  disabled={!canUseChatAI || isConversationInitializing}
                   className="bg-primary text-primary-foreground font-medium rounded-[var(--radius-card)] border border-transparent transition-all duration-200 shadow-[var(--shadow-md)] hover:bg-primary/92 min-h-[44px] md:min-h-0 h-[48px] w-full">
                   {t('chat.variant_blocked.start_new', 'Start a new conversation')}
                 </Button>
@@ -5647,6 +5672,8 @@ export default function Chat() {
                   onChange={handleFileSelect}
                 />
                 <div className="flex flex-col flex-1 gap-1 min-w-0">
+                  {!isConsentResolved && <p role="status" className="px-1 text-xs leading-5 text-muted-foreground">{t('chat.refresh.loading')}</p>}
+                  {showConsentBanner && <button type="button" data-testid="chat-review-consent" id="chat-review-consent" onClick={revealChatConsent} className="min-h-11 rounded-lg px-2 text-start text-xs font-semibold text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">{t('consent.review_before_chat')}</button>}
                   {attachedFile && (
                     <div className="flex items-center gap-2 px-2 py-1 rounded-lg bg-secondary/70 border border-border text-xs text-primary">
                       <Paperclip className="w-3 h-3 flex-shrink-0" />
@@ -5691,6 +5718,7 @@ export default function Chat() {
                       disabled={isConversationInitializing || isUploadingFile} />
                     <Button
                       onClick={handleSendMessage}
+                      aria-describedby={showConsentBanner ? "chat-review-consent" : undefined}
                       disabled={(!inputMessage.trim() && !attachedFile) || isConversationInitializing || isUploadingFile || isTranscribingAudio || !isConsentResolved || showConsentBanner}
                       mobileLabelKey="send" aria-label={t('mobile_actions.send')} data-testid="therapist-chat-send" className="bg-primary text-primary-foreground px-4 py-2 font-medium tracking-[0.005em] leading-none rounded-[var(--radius-card)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-[48px] min-h-[48px] w-[48px] flex-shrink-0 p-0 sm:h-[44px] sm:min-h-[44px] sm:w-[44px]">
                       {isUploadingFile ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
@@ -5713,7 +5741,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleStartRecording}
-                          disabled={isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={!canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                           aria-label={t('chat.voice.record_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                         <Mic className="w-4 h-4 mr-1" />
@@ -5760,7 +5788,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleTranscribeRecording}
-                          disabled={isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={!canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                           aria-label={t('chat.voice.transcribe_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                           {isTranscribingAudio ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : null}

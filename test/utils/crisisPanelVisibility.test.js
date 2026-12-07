@@ -44,7 +44,8 @@ describe('crisis hard-stop visibility and composer state', () => {
     );
 
     expect(autoScrollEffect).toContain('if (showRiskPanel) return;');
-    expect(autoScrollEffect).toContain('[messages, isLoading, showRiskPanel]');
+    expect(autoScrollEffect).toContain('if (!canUseChatAI) return;');
+    expect(autoScrollEffect).toContain('[messages, isLoading, showRiskPanel, canUseChatAI]');
   });
 
   it('invalidates pending Layer 2 checks when a conversation changes', () => {

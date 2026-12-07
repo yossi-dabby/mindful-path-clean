@@ -11,13 +11,21 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
 
   return (
     <main
-      className="botanical-theme garden-public-background relative min-h-[100dvh] overflow-x-clip bg-background px-4 py-5 sm:py-8"
+      data-testid="auth-layout"
+      className="botanical-theme garden-public-background relative min-h-[100dvh] overflow-x-clip bg-background [--auth-pad-block:1.25rem] sm:[--auth-pad-block:2rem]"
+      style={{
+        paddingTop: 'calc(var(--auth-pad-block) + var(--sat, 0px))',
+        paddingBottom: 'calc(var(--auth-pad-block) + var(--sab, 0px))',
+        paddingLeft: 'calc(1rem + var(--sal, 0px))',
+        paddingRight: 'calc(1rem + var(--sar, 0px))',
+      }}
       dir={isRtl ? "rtl" : "ltr"}
     >
       <div className="pointer-events-none absolute -start-24 -top-28 h-72 w-72 rounded-full bg-teal-300/25 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-32 -end-24 h-80 w-80 rounded-full bg-amber-200/30 blur-3xl" />
 
-      <div className="relative mx-auto flex min-h-[calc(100dvh-2.5rem)] w-full max-w-md flex-col justify-center">
+      <div className="relative mx-auto flex w-full max-w-md flex-col justify-center"
+        style={{ minHeight: 'calc(100dvh - 2 * var(--auth-pad-block) - var(--sat, 0px) - var(--sab, 0px))' }}>
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <GrowingShieldMark size={44} />

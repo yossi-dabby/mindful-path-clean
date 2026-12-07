@@ -3,9 +3,9 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Keyboard } from '@capacitor/keyboard';
 import { focusManager } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
-import { parseAndroidOAuthCallback } from '@/lib/nativeOAuth';
-import { queryClientInstance } from '@/lib/query-client';
+import { base44 } from '../../api/base44Client';
+import { completeAndroidOAuthCallback } from '../../lib/nativeOAuth';
+import { queryClientInstance } from '../../lib/query-client';
 
 const OVERLAY_SELECTOR =
   '[role="dialog"][data-state="open"], [data-vaul-drawer-overlay][data-state="open"]';
@@ -60,7 +60,6 @@ export default function AndroidNativeBridge() {
     const handles = [];
     const root = document.documentElement;
     let disposed = false;
-    let processedOAuthUrl = null;
 
     root.dataset.nativePlatform = 'android';
     updateViewportMetrics();
@@ -75,19 +74,17 @@ export default function AndroidNativeBridge() {
     };
 
     const handleNativeUrl = ({ url } = {}) => {
-      if (!url) return;
-
-      dispatchNativeEvent('mindfulpath:native-url-open', {
-        url,
-        platform: 'android',
-      });
-
-      const callback = parseAndroidOAuthCallback(url);
-      if (!callback || processedOAuthUrl === url) return;
-
-      processedOAuthUrl = url;
-      base44.auth.setToken(callback.accessToken);
-      window.location.replace(callback.returnTo);
+      if (disposed || !url) return;
+      try {
+        // Never broadcast or log an incoming URL containing access tokens.
+        completeAndroidOAuthCallback(url, {
+          setToken: (token) => base44.auth.setToken(token),
+          navigate: (path) => window.location.replace(path),
+        });
+      } catch {
+        // Leave the user able to begin a new sign-in; never log the callback.
+        console.warn('Android sign-in could not be completed.');
+      }
     };
 
     addHandle(CapacitorApp.addListener('backButton', async ({ canGoBack }) => {

@@ -4,6 +4,7 @@ import {
   ANDROID_AUTH_CALLBACK_URL,
   buildOAuthReturnTo,
   completeIOSOAuthCallback,
+  completeAndroidOAuthCallback,
   parseAndroidOAuthCallback,
   sanitizeNativeReturnTo,
 } from '../../src/lib/nativeOAuth.js';
@@ -14,15 +15,19 @@ describe('Android native OAuth callback', () => {
   });
 
   it('uses the verified HTTPS app link on Android', () => {
+    const storage = { setItem: vi.fn() };
     const result = buildOAuthReturnTo('/Journal?tab=today', {
       isNativePlatform: true,
       platform: 'android',
+      storage,
     });
     const url = new URL(result);
 
     expect(`${url.origin}${url.pathname}`).toBe(ANDROID_AUTH_CALLBACK_URL);
     expect(url.pathname).toBe(ANDROID_AUTH_CALLBACK_PATH);
     expect(url.searchParams.get('returnTo')).toBe('/Journal?tab=today');
+    expect(url.searchParams.get('native_state')).toMatch(/^[0-9a-f]{64}$/);
+    expect(storage.setItem).toHaveBeenCalledOnce();
   });
 
   it('extracts the Base44 token and a safe in-app destination', () => {
@@ -174,5 +179,86 @@ describe('iOS native OAuth return', () => {
     expect(buildOAuthReturnTo('/Home', { isNativePlatform: false, platform: 'ios', storage })).toBe('/Home');
     expect(buildOAuthReturnTo('/Home', { isNativePlatform: true, platform: 'other', storage })).toBe('/Home');
     expect(values.size).toBe(0);
+  });
+});
+
+describe.each(['android','ios'])('native sign-in hardening: %s', platform => {
+  const startedAt = 500000;
+  const finish = platform === 'android' ? completeAndroidOAuthCallback : completeIOSOAuthCallback;
+  let storage, values, setToken, navigate;
+  beforeEach(() => {
+    values = new Map();
+    storage = { getItem: k => values.get(k) ?? null, setItem: (k,v) => values.set(k,v), removeItem: k => values.delete(k) };
+    setToken = vi.fn();
+    navigate = vi.fn();
+  });
+  const start = (returnTo = '/Journal?tab=today') => new URL(buildOAuthReturnTo(returnTo, {
+    isNativePlatform: true, platform, storage, now: () => startedAt,
+  }));
+  const complete = (url, time = startedAt + 1000) => finish(String(url), {
+    storage, setToken, navigate, now: () => time,
+  });
+
+  it('requires a pending attempt even when the callback has the expected origin', () => {
+    expect(complete(ANDROID_AUTH_CALLBACK_URL + '?access_token=fixture')).toBe(false);
+    expect(setToken).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+  it('binds successful completion to the stored path and consumes the attempt before committing', () => {
+    const url = start('/Journal?tab=today#access_token=discard');
+    url.searchParams.set('access_token', 'fixture');
+    url.searchParams.set('returnTo', '/Settings');
+    setToken.mockImplementation(() => expect(values.size).toBe(0));
+    expect(complete(url)).toBe(true);
+    expect(setToken).toHaveBeenCalledExactlyOnceWith('fixture');
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/Journal?tab=today');
+    expect(complete(url)).toBe(false);
+  });
+  it.each(['wrong-state','missing-state','duplicate-state','fragment-state','duplicate-token','conflicting-fragment-token','wrong-host','wrong-path','http','credentials','expired','future'])(
+    'does not commit the session for %s', kind => {
+      const url = start();
+      url.searchParams.set('access_token','fixture');
+      if(kind==='wrong-state')url.searchParams.set('native_state','wrong');
+      if(kind==='missing-state')url.searchParams.delete('native_state');
+      if(kind==='duplicate-state')url.searchParams.append('native_state',url.searchParams.get('native_state'));
+      if(kind==='fragment-state')url.hash='native_state=ambiguous';
+      if(kind==='duplicate-token')url.searchParams.append('access_token','other');
+      if(kind==='conflicting-fragment-token')url.hash='access_token=other';
+      if(kind==='wrong-host')url.hostname='invalid.example';
+      if(kind==='wrong-path')url.pathname='/native-auth-callback/other';
+      if(kind==='http')url.protocol='http:';
+      if(kind==='credentials')url.username='fixture';
+      const time=kind==='expired'?startedAt+600001:kind==='future'?startedAt-1:startedAt+1000;
+      expect(complete(url,time)).toBe(false);
+      expect(setToken).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    }
+  );
+  it('rejects a callback when a second attempt supersedes the first', () => {
+    const first = start('/Home'); first.searchParams.set('access_token','old');
+    const second = start('/MyPath'); second.searchParams.set('access_token','new');
+    expect(complete(first)).toBe(false);
+    expect(complete(second)).toBe(true);
+    expect(setToken).toHaveBeenCalledExactlyOnceWith('new');
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/MyPath');
+  });
+  it('does not accept a pending attempt belonging to the other native platform', () => {
+    const other = platform === 'android' ? 'ios' : 'android';
+    const url = new URL(buildOAuthReturnTo('/Home',{isNativePlatform:true,platform:other,storage,now:()=>startedAt}));
+    url.searchParams.set('access_token','fixture');
+    expect(complete(url)).toBe(false);
+    expect(setToken).not.toHaveBeenCalled();
+  });
+  it('fails closed when pending state cannot be persisted', () => {
+    storage.setItem = () => { throw new Error('storage unavailable'); };
+    expect(() => start()).toThrow();
+    expect(values.size).toBe(0);
+  });
+  it('fails closed if consuming the attempt fails', () => {
+    const url=start();url.searchParams.set('access_token','fixture');
+    storage.removeItem=()=>{throw new Error('storage unavailable');};
+    expect(complete(url)).toBe(false);
+    expect(setToken).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

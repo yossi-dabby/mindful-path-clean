@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { base44 } from "@/api/base44Client";
@@ -14,16 +14,19 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState(() => searchParams.get("email") || "");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const submitting = useRef(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if(loading) return;
+    if (submitting.current || sent) return;
+    submitting.current = true;
     setLoading(true);
     try {
-      await base44.auth.resetPasswordRequest(email);
+      await base44.auth.resetPasswordRequest(email.trim());
     } catch {
-      // Always show success regardless
+      // Keep the same account-existence-neutral response on every outcome.
     } finally {
+      submitting.current = false;
       setLoading(false);
       setSent(true);
     }

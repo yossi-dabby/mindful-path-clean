@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { base44 } from "@/api/base44Client";
@@ -11,29 +11,33 @@ import AuthLayout from "@/components/AuthLayout";
 export default function ResetPassword() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
-  const resetToken = searchParams.get("token");
+  const resetTokens = searchParams.getAll("token");
+  const resetToken = resetTokens.length === 1 && resetTokens[0].trim() ? resetTokens[0] : null;
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if(loading) return;
+    if (submitting.current || !resetToken) return;
     setError("");
     if (newPassword !== confirmPassword) {
       setError(t("auth.reset.password_mismatch"));
       return;
     }
+    submitting.current = true;
     setLoading(true);
     try {
       await base44.auth.resetPassword({ resetToken, newPassword });
       window.location.href = "/login";
-    } catch (err) {
-      console.error("Password reset failed", err);
+    } catch {
+      // SDK errors may embed the reset token or new password in request config.
       setError(t("auth.reset.failed"));
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };

@@ -8,8 +8,11 @@ export const NATIVE_AUTH_CALLBACK_URL =
 export const ANDROID_AUTH_CALLBACK_PATH = NATIVE_AUTH_CALLBACK_PATH;
 export const ANDROID_AUTH_CALLBACK_URL = NATIVE_AUTH_CALLBACK_URL;
 
-const IOS_OAUTH_ATTEMPT_KEY = 'mindfulpath:ios-oauth-attempt';
-const IOS_OAUTH_TIMEOUT_MS = 10 * 60 * 1000;
+const NATIVE_OAUTH_ATTEMPT_KEYS = Object.freeze({
+  android: 'mindfulpath:android-oauth-attempt',
+  ios: 'mindfulpath:ios-oauth-attempt',
+});
+const NATIVE_OAUTH_TIMEOUT_MS = 10 * 60 * 1000;
 
 const AUTH_BOOTSTRAP_PARAMS = [
   'access_token',
@@ -31,7 +34,8 @@ export function sanitizeNativeReturnTo(rawReturnTo) {
       url.searchParams.delete(param);
     }
 
-    const path = `${url.pathname}${url.search}${url.hash}`;
+    // A return destination never needs an OAuth token-bearing fragment.
+    const path = `${url.pathname}${url.search}`;
     if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
       return '/';
     }
@@ -53,17 +57,16 @@ export function buildOAuthReturnTo(
   const callback = new URL(NATIVE_AUTH_CALLBACK_URL);
   const destination = sanitizeNativeReturnTo(returnTo);
   callback.searchParams.set('returnTo', destination);
-  if (platform === 'ios') {
-    // Persist only a short-lived nonce and destination, never an access token.
-    // localStorage survives a cold app launch after the system browser returns.
-    // getRandomValues also works in WKWebView's custom-scheme context, where
-    // secure-context-only APIs such as randomUUID may be unavailable.
-    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
-    const state = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-    const attemptStorage = storage || globalThis.localStorage;
-    attemptStorage.setItem(IOS_OAUTH_ATTEMPT_KEY, JSON.stringify({ state, returnTo: destination, startedAt: now() }));
-    callback.searchParams.set('native_state', state);
-  }
+  // Persist only a short-lived nonce and destination, never an access token.
+  // Keep separate keys for Android and iOS. Do not fall back to an unbound
+  // callback if storage or cryptographic randomness is unavailable.
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  const state = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const attemptStorage = storage || globalThis.localStorage;
+  const startedAt = now();
+  if (!Number.isFinite(startedAt)) throw new Error('Invalid native sign-in clock');
+  attemptStorage.setItem(NATIVE_OAUTH_ATTEMPT_KEYS[platform], JSON.stringify({ state, returnTo: destination, startedAt }));
+  callback.searchParams.set('native_state', state);
   return callback.toString();
 }
 
@@ -81,11 +84,10 @@ export function parseNativeOAuthCallback(rawUrl) {
     }
 
     const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
-    const accessToken =
-      url.searchParams.get('access_token') ||
-      hashParams.get('access_token');
-
-    if (!accessToken?.trim()) return null;
+    const tokens = [...url.searchParams.getAll('access_token'), ...hashParams.getAll('access_token')];
+    // Ambiguous responses cannot be used to establish a session.
+    if (tokens.length !== 1 || !tokens[0].trim()) return null;
+    const accessToken = tokens[0];
 
     const returnTo =
       url.searchParams.get('returnTo') ||
@@ -103,39 +105,55 @@ export function parseNativeOAuthCallback(rawUrl) {
 
 
 /**
- * Complete only an iOS sign-in initiated by this installation. A trusted host
- * alone does not prove that a callback belongs to the user's pending sign-in.
- * The provider's own OAuth state remains separate from native_state.
+ * Complete only a native sign-in initiated by this installation. The provider's
+ * own OAuth state remains separate from the app's short-lived native_state.
  */
-export function completeIOSOAuthCallback(rawUrl, {
+function completeNativeOAuthCallback(platform, rawUrl, {
   setToken,
   navigate,
   storage = globalThis.localStorage,
   now = Date.now,
 }) {
+  const key = NATIVE_OAUTH_ATTEMPT_KEYS[platform];
   const callback = parseNativeOAuthCallback(rawUrl);
   if (!callback) return false;
 
   let pending;
   try {
-    pending = JSON.parse(storage.getItem(IOS_OAUTH_ATTEMPT_KEY));
+    pending = JSON.parse(storage.getItem(key));
   } catch {
     return false;
   }
 
   const url = new URL(rawUrl);
-  const state = url.searchParams.get('native_state');
+  const states = url.searchParams.getAll('native_state');
+  const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
   const age = now() - pending?.startedAt;
   if (
-    !state || !pending?.state || state !== pending.state ||
-    !Number.isFinite(pending?.startedAt) || !Number.isFinite(age) || age < 0 || age > IOS_OAUTH_TIMEOUT_MS
+    states.length !== 1 || hashParams.has('native_state') ||
+    !/^[0-9a-f]{64}$/.test(pending?.state || '') || states[0] !== pending.state ||
+    !Number.isFinite(pending?.startedAt) || !Number.isFinite(age) || age < 0 || age > NATIVE_OAUTH_TIMEOUT_MS
   ) return false;
 
-  // Use the destination stored before leaving the app, not a callback override.
+  // Consume first, so a storage failure cannot leave a reusable token commit.
+  // A failed completion requires a new sign-in, not replay of the old callback.
+  try {
+    storage.removeItem(key);
+  } catch {
+    return false;
+  }
   setToken(callback.accessToken);
-  storage.removeItem(IOS_OAUTH_ATTEMPT_KEY);
   navigate(sanitizeNativeReturnTo(pending.returnTo));
   return true;
 }
 
+export function completeIOSOAuthCallback(rawUrl, options) {
+  return completeNativeOAuthCallback('ios', rawUrl, options);
+}
+
+export function completeAndroidOAuthCallback(rawUrl, options) {
+  return completeNativeOAuthCallback('android', rawUrl, options);
+}
+
+// Pure compatibility parser only. Native bridge code must use completion above.
 export const parseAndroidOAuthCallback = parseNativeOAuthCallback;

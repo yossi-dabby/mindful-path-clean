@@ -16,17 +16,26 @@ const ALTERNATIVE_PROVIDERS = [
 export default function SocialAuthButtons() {
   const { t } = useTranslation();
   const [showAlternatives, setShowAlternatives] = useState(false);
+  const [error, setError] = useState(false);
 
-  const handle = (provider) => () => {
-    const returnTo = buildOAuthReturnTo(safeReturnTo(), {
-      isNativePlatform: Capacitor.isNativePlatform(),
-      platform: Capacitor.getPlatform(),
-    });
-    base44.auth.loginWithProvider(provider, returnTo);
+  const handle = (provider) => async () => {
+    setError(false);
+    try {
+      const returnTo = buildOAuthReturnTo(safeReturnTo(), {
+        isNativePlatform: Capacitor.isNativePlatform(),
+        platform: Capacitor.getPlatform(),
+      });
+      await base44.auth.loginWithProvider(provider, returnTo);
+    } catch {
+      // Missing local state/storage or provider start failure: fail closed and
+      // render a localized retry message without logging tokens or URLs.
+      setError(true);
+    }
   };
 
   return (
     <div className="space-y-3">
+      {error && <p role="alert" className="text-sm text-destructive">{t("auth.login.incomplete")}</p>}
       <Button
         type="button"
         className="h-12 w-full rounded-2xl bg-primary text-sm font-semibold text-primary-foreground shadow-lg shadow-teal-700/20 hover:bg-primary"

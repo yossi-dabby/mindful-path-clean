@@ -49,8 +49,15 @@ export default function Register() {
     setLoading(true);
     try {
       const result = await base44.auth.verifyOtp({ email: email.trim(), otpCode });
-      if (result?.access_token) base44.auth.setToken(result.access_token);
-      window.location.href = safeReturnTo();
+      const returnTo = safeReturnTo();
+      if (!result?.access_token || typeof result.access_token !== 'string' || !result.access_token.trim()) {
+        // A verified email without a session token is not a signed-in account.
+        // Do not enter protected routes under a possibly older session.
+        window.location.href = "/login" + (returnTo !== "/" ? "?returnTo=" + encodeURIComponent(returnTo) : "");
+        return;
+      }
+      base44.auth.setToken(result.access_token);
+      window.location.href = returnTo;
     } catch {
       setError(t("auth.otp.invalid"));
     } finally {

@@ -4,11 +4,13 @@ on:
     branches: [main]
     paths:
       - 'scripts/check-dedicated-auth-acceptance.mjs'
+      - 'scripts/dedicated-auth-identity.mjs'
+      - 'test/utils/dedicatedAuthIdentity.test.js'
       - '.github/workflows/dedicated-auth-acceptance.yml'
   workflow_dispatch:
     inputs:
       confirmation:
-        description: Confirm one existing dedicated test-account login (no reset or writes)
+        description: Confirm one acceptance-only reviewer-account login (no reset or writes)
         required: true
         type: choice
         options:
@@ -37,13 +39,15 @@ jobs:
       - name: Verify runner syntax and fail-closed activation guard
         run: |
           node --check scripts/check-dedicated-auth-acceptance.mjs
+          node --check scripts/dedicated-auth-identity.mjs
+          npx vitest run test/utils/dedicatedAuthIdentity.test.js
           # No credentials or provider calls in this PR check.
           set +e
-          output="$(env -u RUN_DEDICATED_AUTH_SMOKE -u BASE44_LIVE_TEST_EMAIL -u BASE44_LIVE_TEST_PASSWORD NODE_ENV=production node scripts/check-dedicated-auth-acceptance.mjs 2>&1)"
+          output="$(env -u RUN_DEDICATED_AUTH_SMOKE -u BASE44_AUTH_TEST_EMAIL -u BASE44_AUTH_TEST_PASSWORD NODE_ENV=production node scripts/check-dedicated-auth-acceptance.mjs 2>&1)"
           status=$?
           set -e
           test "$status" -eq 1
-          printf '%s\n' "$output" | grep -Fx 'Dedicated authentication smoke failed at preflight'
+          printf '%s\n' "$output" | grep -Fx 'Dedicated authentication smoke failed at preflight (ACTIVATION_REQUIRED)'
           echo 'Offline activation guard: PASS'
           echo 'Live email authentication: NOT RUN — explicit manual acceptance with dedicated account secrets required before cutover.' >> "$GITHUB_STEP_SUMMARY"
   verify:
@@ -62,16 +66,16 @@ jobs:
       - run: npm ci
       - name: Require dedicated test account configuration
         env:
-          BASE44_LIVE_TEST_EMAIL: ${{ secrets.BASE44_LIVE_TEST_EMAIL }}
-          BASE44_LIVE_TEST_PASSWORD: ${{ secrets.BASE44_LIVE_TEST_PASSWORD }}
+          BASE44_AUTH_TEST_EMAIL: ${{ secrets.BASE44_AUTH_TEST_EMAIL }}
+          BASE44_AUTH_TEST_PASSWORD: ${{ secrets.BASE44_AUTH_TEST_PASSWORD }}
         run: |
           missing=0
-          if [ -z "${BASE44_LIVE_TEST_EMAIL:-}" ]; then
-            echo "::error::BASE44_LIVE_TEST_EMAIL is not available to this run."
+          if [ -z "${BASE44_AUTH_TEST_EMAIL:-}" ]; then
+            echo "::error::BASE44_AUTH_TEST_EMAIL is not available to this run."
             missing=1
           fi
-          if [ -z "${BASE44_LIVE_TEST_PASSWORD:-}" ]; then
-            echo "::error::BASE44_LIVE_TEST_PASSWORD is not available to this run."
+          if [ -z "${BASE44_AUTH_TEST_PASSWORD:-}" ]; then
+            echo "::error::BASE44_AUTH_TEST_PASSWORD is not available to this run."
             missing=1
           fi
           if [ "$missing" -ne 0 ]; then
@@ -83,8 +87,8 @@ jobs:
           RUN_DEDICATED_AUTH_SMOKE: 'true'
           NODE_ENV: production
           BASE44_APP_ID: '69504b725a07f5aa75aeaf7d'
-          BASE44_LIVE_TEST_EMAIL: ${{ secrets.BASE44_LIVE_TEST_EMAIL }}
-          BASE44_LIVE_TEST_PASSWORD: ${{ secrets.BASE44_LIVE_TEST_PASSWORD }}
+          BASE44_AUTH_TEST_EMAIL: ${{ secrets.BASE44_AUTH_TEST_EMAIL }}
+          BASE44_AUTH_TEST_PASSWORD: ${{ secrets.BASE44_AUTH_TEST_PASSWORD }}
         run: |
           node scripts/check-dedicated-auth-acceptance.mjs
           echo 'Live dedicated-account email authentication and fresh-client session: PASS.' >> "$GITHUB_STEP_SUMMARY"

@@ -20,8 +20,13 @@ async function fixture(page: Page, baseURL: string) {
     (window as any).__TEST_APP_ID__ = 'test-app-id';
     (window as any).__DISABLE_ANALYTICS__ = true;
   });
-  // Single closed-world request handler: all API calls and external traffic are intercepted.
-  await page.route('**/*', async route => {
+  // Only intercept the API namespace and separately deny nonlocal non-API
+  // traffic. Local scripts, CSS and other static assets use the actual server.
+  await page.route(url => url.origin !== origin && !url.pathname.startsWith('/api/'), route => {
+    if (new URL(route.request().url()).hostname === 'fonts.googleapis.com') return route.fulfill({status:200,contentType:'text/css',body:''});
+    return route.abort();
+  });
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
     const req = route.request(), url = new URL(req.url());
     const match = url.pathname.match(/\/api\/apps\/[^/]+\/auth\/([^/]+)$/);
     if (match) {
@@ -47,8 +52,6 @@ async function fixture(page: Page, baseURL: string) {
       if (url.pathname.includes('/analytics/') || url.pathname.includes('/app-logs/')) return route.fulfill({status:204,headers});
       return route.fulfill({json:[],headers});
     }
-    if (url.origin === origin) return route.continue();
-    if (url.hostname === 'fonts.googleapis.com') return route.fulfill({status:200,contentType:'text/css',body:''});
     return route.abort();
   });
   return { calls, results };

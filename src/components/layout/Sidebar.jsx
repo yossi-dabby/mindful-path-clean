@@ -29,6 +29,7 @@ export default function Sidebar({ currentPageName }) {
   return (
     <nav
       data-app-chrome
+      data-app-sidebar
       aria-label={t('shell.sidebar_navigation')} className={`garden-sidebar ${isCompactChat ? 'py-3' : 'py-6'} ${visibilityClass} fixed start-0 top-0 bottom-0 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[var(--shadow-md)]`}
 
       style={{
@@ -40,10 +41,10 @@ export default function Sidebar({ currentPageName }) {
       }}>
 
       {/* Logo */}
-      <div className={isCompactChat ? 'mb-4 px-4' : 'mb-6 px-6'}>
+      <div data-sidebar-brand className={isCompactChat ? 'mb-4 px-4' : 'mb-6 px-6'}>
         <div className="flex items-center gap-3">
           <GrowingShieldMark size={42} />
-          <div className="flex-1 min-w-0 pb-1">
+          <div data-sidebar-brand-text className="flex-1 min-w-0 pb-1">
             <h1 className="min-w-0">
               <AppWordmark name={t('global.app_name')} />
             </h1>
@@ -56,7 +57,7 @@ export default function Sidebar({ currentPageName }) {
       </div>
 
       {/* Main Navigation */}
-      <div className={`${isCompactChat ? 'px-2' : 'px-3'} flex-1 overflow-y-auto`} style={{ overscrollBehavior: 'none' }}>
+      <div data-sidebar-links className={`${isCompactChat ? 'px-2' : 'px-3'} flex-1 overflow-y-auto`} style={{ overscrollBehavior: 'none' }}>
         <div className="space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -66,6 +67,8 @@ export default function Sidebar({ currentPageName }) {
                 key={item.path}
                 to={createPageUrl(item.path)}
                 aria-current={isActive ? 'page' : undefined}
+                aria-label={item.name}
+                title={item.name}
                 className={cn(
                   'garden-nav-link rounded-2xl flex items-center border transition-calm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                   isCompactChat ? 'px-3 py-2.5 gap-2' : 'px-4 py-3 gap-3',
@@ -79,14 +82,14 @@ export default function Sidebar({ currentPageName }) {
 
 
                 <Icon aria-hidden="true" className={`${isCompactChat ? 'w-4 h-4' : 'w-5 h-5'} shrink-0 text-sidebar-primary`} strokeWidth={isActive ? 2.4 : 1.8} />
-                <div className="min-w-0 flex-1">
+                <div data-sidebar-link-copy className="min-w-0 flex-1">
                   <p className={`mb-0 text-inherit font-semibold ${isCompactChat ? 'text-sm leading-4' : 'leading-5'}`}>{item.name}</p>
                   {item.description &&
                   <p className={`mb-0 mt-1 text-sidebar-foreground/90 ${isCompactChat ? 'text-[10px] leading-4' : 'text-xs leading-4'}`}>{item.description}</p>
                   }
                 </div>
                 {isActive &&
-                <div aria-hidden="true" className="shrink-0 rounded-full w-1 h-6 bg-sidebar-primary" />
+                <div data-sidebar-active-marker aria-hidden="true" className="shrink-0 rounded-full w-1 h-6 bg-sidebar-primary" />
                 }
               </Link>);
 
@@ -94,7 +97,7 @@ export default function Sidebar({ currentPageName }) {
         </div>
 
         {/* Secondary Items */}
-        <div className={`${isCompactChat ? 'mt-4 pt-3' : 'mt-8 pt-6'} border-t border-border/70`}>
+        <div data-sidebar-secondary className={`${isCompactChat ? 'mt-4 pt-3' : 'mt-8 pt-6'} border-t border-border/70`}>
           <div className="space-y-1">
             {secondaryItems.map((item) => {
               const Icon = item.icon;
@@ -104,6 +107,8 @@ export default function Sidebar({ currentPageName }) {
                   key={item.path}
                   to={createPageUrl(item.path)}
                   aria-current={isActive ? 'page' : undefined}
+                  aria-label={item.name}
+                  title={item.name}
                   className={cn(
                     "garden-nav-link flex items-center gap-3 px-4 py-2.5 rounded-[var(--radius-control)] border transition-calm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                     isActive ?
@@ -112,7 +117,7 @@ export default function Sidebar({ currentPageName }) {
                   )}>
 
                   <Icon aria-hidden="true" className="text-sidebar-primary w-5 h-5" strokeWidth={isActive ? 2.5 : 2} />
-                  <span className="text-sm">{item.name}</span>
+                  <span data-sidebar-link-copy className="text-sm">{item.name}</span>
                 </Link>);
 
             })}

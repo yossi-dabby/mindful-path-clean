@@ -90,7 +90,7 @@ export const translations = {
       ...wave3Batch3Translations.en,
       sidebar: {
         home: { name: "Home", description: "Dashboard & overview" },
-        chat: { name: "Chat", description: "AI Therapist" },
+        chat: { name: "Chat", description: "AI-assisted chat" },
         coach: { name: "Coach", description: "AI Wellness Coach" },
         mood: { name: "Mood", description: "Track your mood" },
         journal: { name: "Journal", description: "Thought records" },
@@ -329,7 +329,7 @@ export const translations = {
         open_pdf_directly: "Open PDF directly"
       },
       chat: {
-        title: "Your Therapist",
+        title: "Your AI chat",
         subtitle: "A safe space to talk",
         thinking: "Thinking...",
         wait: { preparing: "Preparing your response…", checking_context: "Reviewing the conversation context…", still_working: "Still working — there is no need to resend." },
@@ -1871,7 +1871,7 @@ export const translations = {
       ...wave3Batch3Translations.he,
       sidebar: {
         home: { name: "בית", description: "לוח בקרה וסקירה" },
-        chat: { name: "צ'אט", description: "מטפל בינה מלאכותית" },
+        chat: { name: "צ'אט", description: "שיחה בסיוע בינה מלאכותית" },
         coach: { name: "מאמן", description: "מאמן רווחה" },
         mood: { name: "מצב רוח", description: "עקבו אחר מצב הרוח" },
         journal: { name: "יומן", description: "רשומות מחשבה" },
@@ -2110,7 +2110,7 @@ export const translations = {
         open_pdf_directly: "פתח PDF ישירות"
       },
       chat: {
-        title: "המטפל שלכם",
+        title: "מרחב השיחה שלכם",
         subtitle: "מרחב בטוח לדבר",
         thinking: "חושב...",
         wait: { preparing: "מכין תשובה…", checking_context: "בודק את הקשר השיחה…", still_working: "עדיין עובד — אין צורך לשלוח שוב." },
@@ -3652,7 +3652,7 @@ export const translations = {
       ...wave3Batch3Translations.es,
       sidebar: {
         home: { name: "Inicio", description: "Panel y resumen" },
-        chat: { name: "Chat", description: "Terapeuta IA" },
+        chat: { name: "Chat", description: "Chat con IA" },
         coach: { name: "Coach", description: "Coach de Bienestar IA" },
         mood: { name: "Estado de ánimo", description: "Rastrea tu estado de ánimo" },
         journal: { name: "Diario", description: "Registros de pensamientos" },
@@ -3891,7 +3891,7 @@ export const translations = {
         open_pdf_directly: "Abrir PDF directamente"
       },
       chat: {
-        title: "Tu Terapeuta",
+        title: "Tu chat con IA",
         subtitle: "Un espacio seguro para hablar",
         thinking: "Pensando...",
         wait: { preparing: "Preparando tu respuesta…", checking_context: "Revisando el contexto de la conversación…", still_working: "Sigo trabajando; no hace falta volver a enviarlo." },
@@ -5387,7 +5387,7 @@ export const translations = {
       ...wave3Batch3Translations.fr,
       sidebar: {
         home: { name: "Accueil", description: "Tableau de bord et aperçu" },
-        chat: { name: "Chat", description: "Thérapeute IA" },
+        chat: { name: "Chat", description: "Discussion avec IA" },
         coach: { name: "Coach", description: "Coach de Bien-être IA" },
         mood: { name: "Humeur", description: "Suivez votre humeur" },
         journal: { name: "Journal", description: "Enregistrements de pensées" },
@@ -5626,7 +5626,7 @@ export const translations = {
         open_pdf_directly: "Ouvrir le PDF directement"
       },
       chat: {
-        title: "Votre Thérapeute",
+        title: "Votre discussion avec IA",
         subtitle: "Un espace sûr pour parler",
         thinking: "Réflexion en cours...",
         wait: { preparing: "Préparation de votre réponse…", checking_context: "Vérification du contexte de la conversation…", still_working: "Toujours en cours — inutile de renvoyer le message." },
@@ -7121,7 +7121,7 @@ export const translations = {
       ...wave3Batch3Translations.de,
       sidebar: {
         home: { name: "Startseite", description: "Dashboard & Übersicht" },
-        chat: { name: "Chat", description: "KI-Therapeut" },
+        chat: { name: "Chat", description: "KI-gestützter Chat" },
         coach: { name: "Coach", description: "KI-Wellness-Coach" },
         mood: { name: "Stimmung", description: "Verfolgen Sie Ihre Stimmung" },
         journal: { name: "Tagebuch", description: "Gedankenaufzeichnungen" },
@@ -7360,7 +7360,7 @@ export const translations = {
         open_pdf_directly: "PDF direkt öffnen"
       },
       chat: {
-        title: "Ihr Therapeut",
+        title: "Ihr KI-Chat",
         subtitle: "Ein sicherer Raum zum Reden",
         thinking: "Nachdenken...",
         wait: { preparing: "Antwort wird vorbereitet…", checking_context: "Gesprächskontext wird geprüft…", still_working: "Noch in Arbeit — Sie müssen nichts erneut senden." },
@@ -8855,7 +8855,7 @@ export const translations = {
       ...wave3Batch3Translations.it,
       sidebar: {
         home: { name: "Home", description: "Dashboard e panoramica" },
-        chat: { name: "Chat", description: "Terapeuta IA" },
+        chat: { name: "Chat", description: "Chat con IA" },
         coach: { name: "Coach", description: "Coach del Benessere IA" },
         mood: { name: "Umore", description: "Traccia il tuo umore" },
         journal: { name: "Diario", description: "Registri di pensieri" },
@@ -9094,7 +9094,7 @@ export const translations = {
         open_pdf_directly: "Apri PDF direttamente"
       },
       chat: {
-        title: "Il Tuo Terapeuta",
+        title: "La tua chat con IA",
         subtitle: "Uno spazio sicuro per parlare",
         thinking: "Pensando...",
         wait: { preparing: "Preparazione della risposta…", checking_context: "Verifica del contesto della conversazione…", still_working: "Sto ancora lavorando — non serve inviare di nuovo." },
@@ -10589,7 +10589,7 @@ export const translations = {
       ...wave3Batch3Translations.pt,
       sidebar: {
         home: { name: "Início", description: "Painel e visão geral" },
-        chat: { name: "Chat", description: "Terapeuta IA" },
+        chat: { name: "Chat", description: "Conversa com IA" },
         coach: { name: "Coach", description: "Coach de Bem-estar IA" },
         mood: { name: "Humor", description: "Acompanhe seu humor" },
         journal: { name: "Diário", description: "Registros de pensamentos" },
@@ -10828,7 +10828,7 @@ export const translations = {
         open_pdf_directly: "Abrir PDF diretamente"
       },
       chat: {
-        title: "Seu Terapeuta",
+        title: "Sua conversa com IA",
         subtitle: "Um espaço seguro para conversar",
         thinking: "Pensando...",
         wait: { preparing: "Preparando sua resposta…", checking_context: "Revisando o contexto da conversa…", still_working: "Ainda estou trabalhando — não é preciso reenviar." },

@@ -189,7 +189,7 @@ export default function Layout({ children, currentPageName }) {
       {/* overflow-x-clip (not overflow-hidden) so the horizontal clip for page-transition
            animations does not create an ancestor overflow:hidden that would prevent
            iOS WKWebView touch-scroll events from reaching #app-scroll-container. */}
-      <div className="app-global-background botanical-theme text-foreground min-h-dvh overflow-x-clip">
+      <div data-native-chat-shell={currentPageName === 'Chat' ? '' : undefined} className="app-global-background botanical-theme text-foreground min-h-dvh overflow-x-clip">
 
         <ThemeChromeSync />
         {/* Offline Banner - Global */}

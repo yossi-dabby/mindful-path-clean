@@ -31,7 +31,11 @@ function updateViewportMetrics() {
   const viewport = window.visualViewport;
   const width = Math.round(viewport?.width || window.innerWidth);
   const height = Math.round(viewport?.height || window.innerHeight);
-  const orientation = width > height ? 'landscape' : 'portrait';
+  // Physical orientation must not change just because the IME shrinks the viewport.
+  const screenType = window.screen?.orientation?.type;
+  const orientation = screenType?.startsWith('landscape') ? 'landscape'
+    : screenType?.startsWith('portrait') ? 'portrait'
+    : window.screen?.width > window.screen?.height ? 'landscape' : 'portrait';
   const root = document.documentElement;
 
   root.style.setProperty('--app-viewport-width', `${width}px`);
@@ -162,6 +166,7 @@ export default function AndroidNativeBridge() {
 
     window.addEventListener('resize', updateViewportMetrics, { passive: true });
     window.addEventListener('orientationchange', updateViewportMetrics, { passive: true });
+    window.screen?.orientation?.addEventListener?.('change', updateViewportMetrics);
     window.visualViewport?.addEventListener('resize', updateViewportMetrics, { passive: true });
 
     return () => {
@@ -171,6 +176,7 @@ export default function AndroidNativeBridge() {
       });
       window.removeEventListener('resize', updateViewportMetrics);
       window.removeEventListener('orientationchange', updateViewportMetrics);
+      window.screen?.orientation?.removeEventListener?.('change', updateViewportMetrics);
       window.visualViewport?.removeEventListener('resize', updateViewportMetrics);
       focusManager.setFocused(undefined);
       delete root.dataset.nativePlatform;

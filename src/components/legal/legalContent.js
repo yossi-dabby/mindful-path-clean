@@ -52,7 +52,7 @@ const en = {
         'Mindful Path does not sell personal information.',
       ]},
       { title: 'Retention, export, and deletion', paragraphs: [
-        'Retention settings apply to supported records. Removing a conversation may only hide it from history. Deleting an account or database record does not erase stored uploads or provider-managed conversations. Base44 support can delete uploaded files when given their file links; contact Mindful Path support to arrange this. Base44 has not provided a documented conversation-deletion API or confirmed a support-assisted conversation-erasure process. We cannot promise complete conversation erasure.',
+        'Retention settings apply to supported records. Removing a conversation from history is not permanent erasure. Deleting an account or database record does not by itself erase stored uploads or provider-managed conversations. Base44 support can delete a specific app user\'s agent conversations and messages from the live database on request. Files and saved agent memories require separate handling. See the section on current provider limits below for the request process and remaining limitations. Complete erasure of all provider copies is not confirmed.',
         'Base44 reports automatic deletion of analytics after 60 days and retention of Table Backup & Restore copies for 7 days on our current Elite plan. These periods do not establish deletion deadlines for conversations, files, logs or all platform backups. Log and platform-wide backup retention remain unconfirmed. Legally required records may be retained.',
       ]},
       { title: 'Your choices and rights', bullets: [
@@ -177,7 +177,7 @@ const he = {
         'Mindful Path אינה מוכרת מידע אישי.',
       ]},
       { title: 'שמירה, ייצוא ומחיקה', paragraphs: [
-        'הגדרות השמירה חלות על רשומות נתמכות. הסרת שיחה עשויה רק להסתיר אותה מההיסטוריה. מחיקת חשבון או רשומה אינה מוחקת קבצים מאוחסנים או שיחות המנוהלות אצל הספק. תמיכת Base44 יכולה למחוק קבצים שהועלו לאחר קבלת הקישורים אליהם; לתיאום יש לפנות לתמיכת Mindful Path. Base44 לא סיפקה ממשק מתועד למחיקת שיחות ולא אישרה הליך למחיקתן באמצעות התמיכה. איננו יכולים להבטיח מחיקה מלאה של השיחות.',
+        'הגדרות השמירה חלות על רשומות נתמכות. הסתרת שיחה מההיסטוריה אינה מחיקה לצמיתות. מחיקת חשבון או רשומה אינה מוחקת כשלעצמה קבצים מאוחסנים או שיחות המנוהלות אצל הספק. תמיכת Base44 יכולה למחוק לפי בקשה את שיחותיו של משתמש מסוים עם סוכני האפליקציה ואת הודעותיהן ממסד הנתונים הפעיל. קבצים וזיכרונות סוכן שמורים דורשים טיפול נפרד. ראו בסעיף מגבלות הספק להלן את הליך הבקשה ואת המגבלות שנותרו. מחיקה מלאה של כל העותקים אצל הספק טרם אושרה.',
         'לפי Base44, נתוני ניתוח שימוש נמחקים אוטומטית לאחר 60 ימים, ועותקי הטבלאות בשירות Backup & Restore נשמרים 7 ימים במסלול Elite הנוכחי שלנו. תקופות אלה אינן קובעות מועדי מחיקה לשיחות, לקבצים, ליומני מערכת או לכל גיבויי הפלטפורמה. תקופות השמירה של יומני המערכת וגיבויי הפלטפורמה עדיין לא אושרו. מידע המחויב בשמירה על פי דין עשוי להישמר.',
       ]},
       { title: 'הבחירות והזכויות שלכם', bullets: [
@@ -272,7 +272,7 @@ export function getLegalCopy(language) {
     providerLimits: providerPrivacyLimits[copy.language],
     privacy: {
       ...copy.privacy,
-      effectiveDate: '2026-12-06',
+      effectiveDate: '2026-12-11',
       sections: [...copy.privacy.sections, { id: 'ai-reporting', ...aiReportPrivacy[copy.language] }, businessDetails, { id: 'provider-limits', ...providerPrivacyLimits[copy.language] }],
     },
     terms: {

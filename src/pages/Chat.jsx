@@ -5347,7 +5347,7 @@ export default function Chat() {
       </ChatConversationsSidebar>
 
       {/* Main Chat Area */}
-      <div className="rounded-2xl flex-1 flex flex-col min-h-0 min-w-0">
+      <div data-chat-main className="rounded-2xl flex-1 flex flex-col min-h-0 min-w-0">
         {/* Header */}
         <div data-testid="chat-header" className="bg-[hsl(var(--card)/0.97)] min-h-12 px-2 py-1 rounded-2xl sm:min-h-14 sm:px-4 sm:py-2 lg:px-6 flex items-center gap-2 sm:gap-3 border-b border-border backdrop-blur-xl shadow-[var(--shadow-sm)]">
           <Button
@@ -5378,13 +5378,13 @@ export default function Chat() {
               ? <PanelLeftOpen className="h-5 w-5 rtl:scale-x-[-1]" />
               : <PanelLeftClose className="h-5 w-5 rtl:scale-x-[-1]" />}
           </Button>
-          <div className="hidden md:flex flex-1 min-w-0 items-center gap-3">
+          <div data-chat-heading className="hidden md:flex flex-1 min-w-0 items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-secondary/70 text-primary flex items-center justify-center border border-border shadow-[var(--shadow-sm)]">
               <Sparkles className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h1 className="text-foreground text-lg font-semibold truncate">{t('chat.title')}</h1>
-              <p className="text-muted-foreground text-xs truncate">{t('chat.subtitle')}</p>
+              <p data-chat-subtitle className="text-muted-foreground text-xs truncate">{t('chat.subtitle')}</p>
             </div>
             {isS2DebugEnabled() && (
               <span
@@ -5671,7 +5671,7 @@ export default function Chat() {
                   className="hidden"
                   onChange={handleFileSelect}
                 />
-                <div className="flex flex-col flex-1 gap-1 min-w-0">
+                <div data-chat-composer-fields data-chat-audio-status={audioDraftStatus} className="flex flex-col flex-1 gap-1 min-w-0">
                   {!isConsentResolved && <p role="status" className="px-1 text-xs leading-5 text-muted-foreground">{t('chat.refresh.loading')}</p>}
                   {showConsentBanner && <button type="button" data-testid="chat-review-consent" id="chat-review-consent" onClick={revealChatConsent} className="min-h-11 rounded-lg px-2 text-start text-xs font-semibold text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">{t('consent.review_before_chat')}</button>}
                   {attachedFile && (

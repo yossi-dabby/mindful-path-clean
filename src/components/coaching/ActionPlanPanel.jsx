@@ -76,10 +76,10 @@ export default function ActionPlanPanel({ session, onClose, onUpdate, className 
   const totalCount = session.action_plan?.length || 0;
 
   return (
-    <Card className={cn("h-full w-full overflow-y-auto rounded-none border-s border-border/70 bg-card shadow-[var(--shadow-md)] lg:w-96", className)}>
+    <Card data-testid="coach-action-plan" className={cn("h-full w-full min-h-0 min-w-0 overflow-y-auto rounded-none border-s border-border/70 bg-card shadow-[var(--shadow-md)]", className)}>
       <CardHeader className="border-b border-border/70 sticky top-0 bg-popover z-10">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-lg flex items-center gap-2">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <CardTitle className="flex min-w-0 items-center gap-2 text-base [overflow-wrap:anywhere]">
             <CheckCircle2 className="w-5 h-5 text-primary" />
             {t('coach.action_plan.title')}
           </CardTitle>
@@ -117,7 +117,7 @@ export default function ActionPlanPanel({ session, onClose, onUpdate, className 
                 disabled={updateActionsMutation.isPending}
                 className="mt-1"
               />
-              <div className="flex-1">
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <p className={cn(
                   'text-sm font-medium',
                   action.completed ? 'line-through text-muted-foreground' : 'text-foreground'

@@ -99,3 +99,31 @@ describe('Coach production UX safeguards', () => {
     expect(chat).toContain("var(--sab,0px)");
   });
 });
+
+describe('P5 active Coach viewport boundaries', () => {
+  it('keeps active coaching in the bounded app content and provides inline support', () => {
+    const chat = read('src/components/coaching/CoachingChat.jsx');
+    const css = read('src/styles/coach-responsive.css');
+    expect(chat).toContain('coach-chat-shell');
+    expect(chat).not.toContain("position: 'fixed', inset: 0");
+    expect(chat).toContain('data-testid="coach-human-support"');
+    expect(css).toContain('.app-global-background:has([data-testid="coach-chat"]) #app-scroll-container');
+    expect(css).toContain('#app-scroll-container:has([data-testid="coach-chat"]) > [data-testid="persistent-human-support"]');
+    expect(chat).toContain('container.scrollTop = container.scrollHeight');
+    expect(chat).not.toContain('messagesEndRef.current?.scrollIntoView');
+  });
+
+  it('uses the visible viewport and independent modal scrollport without reserving bottom navigation twice', () => {
+    const viewport = read('src/hooks/useCoachViewport.js');
+    const wizard = read('src/components/coaching/CoachingSessionWizard.jsx');
+    const css = read('src/styles/coach-responsive.css');
+    expect(viewport).toContain('window.visualViewport');
+    expect(viewport).toContain("removeEventListener('resize', update)");
+    expect(viewport).toContain("removeAttribute('data-coach-short-viewport')");
+    expect(wizard).not.toContain('safe-bottom-nav');
+    expect(wizard).toContain('data-testid="coach-wizard-scroll"');
+    expect(css).toContain('grid-template-rows: auto minmax(48px, 1fr) auto');
+    expect(css).toContain('var(--coach-visible-height) - var(--sat,0px) - var(--sab,0px)');
+    expect(read('src/main.jsx')).toContain("import '@/styles/coach-responsive.css'");
+  });
+});

@@ -1,0 +1,262 @@
+import { test, expect, type Page, type Locator } from '@playwright/test';
+import { mockApi } from '../helpers/ui';
+
+const title = 'Synthetic coaching session';
+const challenge = 'Fictional work feedback challenge. '.repeat(4);
+const first = 'First synthetic message';
+const last = 'Last synthetic message';
+const session = {
+  id: 'fixture-coach-session', title, current_challenge: challenge,
+  desired_outcome: 'Practice sharing ideas', focus_area: 'stress_management',
+  status: 'active', stage: 'discovery', current_stage: 'understanding',
+  agent_conversation_id: 'fixture-coach-conversation', created_date: '2026-12-01T12:00:00Z',
+  action_plan: [{ action: 'An example action with a long description. '.repeat(4), timeline: 'This week', completed: false }],
+};
+const messages = [
+  { id: 'start', role: 'user', content: first },
+  ...Array.from({ length: 8 }, (_, i) => ({
+    id: 'reply-' + i, role: 'assistant',
+    content: 'Example non-clinical reflection. '.repeat(22) + '\n\n' + 'A'.repeat(180),
+  })),
+  { id: 'last', role: 'assistant', content: last },
+];
+async function prepare(page: Page, baseURL: string, language: string, active: boolean) {
+  const origin = new URL(baseURL).origin;
+  if (!['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname)) throw Error('Local fixtures only');
+  await page.route(url => url.origin !== origin && !url.pathname.startsWith('/api/'), route => {
+    if (new URL(route.request().url()).hostname === 'fonts.googleapis.com') return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    return route.abort();
+  });
+  await page.routeWebSocket(url => url.origin !== origin || url.pathname.includes('socket.io') || url.pathname.startsWith('/api/'), socket => socket.close());
+  await mockApi(page);
+  // Own every coaching/agent request: no real user records or model calls.
+  await page.route('**/api/**', async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (/\.(js|jsx|ts|tsx|mjs|cjs)$/.test(path)) return route.continue();
+    const method = req.method();
+    if (path.includes('/entities/CoachingSession')) {
+      if (method === 'GET') return route.fulfill({ json: path.endsWith('/CoachingSession') ? (active ? [session] : []) : session });
+      if (method === 'POST') return route.fulfill({ json: { ...session, ...req.postDataJSON() } });
+      return route.fulfill({ json: session });
+    }
+    if (path.includes('/agents/conversations')) {
+      return route.fulfill({ json: path.endsWith('/messages') ? { role: 'user', content: 'fixture' } : {
+        id: session.agent_conversation_id, agent_name: 'ai_coach', messages, metadata: { session_id: session.id },
+      } });
+    }
+    if (method !== 'GET' && !path.includes('/functions/') && !path.includes('/analytics/') && !path.includes('/app-logs/')) return route.fulfill({ json: { success: true } });
+    return route.fallback();
+  });
+  await page.addInitScript(lang => {
+    localStorage.setItem('language', lang);
+    localStorage.setItem('i18nextLng', lang);
+    localStorage.setItem('chat_consent_accepted', 'true');
+    localStorage.setItem('age_verified', 'true');
+    (window as any).__TEST_APP_ID__ = 'test-app-id';
+    (window as any).__DISABLE_ANALYTICS__ = true;
+  }, language);
+  await page.goto('/Coach', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('coach-page')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('html')).toHaveAttribute('dir', language === 'he' ? 'rtl' : 'ltr');
+}
+async function box(el: Locator) {
+  const b = await el.boundingBox({ timeout: 5000 });
+  expect(b).not.toBeNull();
+  return b!;
+}
+async function noHorizontalOverflow(page: Page) {
+  const dims = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  expect(dims.scroll).toBeLessThanOrEqual(dims.client + 2);
+}
+async function checkGeometry(page: Page, language: string, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  const log = page.getByTestId('coach-chat-messages');
+  // Resize and scroll-lock changes can settle between separate DOM reads,
+  // especially in WebKit. Compare all boundaries in one rendering frame.
+  await expect.poll(() => page.evaluate(({ language, width, height }) => {
+    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    const m = rect('#app-scroll-container'), r = rect('[data-testid="coach-chat"]');
+    const h = rect('[data-testid="coach-chat-header"]'), l = rect('[data-testid="coach-chat-messages"]');
+    const p = rect('[data-testid="coach-quick-prompts"]'), c = rect('[data-testid="coach-chat-composer"]');
+    const issues: string[] = [];
+    if (r.left < m.left - 1 || r.right > m.right + 1) issues.push('outside content');
+    if (h.bottom > l.top + 1 || l.bottom > p.top + 1 || p.bottom > c.top + 1) issues.push('vertical overlap');
+    if (l.height < 63) issues.push('message height');
+    if (width >= 768) {
+      const rail = rect('[data-app-sidebar]');
+      const railWidth = height <= 540 && width < 1024 ? 64 : 288;
+      if (Math.abs(rail.width - railWidth) > 1) issues.push('rail width');
+      if (language === 'he' ? r.right > rail.left + 1 : r.left < rail.right - 1) {
+        issues.push('sidebar overlap: chat ' + r.left + '..' + r.right + ', rail ' + rail.left + '..' + rail.right);
+      }
+    } else if (height > 540) {
+      const top = rect('[data-mobile-header]'), bottom = rect('[data-mobile-bottom-nav]');
+      if (h.top < top.bottom - 1 || c.bottom > bottom.top + 1) issues.push('mobile chrome overlap');
+    }
+    return issues;
+  }, { language, width, height }), { timeout: 5000 }).toEqual([]);
+  await page.getByTestId('coach-chat-input').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('coach-chat-input')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('coach-chat-send')).toBeInViewport({ ratio: 1 });
+  await noHorizontalOverflow(page);
+  const scroll = await log.evaluate(el => ({ w: el.scrollWidth, c: el.clientWidth, height: el.scrollHeight, viewport: el.clientHeight }));
+  expect(scroll.w).toBeLessThanOrEqual(scroll.c + 2);
+  expect(scroll.height).toBeGreaterThan(scroll.viewport);
+  await log.evaluate(el => el.scrollTop = 0);
+  await expect(log.getByText(first, { exact: true })).toBeInViewport();
+  await log.evaluate(el => el.scrollTop = el.scrollHeight);
+  await expect.poll(() => log.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThanOrEqual(2);
+  // In the smallest viewport, the final report control can occupy the last
+  // 64px by itself. The final response must still be reachable by scrolling.
+  await log.getByText(last, { exact: true }).scrollIntoViewIfNeeded();
+  await expect(log.getByText(last, { exact: true })).toBeInViewport();
+}
+for (const lang of ['en', 'he']) {
+  test(`active Coach ${lang}: desktop, tablet, phone, landscape, scroll and action panel`, async ({ page, baseURL }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await prepare(page, baseURL!, lang, true);
+    await page.getByRole('button', { name: (lang === 'he' ? 'פתיחת מפגש האימון ' : 'Open coaching session ') + title, exact: true }).click();
+    await expect(page.getByTestId('coach-chat')).toBeVisible();
+    await expect(page.getByTestId('coach-chat-messages')).toContainText(last);
+    await expect(page.getByTestId('coach-chat-input')).toBeEnabled();
+    await page.getByTestId('coach-chat-input').fill('Synthetic rotation draft');
+    for (const [w, h] of [[1440, 900], [1024, 768], [768, 1024], [390, 844], [320, 568], [844, 390]]) {
+      await test.step(`${w}x${h}`, async () => {
+        await checkGeometry(page, lang, w, h);
+        await expect(page.getByTestId('coach-chat-input')).toHaveValue('Synthetic rotation draft');
+        await expect(page.getByTestId('coach-human-support')).toBeAttached();
+        const toggle = page.getByTestId('coach-action-toggle');
+        await toggle.click();
+        const plan = page.getByTestId('coach-action-plan');
+        await expect(plan).toBeVisible();
+        if (w >= 1280 && h > 540) {
+          const logBox = await box(page.getByTestId('coach-chat-messages')), planBox = await box(plan);
+          if (lang === 'he') expect(planBox.x + planBox.width).toBeLessThanOrEqual(logBox.x + 1);
+          else expect(logBox.x + logBox.width).toBeLessThanOrEqual(planBox.x + 1);
+          await toggle.click();
+        } else {
+          const drawer = page.getByTestId('coach-action-drawer');
+          await expect(drawer).toBeVisible();
+          await expect(drawer).toBeInViewport();
+          await page.keyboard.press('Escape');
+        }
+        await expect(plan).toBeHidden();
+      });
+    }
+    await page.setViewportSize({ width: 390, height: 420 });
+    await page.getByTestId('coach-chat-input').focus();
+    await page.getByTestId('coach-chat-input').scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('coach-chat-send')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('coach-chat-input')).toHaveValue('Synthetic rotation draft');
+    // Android inset and keyboard geometry; these are browser simulations.
+    for (const [width, height] of [[390, 420], [844, 220]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(({ width, height }) => {
+        const r = document.documentElement;
+        r.dataset.nativePlatform = 'android'; r.dataset.nativeKeyboard = 'open';
+        r.dataset.nativeOrientation = width > height ? 'landscape' : 'portrait';
+        r.style.setProperty('--app-viewport-height', height + 'px');
+        r.style.setProperty('--safe-area-inset-top', '24px');
+        r.style.setProperty('--safe-area-inset-bottom', '16px');
+        r.style.setProperty('--safe-area-inset-left', width > 768 ? '12px' : '0px');
+        r.style.setProperty('--safe-area-inset-right', width > 768 ? '24px' : '0px');
+      }, { width, height });
+      await expect.poll(async () => Math.round((await box(page.locator('#app-scroll-container'))).y)).toBe(24);
+      await page.getByTestId('coach-chat-input').scrollIntoViewIfNeeded();
+      await expect(page.getByTestId('coach-chat-input')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('coach-chat-send')).toBeInViewport({ ratio: 1 });
+      const input = await box(page.getByTestId('coach-chat-input'));
+      const send = await box(page.getByTestId('coach-chat-send'));
+      expect(Math.max(input.y + input.height, send.y + send.height)).toBeLessThanOrEqual(height - 15);
+      expect(input.y).toBeGreaterThanOrEqual(23);
+      await expect(page.getByTestId('coach-chat-input')).toHaveValue('Synthetic rotation draft');
+    }
+    await page.evaluate(() => {
+      const r = document.documentElement;
+      delete r.dataset.nativePlatform; delete r.dataset.nativeKeyboard; delete r.dataset.nativeOrientation;
+      for (const key of ['--app-viewport-height', '--safe-area-inset-top', '--safe-area-inset-bottom', '--safe-area-inset-left', '--safe-area-inset-right']) r.style.removeProperty(key);
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('[data-mobile-bottom-nav]')).toBeVisible();
+    await expect(page.getByTestId('coach-chat-input')).toHaveValue('Synthetic rotation draft');
+  });
+
+  test(`Coach wizard ${lang}: all steps, short viewport, scroll and modal isolation`, async ({ page, baseURL }) => {
+    test.setTimeout(90000);
+    await prepare(page, baseURL!, lang, false);
+    await page.getByTestId('coach-start-first').click();
+    const wizard = page.getByTestId('coach-wizard');
+    await expect(wizard).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(wizard).toBeHidden();
+    await expect(page.getByTestId('coach-start-first')).toBeFocused();
+    await page.getByTestId('coach-start-first').click();
+    await expect(wizard).toBeVisible();
+    for (const [w, h] of [[1440, 900], [768, 1024], [360, 640], [844, 390], [360, 300]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await expect.poll(async () => Math.round((await box(wizard)).height)).toBe(h);
+      // Read all three rectangles in a single rendering frame. ResizeObserver
+      // and visualViewport updates can settle between separate locator reads.
+      await expect.poll(() => wizard.evaluate(el => {
+        const a = el.querySelector('[data-testid="coach-wizard-header"]')!.getBoundingClientRect();
+        const b = el.querySelector('[data-testid="coach-wizard-scroll"]')!.getBoundingClientRect();
+        const c = el.querySelector('[data-testid="coach-wizard-footer"]')!.getBoundingClientRect();
+        return a.bottom <= b.top + 1 && b.bottom <= c.top + 1 && b.height >= 47;
+      })).toBe(true);
+      await expect(page.getByTestId('coach-wizard-next')).toBeInViewport({ ratio: 1 });
+      await noHorizontalOverflow(page);
+    }
+    await page.getByTestId('coach-focus-stress_management').click();
+    await page.getByTestId('coach-wizard-next').click();
+    const challengeInput = page.getByTestId('coach-wizard-challenge');
+    const outcome = page.getByTestId('coach-wizard-outcome');
+    await challengeInput.fill('Synthetic challenge only');
+    await outcome.fill('Synthetic desired outcome');
+    await page.setViewportSize({ width: 390, height: 420 });
+    await page.evaluate(() => {
+      const r = document.documentElement;
+      r.dataset.nativePlatform = 'android';
+      r.dataset.nativeKeyboard = 'open';
+      r.dataset.nativeOrientation = 'portrait';
+      r.style.setProperty('--app-viewport-height', '420px');
+      r.style.setProperty('--safe-area-inset-top', '24px');
+      r.style.setProperty('--safe-area-inset-bottom', '16px');
+    });
+    await expect.poll(async () => Math.round((await box(wizard)).y)).toBe(24);
+    await expect.poll(async () => Math.round((await box(wizard)).height)).toBe(380);
+    await outcome.focus();
+    await outcome.scrollIntoViewIfNeeded();
+    await expect(outcome).toBeInViewport();
+    await expect(page.getByTestId('coach-wizard-next')).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => {
+      const r = document.documentElement;
+      r.dataset.nativeOrientation = 'landscape';
+      r.style.setProperty('--app-viewport-height', '390px');
+      r.style.setProperty('--safe-area-inset-left', '12px');
+      r.style.setProperty('--safe-area-inset-right', '24px');
+    });
+    await expect.poll(async () => Math.round((await box(wizard)).width)).toBe(808);
+    await expect(challengeInput).toHaveValue('Synthetic challenge only');
+    await expect(outcome).toHaveValue('Synthetic desired outcome');
+    await page.getByTestId('coach-wizard-next').click();
+    await page.evaluate(() => {
+      const r = document.documentElement;
+      delete r.dataset.nativePlatform; delete r.dataset.nativeKeyboard; delete r.dataset.nativeOrientation;
+      for (const key of ['--app-viewport-height', '--safe-area-inset-top', '--safe-area-inset-bottom', '--safe-area-inset-left', '--safe-area-inset-right']) r.style.removeProperty(key);
+    });
+    const name = page.getByTestId('coach-wizard-title');
+    await name.fill(title);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(name).toHaveValue(title);
+    await expect(page.getByTestId('coach-wizard-start')).toBeEnabled();
+    await expect(page.getByTestId('coach-wizard-start')).toBeInViewport({ ratio: 1 });
+    await page.getByTestId('coach-wizard-start').click();
+    await expect(wizard).toBeHidden();
+    await expect(page.getByTestId('coach-chat')).toBeVisible();
+    await expect(page.getByTestId('coach-chat-messages')).toContainText(last);
+    await checkGeometry(page, lang, 768, 1024);
+  });
+}

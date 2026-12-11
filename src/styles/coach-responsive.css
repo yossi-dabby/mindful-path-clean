@@ -1,0 +1,247 @@
+/* P5 Coach-only geometry. The app shell owns navigation; the coaching chat
+   must not be a full-viewport fixed overlay above the sidebar. The wizard,
+   in contrast, is a genuine modal with a safe, independent scrollport. */
+:root {
+  --coach-visible-height: min(100dvh, var(--app-viewport-height, 100dvh), var(--coach-visual-height, 100dvh));
+}
+.app-global-background:has([data-testid="coach-chat"]) {
+  --coach-top: max(var(--sat,0px), var(--mobile-header-height, calc(60px + var(--sat,0px))));
+  --coach-bottom: max(var(--sab,0px), var(--mobile-bottom-nav-height, calc(80px + var(--sab,0px))));
+  --coach-rail: 0px;
+  --coach-content-height: max(0px, calc(var(--coach-visible-height) - var(--coach-top) - var(--coach-bottom)));
+}
+.app-global-background:has([data-testid="coach-chat"]) #app-scroll-container {
+  position: fixed;
+  top: calc(var(--coach-visual-top, 0px) + var(--coach-top));
+  inset-inline-start: calc(var(--safe-area-inline-start,0px) + var(--coach-rail));
+  inset-inline-end: var(--safe-area-inline-end,0px);
+  height: var(--coach-content-height) !important;
+  padding: 0 !important;
+  overflow-y: auto;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain !important;
+  scroll-padding-block: 4px;
+}
+/* The support link is available inside the active chat instead of floating
+   across its composer. The existing global link remains on the Coach hub. */
+#app-scroll-container:has([data-testid="coach-chat"]) > [data-testid="persistent-human-support"] {
+  display: none;
+}
+@media (min-width: 768px) {
+  .app-global-background:has([data-testid="coach-chat"]) {
+    --coach-top: var(--sat,0px);
+    --coach-bottom: var(--sab,0px);
+    --coach-rail: 288px;
+  }
+}
+.coach-chat-shell {
+  height: max(280px, var(--coach-content-height, 100dvh));
+  min-width: 0;
+  /* On extreme keyboard/text-size viewports, the outer bounded scrollport
+     can scroll the minimum-size chat rather than clipping its controls. */
+}
+.coach-chat-shell [data-testid="coach-chat-messages"] {
+  min-height: 64px;
+  min-width: 0;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+}
+.coach-chat-shell [data-testid="coach-chat-messages"] .prose {
+  overflow-wrap: anywhere;
+}
+.coach-chat-shell [data-testid="coach-chat-messages"] .prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.coach-chat-shell [data-testid="coach-chat-input"] {
+  min-width: 0;
+  scroll-margin-block: 8px;
+}
+.coach-chat-shell [data-testid="coach-quick-prompts"] button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.coach-chat-shell [data-testid="coach-chat-send"] {
+  min-width: 44px;
+  width: 52px;
+  min-height: 44px;
+  height: 52px;
+  flex: none;
+}
+[data-testid="coach-action-drawer"] {
+  max-height: max(0px, calc(var(--coach-visible-height) - var(--sat,0px)));
+  margin-top: 0;
+  overflow: hidden;
+}
+[data-testid="coach-action-plan"] {
+  min-width: 0;
+  min-height: 0;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+@media (max-width: 767px) {
+  /* Bottom navigation can otherwise consume nearly all of a short phone
+     keyboard viewport. The Coach header retains Back and human support. */
+  html[data-coach-short-viewport] .app-global-background:has([data-testid="coach-chat"]) {
+    --coach-top: var(--sat,0px);
+    --coach-bottom: var(--sab,0px);
+  }
+  html[data-coach-short-viewport] .app-global-background:has([data-testid="coach-chat"]) [data-mobile-header],
+  html[data-coach-short-viewport] .app-global-background:has([data-testid="coach-chat"]) [data-mobile-bottom-nav] {
+    display: none !important;
+  }
+}
+/* The normal sidebar is too wide on a short landscape phone. A scrollable
+   compact rail keeps all of its labelled destinations available. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  html[data-coach-short-viewport] .app-global-background:has([data-testid="coach-chat"]) {
+    --coach-rail: 64px;
+  }
+  html[data-coach-short-viewport] .app-global-background:has([data-testid="coach-chat"]) [data-app-sidebar] {
+    width: var(--coach-rail) !important;
+    top: var(--sat,0px) !important;
+    bottom: auto !important;
+    height: var(--coach-content-height);
+    padding: 4px 2px !important;
+  }
+  html[data-coach-short-viewport] .app-global-background:has([data-testid="coach-chat"]) [data-sidebar-brand] {
+    padding: 0;
+    margin: 0 0 4px;
+  }
+  html[data-coach-short-viewport] .app-global-background:has([data-testid="coach-chat"]) [data-sidebar-brand] > div {
+    flex-direction: column;
+    gap: 4px;
+  }
+  html[data-coach-short-viewport] .app-global-background:has([data-testid="coach-chat"]) :is([data-sidebar-brand-text], [data-sidebar-link-copy], [data-sidebar-active-marker]) {
+    display: none;
+  }
+  html[data-coach-short-viewport] .app-global-background:has([data-testid="coach-chat"]) [data-sidebar-links] {
+    min-height: 0;
+    padding: 0 2px;
+  }
+  html[data-coach-short-viewport] .app-global-background:has([data-testid="coach-chat"]) [data-app-sidebar] a {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 4px;
+  }
+}
+html[data-coach-short-viewport] .coach-chat-shell {
+  height: max(250px, var(--coach-content-height));
+}
+html[data-coach-short-viewport] .coach-chat-shell [data-testid="coach-chat-header"] {
+  padding: 4px 8px;
+}
+html[data-coach-short-viewport] .coach-chat-shell [data-coach-header-row] {
+  margin-bottom: 2px;
+}
+html[data-coach-short-viewport] .coach-chat-shell [data-coach-session-context] {
+  -webkit-line-clamp: 1;
+}
+html[data-coach-short-viewport] .coach-chat-shell [data-testid="coach-quick-prompts"] {
+  padding: 4px 8px;
+}
+html[data-coach-short-viewport] .coach-chat-shell [data-coach-prompts-label] {
+  margin-bottom: 2px;
+}
+html[data-coach-short-viewport] .coach-chat-shell [data-testid="coach-chat-composer"] {
+  padding: 4px 8px;
+}
+html[data-coach-short-viewport] .coach-chat-shell [data-testid="coach-chat-input"] {
+  min-height: 44px;
+  max-height: 88px;
+}
+html[data-coach-short-viewport] .coach-chat-shell [data-testid="coach-chat-send"] {
+  height: 44px;
+  width: 44px;
+}
+
+/* PremiumDialog is portalled: no sidebar or bottom-nav reservation belongs
+   inside it. Account for each physical inset once, not as scrollable padding. */
+.premium-overlay[data-testid="coach-wizard"] {
+  inset: calc(var(--coach-visual-top,0px) + var(--sat,0px)) var(--sar,0px) auto var(--sal,0px);
+  height: max(0px, calc(var(--coach-visible-height) - var(--sat,0px) - var(--sab,0px)));
+  width: auto;
+  max-width: none;
+  display: grid;
+  grid-template-rows: auto minmax(48px, 1fr) auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 !important;
+  background: hsl(var(--background)) !important;
+  backdrop-filter: none;
+}
+[data-testid="coach-wizard-scroll"] {
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overscroll-behavior: contain !important;
+  scroll-padding-block: 8px;
+}
+[data-testid="coach-wizard-footer"] button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-coach-short-viewport] [data-testid="coach-wizard-header"] > div,
+html[data-coach-short-viewport] [data-testid="coach-wizard-footer"] > div {
+  padding-block: 4px;
+}
+html[data-coach-short-viewport] [data-testid="coach-wizard-header"] [aria-hidden="true"] {
+  margin-top: 2px;
+}
+html[data-coach-short-viewport] [data-testid="coach-wizard-header"] .botanical-title-art {
+  display: none;
+}
+html[data-coach-short-viewport] [data-testid="coach-wizard-scroll"] textarea {
+  min-height: 64px;
+}
+
+/* A narrow phone needs the same compact chrome even before its keyboard opens.
+   Keep the action counter and full accessible name; avoid duplicating its
+   long mobile caption beside the title. */
+@media (max-width: 420px) {
+  .coach-chat-shell [data-testid="coach-chat-header"],
+  .coach-chat-shell [data-testid="coach-quick-prompts"],
+  .coach-chat-shell [data-testid="coach-chat-composer"] {
+    padding: 4px 8px;
+  }
+  .coach-chat-shell [data-coach-header-row] {
+    margin-bottom: 2px;
+    gap: 4px;
+  }
+  .coach-chat-shell [data-coach-header-row] > button {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  .coach-chat-shell [data-coach-session-context] {
+    -webkit-line-clamp: 1;
+    margin-bottom: 0;
+  }
+  .coach-chat-shell h1[data-coach-session-context] {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  .coach-chat-shell [data-testid="coach-action-toggle"] {
+    flex-direction: row;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .coach-chat-shell [data-testid="coach-action-toggle"] .mobile-action-label {
+    display: none;
+  }
+  .coach-chat-shell [data-coach-prompts-label] {
+    margin-bottom: 2px;
+  }
+  .coach-chat-shell [data-testid="coach-chat-input"] {
+    min-height: 44px;
+    max-height: 96px;
+  }
+  .coach-chat-shell [data-testid="coach-chat-send"] {
+    width: 48px;
+    height: 48px;
+  }
+}

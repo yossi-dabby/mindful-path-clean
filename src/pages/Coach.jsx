@@ -81,14 +81,6 @@ export default function Coach() {
     }
   };
 
-  // If wizard is shown, render it as the main content (not overlay)
-  if (showWizard) {
-    return <CoachingSessionWizard onClose={handleCloseWizard} onSessionCreated={(session) => {
-      setSelectedSession(session);
-      setShowWizard(false);
-    }} />;
-  }
-
   // If session is selected, show chat
   if (selectedSession) {
     return (
@@ -99,8 +91,10 @@ export default function Coach() {
 
   }
 
-  // Main coach page
+  // Keep the hub mounted behind the modal so focus returns to its opening
+  // button when the user dismisses the wizard.
   return (
+    <>
     <main data-testid="coach-page" className="min-h-[100dvh] w-full bg-transparent p-3 sm:p-5">
       {/* Mobile Header - Matches web structure */}
       <motion.header className="rounded-[26px] border border-border/70 bg-card/95 p-3 shadow-[var(--shadow-sm)] backdrop-blur-2xl md:hidden"
@@ -303,6 +297,11 @@ export default function Coach() {
           </Button>
         }
       </div>
-    </main>);
+    </main>
+    {showWizard && <CoachingSessionWizard onClose={handleCloseWizard} onSessionCreated={(session) => {
+      setSelectedSession(session);
+      setShowWizard(false);
+    }} />}
+    </>);
 
 }

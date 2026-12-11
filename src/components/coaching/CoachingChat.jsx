@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { ChevronLeft, Send, Loader2, Target, CheckCircle2 } from 'lucide-react';
+import { ChevronLeft, Send, Loader2, Target, CheckCircle2, LifeBuoy } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { getHumanSupportCopy } from '@/lib/humanSupportDirectory';
 import { detectLanguage } from '../utils/finalOutputGovernor';
 import MessageBubble from '../chat/MessageBubble';
 import InlineConsentBanner from '../chat/InlineConsentBanner';
@@ -13,16 +15,16 @@ import InlineRiskPanel from '../chat/InlineRiskPanel';
 import { detectCrisisWithReason } from '../utils/crisisDetector';
 import ActionPlanPanel from './ActionPlanPanel';
 import { triggerSessionEndSummarization } from '../../lib/sessionEndSummarization.js';
-import { useIsMobile } from '@/hooks/use-mobile';
+import useCoachViewport from '@/hooks/useCoachViewport';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { useTranslation } from 'react-i18next';
 
 export default function CoachingChat({ session, onBack }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Stage 1 runtime-path clarification:
   // This is the Coach surface chat (route: /Coach), not the therapist /Chat runtime path.
   const queryClient = useQueryClient();
-  const isMobile = useIsMobile();
+  const wideActionPlan = useCoachViewport();
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -30,7 +32,8 @@ export default function CoachingChat({ session, onBack }) {
   const [showConsentBanner, setShowConsentBanner] = useState(false);
   const [isConsentResolved, setIsConsentResolved] = useState(false);
   const [showRiskPanel, setShowRiskPanel] = useState(false);
-  const messagesEndRef = useRef(null);
+  const followLatestRef = useRef(true);
+  const actionPlanButtonRef = useRef(null);
   const scrollContainerRef = useRef(null);
 
   // Check consent on mount
@@ -73,6 +76,7 @@ export default function CoachingChat({ session, onBack }) {
     let reading = false;
     let attempts = 0;
     let timer = null;
+    followLatestRef.current = true;
     setMessages([]);
     setIsLoading(true);
 
@@ -130,16 +134,9 @@ export default function CoachingChat({ session, onBack }) {
 
   useEffect(() => {
     const container = scrollContainerRef.current;
-    if (!container) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-      return;
-    }
-
-    const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
-    const isNearBottom = distanceFromBottom < 140;
-
-    if (isNearBottom || isLoading) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (container && followLatestRef.current) {
+      // Scroll only the message viewport, never the surrounding app shell.
+      container.scrollTop = container.scrollHeight;
     }
   }, [messages, isLoading]);
 
@@ -180,6 +177,7 @@ export default function CoachingChat({ session, onBack }) {
 
     try {
       const conversation = await base44.agents.getConversation(currentSession.agent_conversation_id);
+      followLatestRef.current = true;
       setIsLoading(true);
       setInputMessage('');
 
@@ -205,11 +203,11 @@ export default function CoachingChat({ session, onBack }) {
   const totalActions = currentSession.action_plan?.length || 0;
 
   return (
-    <div data-testid="coach-chat" className="flex flex-col bg-transparent" style={{ position: 'fixed', inset: 0, height: '100dvh', overflow: 'hidden', zIndex: 70, paddingTop: 'var(--sat,0px)' }}>
+    <div data-testid="coach-chat" dir={i18n.dir()} className="coach-chat-shell flex min-w-0 flex-col bg-transparent">
       {/* Header */}
-      <header className="flex-shrink-0 border-b border-border/70 bg-secondary/70 p-3 backdrop-blur-xl sm:p-4">
-        <div className="max-w-4xl mx-auto">
-          <div className="mb-3 flex items-center justify-between gap-2">
+      <header data-testid="coach-chat-header" className="shrink-0 border-b border-border/70 bg-card p-3 sm:p-4">
+        <div className="mx-auto max-w-4xl min-w-0">
+          <div data-coach-header-row className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-2">
             <Button variant="ghost" onClick={onBack} className="text-primary px-4 py-2 font-medium tracking-[0.005em] leading-none rounded-[var(--radius-control)] inline-flex items-center justify-center whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-none hover:bg-secondary/78 hover:text-foreground active:bg-secondary/88 h-9 min-h-[44px] md:min-h-0 gap-2">
               <ChevronLeft className="w-4 h-4 rtl:scale-x-[-1]" />
               <span className="inline">{t('coach.chat.back')}</span>
@@ -218,17 +216,25 @@ export default function CoachingChat({ session, onBack }) {
               <Target className="w-3 h-3" />
               {t(`coach.stage.${currentSession.stage || 'discovery'}`)}
             </Badge>
+            <Link to="/contact" data-testid="coach-human-support"
+              className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2 py-1 text-xs font-semibold text-primary [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <LifeBuoy className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{getHumanSupportCopy(i18n.resolvedLanguage || i18n.language).buttonLabel}</span>
+            </Link>
           </div>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h1 className="mb-1 line-clamp-2 text-lg font-bold text-foreground sm:text-xl">{currentSession.title}</h1>
-              <p className="line-clamp-2 text-sm leading-5 text-muted-foreground">{currentSession.current_challenge}</p>
+          <div className="flex min-w-0 items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <h1 data-coach-session-context className="mb-1 line-clamp-2 break-words text-lg font-bold text-foreground sm:text-xl [overflow-wrap:anywhere]">{currentSession.title}</h1>
+              <p data-coach-session-context className="line-clamp-2 break-words text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">{currentSession.current_challenge}</p>
             </div>
             {totalActions > 0 &&
             <Button
               variant="outline"
               size="sm"
+              ref={actionPlanButtonRef}
+              data-testid="coach-action-toggle"
               onClick={() => setShowActionPanel(!showActionPanel)}
+              aria-expanded={showActionPanel}
               className="min-h-[44px] shrink-0 gap-2"
               aria-label={`${t('coach.chat.action_plan')}: ${completedActions}/${totalActions}`} mobileLabel={`${t('coach.chat.action_plan')}: ${completedActions}/${totalActions}`}>
 
@@ -240,10 +246,15 @@ export default function CoachingChat({ session, onBack }) {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 min-w-0 flex-1">
         {/* Chat Area */}
-        <div className="flex-1 min-h-0 flex flex-col">
-          <div ref={scrollContainerRef} data-testid="coach-chat-messages" className="p-4 flex-1 min-h-0 overflow-y-auto" style={{ overscrollBehavior: 'none', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div ref={scrollContainerRef} data-testid="coach-chat-messages" role="log" aria-live="polite" className="min-w-0 flex-1 overflow-y-auto p-2 sm:p-4"
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              followLatestRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+            }}
+            style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
             <div className="max-w-4xl mx-auto space-y-4">
               {/* Inline Consent Banner - Non-blocking */}
               {showConsentBanner &&
@@ -278,22 +289,21 @@ export default function CoachingChat({ session, onBack }) {
                   </div>
                 </div>
               }
-              <div ref={messagesEndRef} />
             </div>
           </div>
 
           {/* Quick Prompts */}
           {quickPrompts[currentSession.stage] &&
-          <div className="border-t border-border/70 bg-secondary/70 px-3 py-2 sm:px-4 sm:py-3">
+          <div data-testid="coach-quick-prompts" className="min-w-0 shrink-0 border-t border-border/70 bg-card px-3 py-2 sm:px-4 sm:py-3">
               <div className="mx-auto max-w-4xl">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-primary sm:text-sm">{t('coach.chat.quick_prompts')}</p>
-                <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+                <p data-coach-prompts-label className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary sm:text-sm">{t('coach.chat.quick_prompts')}</p>
+                <div className="flex min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
                   {quickPrompts[currentSession.stage].map((prompt, i) =>
                 <Button
                   key={i}
                   variant="outline"
                   size="sm"
-                  onClick={() => setInputMessage(prompt)} className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-border bg-[hsl(var(--card)/0.97)] px-3 text-xs font-medium text-primary shadow-sm transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  onClick={() => setInputMessage(prompt)} className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-normal rounded-full border border-border bg-[hsl(var(--card)/0.97)] px-3 text-xs font-medium text-primary shadow-sm transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
 
 
                       {prompt}
@@ -305,8 +315,8 @@ export default function CoachingChat({ session, onBack }) {
           }
 
           {/* Input Area */}
-          <div className="flex-shrink-0 border-t border-border/70 bg-secondary/70 p-3 sm:p-4" style={{ paddingBottom: 'calc(0.75rem + var(--sab,0px))' }}>
-            <div className="mx-auto flex max-w-4xl items-end gap-2 text-primary sm:gap-3">
+          <div data-testid="coach-chat-composer" className="min-w-0 shrink-0 border-t border-border/70 bg-card p-3 sm:p-4">
+            <div className="mx-auto flex max-w-4xl min-w-0 items-end gap-2 text-primary sm:gap-3">
               <Textarea
                 data-testid="coach-chat-input"
                 value={inputMessage}
@@ -318,7 +328,7 @@ export default function CoachingChat({ session, onBack }) {
                   }
                 }}
                 placeholder={t('coach.chat.placeholder')}
-                className="min-h-[52px] max-h-[160px] flex-1 resize-none rounded-[var(--radius-card)] bg-[hsl(var(--card)/0.97)] text-base"
+                className="min-h-[52px] max-h-[160px] min-w-0 flex-1 resize-none rounded-[var(--radius-card)] bg-[hsl(var(--card)/0.97)] text-base"
                 enterKeyHint="send"
                 autoCapitalize="sentences"
                 autoComplete="off"
@@ -340,9 +350,12 @@ export default function CoachingChat({ session, onBack }) {
         </div>
 
         {/* Action Plan Panel - drawer on mobile, side panel on desktop */}
-        {isMobile ? (
-          <Drawer open={showActionPanel} onOpenChange={setShowActionPanel}>
-            <DrawerContent>
+        {!wideActionPlan ? (
+          <Drawer open={showActionPanel} onOpenChange={setShowActionPanel} shouldScaleBackground={false}>
+            <DrawerContent data-testid="coach-action-drawer" dir={i18n.dir()} className="mt-0 bg-card"
+              style={{ bottom: 'max(0px, calc(100dvh - var(--coach-visible-height) - var(--coach-visual-top,0px)))', paddingBottom: 'var(--sab,0px)' }}
+              aria-describedby={undefined}
+              onCloseAutoFocus={(event) => { event.preventDefault(); actionPlanButtonRef.current?.focus({ preventScroll: true }); }}>
               <DrawerHeader className="sr-only">
                 <DrawerTitle>{t('coach.action_plan.title')}</DrawerTitle>
               </DrawerHeader>
@@ -350,7 +363,7 @@ export default function CoachingChat({ session, onBack }) {
                 session={currentSession}
                 onClose={() => setShowActionPanel(false)}
                 onUpdate={refetchSession}
-                className="w-full border-0 rounded-none shadow-none h-auto max-h-[70vh] overflow-y-auto" />
+                className="min-h-0 w-full flex-1 border-0 rounded-none shadow-none h-auto overflow-y-auto" />
             </DrawerContent>
           </Drawer>
         ) : (
@@ -358,7 +371,8 @@ export default function CoachingChat({ session, onBack }) {
           <ActionPlanPanel
             session={currentSession}
             onClose={() => setShowActionPanel(false)}
-            onUpdate={refetchSession} />
+            onUpdate={refetchSession}
+            className="w-[min(22rem,36%)] shrink-0" />
         )}
       </div>
     </div>);

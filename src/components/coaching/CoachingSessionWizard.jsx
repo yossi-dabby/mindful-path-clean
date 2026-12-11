@@ -1,6 +1,7 @@
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useEffect, useRef, useState } from 'react';
 import PremiumDialog from '@/components/ui/PremiumDialog';
+import useCoachViewport from '@/hooks/useCoachViewport';
 import { base44 } from '@/api/base44Client';
 import { ACTIVE_AI_COACH_WIRING } from '@/api/activeAgentWiring.js';
 import { buildCompanionSessionStartContextAsync } from '@/lib/companionContinuity.js';
@@ -29,6 +30,7 @@ const focusAreaDefinitions = [
 export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  useCoachViewport();
   const contentScrollRef = useRef(null);
   const focusAreas = focusAreaDefinitions.map((area) => ({
     ...area,
@@ -188,9 +190,9 @@ export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
   };
 
   return (
-    <PremiumDialog label={t('coach.wizard.title')} onClose={onClose} localEscape data-testid="coach-wizard" className="garden-flow-shell flex w-full flex-col bg-background text-foreground" style={{ position: 'fixed', inset: 0, height: '100dvh', overflow: 'hidden', zIndex: 70, paddingTop: 'var(--sat,0px)' }}>
+    <PremiumDialog label={t('coach.wizard.title')} onClose={onClose} localEscape data-testid="coach-wizard" className="garden-flow-shell coach-wizard-shell bg-background text-foreground">
       {/* Header */}
-      <div className="border-b border-border/70 bg-card/95 shadow-[0_10px_30px_rgba(42,103,91,0.08)] backdrop-blur-xl flex-shrink-0" style={{ zIndex: 10 }}>
+      <div data-testid="coach-wizard-header" className="shrink-0 border-b border-border/70 bg-card">
         <div className="max-w-3xl mx-auto px-4 py-3 sm:px-6 sm:py-4 w-full">
           <div className="flex min-w-0 items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -219,7 +221,7 @@ export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
       </div>
 
       {/* Content - Scrollable */}
-      <div ref={contentScrollRef} className="flex-1 overflow-y-auto" style={{ minHeight: 0, overscrollBehavior: 'none', WebkitOverflowScrolling: 'touch' }}>
+      <div ref={contentScrollRef} data-testid="coach-wizard-scroll" className="min-h-0 min-w-0 overflow-y-auto" style={{ minHeight: 0, overscrollBehavior: 'none', WebkitOverflowScrolling: 'touch' }}>
         <div className="mx-auto w-full max-w-3xl px-4 py-5 pb-8 sm:px-6 sm:py-7">
           {/* Step 1: Focus Area */}
           {step === 1 &&
@@ -273,10 +275,10 @@ export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
               </div>
 
               <div>
-                <label className="text-sm font-medium text-foreground mb-2 block">
+                <label htmlFor="coach-wizard-challenge" className="text-sm font-medium text-foreground mb-2 block">
                   {t('coach.wizard.challenge_label')}
                 </label>
-                <Textarea
+                <Textarea id="coach-wizard-challenge" data-testid="coach-wizard-challenge"
                 value={formData.current_challenge}
                 onChange={(e) => setFormData({ ...formData, current_challenge: e.target.value })}
                 placeholder={t('coach.wizard.challenge_placeholder')}
@@ -285,10 +287,10 @@ export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
               </div>
 
               <div>
-                <label className="text-sm font-medium text-foreground mb-2 block">
+                <label htmlFor="coach-wizard-outcome" className="text-sm font-medium text-foreground mb-2 block">
                   {t('coach.wizard.outcome_label')}
                 </label>
-                <Textarea
+                <Textarea id="coach-wizard-outcome" data-testid="coach-wizard-outcome"
                 value={formData.desired_outcome}
                 onChange={(e) => setFormData({ ...formData, desired_outcome: e.target.value })}
                 placeholder={t('coach.wizard.outcome_placeholder')}
@@ -343,10 +345,10 @@ export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
               </div>
 
               <div>
-                <label className="text-sm font-medium text-foreground mb-2 block">
+                <label htmlFor="coach-wizard-title" className="text-sm font-medium text-foreground mb-2 block">
                   {t('coach.wizard.session_title')}
                 </label>
-                <Input
+                <Input id="coach-wizard-title" data-testid="coach-wizard-title"
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 placeholder={t('coach.wizard.session_title_placeholder')}
@@ -390,7 +392,7 @@ export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
       </div>
 
       {/* Navigation - Sticky at bottom of fixed container */}
-      <div className="border-t border-border/70 bg-card/95 shadow-[0_-10px_30px_rgba(42,103,91,0.08)] backdrop-blur-xl flex-shrink-0 safe-bottom-nav" style={{ zIndex: 10 }}>
+      <div data-testid="coach-wizard-footer" className="shrink-0 border-t border-border/70 bg-card">
         <div className="max-w-3xl mx-auto px-4 py-3 sm:px-6">
           <div className="flex gap-3">
             {step > 1 &&
@@ -416,6 +418,7 @@ export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
               </Button> :
 
             <Button
+              data-testid="coach-wizard-start"
               onClick={handleSubmit}
               disabled={!canProceed() || createSessionMutation.isPending}
               className="min-h-12 flex-1 rounded-2xl bg-primary text-primary-foreground shadow-[0_12px_24px_rgba(13,148,136,0.2)] hover:bg-primary/90">

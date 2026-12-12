@@ -23,28 +23,6 @@ const mockState = vi.hoisted(() => {
     writeStoredEmergencyRegion: vi.fn((storage, region) => normalize(region)),
     clearStoredEmergencyRegion: vi.fn(() => null),
     readStoredEmergencyRegion: vi.fn(() => state.storedRegion),
-    getEmergencyResources: vi.fn((region) => {
-      const normalized = normalize(region);
-      const resources = {
-        US: {
-          hotlineLabel: 'Crisis Hotline',
-          hotlineNumber: '988 (US)',
-          textLabel: 'Crisis Text Line',
-          textNumber: 'Text "HELLO" to 741741',
-          emergencyLabel: 'Emergency',
-          emergencyNumber: '911 / 112',
-        },
-        IL: {
-          hotlineLabel: 'קו עזרה למשבר (ערן)',
-          hotlineNumber: '1201',
-          textLabel: 'קו חירום כללי',
-          textNumber: '101 (מד"א) / 100 (משטרה)',
-          emergencyLabel: 'חירום',
-          emergencyNumber: '101 / 112',
-        },
-      };
-      return normalized ? resources[normalized] ?? { hotlineLabel: normalized, hotlineNumber: normalized, textLabel: normalized, textNumber: normalized, emergencyLabel: normalized, emergencyNumber: normalized } : null;
-    }),
     normalizeEmergencyRegion: vi.fn((value) => normalize(value)),
   };
 
@@ -69,13 +47,11 @@ vi.mock('../../src/components/ui/card.jsx', () => ({
   Card: ({ children, ...props }) => React.createElement('div', props, children),
 }));
 
-vi.mock('../../src/lib/emergencyResources.js', () => ({
-  SUPPORTED_EMERGENCY_REGIONS: ['US', 'IL', 'ES', 'FR', 'DE', 'IT', 'PT'],
-  normalizeEmergencyRegion: mockState.normalizeEmergencyRegion,
+vi.mock('../../src/lib/emergencyResources.js', async (importOriginal) => ({
+  ...await importOriginal(),
   readStoredEmergencyRegion: mockState.readStoredEmergencyRegion,
   writeStoredEmergencyRegion: mockState.writeStoredEmergencyRegion,
   clearStoredEmergencyRegion: mockState.clearStoredEmergencyRegion,
-  getEmergencyResources: mockState.getEmergencyResources,
 }));
 
 import InlineRiskPanel from '../../src/components/chat/InlineRiskPanel.jsx';
@@ -93,8 +69,6 @@ describe('InlineRiskPanel region contract', () => {
     mockState.readStoredEmergencyRegion.mockClear();
     mockState.writeStoredEmergencyRegion.mockClear();
     mockState.clearStoredEmergencyRegion.mockClear();
-    mockState.getEmergencyResources.mockClear();
-    mockState.normalizeEmergencyRegion.mockClear();
   });
 
   it('imports the explicit emergency region utility', () => {
@@ -156,7 +130,7 @@ describe('InlineRiskPanel region contract', () => {
   it('shows no country-specific hotline when English has no stored region', () => {
     const markup = renderPanel({ language: 'en', storedRegion: null });
 
-    expect(markup).not.toContain('988 (US)');
+    expect(markup).not.toContain('href="tel:988"');
     expect(markup).not.toContain('1201');
   });
 
@@ -164,7 +138,7 @@ describe('InlineRiskPanel region contract', () => {
     const markup = renderPanel({ language: 'he', storedRegion: null });
 
     expect(markup).not.toContain('1201');
-    expect(markup).not.toContain('988 (US)');
+    expect(markup).not.toContain('href="tel:988"');
   });
 
   it('renders Israeli resources for English UI when IL is stored', () => {
@@ -172,15 +146,21 @@ describe('InlineRiskPanel region contract', () => {
 
     expect(markup).toContain('Resources for Israel');
     expect(markup).toContain('1201');
-    expect(markup).toContain('101 / 112');
+    expect(markup).toContain('href="tel:101"');
+    expect(markup).toContain('href="tel:100"');
+    expect(markup).toContain('href="tel:1201"');
+    expect(markup).toContain('href="https://wa.me/972528451201"');
+    expect(markup).not.toContain('href="tel:112"');
   });
 
   it('renders US resources for Hebrew UI when US is stored', () => {
     const markup = renderPanel({ language: 'he', storedRegion: 'US' });
 
     expect(markup).toContain('משאבים עבור');
-    expect(markup).toContain('988 (US)');
-    expect(markup).toContain('911 / 112');
+    expect(markup).toContain('href="tel:988"');
+    expect(markup).toContain('href="tel:911"');
+    expect(markup).toContain('href="sms:988"');
+    expect(markup).not.toContain('href="tel:112"');
     expect(markup).not.toContain('1201');
   });
 
@@ -197,7 +177,7 @@ describe('InlineRiskPanel region contract', () => {
     const markup = renderPanel({ language: 'en', storedRegion: null });
 
     expect(markup).toContain('data-testid="emergency-generic-guidance"');
-    expect(markup).not.toContain('988 (US)');
+    expect(markup).not.toContain('href="tel:988"');
   });
 
   it('reads the stored region synchronously and avoids async loading gates', () => {
@@ -205,4 +185,30 @@ describe('InlineRiskPanel region contract', () => {
     expect(panelSource).not.toContain('useEffect(');
     expect(panelSource).not.toContain('setTimeout(');
   });
+});
+
+const expectedNumbers = {
+  US: ['tel:911', 'tel:988', 'sms:988'],
+  IL: ['tel:101', 'tel:100', 'tel:1201', 'https://wa.me/972528451201'],
+  ES: ['tel:112', 'tel:024'],
+  FR: ['tel:112', 'tel:3114'],
+  DE: ['tel:112', 'tel:116123'],
+  IT: ['tel:112', 'tel:0223272327'],
+  PT: ['tel:112', 'tel:808242424'],
+};
+describe('crisis contact channel correctness across all UI locales', () => {
+  const languages = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
+  for (const language of languages) {
+    it.each(Object.keys(expectedNumbers))(`${language}: renders only the selected region %s and correct links`, region => {
+      const markup = renderPanel({ language, storedRegion: region });
+      const hrefs = [...markup.matchAll(/href="((?:tel:|sms:|https:\/\/wa\.me\/)[^"]+)"/g)].map(m => m[1]);
+      expect(hrefs).toEqual(expectedNumbers[region]);
+      expect(markup).toContain('data-testid="emergency-immediate-guidance"');
+      expect(markup).not.toContain('mobile-action-label');
+      expect(markup.match(/data-testid="emergency-region-change"/g)).toHaveLength(1);
+    });
+    it(`${language}: unknown location never renders a local number`, () => {
+      expect(renderPanel({ language })).not.toMatch(/href="(?:tel:|sms:|https:\/\/wa\.me\/)/);
+    });
+  }
 });

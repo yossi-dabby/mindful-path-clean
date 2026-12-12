@@ -1,6 +1,8 @@
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useEffect, useRef, useState } from 'react';
 import PremiumDialog from '@/components/ui/PremiumDialog';
+import CrisisSupportDialog from '../chat/CrisisSupportDialog';
+import { detectCrisisWithReason } from '../utils/crisisDetector';
 import useCoachViewport from '@/hooks/useCoachViewport';
 import { base44 } from '@/api/base44Client';
 import { ACTIVE_AI_COACH_WIRING } from '@/api/activeAgentWiring.js';
@@ -38,6 +40,8 @@ export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
     description: t(`coach.focus.${area.value}.description`)
   }));
   const [step, setStep] = useState(1);
+  const [showRiskPanel, setShowRiskPanel] = useState(false);
+  const riskPanelOpenRef = useRef(false);
   const [formData, setFormData] = useState({
     title: '',
     focus_area: '',
@@ -174,10 +178,16 @@ export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
 
   const handleSubmit = () => {
     // Prevent double submission
-    if (createSessionMutation.isPending) return;
+    if (riskPanelOpenRef.current || createSessionMutation.isPending) return;
 
     // Final validation
     if (!formData.title?.trim() || !formData.focus_area || !formData.current_challenge?.trim() || !formData.desired_outcome?.trim()) {
+      return;
+    }
+
+    if ([formData.title, formData.current_challenge, formData.desired_outcome].some(detectCrisisWithReason)) {
+      riskPanelOpenRef.current = true;
+      setShowRiskPanel(true);
       return;
     }
 
@@ -188,6 +198,13 @@ export default function CoachingSessionWizard({ onClose, onSessionCreated }) {
       desired_outcome: formData.desired_outcome.trim()
     });
   };
+
+  // Preserve the wizard draft locally, but replace its dialog while emergency
+  // resources are open. Returning does not submit or create a session.
+  if (showRiskPanel) return <CrisisSupportDialog onDismiss={() => {
+    riskPanelOpenRef.current = false;
+    setShowRiskPanel(false);
+  }} />;
 
   return (
     <PremiumDialog label={t('coach.wizard.title')} onClose={onClose} localEscape data-testid="coach-wizard" className="garden-flow-shell coach-wizard-shell bg-background text-foreground">

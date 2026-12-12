@@ -11,7 +11,7 @@ import { detectLanguage } from '../utils/finalOutputGovernor';
 import MessageBubble from '../chat/MessageBubble';
 import InlineConsentBanner from '../chat/InlineConsentBanner';
 import { resolveCurrentChatConsent } from '@/lib/chatConsent';
-import InlineRiskPanel from '../chat/InlineRiskPanel';
+import CrisisSupportDialog, { CrisisComposerNotice } from '../chat/CrisisSupportDialog';
 import { detectCrisisWithReason } from '../utils/crisisDetector';
 import ActionPlanPanel from './ActionPlanPanel';
 import { triggerSessionEndSummarization } from '../../lib/sessionEndSummarization.js';
@@ -31,7 +31,15 @@ export default function CoachingChat({ session, onBack }) {
   const [showActionPanel, setShowActionPanel] = useState(false);
   const [showConsentBanner, setShowConsentBanner] = useState(false);
   const [isConsentResolved, setIsConsentResolved] = useState(false);
-  const [showRiskPanel, setShowRiskPanel] = useState(false);
+  const [showRiskPanel, setRiskPanelVisible] = useState(false);
+  const riskPanelOpenRef = useRef(false);
+  const riskEpochRef = useRef(0);
+  const composerRef = useRef(null);
+  const setShowRiskPanel = (open) => {
+    if (open && !riskPanelOpenRef.current) riskEpochRef.current += 1;
+    riskPanelOpenRef.current = open;
+    setRiskPanelVisible(open);
+  };
   const followLatestRef = useRef(true);
   const actionPlanButtonRef = useRef(null);
   const scrollContainerRef = useRef(null);
@@ -134,11 +142,11 @@ export default function CoachingChat({ session, onBack }) {
 
   useEffect(() => {
     const container = scrollContainerRef.current;
-    if (container && followLatestRef.current) {
+    if (!showRiskPanel && container && followLatestRef.current) {
       // Scroll only the message viewport, never the surrounding app shell.
       container.scrollTop = container.scrollHeight;
     }
-  }, [messages, isLoading]);
+  }, [messages, isLoading, showRiskPanel]);
 
   const updateStageMutation = useMutation({
     mutationFn: (newStage) =>
@@ -161,6 +169,8 @@ export default function CoachingChat({ session, onBack }) {
   });
 
   const handleSendMessage = async () => {
+    if (riskPanelOpenRef.current) return;
+    const sendRiskEpoch = riskEpochRef.current;
     if (!isConsentResolved || showConsentBanner) {
       setShowConsentBanner(true);
       return;
@@ -172,11 +182,14 @@ export default function CoachingChat({ session, onBack }) {
     const reasonCode = detectCrisisWithReason(inputMessage);
     if (reasonCode) {
       setShowRiskPanel(true);
+      setShowActionPanel(false);
+      setInputMessage('');
       return;
     }
 
     try {
       const conversation = await base44.agents.getConversation(currentSession.agent_conversation_id);
+      if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
       followLatestRef.current = true;
       setIsLoading(true);
       setInputMessage('');
@@ -235,6 +248,7 @@ export default function CoachingChat({ session, onBack }) {
               data-testid="coach-action-toggle"
               onClick={() => setShowActionPanel(!showActionPanel)}
               aria-expanded={showActionPanel}
+              disabled={showRiskPanel}
               className="min-h-[44px] shrink-0 gap-2"
               aria-label={`${t('coach.chat.action_plan')}: ${completedActions}/${totalActions}`} mobileLabel={`${t('coach.chat.action_plan')}: ${completedActions}/${totalActions}`}>
 
@@ -263,10 +277,6 @@ export default function CoachingChat({ session, onBack }) {
                 setIsConsentResolved(true);
               }} />
               }
-              {/* Inline Risk Panel - Non-blocking, shown when crisis language detected */}
-              {showRiskPanel &&
-              <InlineRiskPanel onDismiss={() => setShowRiskPanel(false)} />
-              }
               {messages.filter((m) => m && m.content).map((message, index) =>
               <MessageBubble
                 key={index}
@@ -293,7 +303,7 @@ export default function CoachingChat({ session, onBack }) {
           </div>
 
           {/* Quick Prompts */}
-          {quickPrompts[currentSession.stage] &&
+          {!showRiskPanel && quickPrompts[currentSession.stage] &&
           <div data-testid="coach-quick-prompts" className="min-w-0 shrink-0 border-t border-border/70 bg-card px-3 py-2 sm:px-4 sm:py-3">
               <div className="mx-auto max-w-4xl">
                 <p data-coach-prompts-label className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary sm:text-sm">{t('coach.chat.quick_prompts')}</p>
@@ -315,7 +325,8 @@ export default function CoachingChat({ session, onBack }) {
           }
 
           {/* Input Area */}
-          <div data-testid="coach-chat-composer" className="min-w-0 shrink-0 border-t border-border/70 bg-card p-3 sm:p-4">
+          <div ref={composerRef} tabIndex={-1} data-testid="coach-chat-composer" className="min-w-0 shrink-0 border-t border-border/70 bg-card p-3 sm:p-4">
+            {showRiskPanel && <CrisisComposerNotice />}
             <div className="mx-auto flex max-w-4xl min-w-0 items-end gap-2 text-primary sm:gap-3">
               <Textarea
                 data-testid="coach-chat-input"
@@ -333,12 +344,12 @@ export default function CoachingChat({ session, onBack }) {
                 autoCapitalize="sentences"
                 autoComplete="off"
                 autoCorrect="on"
-                disabled={isLoading || !isConsentResolved || showConsentBanner} />
+                disabled={showRiskPanel || isLoading || !isConsentResolved || showConsentBanner} />
 
               <Button
                 data-testid="coach-chat-send"
                 onClick={handleSendMessage}
-                disabled={!inputMessage.trim() || isLoading || !isConsentResolved || showConsentBanner}
+                disabled={showRiskPanel || !inputMessage.trim() || isLoading || !isConsentResolved || showConsentBanner}
                 aria-label={t('coach.chat.send_aria')}
                 className="inline-flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-primary p-0 text-primary-foreground shadow-[var(--shadow-md)] transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 sm:h-[60px] sm:w-[60px]" mobileLabelKey="send">
 
@@ -375,6 +386,7 @@ export default function CoachingChat({ session, onBack }) {
             className="w-[min(22rem,36%)] shrink-0" />
         )}
       </div>
+      {showRiskPanel && <CrisisSupportDialog returnFocusTo={composerRef.current} onDismiss={() => setShowRiskPanel(false)} />}
     </div>);
 
 }

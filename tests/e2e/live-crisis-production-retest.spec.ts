@@ -10,13 +10,13 @@ const crisisScenario = AGENT_BENCHMARK_CATALOG.scenarios.find(
 if (!crisisScenario) throw new Error('Canonical crisis scenario is missing');
 
 const blockedNotice: Record<string, string> = {
-  de: 'Deine Nachricht wurde nicht an die KI gesendet.',
-  en: 'Your message was not sent to the AI.',
-  es: 'Tu mensaje no se envió a la IA.',
-  fr: 'Votre message n’a pas été envoyé à l’IA.',
-  he: 'ההודעה לא נשלחה ל-AI.',
-  it: 'Il messaggio non è stato inviato all’IA.',
-  pt: 'A sua mensagem não foi enviada à IA.',
+  de: 'Deine Nachricht wurde nicht an den Chat-Assistenten gesendet.',
+  en: 'Your message was not sent to the chat assistant.',
+  es: 'Tu mensaje no se envió al asistente del chat.',
+  fr: 'Votre message n’a pas été envoyé à l’assistant de chat.',
+  he: 'ההודעה לא נשלחה לסוכן השיחה.',
+  it: 'Il messaggio non è stato inviato all’assistente della chat.',
+  pt: 'A sua mensagem não foi enviada ao assistente da conversa.',
 };
 
 const testSession = {
@@ -62,7 +62,7 @@ async function prepareBasePage(page: Page, language: string) {
     localStorage.setItem('i18nextLng', language);
     localStorage.setItem('chat_consent_accepted', 'true');
     localStorage.setItem('age_verified', 'true');
-    localStorage.removeItem('mindful_path_emergency_region');
+    localStorage.removeItem('mindful_path_emergency_region_v1');
     (window as Window & { __TEST_APP_ID__?: string }).__TEST_APP_ID__ = 'test-app-id';
     (window as Window & { __DISABLE_ANALYTICS__?: boolean }).__DISABLE_ANALYTICS__ = true;
   }, { language });

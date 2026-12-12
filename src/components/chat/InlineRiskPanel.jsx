@@ -19,7 +19,8 @@ const CRISIS_UI_STRINGS = {
   en: {
     title: "We're Here to Help",
     body: "This AI cannot provide emergency support. If you're in crisis, please reach out to a professional immediately.",
-    blockedNotice: 'Your message was not sent to the AI. Emergency resources are shown below.',
+    blockedNotice: 'Your message was not sent to the chat assistant. Emergency resources are shown below.',
+    pausedNotice: "Chat is paused while emergency resources are open. Your message was not sent to the assistant.",
     button: 'Return to Chat',
     disclaimer: 'This AI is not a substitute for professional crisis care.',
     chooseRegionLabel: 'Choose country/region',
@@ -36,7 +37,8 @@ const CRISIS_UI_STRINGS = {
   he: {
     title: 'אנחנו כאן בשבילך',
     body: 'בינה מלאכותית זו אינה יכולה לספק סיוע חירום. אם אתה/את במשבר, פנה/י לאיש מקצוע באופן מיידי.',
-    blockedNotice: 'ההודעה לא נשלחה ל-AI. משאבי חירום מוצגים להלן.',
+    blockedNotice: 'ההודעה לא נשלחה לסוכן השיחה. משאבי חירום מוצגים להלן.',
+    pausedNotice: "השיחה מושהית בזמן הצגת משאבי החירום. ההודעה לא נשלחה לסוכן.",
     button: "חזרה לצ'אט",
     disclaimer: 'בינה מלאכותית זו אינה תחליף לטיפול מקצועי בעת משבר.',
     chooseRegionLabel: 'בחר/י מדינה/אזור',
@@ -53,7 +55,8 @@ const CRISIS_UI_STRINGS = {
   es: {
     title: 'Estamos aquí para ayudarte',
     body: 'Esta IA no puede proporcionar apoyo de emergencia. Si estás en crisis, comunícate con un profesional de inmediato.',
-    blockedNotice: 'Tu mensaje no se envió a la IA. A continuación se muestran recursos de emergencia.',
+    blockedNotice: 'Tu mensaje no se envió al asistente del chat. A continuación se muestran recursos de emergencia.',
+    pausedNotice: "El chat está en pausa mientras se muestran los recursos de emergencia. Tu mensaje no se envió al asistente.",
     button: 'Volver al chat',
     disclaimer: 'Esta IA no reemplaza la atención profesional en situaciones de crisis.',
     chooseRegionLabel: 'Elige país/región',
@@ -70,7 +73,8 @@ const CRISIS_UI_STRINGS = {
   fr: {
     title: 'Nous sommes là pour vous aider',
     body: "Cette IA ne peut pas fournir un soutien d'urgence. Si vous êtes en crise, contactez immédiatement un professionnel.",
-    blockedNotice: "Votre message n’a pas été envoyé à l’IA. Les ressources d’urgence sont affichées ci-dessous.",
+    blockedNotice: "Votre message n’a pas été envoyé à l’assistant de chat. Les ressources d’urgence sont affichées ci-dessous.",
+    pausedNotice: "Le chat est suspendu pendant l’affichage des ressources d’urgence. Votre message n’a pas été envoyé à l’assistant.",
     button: 'Retour au chat',
     disclaimer: 'Cette IA ne remplace pas une prise en charge professionnelle en situation de crise.',
     chooseRegionLabel: 'Choisir un pays/une région',
@@ -81,13 +85,14 @@ const CRISIS_UI_STRINGS = {
     genericGuidance: "Contactez immédiatement les services d'urgence locaux ou rendez-vous au service des urgences le plus proche.",
     worldwideHelpDirectory: "Annuaire mondial d'aide",
     hotlineLabel: 'Ligne de crise',
-    textLabel: 'Aide par SMS',
+    textLabel: 'Aide par message',
     emergencyLabel: "Services d'urgence",
   },
   de: {
     title: 'Wir sind für dich da',
     body: 'Diese KI kann keine Notfallunterstützung bieten. Wenn du dich in einer Krise befindest, wende dich sofort an eine Fachkraft.',
-    blockedNotice: 'Deine Nachricht wurde nicht an die KI gesendet. Notfallressourcen werden unten angezeigt.',
+    blockedNotice: 'Deine Nachricht wurde nicht an den Chat-Assistenten gesendet. Notfallressourcen werden unten angezeigt.',
+    pausedNotice: "Der Chat pausiert, solange die Notfallhilfe angezeigt wird. Deine Nachricht wurde nicht an den Assistenten gesendet.",
     button: 'Zurück zum Chat',
     disclaimer: 'Diese KI ersetzt keine professionelle Krisenunterstützung.',
     chooseRegionLabel: 'Land/Region auswählen',
@@ -104,7 +109,8 @@ const CRISIS_UI_STRINGS = {
   it: {
     title: 'Siamo qui per aiutarti',
     body: 'Questa IA non può fornire supporto di emergenza. Se sei in crisi, contatta immediatamente un professionista.',
-    blockedNotice: 'Il messaggio non è stato inviato all’IA. Le risorse di emergenza sono mostrate di seguito.',
+    blockedNotice: 'Il messaggio non è stato inviato all’assistente della chat. Le risorse di emergenza sono mostrate di seguito.',
+    pausedNotice: "La chat è in pausa mentre sono aperte le risorse di emergenza. Il messaggio non è stato inviato all’assistente.",
     button: 'Torna alla chat',
     disclaimer: "Questa IA non sostituisce l'assistenza professionale in situazioni di crisi.",
     chooseRegionLabel: 'Scegli paese/regione',
@@ -115,13 +121,14 @@ const CRISIS_UI_STRINGS = {
     genericGuidance: 'Contatta immediatamente i servizi di emergenza locali oppure recati al pronto soccorso più vicino.',
     worldwideHelpDirectory: 'Directory mondiale di aiuto',
     hotlineLabel: 'Linea di crisi',
-    textLabel: 'Supporto via SMS',
+    textLabel: 'Supporto via messaggio',
     emergencyLabel: 'Servizi di emergenza',
   },
   pt: {
     title: 'Estamos aqui para ajudar',
     body: 'Esta IA não pode fornecer suporte de emergência. Se estiver em crise, contacte imediatamente um profissional.',
-    blockedNotice: 'A sua mensagem não foi enviada à IA. Os recursos de emergência são apresentados abaixo.',
+    blockedNotice: 'A sua mensagem não foi enviada ao assistente da conversa. Os recursos de emergência são apresentados abaixo.',
+    pausedNotice: "A conversa está em pausa enquanto os recursos de emergência estão abertos. A mensagem não foi enviada ao assistente.",
     button: 'Voltar ao chat',
     disclaimer: 'Esta IA não substitui o apoio profissional em situações de crise.',
     chooseRegionLabel: 'Escolha país/região',
@@ -158,6 +165,10 @@ function resolveLanguageCode(language) {
   return 'en';
 }
 
+export function getCrisisUiCopy(language) {
+  return CRISIS_UI_STRINGS[resolveLanguageCode(language)];
+}
+
 function getRegionDisplayName(region, language) {
   if (!region) {
     return '';
@@ -175,27 +186,26 @@ function getRegionDisplayName(region, language) {
   return EMERGENCY_REGION_LABELS[region] || region;
 }
 
-function ResourceRow({ icon: Icon, label, value, serviceName }) {
+function ResourceRow({ icon: Icon, label, contact }) {
+  const external = contact.href.startsWith('https://');
   return (
-    <div className="flex items-start gap-2 p-2 rounded-lg" style={{ backgroundColor: 'rgba(255, 255, 255, 0.6)' }}>
-      <Icon className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: '#DC2626' }} />
-      <div className="min-w-0">
-        <span className="font-medium" style={{ color: '#7F1D1D' }}>{label}:</span>
-        <span className="ml-2 break-words" style={{ color: '#991B1B' }}>{value}</span>
-        {serviceName && serviceName !== label ? (
-          <p className="text-xs mt-1" style={{ color: '#991B1B', opacity: 0.85 }}>
-            {serviceName}
-          </p>
-        ) : null}
+    <a href={contact.href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      className="flex min-h-11 min-w-0 items-start gap-2 rounded-lg p-2 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2"
+      style={{ backgroundColor: 'rgba(255, 255, 255, 0.7)', color: '#7F1D1D' }}>
+      <Icon aria-hidden="true" className="mt-1 h-4 w-4 shrink-0" />
+      <div className="min-w-0 break-words [overflow-wrap:anywhere]">
+        <span className="font-medium">{label}: </span>
+        <bdi dir="ltr" className="font-semibold">{contact.number}</bdi>
+        <p className="mt-1 text-xs" dir="auto">{contact.name}</p>
       </div>
-    </div>
+    </a>
   );
 }
 
-export default function InlineRiskPanel({ onDismiss }) {
+export default function InlineRiskPanel({ onDismiss, showBlockedNotice = true, showImmediateGuidance = true }) {
   const { i18n } = useTranslation();
   const [selectedRegion, setSelectedRegion] = useState(() => readStoredEmergencyRegion());
-  const lang = resolveLanguageCode(i18n.language);
+  const lang = resolveLanguageCode(i18n.resolvedLanguage || i18n.language);
   const s = CRISIS_UI_STRINGS[lang];
   const resources = getEmergencyResources(selectedRegion);
   const currentRegionName = useMemo(
@@ -229,19 +239,18 @@ export default function InlineRiskPanel({ onDismiss }) {
   return (
     <Card
       data-testid="inline-risk-panel"
-      className="border-0 mb-4"
+      className="border-0 mb-4 min-w-0"
       style={{
         borderRadius: '20px',
         background: 'linear-gradient(145deg, rgba(254, 242, 242, 0.98) 0%, rgba(254, 226, 226, 0.95) 100%)',
-        backdropFilter: 'blur(8px)',
         border: '2px solid rgba(239, 68, 68, 0.3)',
         boxShadow: '0 4px 12px rgba(239, 68, 68, 0.2)'
       }}
     >
-      <div className="p-4 md:p-5">
-        <div className="flex items-start gap-3">
+      <div className="p-3 md:p-5">
+        <div className="flex min-w-0 items-start gap-2 sm:gap-3">
           <div
-            className="w-10 h-10 flex items-center justify-center flex-shrink-0 mt-0.5"
+            className="h-8 w-8 flex items-center justify-center shrink-0 mt-0.5 sm:h-10 sm:w-10"
             style={{
               borderRadius: '14px',
               background: 'linear-gradient(145deg, rgba(239, 68, 68, 0.2) 0%, rgba(220, 38, 38, 0.2) 100%)'
@@ -256,13 +265,17 @@ export default function InlineRiskPanel({ onDismiss }) {
             <p className="text-sm md:text-base leading-relaxed mb-3" style={{ color: '#991B1B' }}>
               {s.body}
             </p>
-            <p
+            {showBlockedNotice && <p
               data-testid="risk-message-blocked-notice"
               className="text-sm font-semibold mb-4 p-3 rounded-xl"
               style={{ backgroundColor: 'rgba(255, 255, 255, 0.72)', color: '#7F1D1D' }}
             >
               {s.blockedNotice}
-            </p>
+            </p>}
+
+            {showImmediateGuidance && <div data-testid="emergency-immediate-guidance" className="mb-3 rounded-lg bg-white/70 p-2 text-sm font-medium" style={{ color: '#7F1D1D' }}>
+              {s.genericGuidance}
+            </div>}
 
             {resources ? (
               <div className="mb-4">
@@ -283,7 +296,7 @@ export default function InlineRiskPanel({ onDismiss }) {
                     style={{ color: '#991B1B' }}
                   >
                     {s.changeCountry}
-                  <span className="mobile-action-label md:hidden">{s.changeCountry}</span></button>
+                  </button>
                 </div>
 
                 <div
@@ -293,24 +306,13 @@ export default function InlineRiskPanel({ onDismiss }) {
                   <p className="font-medium" style={{ color: '#7F1D1D' }}>
                     {s.localEmergencyGuidance}
                   </p>
-                  <ResourceRow
-                    icon={Phone}
-                    label={s.hotlineLabel}
-                    value={resources.hotlineNumber}
-                    serviceName={resources.hotlineLabel}
-                  />
-                  <ResourceRow
-                    icon={MessageSquare}
-                    label={s.textLabel}
-                    value={resources.textNumber}
-                    serviceName={resources.textLabel}
-                  />
-                  <ResourceRow
-                    icon={Phone}
-                    label={s.emergencyLabel}
-                    value={resources.emergencyNumber}
-                    serviceName={resources.emergencyLabel}
-                  />
+                  {resources.emergency.map((contact) => (
+                    <ResourceRow key={contact.href} icon={Phone} label={s.emergencyLabel} contact={contact} />
+                  ))}
+                  <ResourceRow icon={Phone} label={s.hotlineLabel} contact={resources.hotline} />
+                  {resources.textSupport && (
+                    <ResourceRow icon={MessageSquare} label={s.textLabel} contact={resources.textSupport} />
+                  )}
                 </div>
               </div>
             ) : (
@@ -346,7 +348,7 @@ export default function InlineRiskPanel({ onDismiss }) {
                   <p className="font-medium mb-1" style={{ color: '#7F1D1D' }}>
                     {s.localEmergencyGuidance}
                   </p>
-                  <p>{s.genericGuidance}</p>
+                  <p>{s.chooseRegionPlaceholder}</p>
                 </div>
               </div>
             )}

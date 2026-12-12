@@ -135,6 +135,11 @@ html[data-native-platform="android"] [data-native-chat-shell] [data-chat-empty="
    support link, composer and safety copy. If all controls cannot fit, the
    bounded outer scrollport remains available. Message area has a 64px floor. */
 @media (min-width: 600px) and (max-height: 300px) {
+  /* Keep the inner message margins when the disclaimer wraps. Reclaim the
+     wrapper's duplicate vertical padding inside its 64px minimum height. */
+  html[data-native-platform="android"][data-native-orientation="landscape"] [data-native-chat-shell] [data-chat-empty="false"] .garden-chat-content {
+    padding-block: 0;
+  }
   html[data-native-platform="android"][data-native-orientation="landscape"] [data-native-chat-shell] [data-sidebar-brand] {
     display: none;
   }

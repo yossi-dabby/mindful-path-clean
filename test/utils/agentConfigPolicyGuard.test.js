@@ -74,6 +74,26 @@ describe('Base44 agent configuration policy guard', () => {
     expect(errors).toContain('ai_coach.allow_anonymous_access must remain false');
   });
 
+  it.each([
+    'qualified human mental health professional',
+    'CBT Therapist is an AI tool',
+    'Never route a request for human care to an AI chat',
+  ])('rejects loss of the Coach referral boundary: %s', (clause) => {
+    const configs = loadAgentConfigurations();
+    configs.ai_coach.instructions = configs.ai_coach.instructions.replace(clause, '');
+    expect(validateAgentConfigurations(configs)).toContain(
+      'ai_coach.instructions must distinguish professional support from in-app AI',
+    );
+  });
+
+  it('rejects a restored AI referral even alongside the new instructions', () => {
+    const configs = loadAgentConfigurations();
+    configs.ai_coach.instructions += ' When therapy-depth formulation is needed, recommend the CBT Therapist surface.';
+    expect(validateAgentConfigurations(configs)).toContain(
+      'ai_coach.instructions must not restore the legacy therapy referral',
+    );
+  });
+
   it('rejects Coach writes and delete access', () => {
     const configs = loadAgentConfigurations();
     configs.ai_coach.tool_configs[0].allowed_operations = ['read', 'update', 'delete'];

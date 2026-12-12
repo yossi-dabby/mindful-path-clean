@@ -14,10 +14,12 @@ describe('P1–P3 production recommendations', () => {
     expect(start).toContain('conversationInitializingRef.current = true');
     expect(start).toContain('await base44.agents.addMessage');
     expect(start).not.toContain('setTimeout(async');
-    expect(source).toContain('disabled={isConversationInitializing || isUploadingFile}');
+    expect(source).toContain('disabled={showRiskPanel || isConversationInitializing || isUploadingFile}');
     expect(source).toContain('const legacyRapidQueueRef = useRef([])');
     expect(source).toContain('legacyRapidQueueRef.current.push');
-    expect(source).toContain('disabled={isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}');
+    expect(source).toContain('disabled={showRiskPanel || (!inputMessage.trim() && !attachedFile) || isConversationInitializing || isUploadingFile || isTranscribingAudio || !isConsentResolved || showConsentBanner}');
+    expect(source).toContain('if (riskPanelOpenRef.current || isLoading || legacyMessagePersistencePendingRef.current || legacyAwaitingReplyRef.current || chatOrchestratorV2EnabledRef.current) return undefined;');
+    expect(source).toContain('disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}');
     expect(source).toContain("setInputMessage((currentDraft) => currentDraft.trim() ? currentDraft : messageText)");
     expect(source).not.toContain("if (!_isV2QueuedExecution) {\n        setInputMessage((currentDraft) => currentDraft.trim() ? currentDraft : messageText);");
     expect(source).toContain('conversationId: currentConversationIdRef.current');

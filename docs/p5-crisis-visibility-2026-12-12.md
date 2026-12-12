@@ -37,3 +37,12 @@ Base main: 662eeba4a6b9e2cc6290fa44c8c7a8822a9e2235 (PR81).
 - Agent benchmark catalog check passed (catalog consistency, not live model evaluation).
 
 All browser tests used synthetic local fixtures, not live user records, live AI replies or actual helpline calls. CI, published-site retest, physical Android browser validation and installed-app validation remain required. WebKit coverage has been registered in the CI configuration but is not claimed as a locally completed check. The earlier AI Coach licensed-therapist referral wording issue and Therapist Training review remain separate P5 items. This change does not establish clinical effectiveness or regulatory approval.
+
+## CI regression follow-up
+
+The initial PR82 Test Suite and Shared E2E checks both reported the same three failed static source-contract assertions (12,136 passed / 12,139 total). The existing Phase 7C consent and P1–P3 composer assertions expected exact pre-crisis guard syntax. Their expectations now explicitly require the additional crisis guard as well as every original consent, initialization, upload, recording and queued-send restriction. No runtime code was changed in this follow-up.
+
+- Focused rerun: 14/14 tests in three files passed.
+- Complete isolated `npm test` rerun: 12,139/12,139 tests across 419 files passed (Node 24.22.1).
+- Targeted ESLint passed.
+- GitHub CI must rerun on the new commit; the previous Playwright matrix was skipped because its shared unit-test prerequisite failed.

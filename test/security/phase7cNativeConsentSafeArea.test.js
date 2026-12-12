@@ -8,20 +8,21 @@ describe('Phase 7C physical Android findings',()=>{
     expect(chat).toContain('const canUseChatAI = isConsentResolved && !showConsentBanner;');
     expect(chat).toMatch(/useEffect\(\(\) => \{\s*if \(!canUseChatAI\) return;\s*const urlParams/);
     expect(chat).toContain('}, [location.search, canUseChatAI]);');
-    expect(chat).toMatch(/const startNewConversationWithIntent = async \(intentParam\) => \{\s*if \(!canUseChatAI\)/);
-    for(const name of ['handleStartRecording','handleTranscribeRecording']) {
-      expect(chat).toMatch(new RegExp('const '+name+' = async \\(\\) => \\{\\s*if \\(!canUseChatAI\\) return;'));
-    }
-    expect(chat).toContain('if (!isConsentResolved || showConsentBanner)');
-    expect(chat).toMatch(/const handleCheckInComplete = async \(checkinData\) => \{\s*if \(!canUseChatAI \|\| !currentConversationId\) return;/);
-    expect(chat).toMatch(/const requestSummary = async \(\) => \{\s*if \(!canUseChatAI \|\| !currentConversationId\) return;/);
+    // Crisis protection is additive: the original consent gate must still
+    // execute before any explicit or automatic AI entry point can proceed.
+    expect(chat).toMatch(/const startNewConversationWithIntent = async \(intentParam\) => \{\s*if \(riskPanelOpenRef\.current\) return;\s*const sendRiskEpoch = riskEpochRef\.current;\s*if \(!canUseChatAI\) \{\s*revealChatConsent\(\);\s*return;/);
+    expect(chat).toMatch(/const handleStartRecording = async \(\) => \{\s*if \(riskPanelOpenRef\.current\) return;\s*const recordingRiskEpoch = riskEpochRef\.current;\s*if \(!canUseChatAI\) return;/);
+    expect(chat).toMatch(/const handleTranscribeRecording = async \(\) => \{\s*if \(riskPanelOpenRef\.current\) return;\s*if \(!canUseChatAI\) return;/);
+    expect(chat).toMatch(/const handleSendMessage = async \(_opts = \{\}\) => \{\s*if \(riskPanelOpenRef\.current\) return;\s*const sendRiskEpoch = riskEpochRef\.current;\s*if \(!isConsentResolved \|\| showConsentBanner\) \{\s*return;/);
+    expect(chat).toMatch(/const handleCheckInComplete = async \(checkinData\) => \{\s*if \(riskPanelOpenRef\.current \|\| !canUseChatAI \|\| !currentConversationId\) return;/);
+    expect(chat).toMatch(/const requestSummary = async \(\) => \{\s*if \(riskPanelOpenRef\.current\) return;\s*if \(!canUseChatAI \|\| !currentConversationId\) return;/);
     expect(chat).toMatch(/invoker = 'chat_conversation_switch',\s*\) => \{\s*if \(!canUseChatAI\) return false;/);
   });
   it('places consent before the initial welcome action, not only inside an existing conversation',()=>{
     const empty=chat.slice(chat.indexOf('data-testid="chat-empty-state-scroll"'),chat.indexOf('data-testid="chat-messages" ref='));
     expect(empty).toContain('<InlineConsentBanner onAccept={handleConsentAccept}');
     expect(empty.indexOf('InlineConsentBanner')).toBeLessThan(empty.indexOf('chat-start-first-session'));
-    expect(empty).toContain('disabled={!canUseChatAI || isConversationInitializing}');
+    expect(empty).toContain('disabled={showRiskPanel || !canUseChatAI || isConversationInitializing}');
     expect(chat).toContain('data-testid="chat-review-consent"');
     expect(chat).toContain('consentLookupCancelled');
   });

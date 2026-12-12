@@ -1,0 +1,22 @@
+/* Emergency support is a real portalled modal, not an item above a long
+   conversation. Use the current visual viewport; do not subtract the IME twice. */
+.premium-overlay[data-testid="crisis-support-dialog"] {
+  inset: calc(var(--crisis-visible-top, 0px) + var(--sat, 0px)) var(--sar, 0px) auto var(--sal, 0px);
+  height: max(0px, calc(min(100dvh, var(--app-viewport-height, 100dvh), var(--crisis-visible-height, 100dvh)) - var(--sat, 0px) - var(--sab, 0px)));
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+  padding: 8px !important;
+  background: hsl(var(--background)) !important;
+  backdrop-filter: none;
+}
+.premium-overlay[data-testid="crisis-support-dialog"] [data-testid="inline-risk-panel"] {
+  max-height: none;
+  overflow: visible;
+}
+.premium-overlay[data-testid="crisis-support-dialog"] a,
+.premium-overlay[data-testid="crisis-support-dialog"] button {
+  overflow-wrap: anywhere;
+}

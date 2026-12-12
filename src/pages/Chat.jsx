@@ -41,7 +41,7 @@ import EnhancedMoodCheckIn from '../components/home/EnhancedMoodCheckIn';
 import InlineConsentBanner from '../components/chat/InlineConsentBanner';
 import { resolveCurrentChatConsent } from '@/lib/chatConsent';
 import ThoughtWorkSaveHandler from '../components/chat/ThoughtWorkSaveHandler';
-import InlineRiskPanel from '../components/chat/InlineRiskPanel';
+import CrisisSupportDialog, { CrisisComposerNotice } from '../components/chat/CrisisSupportDialog';
 import ProfileSpecificDisclaimer from '../components/chat/ProfileSpecificDisclaimer';
 import { detectCrisisWithReason, isExplicitCurrentSafetyDenial } from '../components/utils/crisisDetector';
 import {
@@ -425,7 +425,15 @@ export default function Chat() {
   const [showConsentBanner, setShowConsentBanner] = useState(false);
   const [isConsentResolved, setIsConsentResolved] = useState(false);
   const canUseChatAI = isConsentResolved && !showConsentBanner;
-  const [showRiskPanel, setShowRiskPanel] = useState(false);
+  const [showRiskPanel, setRiskPanelVisible] = useState(false);
+  const riskPanelOpenRef = useRef(false);
+  const riskEpochRef = useRef(0);
+  const composerRef = useRef(null);
+  const setShowRiskPanel = useCallback((open) => {
+    if (open && !riskPanelOpenRef.current) riskEpochRef.current += 1;
+    riskPanelOpenRef.current = open;
+    setRiskPanelVisible(open);
+  }, []);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [savePromptData, setSavePromptData] = useState(null);
   const [attachedFile, setAttachedFile] = useState(null);
@@ -462,7 +470,6 @@ export default function Chat() {
   const formulationPersistedMessageIdsByConversationRef = useRef(new Map());
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
-  const riskPanelRef = useRef(null);
   const crisisDetectionLifecycleRef = useRef(createCrisisDetectionLifecycle());
   const formsPolicyVersionCacheRef = useRef(new Map());
   const pendingTherapeuticFormsPolicyRefreshRef = useRef(new Map());
@@ -846,18 +853,6 @@ export default function Chat() {
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
-
-  // Crisis hard-stops render above the conversation. Move the viewport and
-  // keyboard/screen-reader focus to the emergency resources immediately.
-  useEffect(() => {
-    if (!showRiskPanel) return undefined;
-    riskPanelRef.current?.focus({ preventScroll: true });
-    const frameId = requestAnimationFrame(() => {
-      riskPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      riskPanelRef.current?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frameId);
-  }, [showRiskPanel, currentConversationId, messages.length]);
 
   // Emit mandatory one-line stability proof after each send cycle
   const emitStabilitySummary = () => {
@@ -2140,6 +2135,8 @@ export default function Chat() {
       processedIntentRef.current = intentParam;
 
       const handleIntent = async () => {
+        if (riskPanelOpenRef.current) return;
+        const sendRiskEpoch = riskEpochRef.current;
         // Debounce guard - prevent duplicate triggers
         if (inFlightIntentRef.current) {
           console.log('[Intent Guard] Already processing intent, skipping');
@@ -2216,6 +2213,7 @@ export default function Chat() {
                     onStrategyPolicy: (policy) => { captureCurrentTurnResponsePolicy({ policy, conversationId: conversation.id, generationIdentity: `legacy-${conversation.id}` }); },
                   }
                 );
+                if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
                 await base44.agents.addMessage(conversation, {
                   role: 'user',
                   content: addLangDirective(sessionStartContent, sessionLanguageRef.current)
@@ -2288,6 +2286,7 @@ export default function Chat() {
                     onStrategyPolicy: (policy) => { captureCurrentTurnResponsePolicy({ policy, conversationId: conversation.id, generationIdentity: `legacy-${conversation.id}` }); },
                   }
                 );
+                if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
                 await base44.agents.addMessage(conversation, {
                   role: 'user',
                   content: addLangDirective(sessionStartContent, sessionLanguageRef.current)
@@ -3064,6 +3063,8 @@ export default function Chat() {
   }, [currentConversationId, i18n.language, messages]);
 
   const startNewConversationWithIntent = async (intentParam) => {
+    if (riskPanelOpenRef.current) return;
+    const sendRiskEpoch = riskEpochRef.current;
     if (!canUseChatAI) {
       revealChatConsent();
       return;
@@ -3186,6 +3187,7 @@ export default function Chat() {
           ...(initialMessage ? { message_text: initialMessage } : {}),
         }
       );
+      if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
       await base44.agents.addMessage(conversation, {
         role: 'user',
         content: initialMessage ?
@@ -3213,6 +3215,7 @@ export default function Chat() {
   };
 
   const loadConversation = async (conversationId) => {
+    if (riskPanelOpenRef.current) return;
     const selection = ++conversationSelectionRef.current;
     setConversationLoadError(null);
     setIsConversationLoading(true);
@@ -3261,6 +3264,7 @@ export default function Chat() {
         resolveConversationSessionInstanceId(conversation),
       );
       const isSameConversation = conversationId === currentConversationId;
+      if (riskPanelOpenRef.current) return;
       crisisDetectionLifecycleRef.current.invalidate();
       setShowRiskPanel(false);
       if (!isSameConversation) clearLocalAudioDraft();
@@ -3308,6 +3312,7 @@ export default function Chat() {
   };
 
   const handleFileSelect = (e) => {
+    if (riskPanelOpenRef.current) return;
     const file = e.target.files?.[0];
     if (!file) return;
     const validation = validateChatAttachment(file);
@@ -3369,6 +3374,8 @@ export default function Chat() {
   };
 
   const handleStartRecording = async () => {
+    if (riskPanelOpenRef.current) return;
+    const recordingRiskEpoch = riskEpochRef.current;
     if (!canUseChatAI) return;
     if (!navigator?.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') {
       toast({
@@ -3387,6 +3394,10 @@ export default function Chat() {
       // before Transcribe or a retry. It describes input speech, not output translation.
       audioDraftLanguageRef.current = (i18n.resolvedLanguage || i18n.language || '').split(/[-_]/)[0].toLowerCase();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (riskPanelOpenRef.current || riskEpochRef.current !== recordingRiskEpoch) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       mediaStreamRef.current = stream;
       audioChunksRef.current = [];
       speechTranscriptRef.current = '';
@@ -3633,6 +3644,7 @@ export default function Chat() {
   };
 
   const handleTranscribeRecording = async () => {
+    if (riskPanelOpenRef.current) return;
     if (!canUseChatAI) return;
     if (!audioDraftFile || isTranscribingAudio) return;
     const localTranscript = typeof audioDraftTranscript === 'string' ? audioDraftTranscript.trim() : '';
@@ -3810,6 +3822,8 @@ export default function Chat() {
   };
 
   const handleSendMessage = async (_opts = {}) => {
+    if (riskPanelOpenRef.current) return;
+    const sendRiskEpoch = riskEpochRef.current;
     if (!isConsentResolved || showConsentBanner) {
       return;
     }
@@ -3845,8 +3859,15 @@ export default function Chat() {
     const reasonCode = detectCrisisWithReason(rawInputText);
     if (reasonCode) {
       setShowRiskPanel(true);
+      if (mediaRecorderRef.current?.state === 'recording') handleStopRecording();
+      // Invalidate any pending preflight and discard queued follow-ups. A
+      // request already delivered before this detection cannot be recalled.
+      crisisDetectionLifecycleRef.current.invalidate();
+      legacyRapidQueueRef.current = [];
+      if (chatOrchestratorV2EnabledRef.current) chatCoordinatorV2Ref.current.reset();
       inputMessageRef.current = '';
       setInputMessage('');
+      setDeliveryStatus('idle');
       isLoadingRef.current = false;
       setIsLoading(false);
       return;
@@ -3947,6 +3968,7 @@ export default function Chat() {
     // Layer 2: LLM-based crisis detection (nuanced, implicit patterns)
     try {
         const user = await base44.auth.me().catch(() => null);
+        if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
         let enhancedCheck = { data: { is_crisis: false, severity: 'none', confidence: 0 } };
         try {
           enhancedCheck = await base44.functions.invoke('enhancedCrisisDetector', {
@@ -3974,9 +3996,13 @@ export default function Chat() {
       enhancedCheck.data.confidence > 0.7 &&
       !suppressEnhancedHardStop) {
         setShowRiskPanel(true);
+        if (mediaRecorderRef.current?.state === 'recording') handleStopRecording();
+        legacyRapidQueueRef.current = [];
+        inputMessageRef.current = clearSubmittedDraftIfUnchanged(inputMessageRef.current, rawInputText);
         setInputMessage((currentDraft) => (
           clearSubmittedDraftIfUnchanged(currentDraft, rawInputText)
         ));
+        setDeliveryStatus('idle');
         isLoadingRef.current = false;
         setIsLoading(false);
         if (chatOrchestratorV2EnabledRef.current) {
@@ -4009,6 +4035,7 @@ export default function Chat() {
       // Non-blocking: if enhanced detection fails, continue with message send
     }
 
+    if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
     const messageText = rawInputText;
     const assistantCountBeforeSend = lastConfirmedMessagesRef.current.filter((message) => message.role === 'assistant').length;
     beginTimeToFirstValue({
@@ -4378,6 +4405,8 @@ export default function Chat() {
       })() : '';
       const marker = attachmentMeta ? '\n' + serializeAttachmentMetadataMarker(attachmentMeta) : '';
       const finalContent = messageContent + attachmentContextBlock + marker;
+
+      if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
 
       await base44.agents.addMessage(conversation, {
         role: 'user',
@@ -5020,7 +5049,7 @@ export default function Chat() {
   };
 
   useEffect(() => {
-    if (isLoading || legacyMessagePersistencePendingRef.current || legacyAwaitingReplyRef.current || chatOrchestratorV2EnabledRef.current) return undefined;
+    if (riskPanelOpenRef.current || isLoading || legacyMessagePersistencePendingRef.current || legacyAwaitingReplyRef.current || chatOrchestratorV2EnabledRef.current) return undefined;
     const nextQueuedSend = legacyRapidQueueRef.current.shift();
     if (!nextQueuedSend) return undefined;
     if (nextQueuedSend.conversationId && nextQueuedSend.conversationId !== currentConversationIdRef.current) {
@@ -5032,7 +5061,7 @@ export default function Chat() {
       });
     }, 0);
     return () => clearTimeout(drainTimer);
-  }, [isLoading, currentConversationId, legacyReplyReleaseVersion]);
+  }, [isLoading, currentConversationId, legacyReplyReleaseVersion, showRiskPanel]);
 
   // Phase 5 — Conversation-switch memory write trigger.
   // Fires triggerConversationEndSummarization for `convId` if:
@@ -5063,6 +5092,7 @@ export default function Chat() {
   };
 
   const requestSummary = async () => {
+    if (riskPanelOpenRef.current) return;
     if (!canUseChatAI || !currentConversationId) return;
 
     setShowSummaryPrompt(false);
@@ -5100,6 +5130,7 @@ export default function Chat() {
   };
 
   const handleChatIntentChoice = (entryPoint, prompt) => {
+    if (riskPanelOpenRef.current) return;
     beginTimeToFirstValue({
       entryPoint,
       valueType: 'assistant_response',
@@ -5195,9 +5226,11 @@ export default function Chat() {
     refetchConversations();
   };
   const handleCheckInComplete = async (checkinData) => {
-    if (!canUseChatAI || !currentConversationId) return;
+    if (riskPanelOpenRef.current || !canUseChatAI || !currentConversationId) return;
+    const sendRiskEpoch = riskEpochRef.current;
 
     const conversation = await base44.agents.getConversation(currentConversationId);
+    if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
     setIsLoading(true);
 
     await base44.agents.addMessage(conversation, {
@@ -5419,19 +5452,6 @@ export default function Chat() {
           )}
           {(isRefreshingConversation || isConversationLoading) && <p role="status" className="px-4 py-1 text-sm text-muted-foreground shrink-0">{t('chat.refresh.loading')}</p>}
 
-        {/* Risk Panel — rendered outside conversation gate so it shows even before a conversation is created */}
-        {showRiskPanel && !currentConversationId &&
-          <div
-            ref={riskPanelRef}
-            role="alert"
-            aria-live="assertive"
-            aria-atomic="true"
-            tabIndex={-1}
-            className="px-4 md:px-6 pt-3">
-            <InlineRiskPanel onDismiss={() => setShowRiskPanel(false)} />
-          </div>
-          }
-
         {/* Messages Area */}
         <div className="garden-chat-content text-foreground my-1 px-1 py-1 flex-1 min-h-0 overflow-hidden flex flex-col">
           {!currentConversationId ?
@@ -5453,7 +5473,7 @@ export default function Chat() {
                   </p>
                   <Button
                     data-testid="chat-start-first-session"
-                    onClick={startNewConversation} disabled={!canUseChatAI || isConversationInitializing} className="bg-primary text-primary-foreground px-5 min-h-[44px] text-sm font-semibold tracking-[0.005em] rounded-xl inline-flex items-center justify-center gap-2 whitespace-normal border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 shadow-[var(--shadow-md)] hover:bg-primary hover:shadow-[var(--shadow-lg)] active:bg-primary w-full sm:w-auto">
+                    onClick={startNewConversation} disabled={showRiskPanel || !canUseChatAI || isConversationInitializing} className="bg-primary text-primary-foreground px-5 min-h-[44px] text-sm font-semibold tracking-[0.005em] rounded-xl inline-flex items-center justify-center gap-2 whitespace-normal border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 shadow-[var(--shadow-md)] hover:bg-primary hover:shadow-[var(--shadow-lg)] active:bg-primary w-full sm:w-auto">
 
 
                     {t('chat.welcome.start_session', 'Start Your First Session')}
@@ -5492,17 +5512,6 @@ export default function Chat() {
                 {/* Required consent for further AI actions. */}
                 {showConsentBanner &&
                 <InlineConsentBanner onAccept={handleConsentAccept} />
-                }
-                {/* Inline Risk Panel - Non-blocking, shown when crisis language detected */}
-                {showRiskPanel &&
-                <div
-                  ref={riskPanelRef}
-                  role="alert"
-                  aria-live="assertive"
-                  aria-atomic="true"
-                  tabIndex={-1}>
-                  <InlineRiskPanel onDismiss={() => setShowRiskPanel(false)} />
-                </div>
                 }
                 {/* Profile-specific periodic disclaimer */}
                 <ProfileSpecificDisclaimer messageCount={messages.length} />
@@ -5620,7 +5629,7 @@ export default function Chat() {
                           <div className="flex gap-2">
                             <Button
                             onClick={requestSummary}
-                            disabled={!canUseChatAI}
+                            disabled={showRiskPanel || !canUseChatAI}
                             size="sm" className="bg-primary text-primary-foreground px-3 text-xs font-medium tracking-[0.005em] rounded-[var(--radius-control)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-8 min-h-[44px] md:min-h-0">
 
                               {t('chat.summary_prompt.yes')}
@@ -5645,9 +5654,10 @@ export default function Chat() {
         </div>
 
         {/* Composer stays above conversation content; the empty page respects app navigation. */}
-        <div data-testid="chat-composer" className="bg-[hsl(var(--card)/0.97)] text-foreground rounded-2xl px-2 py-1 sm:px-4 sm:py-2 lg:px-5 relative border-t border-border/70 backdrop-blur-xl shadow-[var(--shadow-md)]" style={{
+        <div ref={composerRef} tabIndex={-1} data-testid="chat-composer" className="bg-[hsl(var(--card)/0.97)] text-foreground rounded-2xl px-2 py-1 sm:px-4 sm:py-2 lg:px-5 relative border-t border-border/70 backdrop-blur-xl shadow-[var(--shadow-md)]" style={{
             zIndex: currentConversationId ? 50 : 20
           }}>
+          {showRiskPanel && <CrisisComposerNotice />}
           <div className="text-primary mx-auto max-w-5xl flex min-w-0">
             {variantProfileBlocked ?
               <div className="flex-1 flex flex-col gap-3">
@@ -5656,7 +5666,7 @@ export default function Chat() {
                 </div>
                 <Button
                   onClick={startNewConversation}
-                  disabled={!canUseChatAI || isConversationInitializing}
+                  disabled={showRiskPanel || !canUseChatAI || isConversationInitializing}
                   className="bg-primary text-primary-foreground font-medium rounded-[var(--radius-card)] border border-transparent transition-all duration-200 shadow-[var(--shadow-md)] hover:bg-primary/92 min-h-[44px] md:min-h-0 h-[48px] w-full">
                   {t('chat.variant_blocked.start_new', 'Start a new conversation')}
                 </Button>
@@ -5681,7 +5691,7 @@ export default function Chat() {
                       <button onClick={() => setAttachedFile(null)} aria-label={t('chat.attachments.remove_button_aria')} className="ms-auto flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-xl p-2 text-primary hover:bg-secondary">✕<span className="mobile-action-label md:hidden">{t('chat.attachments.remove_button_aria')}</span></button>
                     </div>
                   )}
-                  {messages.filter((message) => message.role === 'user').length === 0 && !inputMessage.trim() && (
+                  {!showRiskPanel && messages.filter((message) => message.role === 'user').length === 0 && !inputMessage.trim() && (
                     <div className="mb-1 flex min-w-0 flex-col items-stretch gap-2 rounded-2xl border border-border bg-[hsl(var(--card)/0.97)] p-1.5 sm:block sm:p-2.5" data-testid="chat-intent-chooser">
                       <p className="mb-0 shrink-0 text-[10px] font-semibold leading-4 text-muted-foreground sm:mb-2 sm:w-auto sm:text-xs">{t('chat_stage.intent_label')}</p>
                       <div data-testid="chat-intent-options" className="grid min-w-0 grid-cols-3 gap-2">
@@ -5715,11 +5725,11 @@ export default function Chat() {
                       autoCapitalize="sentences"
                       autoComplete="off"
                       autoCorrect="on"
-                      disabled={isConversationInitializing || isUploadingFile} />
+                      disabled={showRiskPanel || isConversationInitializing || isUploadingFile} />
                     <Button
                       onClick={handleSendMessage}
                       aria-describedby={showConsentBanner ? "chat-review-consent" : undefined}
-                      disabled={(!inputMessage.trim() && !attachedFile) || isConversationInitializing || isUploadingFile || isTranscribingAudio || !isConsentResolved || showConsentBanner}
+                      disabled={showRiskPanel || (!inputMessage.trim() && !attachedFile) || isConversationInitializing || isUploadingFile || isTranscribingAudio || !isConsentResolved || showConsentBanner}
                       mobileLabelKey="send" aria-label={t('mobile_actions.send')} data-testid="therapist-chat-send" className="bg-primary text-primary-foreground px-4 py-2 font-medium tracking-[0.005em] leading-none rounded-[var(--radius-card)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-[48px] min-h-[48px] w-[48px] flex-shrink-0 p-0 sm:h-[44px] sm:min-h-[44px] sm:w-[44px]">
                       {isUploadingFile ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
                     </Button>
@@ -5730,7 +5740,7 @@ export default function Chat() {
                       variant="ghost"
                       size="icon"
                       onClick={() => fileInputRef.current?.click()}
-                      disabled={isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                      disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                       aria-label={t('chat.attachments.attach_button_aria')}
                       className="text-primary h-[44px] w-[44px] min-h-[44px] min-w-[44px] hover:bg-secondary/70" mobileLabelKey="attach">
                       <Paperclip className="w-5 h-5" />
@@ -5741,7 +5751,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleStartRecording}
-                          disabled={!canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={showRiskPanel || !canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                           aria-label={t('chat.voice.record_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                         <Mic className="w-4 h-4 mr-1" />
@@ -5777,7 +5787,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handlePlayRecording}
-                          disabled={isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                           aria-label={t('chat.voice.play_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                           <Play className="w-4 h-4 mr-1" />
@@ -5788,7 +5798,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleTranscribeRecording}
-                          disabled={!canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={showRiskPanel || !canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                           aria-label={t('chat.voice.transcribe_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                           {isTranscribingAudio ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : null}
@@ -5799,7 +5809,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleDeleteRecording}
-                          disabled={isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                           aria-label={t('chat.voice.delete_aria')}
                           className="text-red-700 hover:bg-red-100 min-h-[44px] min-w-[44px] px-3">
                           <Trash2 className="w-4 h-4 mr-1" />
@@ -5850,6 +5860,7 @@ export default function Chat() {
 
       </div>
       </div>
+      {showRiskPanel && <CrisisSupportDialog returnFocusTo={composerRef.current} onDismiss={() => setShowRiskPanel(false)} />}
     </>);
 
 }

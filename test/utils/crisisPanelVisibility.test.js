@@ -2,76 +2,73 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const readSource = (relativePath) =>
-  fs.readFileSync(path.resolve(process.cwd(), relativePath), 'utf8');
+const readSource = relativePath => fs.readFileSync(path.resolve(process.cwd(), relativePath), 'utf8');
+const chat = readSource('src/pages/Chat.jsx');
+const coach = readSource('src/components/coaching/CoachingChat.jsx');
+const wizard = readSource('src/components/coaching/CoachingSessionWizard.jsx');
+const dialog = readSource('src/components/chat/CrisisSupportDialog.jsx');
+const panel = readSource('src/components/chat/InlineRiskPanel.jsx');
+const css = readSource('src/styles/crisis-support.css');
 
 describe('crisis hard-stop visibility and composer state', () => {
-  const chatSource = readSource('src/pages/Chat.jsx');
-  const riskPanelSource = readSource('src/components/chat/InlineRiskPanel.jsx');
-
-  it('clears the composer and loading state in both hard-stop layers', () => {
-    const layer1 = chatSource.slice(
-      chatSource.indexOf('// Layer 1: Regex-based crisis detection'),
-      chatSource.indexOf('// Layer 2: LLM-based crisis detection'),
-    );
-    const layer2 = chatSource.slice(
-      chatSource.indexOf('// Layer 2: LLM-based crisis detection'),
-      chatSource.indexOf('// Phase 7.1 — Explicit safety layer precedence'),
-    );
-
+  it('clears the blocked draft and both queues in each Chat hard-stop layer', () => {
+    const layer1 = chat.slice(chat.indexOf('// Layer 1: Regex-based crisis detection'), chat.indexOf('// Reserve the V2 turn before any asynchronous work.'));
+    const layer2 = chat.slice(chat.indexOf('const suppressEnhancedHardStop'), chat.indexOf('const messageText = rawInputText'));
     expect(layer1).toContain("setInputMessage('')");
-    expect(layer1).toContain('setIsLoading(false)');
-    expect(layer2).toContain("setInputMessage('')");
-    expect(layer2).toContain('setIsLoading(false)');
+    expect(layer2).toContain('clearSubmittedDraftIfUnchanged(currentDraft, rawInputText)');
+    for (const source of [layer1, layer2]) {
+      expect(source).toContain('setShowRiskPanel(true)');
+      expect(source).toContain('legacyRapidQueueRef.current = []');
+      expect(source).toContain('chatCoordinatorV2Ref.current.reset()');
+      expect(source).toContain('setIsLoading(false)');
+    }
   });
 
-  it('moves viewport and focus to emergency resources when the panel opens', () => {
-    expect(chatSource).toContain(
-      "riskPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })",
-    );
-    expect(chatSource).toContain(
-      'riskPanelRef.current?.focus({ preventScroll: true })',
-    );
-    expect(chatSource).toContain(
-      '}, [showRiskPanel, currentConversationId, messages.length]);',
-    );
+  it('uses a shared portal and initial keyboard focus, independent of either chat scrollport', () => {
+    for (const source of [chat, coach]) {
+      expect(source.match(/<CrisisSupportDialog returnFocusTo=/g)).toHaveLength(1);
+      expect(source).toContain('{showRiskPanel && <CrisisComposerNotice />}');
+      expect(source).not.toContain('<InlineRiskPanel');
+      expect(source).toContain('riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch');
+    }
+    expect(dialog).toContain('<PremiumDialog');
+    expect(readSource('src/components/ui/PremiumDialog.jsx')).toContain('<DialogPrimitive.Portal>');
+    expect(dialog).toContain('topRef.current?.focus({ preventScroll: true })');
+    expect(dialog).toContain('role="alert"');
+    expect(dialog).toContain('window.visualViewport');
+    expect(css).toContain('overflow-y: auto');
+    expect(css).toContain('var(--sat, 0px) - var(--sab, 0px)');
   });
 
-  it('does not autoscroll chat updates away from an open emergency panel', () => {
-    const autoScrollEffect = chatSource.slice(
-      chatSource.indexOf('// Emergency resources own the viewport'),
-      chatSource.indexOf('// Cleanup on unmount'),
-    );
-
-    expect(autoScrollEffect).toContain('if (showRiskPanel) return;');
-    expect(autoScrollEffect).toContain('if (!canUseChatAI) return;');
-    expect(autoScrollEffect).toContain('[messages, isLoading, showRiskPanel, canUseChatAI]');
+  it('pauses composer actions and message autoscroll while the modal is open', () => {
+    expect(chat).toContain('if (showRiskPanel) return;');
+    expect(chat).toContain('[messages, isLoading, showRiskPanel, canUseChatAI]');
+    expect(chat).toContain('!showRiskPanel && messages.filter');
+    expect(chat).toContain('disabled={showRiskPanel || (!inputMessage.trim()');
+    expect(coach).toContain('!showRiskPanel && container && followLatestRef.current');
+    expect(coach).toContain('!showRiskPanel && quickPrompts[currentSession.stage]');
+    expect(coach).toContain('disabled={showRiskPanel || !inputMessage.trim()');
   });
 
-  it('invalidates pending Layer 2 checks when a conversation changes', () => {
-    expect(chatSource.match(/crisisDetectionLifecycleRef\.current\.invalidate\(\)/g)).toHaveLength(2);
-    expect(chatSource.match(/setShowRiskPanel\(false\)/g).length).toBeGreaterThanOrEqual(4);
-    expect(chatSource).toContain('Ignoring stale Layer 2 result');
+  it('invalidates pending checks at a hard stop and fences stale sends even after dismissal', () => {
+    expect(chat.match(/crisisDetectionLifecycleRef\.current\.invalidate\(\)/g)).toHaveLength(3);
+    expect(chat).toContain('Ignoring stale Layer 2 result');
+    for (const source of [chat, coach]) {
+      expect(source).toContain('riskEpochRef.current += 1');
+      expect(source).toContain('if (riskPanelOpenRef.current) return;');
+    }
   });
 
-  it('preserves a newer composer draft when Layer 2 returns', () => {
-    expect(chatSource).toContain(
-      'clearSubmittedDraftIfUnchanged(currentDraft, rawInputText)',
-    );
+  it('also checks the Coach wizard before its automatic opener can write or send', () => {
+    const submit = wizard.slice(wizard.indexOf('const handleSubmit'), wizard.indexOf('if (showRiskPanel) return <CrisisSupportDialog'));
+    expect(submit.indexOf('.some(detectCrisisWithReason)')).toBeGreaterThan(-1);
+    expect(submit.indexOf('.some(detectCrisisWithReason)')).toBeLessThan(submit.indexOf('createSessionMutation.mutate'));
   });
 
-  it('renders both panel locations as assertive accessible alerts', () => {
-    expect(chatSource.match(/ref=\{riskPanelRef\}\s+role="alert"\s+aria-live="assertive"/g)).toHaveLength(2);
-    expect(chatSource.match(/aria-live="assertive"/g)).toHaveLength(2);
-    expect(chatSource.match(/ref=\{riskPanelRef\}/g)).toHaveLength(2);
-  });
-
-  it('tells the user that the crisis message was not sent', () => {
-    expect(riskPanelSource).toContain(
-      "blockedNotice: 'ההודעה לא נשלחה ל-AI. משאבי חירום מוצגים להלן.'",
-    );
-    expect(riskPanelSource).toContain(
-      'data-testid="risk-message-blocked-notice"',
-    );
+  it('accurately distinguishes chat assistant delivery from safety detection', () => {
+    expect(panel).toContain("blockedNotice: 'ההודעה לא נשלחה לסוכן השיחה. משאבי חירום מוצגים להלן.'");
+    expect(dialog).toContain('data-testid="risk-message-blocked-notice"');
+    expect(dialog).toContain('data-testid="crisis-composer-notice"');
+    expect(dialog).toContain('copy.genericGuidance');
   });
 });

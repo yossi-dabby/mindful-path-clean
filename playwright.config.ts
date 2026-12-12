@@ -25,6 +25,7 @@ export default defineConfig({
         'e2e/mobile-audit-remediation.spec.ts',
         'e2e/readiness-controls.spec.ts',
         'e2e/coach-active-responsive.spec.ts',
+        'e2e/crisis-support-responsive.spec.ts',
         'e2e/pull-to-refresh.spec.ts',
         'e2e/settings-delete-account.spec.ts',
         'ios/stage15-native.ios.spec.ts',

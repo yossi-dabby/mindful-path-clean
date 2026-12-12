@@ -1,0 +1,62 @@
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import PremiumDialog from '@/components/ui/PremiumDialog';
+import InlineRiskPanel, { getCrisisUiCopy } from './InlineRiskPanel';
+
+const measureViewport = () => {
+  const viewport = window.visualViewport;
+  const normalScale = !viewport || Math.abs(viewport.scale - 1) < 0.01;
+  return {
+    height: Math.round((normalScale && viewport?.height) || window.innerHeight),
+    top: Math.max(0, Math.round((normalScale && viewport?.offsetTop) || 0)),
+  };
+};
+
+// A portal makes emergency support independent of chat history, animation
+// stacking contexts, message scrolling, and the normal composer.
+export default function CrisisSupportDialog({ onDismiss, returnFocusTo }) {
+  const { i18n } = useTranslation();
+  const copy = getCrisisUiCopy(i18n.resolvedLanguage || i18n.language);
+  const topRef = useRef(null);
+  const [viewport, setViewport] = useState(measureViewport);
+  useLayoutEffect(() => {
+    const update = () => setViewport(measureViewport());
+    const visual = window.visualViewport;
+    window.addEventListener('resize', update);
+    visual?.addEventListener('resize', update);
+    visual?.addEventListener('scroll', update);
+    update();
+    return () => {
+      window.removeEventListener('resize', update);
+      visual?.removeEventListener('resize', update);
+      visual?.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  return (
+    <PremiumDialog label={copy.title} onClose={onDismiss} returnFocusTo={returnFocusTo}
+      layer={10001} localEscape data-testid="crisis-support-dialog"
+      aria-describedby="crisis-dialog-notice"
+      className="crisis-support-dialog"
+      style={{ '--crisis-visible-height': viewport.height + 'px', '--crisis-visible-top': viewport.top + 'px' }}
+      onInteractOutside={(event) => event.preventDefault()}
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        topRef.current?.focus({ preventScroll: true });
+      }}>
+      <div ref={topRef} tabIndex={-1} data-testid="crisis-dialog-focus" className="mx-auto w-full max-w-2xl min-w-0 outline-none">
+        <p id="crisis-dialog-notice" data-testid="risk-message-blocked-notice" role="alert" className="mb-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-900">
+          {copy.blockedNotice}
+        </p>
+        <p data-testid="emergency-immediate-guidance" className="mb-2 px-2 text-sm font-semibold text-foreground">{copy.genericGuidance}</p>
+        <InlineRiskPanel onDismiss={onDismiss} showBlockedNotice={false} showImmediateGuidance={false} />
+      </div>
+    </PremiumDialog>
+  );
+}
+
+export function CrisisComposerNotice() {
+  const { i18n } = useTranslation();
+  const copy = getCrisisUiCopy(i18n.resolvedLanguage || i18n.language);
+  return <p data-testid="crisis-composer-notice" role="status" className="mb-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-sm font-semibold text-red-900">{copy.pausedNotice}</p>;
+}

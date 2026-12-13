@@ -176,9 +176,13 @@ html[data-native-platform="android"] [data-native-chat-shell] [data-chat-empty="
     white-space: nowrap;
   }
   html[data-native-platform="android"][data-native-orientation="landscape"] [data-native-chat-shell] [data-chat-composer-fields][data-chat-audio-status="idle"] [data-testid="therapist-chat-input"] {
-    height: 48px;
+    /* Two full lines plus padding and border. The native keyboard bridge
+       scrolls the focused field into view, including this space for safety copy. */
+    height: 60px;
+    height: calc(2lh + 12px);
     min-height: 48px;
     max-height: 96px;
+    scroll-margin-block-end: 36px;
   }
 }
 

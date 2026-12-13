@@ -113,7 +113,16 @@ test('Android CBT keeps an unsent draft across Journal, human support and a sing
   await expect(nav).toBeHidden();
   await expect(input).toBeInViewport({ratio:1});
   await expect(page.getByTestId('therapist-chat-send')).toBeInViewport({ratio:1});
+  await nativeGeometry(page,768,162,'landscape',true);
+  await input.fill('שורה ראשונה\nשורה שנייה');
+  // Reproduce the keyboardDidShow handler on a short landscape WebView.
+  await input.evaluate(el => el.scrollIntoView({block:'nearest',inline:'nearest'}));
+  await expect.poll(()=>input.evaluate(el=>el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await expect(input).toBeInViewport({ratio:1});
+  await expect(page.getByTestId('therapist-chat-send')).toBeInViewport({ratio:1});
+  await expect(page.getByTestId('chat-disclaimer')).toBeInViewport({ratio:1});
   await nativeGeometry(page,390,844,'portrait');
+  await input.fill(draft);
   await input.blur();
   await log.evaluate(el => { el.scrollTop = 200; });
   await expect.poll(()=>log.evaluate(el=>Math.round(el.scrollTop))).toBe(200);

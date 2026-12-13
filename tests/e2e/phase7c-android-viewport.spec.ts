@@ -79,6 +79,14 @@ for(const language of ['en','he']){
     await expect(input).toHaveValue('Synthetic rotation draft');
     expect((await messages.boundingBox())!.height).toBeGreaterThanOrEqual(60);
     await nativeGeometry(page,844,180,'landscape',true);await input.focus();await input.scrollIntoViewIfNeeded();
+    // Reproduce a late WebView scroll reset after rotation. The composer must
+    // stay fully inside the resized viewport without covering the history.
+    await main.evaluate(el=>{el.scrollTop=0;});
+    await expect.poll(()=>main.evaluate(el=>{
+      const history = el.querySelector('[data-testid="chat-messages"]')!.getBoundingClientRect();
+      const composer = el.querySelector('[data-testid="chat-composer"]')!.getBoundingClientRect();
+      return history.bottom <= composer.top && history.bottom > el.getBoundingClientRect().top;
+    })).toBe(true);
     await assertClipped(page,'#app-scroll-container');
     await expect(input).toBeInViewport({ratio:1});await expect(send).toBeInViewport({ratio:1});
     expect((await messages.boundingBox())!.height).toBeGreaterThanOrEqual(50);

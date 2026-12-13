@@ -468,7 +468,6 @@ export default function Chat() {
   const conversationInitializingRef = useRef(false);
   const sessionInstanceIdByConversationRef = useRef(new Map());
   const formulationPersistedMessageIdsByConversationRef = useRef(new Map());
-  const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const crisisDetectionLifecycleRef = useRef(createCrisisDetectionLifecycle());
   const formsPolicyVersionCacheRef = useRef(new Map());
@@ -858,7 +857,9 @@ export default function Chat() {
   };
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Scrolling an end marker also moves the outer shell during keyboard resize.
+    const list = messagesContainerRef.current;
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
   };
 
   // Emit mandatory one-line stability proof after each send cycle
@@ -5606,7 +5607,6 @@ export default function Chat() {
                     </div>);
 
                 })()}
-                <div ref={messagesEndRef} />
               </div>
 
               {/* Save Prompt - After homework commitment */}

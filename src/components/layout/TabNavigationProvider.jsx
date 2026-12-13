@@ -21,7 +21,8 @@ const TAB_ROOTS = {
 const TAB_MAPPING = {
   MoodTracker: 'Home',
   ThoughtCoach: 'Chat',
-  Coach: 'Chat',
+  // The Coach has its own entry point. It must never replace the CBT tab.
+  Coach: null,
   GoalCoach: 'Chat',
   StarterPath: 'MyPath',
   Goals: 'MyPath',
@@ -112,6 +113,9 @@ export function TabNavigationProvider({ children, currentPageName }) {
   // navigation clears a boolean flag before the first effect has consumed it.
   const navFlagRef = useRef(0);
   const historyEntriesRef = useRef(new Map());
+  // Keep a bounded, loop-free trail for hardware Back. Never put conversation
+  // identifiers, URL parameters or message text into the navigation history.
+  const tabTrail = useRef([]);
 
   useEffect(() => {
     const index = window.history.state?.idx;
@@ -160,7 +164,15 @@ export function TabNavigationProvider({ children, currentPageName }) {
     // callback closure may otherwise compare against a stale path.
     const currentPath = window.location.pathname + window.location.search;
 
-    if (tabName === activeTab) {
+    const sourceTab = getTabForPage(currentPageName);
+    const source = currentPageName === 'Coach' ? 'Coach' : sourceTab;
+    if (source && source !== tabName) {
+      const trail = tabTrail.current.filter(name => name !== source && name !== tabName);
+      tabTrail.current = [...trail, source];
+    }
+
+    // Chat always enters CBT, even if another chat tool was previously open.
+    if (tabName === sourceTab || tabName === 'Chat') {
       // Re-tapping the active tab: reset its stack to root and scroll to top.
       const rootPage = TAB_ROOTS[tabName];
       if (!rootPage) return;
@@ -191,7 +203,7 @@ export function TabNavigationProvider({ children, currentPageName }) {
       // The outgoing page saves its scroll before unmount; the incoming page
       // restores after its content mounts. Never reset their shared container here.
     }
-  }, [activeTab, tabStacks, location.pathname, location.search, navigate]);
+  }, [currentPageName, tabStacks, navigate]);
 
   // ── Back navigation ───────────────────────────────────────────────────────
   // Tab switches replace the current browser entry. After another tab pushes a
@@ -215,11 +227,23 @@ export function TabNavigationProvider({ children, currentPageName }) {
 
   useEffect(() => {
     const handleNativeBack = (event) => {
-      if (goBackInTab()) event.preventDefault();
+      if (goBackInTab()) {
+        event.preventDefault();
+        return;
+      }
+      // At a root the native bridge would otherwise minimize immediately.
+      if (!TAB_ROOTS[currentPageName]) return;
+      const previous = tabTrail.current.pop();
+      if (!previous) return;
+      const destination = previous === 'Coach' ? '/Coach'
+        : tabStacks[previous]?.at(-1)?.path || `/${previous}`;
+      event.preventDefault();
+      navFlagRef.current += 1;
+      navigate(destination, { replace: true, state: { tabBack: true } });
     };
     window.addEventListener('mindfulpath:back-request', handleNativeBack);
     return () => window.removeEventListener('mindfulpath:back-request', handleNativeBack);
-  }, [goBackInTab]);
+  }, [goBackInTab, currentPageName, navigate, tabStacks]);
 
   const canGoBack = useCallback(
     () => getTabForPage(currentPageName) === activeTab &&
@@ -229,7 +253,7 @@ export function TabNavigationProvider({ children, currentPageName }) {
 
   // ── Stable context value ──────────────────────────────────────────────────
   const value = useMemo(() => ({
-    activeTab,
+    activeTab: currentPageName === 'Coach' ? 'Coach' : activeTab,
     tabStacks,
     switchToTab,
     goBackInTab,

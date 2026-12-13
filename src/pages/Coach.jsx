@@ -1,6 +1,8 @@
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { coachDraftSession } from '@/lib/chatDraftSession';
+import { useAuth } from '@/lib/AuthContext';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -18,8 +20,16 @@ import PersonalizedInsights from '../components/coaching/PersonalizedInsights';
 export default function Coach() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { user: account } = useAuth();
+  const memory = React.useMemo(() => coachDraftSession.forUser(account?.id), [account?.id]);
   const [showWizard, setShowWizard] = useState(false);
-  const [selectedSession, setSelectedSession] = useState(null);
+  // Restore only a session present in this account's list. A newly created
+  // session can be opened immediately, before the list has been refetched.
+  const [opened, setOpened] = useState(undefined);
+  const setSelectedSession = (session) => {
+    memory.select(session?.id);
+    setOpened(session);
+  };
   const queryClient = useQueryClient();
 
   const { data: user, isLoading: isUserLoading, isError: isUserError } = useQuery({
@@ -45,6 +55,9 @@ export default function Coach() {
   });
 
   const safeSessions = Array.isArray(sessions) ? sessions : [];
+  const selectedSession = opened === undefined
+    ? safeSessions.find(item => item.id === memory.active())
+    : opened;
   const isCoachLoading = isUserLoading || isSessionsLoading;
   const isCoachError = isUserError || isSessionsError;
   const activeSessions = safeSessions.filter((s) => s.status === 'active');
@@ -66,7 +79,8 @@ export default function Coach() {
 
   const deleteSessionMutation = useMutation({
     mutationFn: (sessionId) => base44.entities.CoachingSession.delete(sessionId),
-    onSuccess: () => {
+    onSuccess: (_, sessionId) => {
+      memory.forget(sessionId);
       queryClient.invalidateQueries({ queryKey: ['coachingSessions'] });
     },
     onError: (error) => {
@@ -85,6 +99,8 @@ export default function Coach() {
   if (selectedSession) {
     return (
       <CoachingChat
+        key={selectedSession.id}
+        memory={memory}
         session={selectedSession}
         onBack={() => setSelectedSession(null)} />);
 

@@ -1,7 +1,7 @@
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { ExternalLink, HeartHandshake, Phone, ShieldAlert, Stethoscope } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ExternalLink, HeartHandshake, Phone, ShieldAlert, Stethoscope } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { normalizeAppLocale } from '@/components/i18n/appLocale';
 import { getHumanSupportCopy, getHumanSupportRegionOptions, getHumanSupportResources } from '@/lib/humanSupportDirectory';
@@ -25,7 +25,13 @@ function SupportSection({ icon: Icon, title, text, tone, resources, labels }) {
 }
 
 export default function Contact() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  // Direct visits have no previous in-app history entry.
+  const returnToApp = () => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate('/', { replace: true });
+  };
   const language = normalizeAppLocale(i18n.resolvedLanguage || i18n.language, 'en');
   const labels = getHumanSupportCopy(language);
   const businessDetails = getBusinessDetails(language);
@@ -33,7 +39,11 @@ export default function Contact() {
   const [region, setRegion] = React.useState(() => readStoredEmergencyRegion());
   const handleRegionChange = (event) => setRegion(writeStoredEmergencyRegion(event.target.value));
 
-  return <div className="garden-public-background min-h-dvh py-6"><main className="garden-public-document mx-auto max-w-3xl px-4 py-8 text-foreground md:px-6 md:py-12" dir={language === 'he' ? 'rtl' : 'ltr'} data-testid="human-support-page">
+  return <div data-testid="support-scrollport" className="garden-public-background min-h-dvh py-6"><main className="garden-public-document mx-auto max-w-3xl px-4 py-8 text-foreground md:px-6 md:py-12" dir={language === 'he' ? 'rtl' : 'ltr'} data-testid="human-support-page">
+    <button type="button" data-testid="support-back" onClick={returnToApp}
+      className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 font-medium text-primary">
+      <ArrowLeft aria-hidden="true" className="h-5 w-5 rtl:rotate-180" />{t('common.back')}
+    </button>
     <div className="botanical-title-row"><h1 className="text-3xl font-bold text-foreground">{labels.title}</h1><BotanicalAccent variant="leaves" className="botanical-title-art" /></div><p className="mt-3 leading-7 text-muted-foreground">{labels.intro}</p>
     <section className="mt-6 rounded-2xl border border-border bg-secondary/70 p-4"><label className="block text-sm font-semibold text-primary" htmlFor="human-support-region">{labels.countryLabel}</label><select id="human-support-region" data-testid="human-support-region" value={region || ''} onChange={handleRegionChange} className="mt-2 min-h-12 w-full rounded-xl border border-border bg-[hsl(var(--card)/0.97)] px-3 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><option value="" disabled>{labels.countryPrompt}</option>{regionOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><p className="mt-2 text-xs leading-5 text-primary">{labels.privacyNote}</p></section>
     {!region ? <p role="status" className="mt-6 rounded-2xl border border-border bg-secondary p-4 text-sm text-muted-foreground">{labels.selectionRequired}</p> : <div className="mt-7 space-y-5"><SupportSection icon={ShieldAlert} title={labels.immediateTitle} text={labels.immediateText} tone="border-red-200 bg-red-50 text-red-950" resources={getHumanSupportResources(region, 'immediate')} labels={labels} /><SupportSection icon={HeartHandshake} title={labels.urgentTitle} text={labels.urgentText} tone="border-amber-200 bg-amber-50 text-amber-950" resources={getHumanSupportResources(region, 'urgent_support')} labels={labels} /><SupportSection icon={Stethoscope} title={labels.otherTitle} text={labels.otherText} tone="border-border bg-secondary/70 text-primary" resources={getHumanSupportResources(region, 'non_emergency')} labels={labels} /></div>}

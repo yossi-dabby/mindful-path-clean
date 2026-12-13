@@ -19,14 +19,18 @@ import useCoachViewport from '@/hooks/useCoachViewport';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { useTranslation } from 'react-i18next';
 
-export default function CoachingChat({ session, onBack }) {
+export default function CoachingChat({ session, memory, onBack }) {
   const { t, i18n } = useTranslation();
   // Stage 1 runtime-path clarification:
   // This is the Coach surface chat (route: /Coach), not the therapist /Chat runtime path.
   const queryClient = useQueryClient();
   const wideActionPlan = useCoachViewport();
   const [messages, setMessages] = useState([]);
-  const [inputMessage, setInputMessage] = useState('');
+  const [inputMessage, setInputState] = useState(() => memory.read(session.id));
+  const setInputMessage = (text) => {
+    memory.write(session.id, text);
+    setInputState(text);
+  };
   const [isLoading, setIsLoading] = useState(false);
   const [showActionPanel, setShowActionPanel] = useState(false);
   const [showConsentBanner, setShowConsentBanner] = useState(false);
@@ -84,7 +88,7 @@ export default function CoachingChat({ session, onBack }) {
     let reading = false;
     let attempts = 0;
     let timer = null;
-    followLatestRef.current = true;
+    followLatestRef.current = !memory.position(session.id);
     setMessages([]);
     setIsLoading(true);
 
@@ -138,7 +142,18 @@ export default function CoachingChat({ session, onBack }) {
       clearInterval(timer);
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [currentSession.agent_conversation_id]);
+  }, [currentSession.agent_conversation_id, memory, session.id]);
+
+  const restored = useRef(false);
+  React.useLayoutEffect(() => {
+    if (restored.current || !messages.length || !scrollContainerRef.current) return;
+    restored.current = true;
+    const position = memory.position(session.id);
+    if (position) {
+      followLatestRef.current = false;
+      scrollContainerRef.current.scrollTop = position.top;
+    }
+  }, [messages, memory, session.id]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -187,18 +202,27 @@ export default function CoachingChat({ session, onBack }) {
       return;
     }
 
+    let submitted = false;
     try {
       const conversation = await base44.agents.getConversation(currentSession.agent_conversation_id);
       if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
+      // A delayed read must not erase a newer draft or send after navigation.
+      if (!composerRef.current?.isConnected || memory.read(session.id) !== inputMessage) return;
       followLatestRef.current = true;
       setIsLoading(true);
       setInputMessage('');
+      submitted = true;
+      memory.rememberPosition(session.id, null);
 
       await base44.agents.addMessage(conversation, {
         role: 'user',
         content: inputMessage
       });
     } catch (error) {
+      if (!composerRef.current?.isConnected || memory.active() !== session.id) return;
+      if (submitted && !memory.read(session.id)) {
+        setInputMessage(inputMessage);
+      }
       console.error('Error sending message:', error);
       setIsLoading(false);
       alert(t('coach.chat.send_error'));
@@ -219,7 +243,7 @@ export default function CoachingChat({ session, onBack }) {
     <div data-testid="coach-chat" dir={i18n.dir()} className="coach-chat-shell flex min-w-0 flex-col bg-transparent">
       {/* Header */}
       <header data-testid="coach-chat-header" className="shrink-0 border-b border-border/70 bg-card p-3 sm:p-4">
-        <div className="mx-auto max-w-4xl min-w-0">
+        <div data-coach-header-content className="mx-auto max-w-4xl min-w-0">
           <div data-coach-header-row className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-2">
             <Button variant="ghost" onClick={onBack} className="text-primary px-4 py-2 font-medium tracking-[0.005em] leading-none rounded-[var(--radius-control)] inline-flex items-center justify-center whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-none hover:bg-secondary/78 hover:text-foreground active:bg-secondary/88 h-9 min-h-[44px] md:min-h-0 gap-2">
               <ChevronLeft className="w-4 h-4 rtl:scale-x-[-1]" />
@@ -235,7 +259,7 @@ export default function CoachingChat({ session, onBack }) {
               <span>{getHumanSupportCopy(i18n.resolvedLanguage || i18n.language).buttonLabel}</span>
             </Link>
           </div>
-          <div className="flex min-w-0 items-start justify-between gap-2">
+          <div data-coach-session-row className="flex min-w-0 items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <h1 data-coach-session-context className="mb-1 line-clamp-2 break-words text-lg font-bold text-foreground sm:text-xl [overflow-wrap:anywhere]">{currentSession.title}</h1>
               <p data-coach-session-context className="line-clamp-2 break-words text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">{currentSession.current_challenge}</p>
@@ -267,6 +291,7 @@ export default function CoachingChat({ session, onBack }) {
             onScroll={(event) => {
               const el = event.currentTarget;
               followLatestRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+              if (messages.length) memory.rememberPosition(session.id, followLatestRef.current ? null : el.scrollTop);
             }}
             style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
             <div className="max-w-4xl mx-auto space-y-4">

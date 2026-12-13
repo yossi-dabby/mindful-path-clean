@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PremiumDialog from '@/components/ui/PremiumDialog';
-import InlineRiskPanel, { getCrisisUiCopy } from './InlineRiskPanel';
+import InlineRiskPanel, { getCrisisUiCopy, RiskPanelDismiss } from './InlineRiskPanel';
 
 const measureViewport = () => {
   const viewport = window.visualViewport;
@@ -44,12 +44,15 @@ export default function CrisisSupportDialog({ onDismiss, returnFocusTo }) {
         event.preventDefault();
         topRef.current?.focus({ preventScroll: true });
       }}>
-      <div ref={topRef} tabIndex={-1} data-testid="crisis-dialog-focus" className="mx-auto w-full max-w-2xl min-w-0 outline-none">
+      <div ref={topRef} tabIndex={-1} data-testid="crisis-dialog-focus" className="crisis-resource-scroll mx-auto w-full max-w-2xl min-w-0 outline-none">
         <p id="crisis-dialog-notice" data-testid="risk-message-blocked-notice" role="alert" className="mb-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-900">
           {copy.blockedNotice}
         </p>
         <p data-testid="emergency-immediate-guidance" className="mb-2 px-2 text-sm font-semibold text-foreground">{copy.genericGuidance}</p>
-        <InlineRiskPanel onDismiss={onDismiss} showBlockedNotice={false} showImmediateGuidance={false} />
+        <InlineRiskPanel showDismiss={false} showBlockedNotice={false} showImmediateGuidance={false} />
+      </div>
+      <div className="mx-auto w-full max-w-2xl min-w-0 pt-2 text-center">
+        <RiskPanelDismiss onDismiss={onDismiss} />
       </div>
     </PremiumDialog>
   );

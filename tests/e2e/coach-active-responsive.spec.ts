@@ -167,6 +167,11 @@ for (const lang of ['en', 'he']) {
       await page.getByTestId('coach-chat-input').scrollIntoViewIfNeeded();
       await expect(page.getByTestId('coach-chat-input')).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId('coach-chat-send')).toBeInViewport({ ratio: 1 });
+      if (width > height) {
+        await expect(page.getByTestId('coach-quick-prompts')).toBeHidden();
+        await expect(page.getByTestId('coach-human-support')).toBeInViewport({ ratio: 1 });
+        await expect(page.getByTestId('coach-chat-messages')).toBeInViewport();
+      }
       const input = await box(page.getByTestId('coach-chat-input'));
       const send = await box(page.getByTestId('coach-chat-send'));
       expect(Math.max(input.y + input.height, send.y + send.height)).toBeLessThanOrEqual(height - 15);
@@ -260,3 +265,43 @@ for (const lang of ['en', 'he']) {
     await checkGeometry(page, lang, 768, 1024);
   });
 }
+
+test('Coach restores history, draft and position after support and Android Back, Chat opens CBT once', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepare(page, baseURL!, 'he', true);
+  await page.getByRole('button', { name: 'פתיחת מפגש האימון ' + title, exact: true }).click();
+  const input = page.getByTestId('coach-chat-input');
+  const log = page.getByTestId('coach-chat-messages');
+  const nav = page.locator('[data-mobile-bottom-nav]');
+  const draft = 'טיוטת בדיקה למאמן בלבד';
+  const sends: string[] = [];
+  page.on('request', req => {
+    if (req.method() === 'POST' && req.url().includes('/agents/conversations')) sends.push(req.url());
+  });
+  await expect(log).toContainText(last);
+  await input.fill(draft);
+  await expect.poll(() => log.evaluate(el => el.scrollTop)).toBeGreaterThan(400);
+  await log.evaluate(el => { el.scrollTop = 150; });
+  await expect.poll(() => log.evaluate(el => Math.round(el.scrollTop))).toBe(150);
+  await page.getByTestId('coach-human-support').click();
+  await expect(page.getByTestId('support-back')).toBeVisible();
+  await page.getByTestId('support-back').click();
+  await expect(log).toContainText(last);
+  await expect(input).toHaveValue(draft);
+  await expect.poll(() => log.evaluate(el => Math.round(el.scrollTop))).toBe(150);
+  await nav.locator('a[href="/Journal"]').click();
+  await expect(page).toHaveURL(/\/Journal$/);
+  await expect(input).toHaveCount(0);
+  const handled = await page.evaluate(() => !window.dispatchEvent(new CustomEvent('mindfulpath:back-request', { cancelable: true })));
+  expect(handled).toBe(true);
+  await expect(log).toContainText(last);
+  await expect(input).toHaveValue(draft);
+  await nav.locator('a[href="/Journal"]').click();
+  await expect(page).toHaveURL(/\/Journal$/);
+  await nav.locator('a[href="/Chat"]').click();
+  await expect(page).toHaveURL(/\/Chat$/);
+  await expect(page.getByTestId('therapist-chat-input')).toHaveValue('');
+  const storage = await page.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]));
+  expect(storage).not.toContain(draft);
+  expect(sends).toEqual([]);
+});

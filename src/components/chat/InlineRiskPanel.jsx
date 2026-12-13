@@ -202,17 +202,10 @@ function ResourceRow({ icon: Icon, label, contact }) {
   );
 }
 
-export default function InlineRiskPanel({ onDismiss, showBlockedNotice = true, showImmediateGuidance = true }) {
+export function RiskPanelDismiss({ onDismiss }) {
   const { i18n } = useTranslation();
-  const [selectedRegion, setSelectedRegion] = useState(() => readStoredEmergencyRegion());
   const lang = resolveLanguageCode(i18n.resolvedLanguage || i18n.language);
   const s = CRISIS_UI_STRINGS[lang];
-  const resources = getEmergencyResources(selectedRegion);
-  const currentRegionName = useMemo(
-    () => getRegionDisplayName(selectedRegion, lang),
-    [selectedRegion, lang]
-  );
-
   const handleDismiss = () => {
     if (appParams.appId) {
       import('@/api/base44Client').then(({ base44 }) => {
@@ -224,6 +217,33 @@ export default function InlineRiskPanel({ onDismiss, showBlockedNotice = true, s
     }
     onDismiss();
   };
+
+  return (
+    <Button
+      onClick={handleDismiss}
+      data-testid="risk-panel-dismiss"
+      className="w-full md:w-auto text-white font-medium"
+      style={{
+        borderRadius: '14px',
+        backgroundColor: '#DC2626',
+        boxShadow: '0 2px 8px rgba(220, 38, 38, 0.3)'
+      }}
+    >
+      {s.button}
+    </Button>
+  );
+}
+
+export default function InlineRiskPanel({ onDismiss, showDismiss = true, showBlockedNotice = true, showImmediateGuidance = true }) {
+  const { i18n } = useTranslation();
+  const [selectedRegion, setSelectedRegion] = useState(() => readStoredEmergencyRegion());
+  const lang = resolveLanguageCode(i18n.resolvedLanguage || i18n.language);
+  const s = CRISIS_UI_STRINGS[lang];
+  const resources = getEmergencyResources(selectedRegion);
+  const currentRegionName = useMemo(
+    () => getRegionDisplayName(selectedRegion, lang),
+    [selectedRegion, lang]
+  );
 
   const handleRegionChange = (event) => {
     const nextRegion = normalizeEmergencyRegion(event.target.value);
@@ -369,18 +389,7 @@ export default function InlineRiskPanel({ onDismiss, showBlockedNotice = true, s
               {s.disclaimer}
             </p>
 
-            <Button
-              onClick={handleDismiss}
-              data-testid="risk-panel-dismiss"
-              className="w-full md:w-auto text-white font-medium"
-              style={{
-                borderRadius: '14px',
-                backgroundColor: '#DC2626',
-                boxShadow: '0 2px 8px rgba(220, 38, 38, 0.3)'
-              }}
-            >
-              {s.button}
-            </Button>
+            {showDismiss && <RiskPanelDismiss onDismiss={onDismiss} />}
           </div>
         </div>
       </div>

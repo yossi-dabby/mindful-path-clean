@@ -120,3 +120,16 @@ for(const width of [333,768,1440])test(`Stage 2 summary practice and support lin
  const state=await prepareChatStage2(page,{width,summary:'A synthetic session summary.'});(state.conversation as any).suggested_exercises=['qa-exercise'];await page.route(/\/api\/.*\/entities\/Exercise(?:[/?]|$)/,route=>route.fulfill({json:[{id:'qa-exercise',title:'Synthetic QA practice',description:'A short QA practice description.',category:'mindfulness',is_active:true}]}));await openStage2Conversation(page,width);
  const practice=page.getByTestId('chat-session-summary').getByRole('link');await practice.scrollIntoViewIfNeeded();await expect(practice).toBeInViewport({ratio:1});expect(await practice.locator('button').count()).toBe(0);await practice.click();await expect(page).toHaveURL(/\/Exercises$/);await expect(page.locator('[data-app-page-transition][data-app-page-name="Exercises"]')).toBeVisible({timeout:20000});await expect(page.getByRole('heading',{name:'Exercises Library',exact:true})).toBeVisible();await page.goBack();await expect(page).toHaveURL(/\/Chat$/);await expect(page.locator('[data-app-page-transition][data-app-page-name="Chat"]')).toBeVisible({timeout:20000});await expect(page.getByRole('log')).toContainText('One small step is enough.');await page.getByTestId('chat-human-support').click();await expect(page).toHaveURL(/\/contact$/);
 });
+
+test('Hebrew CBT history repairs only assistant prose and leaves the stored turn alone', async ({ page }) => {
+  const state = await prepareChatStage2(page, { language: 'he' });
+  const raw = 'מה היא úאומרת בסוף השיר?';
+  state.conversation.messages[0].content = 'בדיקת מקור. ' + raw;
+  state.conversation.messages[1].content += '\n\n' + raw;
+  await openStage2Conversation(page, 390);
+  const log = page.getByTestId('chat-messages');
+  await expect(log).toContainText('בדיקת מקור. ' + raw);
+  await expect(log).toContainText('מה היא אומרת בסוף השיר?');
+  expect(state.conversation.messages[1].content).toContain(raw);
+  expect(state.requests.filter(request => request.startsWith('POST ') && request.includes('/messages'))).toEqual([]);
+});

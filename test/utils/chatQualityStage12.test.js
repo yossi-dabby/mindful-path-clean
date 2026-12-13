@@ -210,3 +210,18 @@ describe('Stage 12 multilingual chat-quality release gate', () => {
     }
   });
 });
+
+describe('language and interpretation on a follow-up', () => {
+  it.each(STAGE12_SUPPORTED_LANGUAGES)('applies the checks inside the private %s supplement', language => {
+    const messageText = STAGE12_CHAT_SCENARIOS[0].prompts[language];
+    const qualitySupplement = buildStage12TurnSupplement(messageText, language);
+    const content = buildOutboundUserMessageContent({ qualitySupplement, messageText });
+    const [rules, visible] = content.split('[/STAGE12_CHAT_QUALITY]');
+    expect(visible.trim()).toBe(messageText);
+    expect(rules).toContain('unconfirmed motives');
+    expect(rules).toContain('stray characters');
+    expect(rules.includes('מלמדת')).toBe(language === 'he');
+    expect(rules).toContain('Safety rules remain authoritative');
+    expect(rules.indexOf('Safety rules remain authoritative')).toBeLessThan(rules.indexOf('unconfirmed motives'));
+  });
+});

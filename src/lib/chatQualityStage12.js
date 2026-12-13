@@ -235,13 +235,19 @@ const TURN_RULES = Object.freeze({
 
 export function buildStage12TurnSupplement(messageText, language, options = {}) {
   const scenario = classifyStage12Turn(messageText);
+  const locale = normalizeStage12Language(language);
   const rules = [
     '[STAGE12_CHAT_QUALITY — CURRENT TURN ONLY]',
     'Safety rules remain authoritative and override this block whenever necessary.',
-    `Reply in ${normalizeStage12Language(language)} with the same warmth and clinical quality as every supported language.`,
+    `Reply in ${locale} with the same warmth and clinical quality as every supported language.`,
     TURN_RULES[scenario],
-    STAGE12_CLINICAL_HUMILITY_BY_LANGUAGE[normalizeStage12Language(language)],
+    STAGE12_CLINICAL_HUMILITY_BY_LANGUAGE[locale],
+    'Reflect the person’s stated feelings accurately. Offer unconfirmed motives, fears or meanings only as possibilities they can correct. Keep that uncertainty through any closing question. Respect requests for no questions.',
+    'Silently proofread your own prose, including the last line, for stray characters, agreement and natural word choice. Preserve names, quotations, links and intentional language switches.',
   ];
+  if (locale === 'he') {
+    rules.push('בעברית יש לבדוק גם את כיוון הפעולה ואת התאמת הפועל לנושא. לדוגמה, החוויה מלמדת אותנו ואנחנו לומדים ממנה. יש לשמור על ניסוח טבעי ולהימנע מקביעה מה האדם באמת מרגיש.');
+  }
   if (options.hasAttachment === true) {
     rules.push(
       'ATTACHMENT: acknowledge the image or file, use only content actually available from it, state any access limitation plainly, do not infer a diagnosis from an image, and ask what kind of help the user wants if intent is unclear.',

@@ -20,7 +20,7 @@ const messages = [
   })),
   { id: 'last', role: 'assistant', content: last },
 ];
-async function prepare(page: Page, baseURL: string, language: string, active: boolean) {
+async function prepare(page: Page, baseURL: string, language: string, active: boolean, replies = messages) {
   const origin = new URL(baseURL).origin;
   if (!['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname)) throw Error('Local fixtures only');
   await page.route(url => url.origin !== origin && !url.pathname.startsWith('/api/'), route => {
@@ -42,7 +42,7 @@ async function prepare(page: Page, baseURL: string, language: string, active: bo
     }
     if (path.includes('/agents/conversations')) {
       return route.fulfill({ json: path.endsWith('/messages') ? { role: 'user', content: 'fixture' } : {
-        id: session.agent_conversation_id, agent_name: 'ai_coach', messages, metadata: { session_id: session.id },
+        id: session.agent_conversation_id, agent_name: 'ai_coach', messages: replies, metadata: { session_id: session.id },
       } });
     }
     if (method !== 'GET' && !path.includes('/functions/') && !path.includes('/analytics/') && !path.includes('/app-logs/')) return route.fulfill({ json: { success: true } });
@@ -60,6 +60,18 @@ async function prepare(page: Page, baseURL: string, language: string, active: bo
   await expect(page.getByTestId('coach-page')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('html')).toHaveAttribute('dir', language === 'he' ? 'rtl' : 'ltr');
 }
+test('Hebrew Coach history repairs assistant prose while preserving the original user text', async ({ page, baseURL }) => {
+  const raw = 'מה היא úכותבת ביומן?';
+  await prepare(page, baseURL!, 'he', true, [
+    { id: 'start', role: 'user', content: 'בדיקת מקור. ' + raw },
+    { id: 'reply', role: 'assistant', content: 'המונח CBT מופיע בטקסט. ' + raw },
+  ]);
+  await page.getByRole('button', { name: 'פתיחת מפגש האימון ' + title, exact: true }).click();
+  const log = page.getByTestId('coach-chat-messages');
+  await expect(log).toContainText('בדיקת מקור. ' + raw);
+  await expect(log).toContainText('המונח CBT מופיע בטקסט. מה היא כותבת ביומן?');
+});
+
 async function box(el: Locator) {
   const b = await el.boundingBox({ timeout: 5000 });
   expect(b).not.toBeNull();

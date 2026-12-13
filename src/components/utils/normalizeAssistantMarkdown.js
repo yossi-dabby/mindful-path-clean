@@ -21,6 +21,20 @@
  *  7. Trailing whitespace on list items before newline
  */
 
+// A stray acute-u (precomposed or decomposed) sometimes prefixes a Hebrew
+// word. Only repair that observed pattern between Hebrew words in plain
+// assistant prose. Leave literal examples, links and mixed-script names alone.
+function repairHebrewPrefix(text) {
+  if (!/(?:ú|u\u0301)[א-ת]/u.test(text)) return text;
+  // Be conservative around code, links, block quotes and other markup.
+  if (/^(?: {4}|\t|[ \t]*>)|~~~|[`\[\]<>]/mu.test(text)) return text;
+  // Consume quoted spans unchanged, including multiline and open quotations.
+  return text.replace(
+    /"[^"]*"?|'[^']*'?|“[^”]*”?|‘[^’]*’?|״[^״]*״?|«[^»]*»?|([א-ת][ \t]+)(?:ú|u\u0301)(?=[א-ת]{3,}(?:[\s,.:;!?…)]|$))/gu,
+    (match, prefix) => prefix || match,
+  );
+}
+
 /**
  * @param {string} text - Raw assistant message content
  * @returns {string} - Repaired content safe for ReactMarkdown
@@ -28,7 +42,7 @@
 export function normalizeAssistantMarkdown(text) {
   if (!text || typeof text !== 'string') return text;
 
-  let result = text;
+  let result = repairHebrewPrefix(text);
 
   // 1. Collapse space-padded bold markers: "** word **" → "**word**"
   //    Also handles italic: "* word *" → "*word*"

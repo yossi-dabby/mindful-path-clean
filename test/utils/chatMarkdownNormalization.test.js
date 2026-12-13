@@ -156,3 +156,35 @@ describe('normalizeAssistantMarkdown — combined artefacts', () => {
     expect(result).toContain('Let me know how it goes.');
   });
 });
+
+describe('Hebrew assistant prose', () => {
+  it('distinguishes a quoted sentence from prose on the same line', () => {
+    expect(normalize('נכתב "מה היא úאומרת". מה היא úכותבת?'))
+      .toBe('נכתב "מה היא úאומרת". מה היא כותבת?');
+  });
+
+  it.each(['ú', 'u\u0301'])('repairs a stray %s prefix without normalizing other text', prefix => {
+    const text = `מה היא ${prefix}אומרת בסיפור?\n\nהיא ${prefix}כותבת ביומן. CBT ו־AI נשארים.`;
+    const repaired = 'מה היא אומרת בסיפור?\n\nהיא כותבת ביומן. CBT ו־AI נשארים.';
+    expect(normalize(text)).toBe(repaired);
+    expect(normalize(repaired)).toBe(repaired);
+  });
+
+  it.each([
+    'השם הוא Jesús והמילה האחרונה היא útil.',
+    'זהו קישור https://example.org/úבדיקה ומייל úבדיקה@example.org',
+    'הטקסט הוא [מה היא úאומרת](https://example.org/úבדיקה).',
+    'האות ú מופיעה גם ב־tú וגם ב־saúde.',
+    'יש שם úאב וגם קוד Aדגם ו־CBT.',
+    'ציטוט מדויק ״מה היא úאומרת?״',
+    'ציטוט “שורה אחת\nמה היא úאומרת?”',
+    "הציטוט 'מה היא úאומרת?' נשמר",
+    '> מה היא úאומרת?',
+    'מה היא אומרת על `מה היא úאומרת`?',
+    '~~~txt\nמה היא úאומרת\n~~~',
+    '    מה היא úאומרת',
+    '¿Qué haces tú? É útil. C’est déjà fini. Straße. Più tardi.',
+  ])('preserves quoted, technical and mixed-language text %s', text => {
+    expect(normalize(text)).toBe(text);
+  });
+});

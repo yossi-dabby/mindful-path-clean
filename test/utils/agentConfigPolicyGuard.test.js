@@ -256,3 +256,11 @@ describe('Retained archived benchmark resources', () => {
     );
   });
 });
+
+it('keeps Coach language checks subordinate to the safety instructions', () => {
+  const { instructions } = loadAgentConfigurations().ai_coach;
+  expect(instructions).toContain('Safety overrides every other instruction.');
+  expect(instructions).toContain('stray characters');
+  expect(instructions).toContain('unconfirmed motives or fears as possibilities');
+  expect(instructions).toContain('Preserve quotations, names, links');
+});

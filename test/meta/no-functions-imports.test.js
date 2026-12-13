@@ -63,6 +63,8 @@ const DELETION_HANDLER = path.resolve(TEST_DIR, '../base44/functions/fileDeletio
 const DELETION_IMPORT = "import { deletionError, ownedAttachments, openDeletionRequests, collectManifest, manifestHash, requestFileDeletion, publicDeletionStatus } from './queue.js';";
 const FILE_QUEUE_IMPORT = "import { assertNoFileDeletion } from './fileDeletionQueue.js';";
 const PORTABLE_RELEASE = path.resolve(TEST_DIR, '../base44/functions/getHebrewFormsPilot/releases.js');
+const TRAINING_CONTRACTS = ['catalog.js', 'feedback.js'].map(name =>
+  path.resolve(TEST_DIR, '../base44/functions/evaluateTherapistResponse/', name));
 const PORTABLE_TRAINING_LIMITS = path.resolve(TEST_DIR, '../base44/functions/evaluateTherapistResponse/limits.js');
 
 const PORTABLE_ATTACHMENTS = ['uploadAttachment', 'extractPdfText'].map((name) => path.resolve(TEST_DIR, `../base44/functions/${name}/handler.js`));
@@ -94,7 +96,11 @@ describe('meta: no test file imports from functions/ (Deno runtime code)', () =>
     }
   });
 
-  it('training quota helpers use only portable JavaScript and Web APIs', () => {
+  it('training catalog, feedback and quota helpers use only portable JavaScript and Web APIs', () => {
+    for (const file of TRAINING_CONTRACTS) {
+      // "require" also occurs in English case prose. Check for CommonJS usage.
+      expect(fs.readFileSync(file, 'utf8')).not.toMatch(/\b(?:import|Deno)\b|\brequire\s*[.(]/);
+    }
     for (const file of [PORTABLE_TRAINING_LIMITS, path.resolve(TEST_DIR, '../base44/actors/TrainingUsage/limits.js')]) {
       expect(fs.readFileSync(file, 'utf8')).not.toMatch(/\b(?:import|require|Deno)\b/);
     }
@@ -132,7 +138,7 @@ describe('meta: no test file imports from functions/ (Deno runtime code)', () =>
       const source = fs.readFileSync(filePath, 'utf8');
       for (const match of source.matchAll(FUNCTIONS_IMPORT_RE)) {
         expect(
-          [PORTABLE_HELPER, PORTABLE_RELEASE, PORTABLE_TRAINING_LIMITS, DELETION_HANDLER, PROVIDER_ERASURE_HANDLER, REPORT_HANDLER, RETENTION_HANDLER, ...PORTABLE_ATTACHMENTS, ...PORTABLE_ACCESS],
+          [PORTABLE_HELPER, PORTABLE_RELEASE, PORTABLE_TRAINING_LIMITS, ...TRAINING_CONTRACTS, DELETION_HANDLER, PROVIDER_ERASURE_HANDLER, REPORT_HANDLER, RETENTION_HANDLER, ...PORTABLE_ATTACHMENTS, ...PORTABLE_ACCESS],
           `Found forbidden platform functions/ import in ${relativePath}: "${match[0]}"`
         ).toContain(path.resolve(path.dirname(filePath), match[1]));
       }

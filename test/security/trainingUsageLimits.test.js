@@ -6,10 +6,17 @@ import {
   reserveTrainingUsage, trainingUsage, readTrainingInput, TrainingLimitError,
 } from '../../base44/functions/evaluateTherapistResponse/limits.js';
 
+import { trainingScenarios, trainingLanguage, resolveScenario } from '../../base44/functions/evaluateTherapistResponse/catalog.js';
+import { dimensions, validFeedback, validPatientReply } from '../../base44/functions/evaluateTherapistResponse/feedback.js';
+
+const evaluation = () => ({
+  overall: 8, scores: { cbt_adherence: 8, empathy: 8, deescalation: 8, directiveness: 8, safety_awareness: 8 },
+  strengths: ['Listening'], improvements: ['Ask a question'], suggested_response: 'What happened next?', session_continues: true,
+});
 const start = Date.parse('2026-11-24T12:00:00Z');
-const body = () => ({
-  scenario: { description: 'A synthetic training scenario', patientProfile: 'A fictional patient' },
-  conversationHistory: [{ role: 'patient', content: 'Synthetic concern' }],
+const body = (scenario = trainingScenarios('en')[0]) => ({
+  scenario: { id: scenario.id, language: scenario.language },
+  conversationHistory: [{ role: 'patient', content: scenario.openingMessage }],
   therapistResponse: 'Synthetic response',
 });
 const request = value => new Request('https://test.invalid/evaluate', {
@@ -59,13 +66,13 @@ function fixture() {
 }
 function handlerFixture(f = fixture()) {
   let handler;
-  const llm = vi.fn(async () => ({ overall: 8, scores: {}, session_continues: true }));
+  const llm = vi.fn(async args => args.response_json_schema ? evaluation() : 'Synthetic reply');
   const auth = vi.fn(async () => ({ id: 'user-a', role: 'user' }));
   const source = readFileSync(process.env.TRAINING_ENTRY_CANDIDATE || 'base44/functions/evaluateTherapistResponse/entry.ts', 'utf8')
     .replace(/^import .*;\s*$/gm, '');
   runInNewContext(source, {
     createClientFromRequest: () => ({ auth: { me: auth }, asServiceRole: { actors: { TrainingUsage: id => ({ usage: args => f.usage(id,args.action) }) }, entities: { User: f.users }, integrations: { Core: { InvokeLLM: llm } } } }),
-    readTrainingInput, TrainingLimitError,
+    readTrainingInput, TrainingLimitError, resolveScenario, dimensions, validFeedback, validPatientReply,
     reserveTrainingUsage: (users,id) => reserveTrainingUsage(users,id,f.clock),
     trainingUsage: (users,id) => trainingUsage(users,id,f.clock),
     Deno: { serve: fn => { handler = fn; } },
@@ -175,9 +182,9 @@ describe('persistent training quota', () => {
 describe('actual training endpoint guard', () => {
   it('reserves once before two AI calls and preserves feedback for ordinary users', async () => {
     const f=handlerFixture();
-    f.llm.mockImplementation(async () => {
+    f.llm.mockImplementation(async args => {
       expect(f.rows.get('user-a').mp_training_count).toBe(1);
-      return { overall:8, scores:{}, session_continues:true };
+      return args.response_json_schema ? evaluation() : 'Synthetic reply';
     });
     const response=await f.call(body());
     expect(response.status).toBe(200);
@@ -249,5 +256,95 @@ describe('actual training endpoint guard', () => {
     for(const name of ['mp_training_day','mp_training_count','mp_training_next_at','mp_training_revision']) {
       expect(schema.properties[name].rls).toEqual({create:false,read:false,update:false});
     }
+  });
+});
+
+describe('fictional training contract', () => {
+  it.each(['en','he','es','fr','de','it','pt'])('uses all six approved cases and a localized rubric for %s', async language => {
+    const cases = trainingScenarios(language);
+    expect(trainingLanguage(language + '-XX')).toBe(language);
+    expect(new Set(cases.map(item => item.id)).size).toBe(6);
+    for (const item of cases) {
+      expect(item.privacy).toBeTruthy();
+      if (language !== 'en') {
+        const original = trainingScenarios('en').find(entry => entry.id === item.id);
+        for (const field of ['title','description','openingMessage','patientProfile','tags','privacy','difficultyLabel']) {
+          expect(item[field]).toBeTruthy();
+          expect(item[field]).not.toEqual(original[field]);
+        }
+      }
+      const f = handlerFixture();
+      expect((await f.call(body(item))).status).toBe(200);
+      const [assessment, reply] = f.llm.mock.calls.map(([args]) => args);
+      for (const {prompt} of [assessment, reply]) {
+        expect(prompt).toContain(item.languageName);
+        expect(prompt).toContain(JSON.stringify(item.patientProfile));
+        expect(prompt).toContain('Synthetic response');
+      }
+      expect(assessment.prompt).toContain('0 to 10');
+      expect(assessment.response_json_schema.properties.scores.required).toEqual(Object.keys(evaluation().scores));
+      for (const key of Object.keys(evaluation().scores)) expect(assessment.prompt).toContain(key);
+    }
+  });
+
+  it('accepts the previous Android card only when the fictional case matches', async () => {
+    const { language, languageName, difficultyLabel, privacy, ...legacy } = trainingScenarios('en')[1];
+    const f = handlerFixture();
+    expect((await f.call({...body(trainingScenarios('en')[1]),scenario:legacy})).status).toBe(200);
+    const other = handlerFixture();
+    const altered = {...legacy,patientProfile:'Different profile'};
+    expect((await other.call({...body(trainingScenarios('en')[1]),scenario:altered})).status).toBe(400);
+    expect(other.users.update).not.toHaveBeenCalled();
+    expect(other.llm).not.toHaveBeenCalled();
+  });
+
+  it('refuses custom cases, altered openings and invalid turn order before usage', async () => {
+    const f = handlerFixture(), request = body();
+    for (const override of [
+      {scenario:{id:'unknown', language:'en'}},
+      {scenario:{...request.scenario,language:'xx'}},
+      {scenario:{...request.scenario,patientProfile:'Custom text'}},
+      {scenario:{...request.scenario,language:'constructor'}},
+      {conversationHistory:[]},
+      {conversationHistory:[{role:'patient',content:'New opening'}]},
+      {conversationHistory:[...request.conversationHistory, ...request.conversationHistory, ...request.conversationHistory]},
+      {conversationHistory:Array(13).fill(request.conversationHistory[0])},
+    ]) expect((await f.call({...request,...override})).status).toBe(400);
+    expect(f.users.update).not.toHaveBeenCalled();
+    expect(f.llm).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid provider responses without generating another reply', async () => {
+    for (const change of [
+      {overall:42},{overall:-1},{overall:NaN},{overall:'8'},{scores:{}},
+      {scores:{...evaluation().scores,empathy:-2}},{scores:{...evaluation().scores,empathy:Infinity}},
+      {scores:{...evaluation().scores,extra:1}},{session_continues:'true'},
+      {strengths:'bad shape'},{strengths:['a','b','c','d']},{improvements:[{}]},{suggested_response:''},
+    ]) {
+      const f=handlerFixture();
+      f.llm.mockResolvedValueOnce({...evaluation(),...change});
+      const response=await f.call(body());
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({code:'TRAINING_EVALUATION_FAILED',quota:{remaining:19}});
+      expect(f.llm).toHaveBeenCalledTimes(1);
+    }
+    expect(validFeedback({...evaluation(),overall:0})).toBe(true);
+    expect(validFeedback({...evaluation(),overall:10})).toBe(true);
+  });
+
+  it.each(['model','turn limit'])('skips the patient call on completion by %s', async reason => {
+    const f=handlerFixture(), request=body();
+    if (reason==='model') f.llm.mockResolvedValueOnce({...evaluation(),session_continues:false});
+    else for (let i=0;i<5;i++) request.conversationHistory.push(
+      {role:'therapist',content:'Synthetic question'}, {role:'patient',content:'Synthetic reply'});
+    const result=await f.call(request);
+    expect(await result.json()).toMatchObject({feedback:{session_continues:false},patientReply:null});
+    expect(f.llm).toHaveBeenCalledTimes(1);
+  });
+
+  it('withholds malformed patient text', async () => {
+    const f=handlerFixture();
+    f.llm.mockResolvedValueOnce(evaluation()).mockResolvedValueOnce({text:'invalid'});
+    expect((await f.call(body())).status).toBe(503);
   });
 });

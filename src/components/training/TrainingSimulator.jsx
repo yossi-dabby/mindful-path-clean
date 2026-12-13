@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Send, RotateCcw, Loader2, ChevronRight } from 'lucide-react';
+import { validFeedback, validPatientReply } from '../../../base44/functions/evaluateTherapistResponse/feedback.js';
 import FeedbackPanel from './FeedbackPanel';
 import { useTrainingUsage, trainingErrorKey } from './useTrainingUsage';
 
@@ -47,20 +48,21 @@ export default function TrainingSimulator({ scenario, onReset }) {
 
     try {
       const res = await base44.functions.invoke('evaluateTherapistResponse', {
-        scenario,
+        scenario: { id: scenario.id, language: scenario.language },
         conversationHistory: messages,
         therapistResponse: therapistMsg
       });
 
       const { feedback, patientReply } = res.data;
       applyQuota(res.data.quota);
-      if (!feedback || typeof feedback.overall !== 'number' || !feedback.scores || typeof feedback.scores !== 'object') throw new Error('Missing feedback');
+      if (!validFeedback(feedback) || (feedback.session_continues && !validPatientReply(patientReply))) {
+        throw new Error('Invalid training result');
+      }
       setLastFeedback(feedback);
       setTotalScores(prev => [...prev, feedback.overall]);
 
       if (!feedback.session_continues || newMessages.length >= 12) {
         setSessionEnded(true);
-        setMessages(prev => [...prev, { role: 'system', content: '— Session concluded —' }]);
       } else {
         setMessages(prev => [...prev, { role: 'patient', content: patientReply }]);
       }
@@ -88,15 +90,15 @@ export default function TrainingSimulator({ scenario, onReset }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-full">
       {/* Chat Column */}
-      <div className="lg:col-span-2 flex flex-col gap-3">
+      <div className="lg:col-span-2 min-w-0 flex flex-col gap-3">
         {/* Scenario Header */}
         <div className="rounded-xl border border-border bg-card p-3 flex items-center gap-3 flex-wrap">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-sm">{scenario.title}</span>
-              <Badge className={`text-xs border ${DIFFICULTY_COLORS[scenario.difficulty]}`}>{scenario.difficulty}</Badge>
+              <Badge className={`text-xs border ${DIFFICULTY_COLORS[scenario.difficulty]}`}>{scenario.difficultyLabel}</Badge>
               {avgScore && (
-                <Badge variant="outline" className="text-xs">Avg: {avgScore}/10</Badge>
+                <Badge variant="outline" className="text-xs">{t('stage6.average_score', { score: avgScore })}</Badge>
               )}
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">{scenario.description}</p>
@@ -148,17 +150,23 @@ export default function TrainingSimulator({ scenario, onReset }) {
           {quotaMessage && <p role="status">{t(quotaMessage, { seconds, reset: resetLabel })}</p>}
         </div>
         {visibleError && <p role="alert" className="text-sm text-destructive">{t(visibleError)}</p>}
+        {!sessionEnded && (
+          <p id="training-privacy" role="note" className="rounded-xl border border-border bg-secondary/50 p-3 text-sm text-foreground">
+            {scenario.privacy}
+          </p>
+        )}
         {/* Input */}
         {!sessionEnded ? (
           <div className="flex gap-2 items-end">
             <Textarea
+              aria-describedby="training-privacy"
               aria-label={t('stage6.training_response')}
               disabled={loading}
               value={input}
               maxLength={4000}
               onChange={e => setInput(e.target.value)}
               placeholder={t('stage6.training_response')}
-              className="resize-none flex-1"
+              className="resize-none min-w-0 flex-1"
               rows={3}
               onKeyDown={e => {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSend();
@@ -180,7 +188,7 @@ export default function TrainingSimulator({ scenario, onReset }) {
       </div>
 
       {/* Feedback Column */}
-      <div className="overflow-y-auto max-h-[640px]">
+      <div className="min-w-0 overflow-y-auto max-h-[640px] [overflow-wrap:anywhere]">
         {lastFeedback ? (
           <FeedbackPanel feedback={lastFeedback} />
         ) : (

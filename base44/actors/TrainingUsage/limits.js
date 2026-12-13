@@ -123,15 +123,17 @@ export async function readTrainingInput(req) {
     throw fail(400, 'TRAINING_INVALID_INPUT');
   }
   const text = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
-  if (!text(body.scenario?.description, 4000) || !text(body.scenario?.patientProfile, 8000) ||
+  if (!text(body.scenario?.id, 80) ||
       !text(body.therapistResponse, 4000) || !Array.isArray(body.conversationHistory) ||
-      body.conversationHistory.length > 24 || body.conversationHistory.some(message =>
-        !message || !['patient', 'therapist'].includes(message.role) || !text(message.content, 4000)) ||
+      body.conversationHistory.length > 11 || body.conversationHistory.length % 2 !== 1 ||
+      body.conversationHistory.some((message, index) =>
+        !message || message.role !== (index % 2 ? 'therapist' : 'patient') || !text(message.content, 4000)) ||
       body.conversationHistory.reduce((total, message) => total + message.content.length, 0) > 30000) {
     throw fail(400, 'TRAINING_INVALID_INPUT');
   }
   return {
-    scenario: { description: body.scenario.description, patientProfile: body.scenario.patientProfile },
+    // The endpoint resolves this reference against its own catalog before reserving usage.
+    scenario: body.scenario,
     therapistResponse: body.therapistResponse.trim(),
     conversationHistory: body.conversationHistory.map(({ role, content }) => ({ role, content })),
   };

@@ -123,12 +123,25 @@ test('Android CBT keeps an unsent draft across Journal, human support and a sing
   await expect(page.getByTestId('therapist-chat-send')).toBeInViewport({ratio:1});
   await nativeGeometry(page,768,162,'landscape',true);
   await input.fill('שורה ראשונה\nשורה שנייה');
-  // Reproduce the keyboardDidShow handler on a short landscape WebView.
-  await input.evaluate(el => el.scrollIntoView({block:'nearest',inline:'nearest'}));
-  await expect.poll(()=>input.evaluate(el=>el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-  await expect(input).toBeInViewport({ratio:1});
-  await expect(page.getByTestId('therapist-chat-send')).toBeInViewport({ratio:1});
-  await expect(page.getByTestId('chat-disclaimer')).toBeInViewport({ratio:1});
+  for (const height of [162, 390]) {
+    await page.setViewportSize({width:768,height});
+    // The message rectangle alone may extend behind the status bar. Measure
+    // the actually readable portion between the safe top and the composer.
+    await expect.poll(() => log.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const top = document.querySelector('#app-scroll-container')!.getBoundingClientRect().top;
+      const end = document.querySelector('[data-testid="chat-composer"]')!.getBoundingClientRect().top;
+      return Math.min(end, r.bottom) - Math.max(top, r.top);
+    })).toBeGreaterThanOrEqual(64);
+    // Reproduce the keyboardDidShow handler on a short landscape WebView.
+    await input.evaluate(el => el.scrollIntoView({block:'nearest',inline:'nearest'}));
+    await expect.poll(()=>input.evaluate(el=>el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await expect(input).toBeInViewport({ratio:1});
+    await expect(page.getByTestId('therapist-chat-send')).toBeInViewport({ratio:1});
+    await expect(page.getByTestId('chat-disclaimer')).toBeInViewport({ratio:1});
+    await expect(page.getByTestId('chat-human-support')).toBeInViewport({ratio:1});
+    await expect.poll(() => page.getByTestId('chat-disclaimer').evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(162);
+  }
   await nativeGeometry(page,390,844,'portrait');
   await input.fill(draft);
   await input.blur();

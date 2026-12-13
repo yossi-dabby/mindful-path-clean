@@ -305,3 +305,46 @@ test('Coach restores history, draft and position after support and Android Back,
   expect(storage).not.toContain(draft);
   expect(sends).toEqual([]);
 });
+
+for (const lang of ['he', 'en']) {
+  test(`Android Coach ${lang}: a short landscape keyboard needs no page scroll`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await prepare(page, baseURL!, lang, true);
+    await page.getByRole('button', { name: (lang === 'he' ? 'פתיחת מפגש האימון ' : 'Open coaching session ') + title, exact: true }).click();
+    const input = page.getByTestId('coach-chat-input');
+    const log = page.getByTestId('coach-chat-messages');
+    const send = page.getByTestId('coach-chat-send');
+    const draft = 'First line\nשורה שנייה';
+    await expect(log).toContainText(last);
+    await input.fill(draft);
+    for (const height of [162, 390]) {
+      // Both a resized WebView and a keyboard which resizes only the visual viewport.
+      await page.setViewportSize({ width: 768, height });
+      await page.evaluate(() => {
+        const root = document.documentElement;
+        Object.assign(root.dataset, { nativePlatform: 'android', nativeKeyboard: 'open', nativeOrientation: 'landscape' });
+        root.style.setProperty('--app-viewport-height', '162px');
+        root.style.setProperty('--safe-area-inset-top', '27px');
+        root.style.setProperty('--safe-area-inset-right', '44px');
+        document.querySelector('#app-scroll-container')!.scrollTop = 0;
+      });
+      await expect.poll(() => page.locator('#app-scroll-container').evaluate(el => {
+        const rect = (key: string) => el.querySelector('[data-testid="' + key + '"]')!.getBoundingClientRect();
+        const messages = rect('coach-chat-messages');
+        const field = rect('coach-chat-input');
+        const button = rect('coach-chat-send');
+        return messages.top >= 26 && messages.height >= 72 && messages.bottom <= field.top &&
+          Math.max(field.bottom, button.bottom) <= 163 && button.height >= 44 && el.scrollTop === 0;
+      })).toBe(true);
+      await expect(input).toBeInViewport({ ratio: 1 });
+      await expect(send).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('coach-human-support')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('coach-action-toggle')).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => input.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+      await expect(input).toHaveValue(draft);
+      await log.evaluate(el => { el.scrollTop = 0; });
+      await expect(log.getByText(first, { exact: true })).toBeInViewport();
+      await expect(send).toBeInViewport({ ratio: 1 });
+    }
+  });
+}

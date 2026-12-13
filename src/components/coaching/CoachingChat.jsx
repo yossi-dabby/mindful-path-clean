@@ -249,7 +249,7 @@ export default function CoachingChat({ session, memory, onBack }) {
               <ChevronLeft className="w-4 h-4 rtl:scale-x-[-1]" />
               <span className="inline">{t('coach.chat.back')}</span>
             </Button>
-            <Badge variant="outline" className="bg-[hsl(var(--card)/0.82)] text-primary px-2.5 py-1 font-medium tracking-[0.01em] leading-4 rounded-[var(--radius-chip)] inline-flex items-center border transition-colors focus:outline-none focus:ring-1 focus:ring-ring focus:ring-offset-1 border-border/70 gap-2">
+            <Badge data-coach-stage variant="outline" className="bg-[hsl(var(--card)/0.82)] text-primary px-2.5 py-1 font-medium tracking-[0.01em] leading-4 rounded-[var(--radius-chip)] inline-flex items-center border transition-colors focus:outline-none focus:ring-1 focus:ring-ring focus:ring-offset-1 border-border/70 gap-2">
               <Target className="w-3 h-3" />
               {t(`coach.stage.${currentSession.stage || 'discovery'}`)}
             </Badge>

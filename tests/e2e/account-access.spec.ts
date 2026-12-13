@@ -115,3 +115,32 @@ test('administrator grants and revokes review access for one existing ordinary a
     { action: 'revoke_forms', email: 'reviewer@example.test', user_id: 'reviewer-a' },
   ]);
 });
+
+test('waiting for a verified account on entry and on return from support shows only neutral progress', async ({ page }) => {
+  const state = await setup(page);
+  state.adult_status = 'confirmed';
+  let resume: () => void;
+  let waiting = new Promise<void>(resolve => { resume = resolve; });
+  await page.route('**/api/apps/*/functions/accountAccess', async route => {
+    await waiting;
+    await route.fallback();
+  });
+  await page.goto('/Chat', { waitUntil: 'domcontentloaded' });
+  for (const returning of [false, true]) {
+    if (returning) {
+      await page.getByTestId('chat-human-support').click();
+      await page.getByTestId('support-back').click();
+    }
+    const loading = page.getByTestId('account-access-loading');
+    await expect(loading).toBeVisible();
+    await expect(loading).toHaveAttribute('role', 'status');
+    await expect(page.getByTestId('account-access-gate')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('chat-root')).toHaveCount(0);
+    resume!();
+    await expect(page.getByTestId('chat-root')).toBeVisible();
+    await expect(loading).toHaveCount(0);
+    waiting = new Promise<void>(resolve => { resume = resolve; });
+  }
+  expect(state.calls.map(call => call.action)).toEqual(['status', 'status']);
+});

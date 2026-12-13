@@ -261,6 +261,15 @@ export function validateAgentConfigurations(
         THERAPIST_FUNCTIONS,
       );
     } else if (agentName === 'ai_coach') {
+      const instructions = config.instructions ?? '';
+      if (!instructions.includes('qualified human mental health professional')
+        || !instructions.includes('CBT Therapist is an AI tool')
+        || !instructions.includes('Never route a request for human care to an AI chat')) {
+        errors.push('ai_coach.instructions must distinguish professional support from in-app AI');
+      }
+      if (/recommend the CBT Therapist surface/i.test(instructions)) {
+        errors.push('ai_coach.instructions must not restore the legacy therapy referral');
+      }
       validateToolPolicy(
         errors,
         agentName,

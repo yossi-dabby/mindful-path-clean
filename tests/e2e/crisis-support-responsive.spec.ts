@@ -96,6 +96,7 @@ async function checkResourcesAndDismiss(page:Page, language:string, compact:bool
   await dialog.getByTestId('emergency-region-select').selectOption('IL');
   const links=dialog.getByTestId('emergency-local-resources').locator('a');
   await expect(links).toHaveCount(4);
+  await expect(dialog.getByTestId('risk-panel-dismiss')).toBeInViewport({ratio:1});
   expect(await links.evaluateAll(els=>els.map(e=>e.getAttribute('href')))).toEqual([
     'tel:101','tel:100','tel:1201','https://wa.me/972528451201',
   ]);
@@ -111,7 +112,8 @@ async function checkResourcesAndDismiss(page:Page, language:string, compact:bool
       root.style.setProperty('--safe-area-inset-left','12px');
       root.style.setProperty('--safe-area-inset-right','24px');
     });
-    await dialog.evaluate(el=>el.scrollTop=0);
+    await dialog.getByTestId('crisis-dialog-focus').evaluate(el=>el.scrollTop=0);
+    await expect(dialog.getByTestId('risk-panel-dismiss')).toBeInViewport({ratio:1});
     await expect.poll(()=>dialog.evaluate(el=>{
       const b=el.getBoundingClientRect();
       return b.top>=23&&b.bottom<=205&&b.left>=11&&b.right<=821&&b.height>100;
@@ -119,6 +121,7 @@ async function checkResourcesAndDismiss(page:Page, language:string, compact:bool
     await expect(dialog.getByTestId('risk-message-blocked-notice')).toBeInViewport();
     await links.first().scrollIntoViewIfNeeded();
     await expect(links.first()).toBeInViewport();
+    await expect(dialog.getByTestId('risk-panel-dismiss')).toBeInViewport({ratio:1});
     await page.evaluate(()=>{
       const r=document.documentElement;
       delete r.dataset.nativePlatform;delete r.dataset.nativeOrientation;delete r.dataset.nativeKeyboard;

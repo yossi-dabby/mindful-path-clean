@@ -43,5 +43,6 @@ export function useChatDraft(userId, restoredConversationId = null) {
     currentConversationId, setCurrentConversationId,
     inputMessage, inputMessageRef, setInputMessage,
     forgetConversationDraft: session.forget,
+    conversationMemory: session,
   };
 }

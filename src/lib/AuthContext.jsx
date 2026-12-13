@@ -1,5 +1,5 @@
 import { journalDraftSession } from './journalDraftSession.js';
-import { chatDraftSession } from '@/lib/chatDraftSession';
+import { chatDraftSession, coachDraftSession } from '@/lib/chatDraftSession';
 import React, { createContext, useState, useContext, useEffect, useCallback, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { AUTH_CHECK_TIMEOUT_MS, withTimeout } from '@/lib/promiseTimeout';
@@ -32,6 +32,7 @@ export const AuthProvider = ({ children }) => {
       // before making a different authenticated identity visible.
       setQueryCacheOwner(currentUser.id);
       chatDraftSession.setOwner(currentUser?.id);
+      coachDraftSession.setOwner(currentUser?.id);
       journalDraftSession.setOwner(currentUser?.id);
       setUser(currentUser);
       setIsAuthenticated(true);
@@ -44,6 +45,7 @@ export const AuthProvider = ({ children }) => {
         setIsAuthenticated(false);
         setQueryCacheOwner(null);
         chatDraftSession.clear();
+        coachDraftSession.clear();
         journalDraftSession.clear();
         setUser(null);
         setAuthError({ type: 'user_not_registered', message: 'User not registered for this app' });
@@ -66,6 +68,7 @@ export const AuthProvider = ({ children }) => {
       if (status === 401 || status === 403) {
         setQueryCacheOwner(null);
         chatDraftSession.clear();
+        coachDraftSession.clear();
         journalDraftSession.clear();
         setUser(null);
         // Custom-auth app: do not invoke Base44's legacy hosted login here.
@@ -109,6 +112,7 @@ export const AuthProvider = ({ children }) => {
     authGeneration.current++;
     setQueryCacheOwner(null);
     chatDraftSession.clear();
+    coachDraftSession.clear();
     journalDraftSession.clear();
     setUser(null);
     setIsAuthenticated(false);

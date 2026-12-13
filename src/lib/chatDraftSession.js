@@ -6,9 +6,11 @@ export function createChatDraftSession() {
   let generation = 0;
   let activeConversationId = null;
   const drafts = new Map();
+  const positions = new Map();
 
   const clear = () => {
     drafts.clear();
+    positions.clear();
     activeConversationId = null;
     owner = null;
     generation += 1;
@@ -37,9 +39,16 @@ export function createChatDraftSession() {
           if (text) drafts.set(key, text);
           else drafts.delete(key);
         },
+        position: (id) => valid() ? positions.get(id) : undefined,
+        rememberPosition(id, top, visibleCount) {
+          if (!valid() || !id) return;
+          if (top == null) positions.delete(id);
+          else positions.set(id, { top, visibleCount });
+        },
         forget(conversationId) {
           if (!valid()) return;
           drafts.delete(conversationId || null);
+          positions.delete(conversationId);
           if (activeConversationId === conversationId) activeConversationId = null;
         },
       };
@@ -48,3 +57,4 @@ export function createChatDraftSession() {
 }
 
 export const chatDraftSession = createChatDraftSession();
+export const coachDraftSession = createChatDraftSession();

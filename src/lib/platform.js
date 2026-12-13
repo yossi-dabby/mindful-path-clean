@@ -1,7 +1,7 @@
 import { presentAccountDeletionReceipt } from './accountDeletionReceipt.js';
 import { clearWellbeingOutcomes } from './progressDataTools.js';
 import { journalDraftSession } from './journalDraftSession.js';
-import { chatDraftSession } from './chatDraftSession.js';
+import { chatDraftSession, coachDraftSession } from './chatDraftSession.js';
 import { Capacitor } from '@capacitor/core';
 import { base44 } from '@/api/base44Client';
 import { queryClientInstance } from '@/lib/query-client';
@@ -31,6 +31,7 @@ export function isNativePlatform() {
  */
 export function performLogout() {
   chatDraftSession.clear();
+  coachDraftSession.clear();
   journalDraftSession.clear();
   if (isNativePlatform()) {
     try {
@@ -72,6 +73,7 @@ export async function deleteAccount(userId) {
   // account's storage or ambiguous legacy records.
   clearWellbeingOutcomes(userId);
   chatDraftSession.clear();
+  coachDraftSession.clear();
   journalDraftSession.clear();
   try { AUTH_TOKEN_KEYS.forEach(key => localStorage.removeItem(key)); } catch { /* Storage may be unavailable. */ }
 

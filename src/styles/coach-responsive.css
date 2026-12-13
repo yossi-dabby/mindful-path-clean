@@ -245,3 +245,24 @@ html[data-coach-short-viewport] [data-testid="coach-wizard-scroll"] textarea {
     height: 48px;
   }
 }
+
+/* Reclaim space for the conversation in a landscape Android keyboard viewport.
+   Keep Back, human support and the action plan in one row. */
+@media (max-height: 540px) {
+  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] .coach-chat-shell {
+    height: max(176px, var(--coach-content-height));
+  }
+  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] .coach-chat-shell
+    :is([data-testid="coach-quick-prompts"], [data-coach-session-row] > div) {
+    display: none;
+  }
+  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] [data-testid="coach-chat-input"] {
+    max-height: calc(2lh + 12px);
+  }
+  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] [data-coach-header-content] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+}

@@ -402,7 +402,7 @@ export default function Chat() {
   const { user: authenticatedUser } = useAuth();
   const {
     currentConversationId, setCurrentConversationId,
-    inputMessage, inputMessageRef, setInputMessage, forgetConversationDraft,
+    inputMessage, inputMessageRef, setInputMessage, forgetConversationDraft, conversationMemory,
   } = useChatDraft(authenticatedUser?.id, restoredPdfViewerConversationId);
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -473,7 +473,10 @@ export default function Chat() {
   const crisisDetectionLifecycleRef = useRef(createCrisisDetectionLifecycle());
   const formsPolicyVersionCacheRef = useRef(new Map());
   const pendingTherapeuticFormsPolicyRefreshRef = useRef(new Map());
-  const [visibleCount, setVisibleCount] = useState(50);
+  const restoredScrollId = useRef(null);
+  const [visibleCount, setVisibleCount] = useState(
+    () => conversationMemory.position(currentConversationId)?.visibleCount || 50
+  );
   const subscriptionActiveRef = useRef(false);
   const loadingTimeoutRef = useRef(null);
   const pollingIntervalRef = useRef(null);
@@ -775,7 +778,7 @@ export default function Chat() {
       mediaStreamRef.current = null;
     }
     audioChunksRef.current = [];
-    setVisibleCount(50);
+    setVisibleCount(conversationMemory.position(currentConversationId)?.visibleCount || 50);
     setVariantProfileBlocked(false); // MF-7: reset block state whenever conversation switches
     setAudioDraftStatus('idle');
     setAudioDraftFile(null);
@@ -840,6 +843,10 @@ export default function Chat() {
   // Load more messages when user scrolls to top
   const handleMessagesScroll = (e) => {
     const el = e.currentTarget;
+    if (messages.length && restoredScrollId.current === currentConversationId) {
+      const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+      conversationMemory.rememberPosition(currentConversationId, nearBottom ? null : el.scrollTop, visibleCount);
+    }
     if (el.scrollTop < 80 && visibleCount < messages.length) {
       const prevScrollHeight = el.scrollHeight;
       setVisibleCount((prev) => Math.min(prev + 30, messages.length));
@@ -2091,6 +2098,18 @@ export default function Chat() {
       ),
     });
   }
+
+  // Wait for authenticated history, not the empty loading shell. Only restore
+  // the message list, never scroll a focused safety dialog or the whole page.
+  React.useLayoutEffect(() => {
+    const list = messagesContainerRef.current;
+    if (!currentConversationId || !messages.length || !list || showRiskPanel || !canUseChatAI) return;
+    if (restoredScrollId.current === currentConversationId) return;
+    const saved = conversationMemory.position(currentConversationId);
+    if (saved && visibleCount !== saved.visibleCount) return;
+    restoredScrollId.current = currentConversationId;
+    list.scrollTop = saved ? saved.top : list.scrollHeight;
+  }, [currentConversationId, conversationMemory, messages, visibleCount, showRiskPanel, canUseChatAI]);
 
   useEffect(() => {
     // Emergency resources own the viewport while the hard-stop panel is open.

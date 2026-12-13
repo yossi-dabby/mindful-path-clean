@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createChatDraftSession } from '../../src/lib/chatDraftSession.js';
+import { createChatDraftSession, chatDraftSession, coachDraftSession } from '../../src/lib/chatDraftSession.js';
 
 describe('text drafts within an authenticated session', () => {
   it('restores the active conversation and keeps each draft separate', () => {
@@ -43,6 +43,30 @@ describe('text drafts within an authenticated session', () => {
     const store = createChatDraftSession(); store.setOwner('a');
     store.forUser('a').write('one', 'still editing'); store.setOwner('a');
     expect(store.forUser('a').read('one')).toBe('still editing');
+  });
+  it('keeps Coach and CBT separate even when IDs match, and forgets the reading position', () => {
+    chatDraftSession.setOwner('a');
+    coachDraftSession.setOwner('a');
+    const coach = coachDraftSession.forUser('a');
+    const cbt = chatDraftSession.forUser('a');
+    coach.select('same');
+    coach.write('same', 'coach draft');
+    coach.rememberPosition('same', 0);
+    cbt.write('same', 'CBT draft');
+    cbt.rememberPosition('same', 225, 80);
+    expect(coachDraftSession.forUser('a').position('same')?.top).toBe(0);
+    expect(cbt.active()).toBeNull();
+    expect(cbt.read('same')).toBe('CBT draft');
+    expect(coach.read('same')).toBe('coach draft');
+    coach.forget('same');
+    expect(coach.position('same')).toBeUndefined();
+    expect(cbt.position('same')).toEqual({ top: 225, visibleCount: 80 });
+    chatDraftSession.clear();
+    coachDraftSession.clear();
+    chatDraftSession.setOwner('a');
+    cbt.rememberPosition('same', 99);
+    expect(chatDraftSession.forUser('a').position('same')).toBeUndefined();
+    chatDraftSession.clear();
   });
   it('never retains anonymous text', () => {
     const store = createChatDraftSession();

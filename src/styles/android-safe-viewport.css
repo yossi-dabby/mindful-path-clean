@@ -1,4 +1,4 @@
-/* Android physical-device acceptance, scoped to auth and Chat only.
+/* Android physical-device acceptance, scoped to auth, support and chat.
    Padding inside a scroller is not a permanent system-bar boundary. Keep the
    scrollport itself between the real Capacitor/WebView insets, so scrolling and
    keyboard focus cannot move content beneath the status/navigation bars.
@@ -7,6 +7,7 @@
 html[data-native-platform="android"] {
   --android-visible-height: min(100dvh, var(--app-viewport-height, 100dvh));
 }
+html[data-native-platform="android"] [data-testid="support-scrollport"],
 html[data-native-platform="android"] [data-testid="auth-layout"] {
   position: fixed;
   top: var(--sat, 0px);
@@ -16,8 +17,10 @@ html[data-native-platform="android"] [data-testid="auth-layout"] {
   min-height: 0 !important;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--auth-pad-block, 1.25rem) 1rem !important;
   scroll-padding-block: 8px;
+}
+html[data-native-platform="android"] [data-testid="auth-layout"] {
+  padding: var(--auth-pad-block, 1.25rem) 1rem !important;
 }
 html[data-native-platform="android"] [data-testid="auth-layout"] > .relative {
   min-height: max(0px, calc(var(--android-visible-height) - var(--sat, 0px) - var(--sab, 0px) - 2 * var(--auth-pad-block, 1.25rem))) !important;
@@ -176,5 +179,27 @@ html[data-native-platform="android"] [data-native-chat-shell] [data-chat-empty="
     height: 48px;
     min-height: 48px;
     max-height: 96px;
+  }
+}
+
+/* Reserve room for the composer and safety copy while the IME is visible. */
+html[data-native-platform="android"][data-native-keyboard="open"] [data-native-chat-shell] {
+  --android-chat-bottom: var(--sab, 0px);
+}
+html[data-native-platform="android"][data-native-keyboard="open"] [data-native-chat-shell] [data-mobile-bottom-nav] {
+  display: none !important;
+}
+
+/* Use full lines in the composer. Older WebViews retain a scrollable textarea. */
+html[data-native-platform="android"] :is([data-testid="therapist-chat-input"], [data-testid="coach-chat-input"]) {
+  field-sizing: content;
+  line-height: 1.5;
+  padding-block: 5px;
+  overflow-y: auto;
+}
+@media (min-height: 361px) {
+  html[data-native-platform="android"] :is([data-testid="therapist-chat-input"], [data-testid="coach-chat-input"]) {
+    min-height: calc(2lh + 12px);
+    max-height: calc(3lh + 12px);
   }
 }

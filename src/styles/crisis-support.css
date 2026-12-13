@@ -4,13 +4,28 @@
   inset: calc(var(--crisis-visible-top, 0px) + var(--sat, 0px)) var(--sar, 0px) auto var(--sal, 0px);
   height: max(0px, calc(min(100dvh, var(--app-viewport-height, 100dvh), var(--crisis-visible-height, 100dvh)) - var(--sat, 0px) - var(--sab, 0px)));
   min-width: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  padding: 8px !important;
+  background: hsl(var(--background)) !important;
+  backdrop-filter: none;
+}
+/* Give resources a separate scrollport. The return action never covers a link. */
+.crisis-resource-scroll {
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   scroll-padding-block: 8px;
-  padding: 8px !important;
-  background: hsl(var(--background)) !important;
-  backdrop-filter: none;
+  padding: 2px;
+}
+.premium-overlay[data-testid="crisis-support-dialog"] [data-testid="risk-panel-dismiss"] {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
 }
 .premium-overlay[data-testid="crisis-support-dialog"] [data-testid="inline-risk-panel"] {
   max-height: none;

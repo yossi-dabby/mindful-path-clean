@@ -93,3 +93,54 @@ for(const language of ['en','he']){
     await expect(page.getByRole('log')).toContainText('One small step is enough.');
   });
 }
+
+test('Android CBT keeps an unsent draft across Journal, human support and a single Chat tap', async ({page,baseURL}) => {
+  await isolate(page,baseURL!);
+  const state = await prepareChatStage2(page, {language:'he',width:390,height:844});
+  const history = state.conversation.messages;
+  const entries = Array.from({length:28}, (_,i)=>({
+    ...history[0], id:'earlier-'+i, content:'Earlier synthetic entry '+i+' '+'Text '.repeat(25)
+  }));
+  history.unshift(...entries);
+  await nativeGeometry(page,390,844,'portrait');
+  await openStage2Conversation(page,390);
+  const draft = 'טקסט לבדיקה בלבד\nשורה שנייה\nשורה שלישית';
+  const input = page.getByTestId('therapist-chat-input');
+  const log = page.getByTestId('chat-messages');
+  const nav = page.locator('[data-mobile-bottom-nav]');
+  await input.fill(draft);
+  await nativeGeometry(page,390,450,'portrait',true);
+  await expect(nav).toBeHidden();
+  await expect(input).toBeInViewport({ratio:1});
+  await expect(page.getByTestId('therapist-chat-send')).toBeInViewport({ratio:1});
+  await nativeGeometry(page,390,844,'portrait');
+  await input.blur();
+  await log.evaluate(el => { el.scrollTop = 200; });
+  await expect.poll(()=>log.evaluate(el=>Math.round(el.scrollTop))).toBe(200);
+  await page.getByTestId('chat-human-support').click();
+  await expect(page.getByTestId('support-back')).toBeVisible();
+  await assertClipped(page,'[data-testid="support-scrollport"]');
+  await page.goBack();
+  await expect(log).toContainText('One small step is enough.');
+  await expect(input).toHaveValue(draft);
+  await expect.poll(()=>log.evaluate(el=>Math.round(el.scrollTop))).toBe(200);
+  await nav.locator('a[href="/Journal"]').click();
+  await expect(page).toHaveURL(/\/Journal$/);
+  await expect(input).toHaveCount(0);
+  const handled = await page.evaluate(() => !window.dispatchEvent(new CustomEvent('mindfulpath:back-request', { cancelable: true })));
+  expect(handled).toBe(true);
+  await expect(log).toContainText('One small step is enough.');
+  await expect(input).toHaveValue(draft);
+  // Reproduce the stale Coach entry in the Chat stack before returning via Journal.
+  await nav.locator('a[href="/Home"]').click();
+  await page.getByTestId('daily-path-coach').click();
+  await expect(page.getByTestId('coach-page')).toBeVisible();
+  await nav.locator('a[href="/Journal"]').click();
+  await expect(page).toHaveURL(/\/Journal$/);
+  await nav.locator('a[href="/Chat"]').click();
+  await expect(log).toContainText('One small step is enough.');
+  await expect(input).toHaveValue(draft);
+  const storage = await page.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]));
+  expect(storage).not.toContain('טקסט לבדיקה בלבד');
+  expect(state.requests.filter(req => req.startsWith('POST ') && req.includes('/messages'))).toEqual([]);
+});

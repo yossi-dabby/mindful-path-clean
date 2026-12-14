@@ -238,6 +238,43 @@ async function startChatWithRuntimeMocks(page: Parameters<typeof mockApi>[0]) {
 }
 
 test.describe('Stage 4 runtime file-understanding verification', () => {
+  test('image preview stays paired with text through failed upload and one explicit retry', async ({ page }) => {
+    const captured = await startChatWithRuntimeMocks(page);
+    const input = page.getByTestId('therapist-chat-input');
+    const send = page.getByTestId('therapist-chat-send');
+    const file = page.getByTestId('chat-file-input');
+    const png = { name: 'example.png', mimeType: 'image/png', buffer: Buffer.from(IMAGE_PNG_1X1_BASE64, 'base64') };
+    await file.setInputFiles(png);
+    await page.getByTestId('local-image-preview').click();
+    await expect(page.getByRole('dialog').locator('img')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByText('example.png').locator('..').locator('button').last().click();
+    await expect(page.getByText('example.png')).toHaveCount(0);
+    await file.setInputFiles(png);
+    await expect(page.getByTestId('local-image-preview')).toBeVisible();
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/functions/uploadAttachment**', async route => {
+      await held;
+      await route.fulfill({ status: 200, json: {} });
+    }, { times: 1 });
+    await input.fill('List all four items.');
+    await send.click();
+    const pending = page.getByTestId('chat-local-message');
+    await expect(pending).toContainText('List all four items.');
+    await expect(pending.getByTestId('local-image-preview')).toBeVisible();
+    release();
+    await expect(input).toHaveValue('List all four items.', { timeout: 15000 });
+    await expect(pending).toHaveCount(0);
+    await expect(page.getByTestId('local-image-preview')).toBeVisible();
+    expect(captured.postedMessages).toHaveLength(0);
+    await send.click();
+    await expect.poll(() => captured.postedMessages.length, { timeout: 15000 }).toBe(1);
+    await expect(pending).toHaveCount(0);
+    expect(captured.extractPdfTextCalls).toBe(0);
+    expect(captured.postedMessages[0].content).toContain('type: image');
+  });
+
   test('image upload path grounds AI turn with image attachment context', async ({ page }) => {
     const captured = await startChatWithRuntimeMocks(page);
 

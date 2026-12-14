@@ -221,8 +221,6 @@ function hasExplicitLanguageRequestFor(userQuery, targetLanguage) {
 }
 
 const PDF_ASSISTANT_SHORT_REPLY_CHAR_LIMIT = 420;
-const IMAGE_ASSISTANT_SHORT_REPLY_CHAR_LIMIT = 320;
-const IMAGE_ASSISTANT_MAX_SENTENCES = 3;
 const PDF_ASSISTANT_MAX_PARAGRAPH_SENTENCES = 3;
 const PDF_ASSISTANT_MAX_BULLETS = 4;
 const PDF_ASSISTANT_INTRO_CHAR_LIMIT = 180;
@@ -710,11 +708,6 @@ function keepSingleFollowUpPrompt(text) {
   return next.join(' ').trim();
 }
 
-function shapeImageAssistantReply(content) {
-  const compact = clampTextBySentences(content, IMAGE_ASSISTANT_MAX_SENTENCES, IMAGE_ASSISTANT_SHORT_REPLY_CHAR_LIMIT);
-  return keepSingleFollowUpPrompt(compact);
-}
-
 function isLikelyRawPdfExtractionLine(line) {
   if (typeof line !== 'string') return false;
   const normalized = line.trim();
@@ -770,7 +763,9 @@ function splitAssistantPdfMessageIfNeeded(message, assistantContent, previousMes
   }
   const attachmentType = getAttachmentContextType(previousMessage);
   if (attachmentType === 'image') {
-    return { content: shapeImageAssistantReply(normalizedContent), overflow: null };
+    // A numbered list can exhaust a sentence cap on its very first item.
+    // This text has already passed the shared assistant output filters.
+    return { content: normalizedContent, overflow: null };
   }
   if (attachmentType !== 'pdf') {
     return { content: normalizedContent, overflow: existingOverflow || null };

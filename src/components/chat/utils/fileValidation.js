@@ -32,3 +32,37 @@ export function validateChatAttachment(file) {
 
   return { valid: true, reason: null };
 }
+
+// Bound the read to the file header. This is a routing check only. The private
+// attachment service still validates the complete upload and its ownership.
+const typedExtensions = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+  gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf',
+};
+
+export async function inspectChatAttachment(file) {
+  const validation = validateChatAttachment(file);
+  if (!validation.valid) return validation;
+  const extension = getExtension(file.name);
+  const byName = Object.hasOwn(typedExtensions, extension) ? typedExtensions[extension] : '';
+  const mime = file.type?.toLowerCase();
+  const byType = mime && mime !== 'application/octet-stream' ? mime : '';
+  let signature;
+  try {
+    const header = String.fromCharCode(...new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+    if (header.startsWith('%PDF-')) signature = 'application/pdf';
+    else if (header.startsWith('\x89PNG\r\n\x1a\n')) signature = 'image/png';
+    else if (header.startsWith('\xff\xd8\xff')) signature = 'image/jpeg';
+    else if (/^GIF8[79]a/.test(header)) signature = 'image/gif';
+    else if (header.startsWith('RIFF') && header.slice(8, 12) === 'WEBP') signature = 'image/webp';
+  } catch {
+    return { valid: false, reason: 'unreadable' };
+  }
+  if (signature || byName || byType.startsWith('image/') || byType === 'application/pdf') {
+    if (!signature || (extension && byName !== signature) || (byType && byType !== signature)) {
+      return { valid: false, reason: 'mismatch' };
+    }
+    if (mime !== signature) file = new File([file], file.name, { type: signature, lastModified: file.lastModified });
+  }
+  return { ...validation, file };
+}

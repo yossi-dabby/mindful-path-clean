@@ -274,6 +274,8 @@ test.describe('Stage 4 runtime file-understanding verification', () => {
     expect(captured.metadata422Bodies).toHaveLength(0);
 
     await expect(page.getByText('I reviewed your uploaded image.')).toBeVisible({ timeout: 15000 });
+    expect(captured.uploadedPayloads.length).toBe(1);
+    expect(captured.postedMessages.length).toBe(1);
     await expect(page.getByText('[ATTACHMENT_CONTEXT]')).toHaveCount(0);
     await expect(page.getByText('[ATTACHMENT_METADATA]')).toHaveCount(0);
   });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { chatDraftSession } from '@/lib/chatDraftSession';
+import { chatDraftSession } from '../lib/chatDraftSession.js';
 
 /** The auth-bound page remounts when its user changes. Writes are synchronous so
  * navigation immediately after typing cannot outrun a persistence effect.
@@ -40,7 +40,9 @@ export function useChatDraft(userId, restoredConversationId = null) {
   }, [session]);
 
   return {
-    currentConversationId, setCurrentConversationId,
+    // Async sends and draft writes must see the same selection, even if React
+    // renders the previous state once more before committing a new session.
+    currentConversationId, currentConversationIdRef: conversationRef, setCurrentConversationId,
     inputMessage, inputMessageRef, setInputMessage,
     forgetConversationDraft: session.forget,
     conversationMemory: session,

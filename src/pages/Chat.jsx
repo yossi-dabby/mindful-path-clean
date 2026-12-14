@@ -404,7 +404,7 @@ export default function Chat() {
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const { user: authenticatedUser } = useAuth();
   const {
-    currentConversationId, setCurrentConversationId,
+    currentConversationId, currentConversationIdRef, setCurrentConversationId,
     inputMessage, inputMessageRef, setInputMessage, forgetConversationDraft, conversationMemory,
   } = useChatDraft(authenticatedUser?.id, restoredPdfViewerConversationId);
   const [messages, setMessages] = useState([]);
@@ -466,8 +466,6 @@ export default function Chat() {
   // do not corrupt the response language used by the Final Output Governor.
   // Stored as a ref so MessageBubble renders do not trigger on locale changes.
   const sessionLanguageRef = useRef(i18n.language || 'en');
-  const currentConversationIdRef = useRef(currentConversationId);
-  currentConversationIdRef.current = currentConversationId;
   const conversationInitializingRef = useRef(false);
   const sessionInstanceIdByConversationRef = useRef(new Map());
   const formulationPersistedMessageIdsByConversationRef = useRef(new Map());
@@ -611,11 +609,13 @@ export default function Chat() {
   const legacyRapidQueueRef = useRef([]);
   // The loading failsafe must not release FIFO while persistence is in flight.
   const legacyMessagePersistencePendingRef = useRef(false);
-  const legacyAwaitingReplyRef = useRef(false);
+  // The first receipt can arrive before React commits the newly selected ID.
+  // Track the owning conversation so that commit cannot unlock its own queue.
+  const legacyAwaitingReplyRef = useRef(null);
   const [legacyReplyReleaseVersion, setLegacyReplyReleaseVersion] = useState(0);
   const releaseLegacyReply = () => {
     if (!legacyAwaitingReplyRef.current) return;
-    legacyAwaitingReplyRef.current = false;
+    legacyAwaitingReplyRef.current = null;
     setLegacyReplyReleaseVersion((version) => version + 1);
   };
   const responsePolicyEnforcementEnabledRef = useRef(isChatOrchestratorV2Enabled('RESPONSE_POLICY_ENFORCEMENT_ENABLED'));
@@ -3040,7 +3040,7 @@ export default function Chat() {
         clearLoadingTimeout: true,
       });
     }
-    releaseLegacyReply();
+    if (legacyAwaitingReplyRef.current !== currentConversationId) releaseLegacyReply();
     legacyRapidQueueRef.current = legacyRapidQueueRef.current.filter(
       (queuedSend) => queuedSend.conversationId === currentConversationId,
     );
@@ -4237,7 +4237,7 @@ export default function Chat() {
           riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
         convId = conversation.id;
         sendConversationId = convId;
-        currentConversationIdRef.current = convId;
+        setCurrentConversationId(convId, { carryDraft: true });
         feedback.bindCreatedConversation(convId);
         if (preview) {
           feedback.preflight.current = { ...preview, conversationId: convId };
@@ -4248,7 +4248,6 @@ export default function Chat() {
         legacyRapidQueueRef.current = legacyRapidQueueRef.current.map(queued =>
           queued.conversationId == null ? { ...queued, conversationId: convId } : queued);
         rememberConversationSessionIdentity(convId, newSessionInstanceId);
-        setCurrentConversationId(convId, { carryDraft: true });
         refetchConversations();
         setShowSidebar(false);
       }
@@ -4522,7 +4521,7 @@ export default function Chat() {
         riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
       feedback.update(preview, { saved: true, messageId: receipt?.role === 'user' ? receipt.id : null });
       legacyMessagePersistencePendingRef.current = false;
-      legacyAwaitingReplyRef.current = !chatOrchestratorV2EnabledRef.current;
+      legacyAwaitingReplyRef.current = chatOrchestratorV2EnabledRef.current ? null : convId;
       if (!chatOrchestratorV2EnabledRef.current) {
         isLoadingRef.current = true;
         setIsLoading(true);

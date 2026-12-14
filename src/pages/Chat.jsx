@@ -38,7 +38,8 @@ import ConversationsList from '../components/chat/ConversationsList';
 import ChatConversationsSidebar from '../components/chat/ChatConversationsSidebar';
 import SessionSummary from '../components/chat/SessionSummary';
 import ProactiveCheckIn from '../components/chat/ProactiveCheckIn';
-import { validateChatAttachment } from '../components/chat/utils/fileValidation';
+import LocalAttachment from '../components/chat/LocalAttachment';
+import { inspectChatAttachment } from '../components/chat/utils/fileValidation';
 import TherapyStateMachine from '../components/chat/TherapyStateMachine';
 import EnhancedMoodCheckIn from '../components/home/EnhancedMoodCheckIn';
 import InlineConsentBanner from '../components/chat/InlineConsentBanner';
@@ -3322,6 +3323,7 @@ export default function Chat() {
       crisisDetectionLifecycleRef.current.invalidate();
       setShowRiskPanel(false);
       if (!isSameConversation) clearLocalAudioDraft();
+      if (!isSameConversation) setAttachedFile(null);
       if (!isSameConversation && feedback.preflight.current) {
         isLoadingRef.current = false;
         setIsLoading(false);
@@ -3371,11 +3373,21 @@ export default function Chat() {
     }
   };
 
-  const handleFileSelect = (e) => {
+  const selectionRevision = useRef(0);
+  const checkingAttachment = useRef(false);
+  const handleFileSelect = async (e) => {
     if (riskPanelOpenRef.current) return;
     const file = e.target.files?.[0];
     if (!file) return;
-    const validation = validateChatAttachment(file);
+    e.target.value = '';
+    const revision = ++selectionRevision.current;
+    const scope = currentConversationIdRef.current;
+    checkingAttachment.current = true;
+    setAttachedFile(null);
+    const validation = await inspectChatAttachment(file);
+    if (revision !== selectionRevision.current) return;
+    checkingAttachment.current = false;
+    if (!mountedRef.current || riskPanelOpenRef.current || currentConversationIdRef.current !== scope) return;
     if (!validation.valid) {
       const isTooLarge = validation.reason === 'too_large';
       toast({
@@ -3383,11 +3395,9 @@ export default function Chat() {
         description: t(isTooLarge ? 'chat.errors.file_too_large_desc' : 'chat.errors.unsupported_file_desc'),
         variant: 'destructive'
       });
-      e.target.value = '';
       return;
     }
-    setAttachedFile(file);
-    e.target.value = '';
+    setAttachedFile(validation.file);
   };
 
   const clearLocalAudioDraft = () => {
@@ -3911,6 +3921,7 @@ export default function Chat() {
       : isSummaryRequest ? null : attachedFile || (!isVoiceDerivedSend ? audioDraftFile : null);
     const rawInputText = _isV2QueuedExecution ? _v2QueuedParams.messageText : isSummaryRequest ? _opts.summaryMessage : inputMessageRef.current;
 
+    if (!_isV2QueuedExecution && checkingAttachment.current) return;
     if (!rawInputText.trim() && !attachmentToUpload) {
       console.log('[Send] ❌ Blocked - empty message');
       return;
@@ -3937,11 +3948,12 @@ export default function Chat() {
       return;
     }
 
-    // Capture only the user's own text, never runtime prompts or attachments.
-    // Queue rejection leaves the composer untouched.
-    const acceptPreview = () => !isSummaryRequest && !attachmentToUpload && !isVoiceDerivedSend
-      ? feedback.accept(rawInputText, mark)
-      : null;
+    // Keep local File objects in the outbox only. No URLs or runtime context.
+    const acceptPreview = () => {
+      if (isSummaryRequest || isVoiceDerivedSend || (attachmentToUpload && attachmentToUpload === audioDraftFile)) return null;
+      if (attachmentToUpload) setAttachedFile(null);
+      return feedback.accept(rawInputText, mark, attachmentToUpload);
+    };
 
     // Reserve the V2 turn before any asynchronous work. This closes the small
     // preflight window in which several rapid Enter presses could each start a
@@ -4302,6 +4314,7 @@ export default function Chat() {
         feedback.remove(preview);
         feedback.preflight.current = null;
         if (preview) setInputMessage(draft => draft || messageText);
+        if (preview?.file && !inputMessageRef.current.trim()) setAttachedFile(preview.file);
         setDeliveryStatus('idle');
         setVariantProfileBlocked(true);
         return;
@@ -4433,7 +4446,9 @@ export default function Chat() {
         try {
           const { file_url, file_ref } = await uploadPrivateAttachment(base44, attachmentToUpload);
           attachmentDeliveryUrl = file_url;
-          const type = attachmentToUpload === audioDraftFile ? 'audio' : resolveAttachmentType(attachmentToUpload.name);
+          const type = attachmentToUpload === audioDraftFile ? 'audio'
+            : attachmentToUpload.type?.startsWith('image/') ? 'image'
+            : attachmentToUpload.type === 'application/pdf' ? 'pdf' : resolveAttachmentType(attachmentToUpload.name);
           attachmentMeta = { type, url: file_ref, name: attachmentToUpload.name };
           usedAudioDraftAttachment = attachmentToUpload === audioDraftFile;
 
@@ -4454,16 +4469,11 @@ export default function Chat() {
               console.warn('[Upload] PDF text extraction failed:', err?.message || err);
             }
           }
-        } catch (err) {
-          console.error('[Upload] File upload failed');
-          toast({
-            title: t('chat.errors.file_upload_title'),
-            description: t('chat.errors.file_upload_desc'),
-            variant: 'destructive'
-          });
+        } catch (cause) {
+          // Never send the text of a failed attachment turn on its own.
+          throw Object.assign(new Error('Attachment upload failed', { cause }), { uploadFailed: true });
         } finally {
           setIsUploadingFile(false);
-          setAttachedFile(null);
         }
       }
 
@@ -5149,7 +5159,8 @@ export default function Chat() {
       mark('failed');
       if (!mountedRef.current || riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch ||
         currentConversationIdRef.current !== sendConversationId) return;
-      console.error('[Send] ❌ SEND ERROR:', error);
+      console.error('[Send] Message submission failed');
+      if (preview?.file && !inputMessageRef.current.trim()) setAttachedFile(previous => previous || preview.file);
       releaseLegacyReply();
       setDeliveryStatus('failed');
       if (currentConversationIdRef.current === sendConversationId) {
@@ -5173,6 +5184,12 @@ export default function Chat() {
 
       if (isAuthError(error) && shouldShowAuthError()) {
         setShowAuthError(true);
+      } else if (error?.uploadFailed) {
+        toast({
+          title: t('chat.errors.file_upload_title'),
+          description: t('chat.errors.file_upload_desc'),
+          variant: 'destructive'
+        });
       } else {
         toast({
           title: t('chat.delivery.failed_title', 'Message not sent'),
@@ -5824,7 +5841,7 @@ export default function Chat() {
                   {showConsentBanner && <button type="button" data-testid="chat-review-consent" id="chat-review-consent" onClick={revealChatConsent} className="min-h-11 rounded-lg px-2 text-start text-xs font-semibold text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">{t('consent.review_before_chat')}</button>}
                   {attachedFile && (
                     <div className="flex items-center gap-2 px-2 py-1 rounded-lg bg-secondary/70 border border-border text-xs text-primary">
-                      <Paperclip className="w-3 h-3 flex-shrink-0" />
+                      <LocalAttachment file={attachedFile} />
                       <span className="truncate max-w-[160px]">{attachedFile.name}</span>
                       <button onClick={() => setAttachedFile(null)} aria-label={t('chat.attachments.remove_button_aria')} className="ms-auto flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-xl p-2 text-primary hover:bg-secondary">✕<span className="mobile-action-label md:hidden">{t('chat.attachments.remove_button_aria')}</span></button>
                     </div>

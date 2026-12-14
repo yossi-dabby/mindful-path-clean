@@ -392,7 +392,7 @@ describe('sanitizeConversationMessages — exported frontend function', () => {
     expect(result[1].metadata?.pdf_analysis_overflow).toBeUndefined();
   });
 
-  it('keeps image-turn assistant replies short and limits follow-up to one prompt', () => {
+  it('preserves the full filtered image reply, including questions beyond 320 characters', () => {
     const messages = [
       {
         role: 'user',
@@ -413,9 +413,10 @@ describe('sanitizeConversationMessages — exported frontend function', () => {
 
     const result = sanitizeConversationMessages(messages);
     expect(result).toHaveLength(2);
-    expect(result[1].content.length).toBeLessThanOrEqual(320);
-    const questionCount = (result[1].content.match(/\?/g) || []).length;
-    expect(questionCount).toBeLessThanOrEqual(1);
+    expect(result[1].content).toBe(messages[1].content);
+    const list = '1. צוות 09:15 – 45 דקות.\n2. מצגת 11:30 – 60 דקות.\n3. לקוח 14:20 – 25 דקות.\n4. סיכום 16:40 – 20 דקות.\nסה״כ 150 דקות.';
+    const rows = sanitizeConversationMessages([messages[0], { role: 'assistant', content: list }]);
+    expect(rows[1].content).toBe(list);
   });
 
   it('limits PDF-turn assistant replies to max 4 concise bullets in main chat', () => {

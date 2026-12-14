@@ -7,6 +7,7 @@ export function findTurnRows(messages, turn) {
   const user = messages.findIndex((row, index) => {
     if (index < turn.baseline || row?.role !== 'user') return false;
     if (turn.messageId && row.id) return row.id === turn.messageId;
+    if (turn.file && row.metadata?.attachment?.name !== turn.file.name) return false;
     return typeof row.content === 'string' && row.content.trim() === turn.text.trim();
   });
   if (user < 0) return {};
@@ -34,8 +35,8 @@ export function useChatSendFeedback({ conversationId, messages, isLoading, enabl
     if (turn) setTurns(previous => previous.map(item =>
       item.key === turn.key ? { ...item, ...patch } : item));
   };
-  const accept = (text, mark) => {
-    const turn = { key: ++serial.current, conversationId, text, mark };
+  const accept = (text, mark, file = null) => {
+    const turn = { key: ++serial.current, conversationId, text, mark, file };
     mark('accepted');
     setTurns(previous => [...previous, turn]);
     return turn;

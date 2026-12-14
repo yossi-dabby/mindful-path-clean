@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import MessageFeedback from './MessageFeedback';
 import { extractThinkingContent } from '../utils/messageContentSanitizer';
 import { applyFinalOutputGovernor } from '../utils/finalOutputGovernor';
+import { reviewWorkday } from '../../lib/workdayReview.js';
 import { normalizeAssistantMarkdown } from '../utils/normalizeAssistantMarkdown';
 import GeneratedFileCard from './GeneratedFileCard';
 import ExperimentMetricsCard from './ExperimentMetricsCard';
@@ -158,7 +159,7 @@ function PdfFullTextCard({ text, pageCount }) {
   );
 }
 
-export default function MessageBubble({ message, conversationId, messageIndex, agentName = 'cbt_therapist', context = 'chat', userMessage, sessionLanguage, showFeedback = false }) {
+export default function MessageBubble({ message, conversationId, messageIndex, agentName = 'cbt_therapist', context = 'chat', userMessage, sessionLanguage, scheduleLimits, showFeedback = false }) {
   // Stage 1 runtime-path lock:
   // Shared bubble renderer used by multiple surfaces.
   // Therapist /Chat runtime reaches this component via pages/Chat.jsx -> MessageList.jsx.
@@ -303,6 +304,10 @@ export default function MessageBubble({ message, conversationId, messageIndex, a
     console.error('[MessageBubble] ⛔ Fatal error:', e);
     return null;
   }
+
+  // Review only final display text. Warnings never enter history or agent context.
+  const review = message.role === 'assistant' ? reviewWorkday(content, scheduleLimits, userMessage) : [];
+  if (message.role === 'assistant' && /[א-ת]\uFFFD[א-ת]/u.test(content)) review.push('encoding');
 
   // Outer bubble direction: respect the session/UI language for layout (RTL for Hebrew).
   // Inner content elements use dir="auto" so that mixed RTL/LTR content (e.g. Hebrew
@@ -543,6 +548,12 @@ export default function MessageBubble({ message, conversationId, messageIndex, a
                   </>
                   }
                   
+                  {review.length > 0 &&
+          <aside data-testid="assistant-reply-review" className="mt-2 rounded-lg border border-border p-2 text-sm" dir="auto">
+                      {review.map(code => <p key={code}>{t('chat.review.' + code)}</p>)}
+                    </aside>
+          }
+
                   {/* Assistant-generated downloadable file card */}
                   {!isUser && generatedFiles.length > 0 &&
           <div className="space-y-2">

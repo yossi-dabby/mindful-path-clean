@@ -35,6 +35,20 @@ function repairHebrewPrefix(text) {
   );
 }
 
+// Repair only verified phrases in assistant prose. A replacement character in
+// another word may represent missing data, so it must never be stripped globally.
+function repairKnownHebrewPhrases(text) {
+  if (!/[\uFFFD]|לבחור בוקר אחד|ההקלה המיידית הזו|דימיון/u.test(text)) return text;
+  if (/^(?: {4}|\t|[ \t]*>)|~~~|[\x60\[\]<>]|https?:\/\//mu.test(text)) return text;
+  return text.split(/("[^"]*"?|'[^']*'?|“[^”]*”?|‘[^’]*’?|״[^״]*״?|«[^»]*»?)/gu)
+    .map((part, index) => index % 2 ? part : part
+      .replace(/(^|[\s*(])שה\uFFFDיום(?=[\s*),.:;!?…]|$)/gu, '$1שהיום')
+      .replace(/(^|[\s*(])לבחור בוקר אחד יעד מרכזי ליום(?=[\s*),.:;!?…]|$)/gu, '$1בכל בוקר לבחור יעד מרכזי אחד ליום')
+      .replace(/(^|[\s*(])ההקלה המיידית הזו היא שלומדת אותך(?=[\s*),.:;!?…]|$)/gu, '$1ההקלה המיידית הזו מלמדת אותך')
+      .replace(/(^|[\s*(])דימיון(?=[\s*),.:;!?…]|$)/gu, '$1דמיון'))
+    .join('');
+}
+
 /**
  * @param {string} text - Raw assistant message content
  * @returns {string} - Repaired content safe for ReactMarkdown
@@ -42,7 +56,7 @@ function repairHebrewPrefix(text) {
 export function normalizeAssistantMarkdown(text) {
   if (!text || typeof text !== 'string') return text;
 
-  let result = repairHebrewPrefix(text);
+  let result = repairKnownHebrewPhrases(repairHebrewPrefix(text));
 
   // 1. Collapse space-padded bold markers: "** word **" → "**word**"
   //    Also handles italic: "* word *" → "*word*"

@@ -15,6 +15,7 @@ import CrisisSupportDialog, { CrisisComposerNotice } from '../chat/CrisisSupport
 import { detectCrisisWithReason } from '../utils/crisisDetector';
 import ActionPlanPanel from './ActionPlanPanel';
 import { triggerSessionEndSummarization } from '../../lib/sessionEndSummarization.js';
+import { workdayLimits } from '../../lib/workdayReview.js';
 import useCoachViewport from '@/hooks/useCoachViewport';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { useTranslation } from 'react-i18next';
@@ -309,6 +310,9 @@ export default function CoachingChat({ session, memory, onBack }) {
                 conversationId={currentSession.agent_conversation_id}
                 messageIndex={index}
                 agentName="ai_coach"
+                scheduleLimits={message.role === 'assistant' && workdayLimits(
+                  messages[messages.indexOf(message) - 2], messages[messages.indexOf(message) - 1]?.content,
+                )}
                 context="coach"
                 userMessage={messages.slice(0, messages.indexOf(message) + 1).filter((m) => m.role === 'user').at(-1)?.content}
                 sessionLanguage={detectLanguage(messages.slice(0, messages.indexOf(message) + 1).filter((m) => m.role === 'user').at(-1)?.content || '')} />

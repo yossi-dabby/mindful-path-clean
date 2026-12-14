@@ -1,4 +1,5 @@
 import React from 'react';
+import { workdayLimits } from '../../lib/workdayReview.js';
 import MessageBubble from './MessageBubble';
 import { getMessageRenderKey } from './utils/messageRenderKey';
 
@@ -41,6 +42,7 @@ export default function MessageList({ messages, visibleCount, conversationId, se
           agentName="cbt_therapist"
           context="chat"
           userMessage={prevUserMessage}
+          scheduleLimits={workdayLimits(arr[index - 2], prevUserMessage)}
           sessionLanguage={sessionLanguage}
           showFeedback={
             message.role === 'assistant' &&

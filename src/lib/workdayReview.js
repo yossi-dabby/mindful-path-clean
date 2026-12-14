@@ -1,0 +1,51 @@
+// Review only explicit, same-day Hebrew work schedules. Never invent a plan
+// or rewrite quoted times. Carry numeric constraints across one exchange only.
+const clock = /(?:^|[^\d])([01]?\d|2[0-3]):([0-5]\d)\s*[-–—]\s*([01]?\d|2[0-3]):([0-5]\d)(?!\d)/u;
+const asMinutes = (hour, minute) => Number(hour) * 60 + Number(minute);
+function span(line) {
+  const match = clock.exec(line);
+  if (!match) return null;
+  return { start: asMinutes(match[1], match[2]), end: asMinutes(match[3], match[4]) };
+}
+
+export function workdayLimits(previous, request) {
+  if (previous?.role !== 'assistant' || typeof previous.content !== 'string' ||
+      typeof request !== 'string' || !/(?:דוגמ|לוח|לו.?ז|תכני?ת|יום עבודה)/u.test(request) ||
+      /(?:במקום|שנה את|לשנות|להתעלם|תוותר|ללא התחשבות)/u.test(request)) return null;
+  const text = previous.content.replaceAll('*', '');
+  const focus = /חלון (?:אחד )?(?:של )?(\d{1,3})\s*[-–—]\s*(\d{1,3}) דקות לעבודה עמוקה/u.exec(text);
+  return {
+    focus: focus && focus[0].includes('אחד') ? [Number(focus[1]), Number(focus[2])] : null,
+    singleBatch: /משימות קטנות[^\n.]{0,100}לחלון (?:זמן )?אחד/u.test(text),
+  };
+}
+
+export function reviewWorkday(text, limits, request) {
+  if (typeof text !== 'string' || !text.includes(':') || !/[א-ת]/u.test(text) ||
+    !/(?:עבודה|פגישות|משימות)/u.test(text) || /~~~|^\s*>/mu.test(text) || text.includes(String.fromCharCode(96))) return [];
+  const lines = text.replaceAll('*', '').split('\n');
+  const slots = [];
+  const header = [];
+  for (const line of lines) {
+    const times = span(line);
+    if (times && /^\s*(?:(?:[-•–]|\d+[.)])\s*)?\d\d?:/u.test(line)) slots.push({ ...times, line });
+    else if (!slots.length) header.push(line);
+  }
+  if (slots.length < 2 || slots.some(slot => slot.end < slot.start)) return [];
+  const heading = header.join(' ');
+  const day = span(heading) || (typeof request === 'string' && span(request));
+  const issues = [];
+  if (day && day.end > day.start &&
+    (slots[0].start !== day.start || slots.at(-1).end !== day.end)) issues.push('bounds');
+  if (slots.some((slot, i) => i && slot.start > slots[i - 1].end)) issues.push('gap');
+  if (slots.some((slot, i) => slot.start === slot.end || (i && slot.start < slots[i - 1].end))) issues.push('overlap');
+  if (/(?:8|שמונה)\s+שעות/u.test(heading) &&
+    slots.reduce((n, slot) => n + slot.end - slot.start, 0) !== 480) issues.push('duration');
+  if (limits?.focus) {
+    const focus = slots.filter(slot => /עבודה עמוקה|עבודה מרוכזת|חלון (?:ה)?ריכוז|המשך עבודה מרוכזת/u.test(slot.line));
+    const [min, max] = limits.focus;
+    if (focus.length > 1 || focus.some(slot => slot.end - slot.start < min || slot.end - slot.start > max)) issues.push('focus');
+  }
+  if (limits?.singleBatch && slots.filter(slot => /משימות קטנות|מקובץ|מיילים,?\s*טלפונים/u.test(slot.line)).length > 1) issues.push('batch');
+  return issues;
+}

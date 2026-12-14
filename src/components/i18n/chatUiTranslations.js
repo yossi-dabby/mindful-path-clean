@@ -128,6 +128,76 @@ Object.entries(conversationToolsByLanguage).forEach(([lng, x]) => {
   });
 });
 
+const replyReview = {
+  en: {
+    bounds: 'The schedule starts or ends outside the stated hours.',
+    gap: 'There is an unallocated gap between activities.',
+    overlap: 'Check the schedule for overlapping times.',
+    duration: 'The listed activities do not add up to eight hours.',
+    focus: 'Check the number and length of focus blocks against the earlier suggestion.',
+    batch: 'The earlier suggestion grouped small tasks into a single block.',
+    encoding: 'Part of a word may be unreadable. You can ask for a rephrasing.',
+  },
+  he: {
+    bounds: 'שעת ההתחלה או הסיום בלוח שונה מהשעות שצוינו.',
+    gap: 'יש בלוח פער זמן ללא פעילות או הפסקה מסומנת.',
+    overlap: 'כדאי לבדוק אם יש חפיפה בין הזמנים בלוח.',
+    duration: 'משך הפעילויות בלוח אינו מסתכם בשמונה שעות.',
+    focus: 'מספר מקטעי הריכוז או משכם שונה מההמלצה הקודמת.',
+    batch: 'בהמלצה הקודמת הוקצה חלון אחד למשימות קטנות.',
+    encoding: 'חלק מהמילה אינו קריא. אפשר לבקש ניסוח חוזר.',
+  },
+  pt: {
+    bounds: 'O plano começa ou termina a uma hora diferente da indicada.',
+    gap: 'Há um intervalo sem indicação de atividade.',
+    overlap: 'Verifique se os horários se sobrepõem.',
+    duration: 'As atividades não somam oito horas.',
+    focus: 'Verifique o número e a duração dos períodos de concentração sugeridos.',
+    batch: 'A sugestão anterior agrupava as tarefas pequenas num único período.',
+    encoding: 'Parte de uma palavra está ilegível. Pode pedir uma reformulação.',
+  },
+  it: {
+    bounds: 'Il piano inizia o finisce a un orario diverso da quello indicato.',
+    gap: 'Resta un intervallo libero tra le attività.',
+    overlap: 'Verifica se alcuni orari si sovrappongono.',
+    duration: 'Le attività non sommano otto ore.',
+    focus: 'Verifica il numero e la durata dei blocchi di concentrazione suggeriti.',
+    batch: 'Prima era stato suggerito un solo blocco per le attività brevi.',
+    encoding: 'Parte di una parola è illeggibile. Puoi chiedere di riformulare.',
+  },
+  de: {
+    bounds: 'Beginn oder Ende weichen von den angegebenen Zeiten ab.',
+    gap: 'Zwischen den Aktivitäten bleibt eine Zeitlücke.',
+    overlap: 'Prüfe, ob sich Zeiten überschneiden.',
+    duration: 'Die Aktivitäten ergeben keine acht Stunden.',
+    focus: 'Prüfe Anzahl und Dauer der zuvor empfohlenen Fokuszeiten.',
+    batch: 'Zuvor wurde ein einzelner Zeitblock für kleine Aufgaben empfohlen.',
+    encoding: 'Ein Wort ist teilweise unlesbar. Du kannst um eine neue Formulierung bitten.',
+  },
+  fr: {
+    bounds: 'Les horaires de début ou de fin diffèrent des heures annoncées.',
+    gap: 'Un créneau reste vide entre deux activités.',
+    overlap: 'Vérifiez les chevauchements dans le planning.',
+    duration: 'Les activités ne totalisent pas huit heures.',
+    focus: 'Vérifiez le nombre et la durée des créneaux de concentration proposés.',
+    batch: 'La proposition précédente regroupait les petites tâches dans un seul créneau.',
+    encoding: 'Un mot est en partie illisible. Vous pouvez demander une reformulation.',
+  },
+  es: {
+    bounds: 'El horario empieza o termina a una hora distinta de la indicada.',
+    gap: 'Hay un intervalo sin asignar.',
+    overlap: 'Revisa si las actividades se solapan.',
+    duration: 'Las actividades no suman ocho horas.',
+    focus: 'Revisa la cantidad y duración de los bloques de concentración sugeridos.',
+    batch: 'Antes se sugirió un solo bloque para tareas pequeñas.',
+    encoding: 'Parte de una palabra es ilegible. Puedes pedir otra redacción.',
+  },
+};
+
+for (const [language, review] of Object.entries(replyReview)) {
+  chatUiByLanguage[language].chat.review = review;
+}
+
 function merge(target = {}, source = {}) {
   const result = { ...target };
   Object.entries(source).forEach(([key, value]) => {

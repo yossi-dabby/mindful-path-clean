@@ -5445,11 +5445,12 @@ export default function Chat() {
       <div className="garden-chat rounded-2xl flex relative"
 
       data-testid="chat-root"
-      data-chat-empty={!currentConversationId}
+      data-chat-empty={!currentConversationId && !hasPreview}
+      data-chat-preview={hasPreview}
       data-page-ready={isPageReady}
       style={{
-        height: currentConversationId ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))))` : 'auto',
-        minHeight: !currentConversationId ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))))` : undefined
+        height: currentConversationId || hasPreview ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))))` : 'auto',
+        minHeight: !currentConversationId && !hasPreview ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))))` : undefined
       }}>
 
         {/* On tablet/desktop (≥768px) there is no fixed mobile header or bottom nav,
@@ -5630,7 +5631,7 @@ export default function Chat() {
               }
 
               {/* Active Chat Messages */}
-              <div className="bg-transparent pb-8 p-3 sm:p-4 lg:p-6 space-y-3">
+              <div data-chat-transcript className="bg-transparent pb-8 p-3 sm:p-4 lg:p-6 space-y-3">
                 {/* Required consent for further AI actions. */}
                 {showConsentBanner &&
                 <InlineConsentBanner onAccept={handleConsentAccept} />
@@ -5813,7 +5814,7 @@ export default function Chat() {
                       <button onClick={() => setAttachedFile(null)} aria-label={t('chat.attachments.remove_button_aria')} className="ms-auto flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-xl p-2 text-primary hover:bg-secondary">✕<span className="mobile-action-label md:hidden">{t('chat.attachments.remove_button_aria')}</span></button>
                     </div>
                   )}
-                  {!showRiskPanel && messages.filter((message) => message.role === 'user').length === 0 && !inputMessage.trim() && (
+                  {!showRiskPanel && !hasPreview && messages.filter((message) => message.role === 'user').length === 0 && !inputMessage.trim() && (
                     <div className="mb-1 flex min-w-0 flex-col items-stretch gap-2 rounded-2xl border border-border bg-[hsl(var(--card)/0.97)] p-1.5 sm:block sm:p-2.5" data-testid="chat-intent-chooser">
                       <p className="mb-0 shrink-0 text-[10px] font-semibold leading-4 text-muted-foreground sm:mb-2 sm:w-auto sm:text-xs">{t('chat_stage.intent_label')}</p>
                       <div data-testid="chat-intent-options" className="grid min-w-0 grid-cols-3 gap-2">
@@ -5831,7 +5832,7 @@ export default function Chat() {
                     </div>
                   )}
                   {isLoading && (
-                    <p className="px-1 text-xs leading-5 text-primary">{t('chat_stage.queue_hint')}</p>
+                    <p data-chat-queue-hint className="px-1 text-xs leading-5 text-primary">{t('chat_stage.queue_hint')}</p>
                   )}
                   <div data-testid="chat-composer-row" className="flex min-w-0 items-end gap-2">
                     <Textarea
@@ -5959,6 +5960,7 @@ export default function Chat() {
               role="status"
               aria-live="polite"
               data-testid="chat-delivery-status"
+              data-delivery={deliveryStatus}
               className={`text-center mt-1 text-xs ${deliveryStatus === 'failed' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'}`}
             >
               {t(`chat.delivery.${deliveryStatus}`)}

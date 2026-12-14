@@ -360,3 +360,57 @@ for (const lang of ['he', 'en']) {
     }
   });
 }
+
+test('Coach previews before a delayed read and waits for the new answer even without a socket', async ({ page, baseURL }) => {
+  await prepare(page, baseURL!, 'he', true);
+  await page.getByRole('button', { name: 'פתיחת מפגש האימון ' + title, exact: true }).click();
+  const input = page.getByTestId('coach-chat-input');
+  await expect(input).toBeEnabled();
+  const prompt = 'שאלה קצרה לבדיקה';
+  const posted = { role: 'user', id: 'u-new', content: prompt };
+  const final = { role: 'assistant', id: 'a-new', content: 'תשובה חדשה לבדיקה', status: 'completed' };
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let posts = 0;
+  let reads = 0;
+  await page.route('**/agents/conversations/**', async route => {
+    if (route.request().method() === 'POST') {
+      posts++;
+      return route.fulfill({ json: posted });
+    }
+    await gate;
+    reads++;
+    const rows = [...messages, ...(posts ? [posted] : []), ...(reads >= 3 ? [final] : [])];
+    return route.fulfill({ json: { id: session.agent_conversation_id, messages: rows } });
+  });
+  await input.fill(prompt);
+  await page.getByTestId('coach-chat-send').click();
+  const preview = page.getByTestId('chat-local-message');
+  await expect(preview).toContainText(prompt);
+  await expect(page.getByTestId('coach-loading')).toBeVisible();
+  expect(posts).toBe(0);
+  // In a 162px keyboard viewport the bubble's own status must stay visible.
+  await page.setViewportSize({ width: 768, height: 162 });
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    Object.assign(root.dataset, { nativePlatform: 'android', nativeKeyboard: 'open', nativeOrientation: 'landscape' });
+    root.style.setProperty('--app-viewport-height', '162px');
+    root.style.setProperty('--safe-area-inset-top', '27px');
+  });
+  await expect(preview.getByText(prompt, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(preview.getByRole('status')).toBeInViewport({ ratio: 1 });
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    root.dataset.nativeKeyboard = 'closed';
+    root.style.removeProperty('--app-viewport-height');
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  release();
+  await expect(preview).toHaveCount(0, { timeout: 8000 });
+  await expect(page.getByTestId('coach-loading')).toBeVisible();
+  await expect(page.getByTestId('coach-chat-messages')).toContainText(final.content, { timeout: 8000 });
+  await expect(page.getByTestId('coach-loading')).toHaveCount(0);
+  await expect(page.getByText(prompt, { exact: true })).toHaveCount(1);
+  expect(posts).toBe(1);
+});

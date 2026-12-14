@@ -9,6 +9,10 @@ import { Link } from 'react-router-dom';
 import { getHumanSupportCopy } from '@/lib/humanSupportDirectory';
 import { detectLanguage } from '../utils/finalOutputGovernor';
 import MessageBubble from '../chat/MessageBubble';
+import PendingChatMessages from '../chat/PendingChatMessages';
+import { createSendTiming } from '@/lib/chatSendPerformance';
+import { isS2DebugEnabledFromSearch } from '@/lib/s2V8TraceDiagnostics';
+import { matchCoachTurn } from '@/lib/coachTurn';
 import InlineConsentBanner from '../chat/InlineConsentBanner';
 import { resolveCurrentChatConsent } from '@/lib/chatConsent';
 import CrisisSupportDialog, { CrisisComposerNotice } from '../chat/CrisisSupportDialog';
@@ -33,6 +37,13 @@ export default function CoachingChat({ session, memory, onBack }) {
     setInputState(text);
   };
   const [isLoading, setIsLoading] = useState(false);
+  const pendingRef = useRef(null);
+  const [preview, setPreview] = useState(null);
+  const [delayed, setDelayed] = useState(false);
+  const pollReply = useRef(null);
+  React.useLayoutEffect(() => {
+    if (preview) preview.mark('preview_dom');
+  }, [preview]);
   const [showActionPanel, setShowActionPanel] = useState(false);
   const [showConsentBanner, setShowConsentBanner] = useState(false);
   const [isConsentResolved, setIsConsentResolved] = useState(false);
@@ -46,6 +57,7 @@ export default function CoachingChat({ session, memory, onBack }) {
     setRiskPanelVisible(open);
   };
   const followLatestRef = useRef(true);
+  const pendingLogSize = useRef(null);
   const actionPlanButtonRef = useRef(null);
   const scrollContainerRef = useRef(null);
 
@@ -89,24 +101,49 @@ export default function CoachingChat({ session, memory, onBack }) {
     let reading = false;
     let attempts = 0;
     let timer = null;
+    let deadline = null;
     followLatestRef.current = !memory.position(session.id);
     setMessages([]);
+    setPreview(null);
+    setDelayed(false);
     setIsLoading(true);
 
     const acceptSnapshot = (data) => {
       if (!active) return;
       revision += 1;
       const next = data?.messages || [];
+      const turn = pendingRef.current;
+      if (turn) {
+        const { echoed, answered } = matchCoachTurn(next, turn);
+        if (!echoed || (!answered && turn.answered)) return;
+        turn.mark('first_snapshot');
+        setPreview(null);
+        if (answered) {
+          clearTimeout(deadline);
+          turn.answered = true;
+          turn.mark('final_snapshot');
+          if (timer) clearInterval(timer);
+          if (turn.saved) {
+            pendingRef.current = null;
+            setIsLoading(false);
+          }
+        }
+        setMessages(next);
+        return;
+      }
       setMessages(next);
       if (next.some((message) => message.role === 'assistant' && message.content)) {
+        setDelayed(false);
         openingComplete = true;
         if (timer) clearInterval(timer);
         setIsLoading(false);
       }
     };
+    // Reuse the guarded reader when a send is acknowledged but the socket
+    // has not delivered its reply. Poll reads only, never replay the send.
     const hydrateOpening = async () => {
-      if (!active || reading || openingComplete) return;
-      if (attempts >= 20) {
+      if (!active || reading || (openingComplete && !pendingRef.current?.saved)) return;
+      if (attempts >= 20 && !pendingRef.current) {
         if (timer) clearInterval(timer);
         setIsLoading(false);
         return;
@@ -124,13 +161,28 @@ export default function CoachingChat({ session, memory, onBack }) {
         reading = false;
       }
     };
+    pollReply.current = () => {
+      attempts = 0;
+      const turn = pendingRef.current;
+      clearTimeout(deadline);
+      deadline = setTimeout(() => {
+        if (!active || pendingRef.current !== turn) return;
+        clearInterval(timer);
+        pendingRef.current = null;
+        setDelayed(true);
+        setPreview(null);
+        setIsLoading(false);
+      }, 30000);
+      if (timer) clearInterval(timer);
+      timer = setInterval(hydrateOpening, 1500);
+    };
     const unsubscribe = base44.agents.subscribeToConversation(
       conversationId,
       acceptSnapshot,
       (error) => {
         if (active) {
           console.error('Conversation subscription error:', error);
-          setIsLoading(false);
+          if (!pendingRef.current) setIsLoading(false);
         }
       },
     );
@@ -140,6 +192,9 @@ export default function CoachingChat({ session, memory, onBack }) {
     void hydrateOpening();
     return () => {
       active = false;
+      pendingRef.current = null;
+      pollReply.current = null;
+      clearTimeout(deadline);
       clearInterval(timer);
       if (typeof unsubscribe === 'function') unsubscribe();
     };
@@ -164,6 +219,22 @@ export default function CoachingChat({ session, memory, onBack }) {
     }
   }, [messages, isLoading, showRiskPanel]);
 
+  // The keyboard can shrink the log after the local bubble has mounted.
+  // Keep it in view only while the user is following the latest message.
+  React.useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!preview || showRiskPanel || !container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      pendingLogSize.current = { width: container.clientWidth, height: container.clientHeight };
+      if (followLatestRef.current) container.scrollTop = container.scrollHeight;
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      pendingLogSize.current = null;
+    };
+  }, [preview, showRiskPanel]);
+
   const updateStageMutation = useMutation({
     mutationFn: (newStage) =>
     base44.entities.CoachingSession.update(session.id, { stage: newStage }),
@@ -186,6 +257,7 @@ export default function CoachingChat({ session, memory, onBack }) {
 
   const handleSendMessage = async () => {
     if (riskPanelOpenRef.current) return;
+    if (pendingRef.current || isLoading) return;
     const sendRiskEpoch = riskEpochRef.current;
     if (!isConsentResolved || showConsentBanner) {
       setShowConsentBanner(true);
@@ -203,28 +275,51 @@ export default function CoachingChat({ session, memory, onBack }) {
       return;
     }
 
+    const mark = createSendTiming(isS2DebugEnabledFromSearch(window.location.search));
+    const turn = { key: 1, text: inputMessage, baseline: messages.length, mark };
+    pendingRef.current = turn;
+    followLatestRef.current = true;
+    setDelayed(false);
+    setPreview(turn);
+    setIsLoading(true);
+    mark('accepted');
     let submitted = false;
     try {
       const conversation = await base44.agents.getConversation(currentSession.agent_conversation_id);
-      if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
-      // A delayed read must not erase a newer draft or send after navigation.
-      if (!composerRef.current?.isConnected || memory.read(session.id) !== inputMessage) return;
-      followLatestRef.current = true;
-      setIsLoading(true);
+      if (pendingRef.current !== turn || riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
+      if (!composerRef.current?.isConnected || memory.read(session.id) !== inputMessage) {
+        pendingRef.current = null;
+        setPreview(null);
+        setIsLoading(false);
+        return;
+      }
+      turn.baseline = Math.max(turn.baseline, conversation.messages?.length || 0);
+      mark('conversation');
       setInputMessage('');
       submitted = true;
       memory.rememberPosition(session.id, null);
-
-      await base44.agents.addMessage(conversation, {
+      mark('post');
+      const receipt = await base44.agents.addMessage(conversation, {
         role: 'user',
         content: inputMessage
       });
-    } catch (error) {
-      if (!composerRef.current?.isConnected || memory.active() !== session.id) return;
-      if (submitted && !memory.read(session.id)) {
-        setInputMessage(inputMessage);
+      if (pendingRef.current !== turn) return;
+      mark('ack');
+      turn.saved = true;
+      turn.messageId = receipt?.role === 'user' ? receipt.id : null;
+      if (turn.answered) {
+        pendingRef.current = null;
+        setIsLoading(false);
+      } else {
+        setPreview(previous => previous && { ...previous, saved: true });
+        pollReply.current?.();
       }
-      console.error('Error sending message:', error);
+    } catch {
+      if (pendingRef.current !== turn || !composerRef.current?.isConnected) return;
+      mark('failed');
+      pendingRef.current = null;
+      setPreview(null);
+      if (submitted && !memory.read(session.id)) setInputMessage(inputMessage);
       setIsLoading(false);
       alert(t('coach.chat.send_error'));
     }
@@ -288,9 +383,12 @@ export default function CoachingChat({ session, memory, onBack }) {
       <div className="flex min-h-0 min-w-0 flex-1">
         {/* Chat Area */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div ref={scrollContainerRef} data-testid="coach-chat-messages" role="log" aria-live="polite" className="min-w-0 flex-1 overflow-y-auto p-2 sm:p-4"
+          <div ref={scrollContainerRef} data-testid="coach-chat-messages" data-coach-preview={!!preview} role="log" aria-live="polite" className="min-w-0 flex-1 overflow-y-auto p-2 sm:p-4"
             onScroll={(event) => {
               const el = event.currentTarget;
+              // A resize can trigger a scroll before the observer runs.
+              const size = pendingLogSize.current;
+              if (size && (size.width !== el.clientWidth || size.height !== el.clientHeight)) return;
               followLatestRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
               if (messages.length) memory.rememberPosition(session.id, followLatestRef.current ? null : el.scrollTop);
             }}
@@ -318,7 +416,9 @@ export default function CoachingChat({ session, memory, onBack }) {
                 sessionLanguage={detectLanguage(messages.slice(0, messages.indexOf(message) + 1).filter((m) => m.role === 'user').at(-1)?.content || '')} />
 
               )}
-              {isLoading &&
+              {preview && !showRiskPanel && <PendingChatMessages previews={[preview]} />}
+              {delayed && <p role="status">{t('coach.chat.delayed')}</p>}
+              {isLoading && !showRiskPanel &&
               <div data-testid="coach-loading" className="flex gap-3">
                   <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center shadow-[var(--shadow-sm)]">
                     <Loader2 className="w-4 h-4 text-primary-foreground animate-spin" />
@@ -342,7 +442,7 @@ export default function CoachingChat({ session, memory, onBack }) {
                   key={i}
                   variant="outline"
                   size="sm"
-                  onClick={() => setInputMessage(prompt)} className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-normal rounded-full border border-border bg-[hsl(var(--card)/0.97)] px-3 text-xs font-medium text-primary shadow-sm transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  disabled={isLoading} onClick={() => setInputMessage(prompt)} className="inline-flex min-h-[44px] shrink-0 items-center justify-center whitespace-normal rounded-full border border-border bg-[hsl(var(--card)/0.97)] px-3 text-xs font-medium text-primary shadow-sm transition hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
 
 
                       {prompt}
@@ -359,7 +459,7 @@ export default function CoachingChat({ session, memory, onBack }) {
             <div className="mx-auto flex max-w-4xl min-w-0 items-end gap-2 text-primary sm:gap-3">
               <Textarea
                 data-testid="coach-chat-input"
-                value={inputMessage}
+                value={preview && !preview.saved ? '' : inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {

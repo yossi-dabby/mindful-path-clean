@@ -64,6 +64,7 @@ test('text appears before preflight finishes, then reconciles a repeated questio
     console.log('CBT tap to preview frame (ms)', Math.round(elapsed));
     expect(elapsed).toBeLessThan(500);
     await expect(preview).toBeInViewport();
+    await expect(page.getByTestId('chat-loading')).toBeInViewport();
     await expect(preview).toContainText(question);
     await expect(preview.getByRole('status')).toHaveText('Waiting to send…');
     await expect(log.getByText(question, { exact: true })).toHaveCount(1);

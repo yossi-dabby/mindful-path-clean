@@ -1,6 +1,7 @@
 const languages = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 
 const rows = [
+  ['chat.delayed', 'Message sent. Reopen this session to check for a reply.', 'ההודעה נשלחה. אפשר לפתוח מחדש את המפגש כדי לבדוק אם התקבלה תשובה.', 'Mensaje enviado. Vuelve a abrir la sesión para ver si hay una respuesta.', 'Message envoyé. Rouvrez la séance pour vérifier si une réponse est arrivée.', 'Nachricht gesendet. Öffne die Sitzung erneut, um nach einer Antwort zu sehen.', 'Messaggio inviato. Riapri la sessione per verificare la risposta.', 'Mensagem enviada. Volte a abrir a sessão para verificar a resposta.'],
   ['loading', 'Loading coaching sessions…', 'טוען מפגשי אימון…', 'Cargando sesiones de coaching…', 'Chargement des séances de coaching…', 'Coaching-Sitzungen werden geladen…', 'Caricamento delle sessioni di coaching…', 'A carregar sessões de coaching…'],
   ['load_error', 'We could not load your coaching sessions.', 'לא הצלחנו לטעון את מפגשי האימון שלכם.', 'No pudimos cargar tus sesiones de coaching.', 'Impossible de charger vos séances de coaching.', 'Ihre Coaching-Sitzungen konnten nicht geladen werden.', 'Non è stato possibile caricare le sessioni di coaching.', 'Não foi possível carregar as suas sessões de coaching.'],
   ['retry', 'Try again', 'נסו שוב', 'Intentar de nuevo', 'Réessayer', 'Erneut versuchen', 'Riprova', 'Tentar novamente'],

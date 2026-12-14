@@ -33,7 +33,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle } from
 '@/components/ui/alert-dialog';
-import MessageList from '../components/chat/MessageList';
+import ChatHistory from '../components/chat/MessageList';
 import ConversationsList from '../components/chat/ConversationsList';
 import ChatConversationsSidebar from '../components/chat/ChatConversationsSidebar';
 import SessionSummary from '../components/chat/SessionSummary';
@@ -391,6 +391,9 @@ function buildDeterministicFormRouterContext(route, sessionLanguage) {
   }
   return `\n${lines.join('\n')}\n`;
 }
+
+// Typing, local previews and timer ticks must not reprocess the full transcript.
+const MessageList = React.memo(ChatHistory);
 
 export default function Chat() {
   const { t, i18n } = useTranslation();
@@ -5676,7 +5679,7 @@ export default function Chat() {
                   sessionLanguage={sessionLanguageRef.current}
                 />
                 <PendingChatMessages previews={feedback.previews} />
-                {!hasPreview && ((isLoading && currentConversationId) || (isConversationInitializing && messages.length === 0)) && (() => {
+                {!showRiskPanel && ((isLoading && hasPreview) || (isLoading && currentConversationId) || (isConversationInitializing && messages.length === 0)) && (() => {
                   instrumentationRef.current.PLACEHOLDER_RENDERED++;
                   return (
                     <div
@@ -5698,7 +5701,7 @@ export default function Chat() {
                         willChange: 'auto'
                       }}>
                         <p className="text-sm text-muted-foreground" aria-live="polite">
-                          {messages.length === 0
+                          {!hasPreview && messages.length === 0
                             ? t('chat_stage.opening_preview')
                             : responseWaitSeconds >= 20
                               ? t('chat.wait.still_working')

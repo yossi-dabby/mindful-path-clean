@@ -2071,7 +2071,7 @@ export default function Chat() {
       const localOpener = {
         id: `local-session-opener-${conversationId}`,
         role: 'assistant',
-        content: t('chat_stage.opening_preview', { lng: sessionLanguageRef.current }),
+        content: t('chat_stage.opening_fallback', { lng: sessionLanguageRef.current }),
         status: 'final',
         created_date: new Date().toISOString(),
         metadata: {
@@ -3113,7 +3113,9 @@ export default function Chat() {
       locale: i18n.language || 'en',
       baselineAssistantCount: 0,
     });
-    ++conversationSelectionRef.current;
+    const selection = ++conversationSelectionRef.current;
+    const stillOpening = () => mountedRef.current && selection === conversationSelectionRef.current &&
+      !riskPanelOpenRef.current && riskEpochRef.current === sendRiskEpoch;
     setConversationLoadError(null);
     setIsConversationLoading(false);
     conversationInitializingRef.current = true;
@@ -3128,9 +3130,21 @@ export default function Chat() {
       // are below the meaningful-exchange threshold.
       const leavingId = currentConversationId;
       const leavingMeta = conversations?.find((c) => c.id === leavingId)?.metadata || {};
+      // Use the account-scoped unsent draft slot until the server allocates an id.
+      // Never bind these keystrokes or the opening status to the conversation we left.
+      sessionStartOpenerFallbackRef.current?.stop('new_session_reset', { clearLoadingTimeout: true });
+      setShowSidebar(false);
+      setCurrentConversationId(null);
+      setMessages([]);
+      lastConfirmedMessagesRef.current = [];
+      clearLocalAudioDraft();
+      if (leavingId) setAttachedFile(null);
+      setDeliveryStatus('idle');
+      const profileRequest = base44.auth.me().catch(() => null);
       await waitForConversationMemoryWrite(
         maybeTriggerEndWrite(leavingId, leavingMeta, messages),
       );
+      if (!stillOpening()) return;
 
       const intentMessages = {
         'daily_checkin': 'User clicked: Daily Check-in. Start daily_checkin flow.',
@@ -3146,7 +3160,8 @@ export default function Chat() {
       const initialMessage = intentParam ? intentMessages[intentParam] || 'Hello' : undefined;
 
       // Get safety profile from user settings or default to 'standard'
-      const user = await base44.auth.me().catch(() => null);
+      const user = await profileRequest;
+      if (!stillOpening()) return;
       const safetyProfile = user?.preferences?.safety_profile || 'standard';
       // Phase 0.2A: lock and consume the effective wiring for this session.
       const effectiveWiring = sessionWiringControllerRef.current.lockAndConsume();
@@ -3178,17 +3193,11 @@ export default function Chat() {
         }
       });
 
+      if (!stillOpening()) return;
       rememberConversationSessionIdentity(conversation.id, newSessionInstanceId);
-      setCurrentConversationId(conversation.id);
+      setCurrentConversationId(conversation.id, { carryDraft: true });
       bindTimeToFirstValueConversation(conversation.id, 0);
-      setMessages([]);
-      clearLocalAudioDraft();
-      lastConfirmedMessagesRef.current = []; // Reset baseline for new conversation
       subscriptionSucceededRef.current = false;
-      sessionStartOpenerFallbackRef.current?.stop('new_session_reset', {
-        clearLoadingTimeout: true,
-      });
-      setShowSidebar(false);
       setSafetyModeActive(false); // Phase 8: reset safety mode state on new session
       // Lock session language at conversation start (separate from UI locale).
       sessionLanguageRef.current = i18n.language || 'en';
@@ -3224,16 +3233,20 @@ export default function Chat() {
           ...(initialMessage ? { message_text: initialMessage } : {}),
         }
       );
-      if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
+      if (!stillOpening() || currentConversationIdRef.current !== conversation.id) return;
       await base44.agents.addMessage(conversation, {
         role: 'user',
         content: initialMessage ?
         addLangDirective(sessionStartContent, sessionLanguageRef.current) + '\n\n' + initialMessage :
         addLangDirective(sessionStartContent, sessionLanguageRef.current)
       });
+      if (!stillOpening() || currentConversationIdRef.current !== conversation.id) return;
       sessionStartOpenerFallbackRef.current?.start(conversation.id);
       emitTherapeuticFormsSessionStartDiagnostic(conversation.id);
+      return conversation.id;
     } catch (error) {
+      if (!stillOpening()) return;
+      clearLoadingTimeout();
       console.error('Error creating conversation:', error);
       setIsLoading(false);
       toast({
@@ -3874,6 +3887,9 @@ export default function Chat() {
     if (!isConsentResolved || showConsentBanner) {
       return;
     }
+
+    // Keyboard Enter, check-in and button sends share the same initialization gate.
+    if (conversationInitializingRef.current) return;
 
     // V2: Support being called with pre-captured params from a queued send.
     // When _v2QueuedParams is set, the active turn is already created by _drainQueue.
@@ -5577,6 +5593,8 @@ export default function Chat() {
         {/* Messages Area */}
         <div className="garden-chat-content text-foreground my-1 px-1 py-1 flex-1 min-h-0 overflow-hidden flex flex-col">
           {!currentConversationId && !hasPreview ?
+            isConversationInitializing ?
+              <p role="status" data-testid="chat-opening" className="p-4 text-primary">{t('chat_stage.opening_preview')}</p> :
             <div
               data-testid="chat-empty-state-scroll"
               className="min-h-0 shrink-0 pb-3 sm:pb-4">
@@ -5606,10 +5624,8 @@ export default function Chat() {
               {/* Suggestions own their spacing, so no empty strip remains. */}
                   {canUseChatAI && <ErrorBoundary>
                     <ProactiveCheckIn className="mx-auto max-w-2xl p-4 md:p-6" onSendMessage={async (prompt) => {
-                      await startNewConversation();
-                      setTimeout(() => {
-                        setInputMessage(prompt);
-                      }, 500);
+                      const id = await startNewConversation();
+                      if (id && id === currentConversationIdRef.current && !inputMessageRef.current) setInputMessage(prompt);
                     }} />
                   </ErrorBoundary>}
             </div> :
@@ -5813,7 +5829,7 @@ export default function Chat() {
                       <button onClick={() => setAttachedFile(null)} aria-label={t('chat.attachments.remove_button_aria')} className="ms-auto flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-xl p-2 text-primary hover:bg-secondary">✕<span className="mobile-action-label md:hidden">{t('chat.attachments.remove_button_aria')}</span></button>
                     </div>
                   )}
-                  {!hasPreview && !showRiskPanel && messages.filter((message) => message.role === 'user').length === 0 && !inputMessage.trim() && (
+                  {!isConversationInitializing && !hasPreview && !showRiskPanel && messages.filter((message) => message.role === 'user').length === 0 && !inputMessage.trim() && (
                     <div className="mb-1 flex min-w-0 flex-col items-stretch gap-2 rounded-2xl border border-border bg-[hsl(var(--card)/0.97)] p-1.5 sm:block sm:p-2.5" data-testid="chat-intent-chooser">
                       <p className="mb-0 shrink-0 text-[10px] font-semibold leading-4 text-muted-foreground sm:mb-2 sm:w-auto sm:text-xs">{t('chat_stage.intent_label')}</p>
                       <div data-testid="chat-intent-options" className="grid min-w-0 grid-cols-3 gap-2">
@@ -5830,7 +5846,7 @@ export default function Chat() {
                       </div>
                     </div>
                   )}
-                  {isLoading && (
+                  {isLoading && !isConversationInitializing && !isUploadingFile && canUseChatAI && !showRiskPanel && messages.length > 0 && (
                     <p data-chat-queue-hint className="px-1 text-xs leading-5 text-primary">{t('chat_stage.queue_hint')}</p>
                   )}
                   <div data-testid="chat-composer-row" className="flex min-w-0 items-end gap-2">
@@ -5847,7 +5863,7 @@ export default function Chat() {
                       autoCapitalize="sentences"
                       autoComplete="off"
                       autoCorrect="on"
-                      disabled={showRiskPanel || isConversationInitializing || isUploadingFile} />
+                      disabled={showRiskPanel || isUploadingFile} />
                     <Button
                       onClick={handleSendMessage}
                       aria-describedby={showConsentBanner ? "chat-review-consent" : undefined}

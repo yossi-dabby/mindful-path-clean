@@ -8,13 +8,15 @@ import {
 } from '../../src/lib/therapistWorkflowEngine.js';
 
 describe('P1–P3 production recommendations', () => {
-  it('keeps the composer locked during opener creation while allowing queued follow-ups', () => {
+  it('permits drafting but gates dispatch during opener creation while allowing queued follow-ups', () => {
     const source = readFileSync(new URL('../../src/pages/Chat.jsx', import.meta.url), 'utf8');
     const start = source.slice(source.indexOf('const startNewConversationWithIntent'), source.indexOf('const startNewConversation ='));
     expect(start).toContain('conversationInitializingRef.current = true');
     expect(start).toContain('await base44.agents.addMessage');
     expect(start).not.toContain('setTimeout(async');
-    expect(source).toContain('disabled={showRiskPanel || isConversationInitializing || isUploadingFile}');
+    expect(source).toContain('disabled={showRiskPanel || isUploadingFile} />');
+    expect(source.slice(source.indexOf('const handleSendMessage = async'), source.indexOf('let sendConversationId =',source.indexOf('const handleSendMessage = async')))).toContain('if (conversationInitializingRef.current) return;');
+    expect(start).toContain('setCurrentConversationId(conversation.id, { carryDraft: true })');
     expect(source).toContain('const legacyRapidQueueRef = useRef([])');
     expect(source).toContain('legacyRapidQueueRef.current.push');
     expect(source).toContain('disabled={showRiskPanel || (!inputMessage.trim() && !attachedFile) || isConversationInitializing || isUploadingFile || isTranscribingAudio || !isConsentResolved || showConsentBanner}');

@@ -56,6 +56,7 @@ export default function CoachingChat({ session, memory, onBack }) {
     setRiskPanelVisible(open);
   };
   const followLatestRef = useRef(true);
+  const pendingLogSize = useRef(null);
   const actionPlanButtonRef = useRef(null);
   const scrollContainerRef = useRef(null);
 
@@ -217,6 +218,22 @@ export default function CoachingChat({ session, memory, onBack }) {
     }
   }, [messages, isLoading, showRiskPanel]);
 
+  // The keyboard can shrink the log after the local bubble has mounted.
+  // Keep it in view only while the user is following the latest message.
+  React.useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!preview || showRiskPanel || !container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      pendingLogSize.current = { width: container.clientWidth, height: container.clientHeight };
+      if (followLatestRef.current) container.scrollTop = container.scrollHeight;
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      pendingLogSize.current = null;
+    };
+  }, [preview, showRiskPanel]);
+
   const updateStageMutation = useMutation({
     mutationFn: (newStage) =>
     base44.entities.CoachingSession.update(session.id, { stage: newStage }),
@@ -365,9 +382,12 @@ export default function CoachingChat({ session, memory, onBack }) {
       <div className="flex min-h-0 min-w-0 flex-1">
         {/* Chat Area */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div ref={scrollContainerRef} data-testid="coach-chat-messages" role="log" aria-live="polite" className="min-w-0 flex-1 overflow-y-auto p-2 sm:p-4"
+          <div ref={scrollContainerRef} data-testid="coach-chat-messages" data-coach-preview={!!preview} role="log" aria-live="polite" className="min-w-0 flex-1 overflow-y-auto p-2 sm:p-4"
             onScroll={(event) => {
               const el = event.currentTarget;
+              // A resize can trigger a scroll before the observer runs.
+              const size = pendingLogSize.current;
+              if (size && (size.width !== el.clientWidth || size.height !== el.clientHeight)) return;
               followLatestRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
               if (messages.length) memory.rememberPosition(session.id, followLatestRef.current ? null : el.scrollTop);
             }}

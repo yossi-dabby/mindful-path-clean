@@ -389,6 +389,23 @@ test('Coach previews before a delayed read and waits for the new answer even wit
   await expect(preview).toContainText(prompt);
   await expect(page.getByTestId('coach-loading')).toBeVisible();
   expect(posts).toBe(0);
+  // In a 162px keyboard viewport the bubble's own status must stay visible.
+  await page.setViewportSize({ width: 768, height: 162 });
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    Object.assign(root.dataset, { nativePlatform: 'android', nativeKeyboard: 'open', nativeOrientation: 'landscape' });
+    root.style.setProperty('--app-viewport-height', '162px');
+    root.style.setProperty('--safe-area-inset-top', '27px');
+  });
+  await expect(preview.getByText(prompt, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(preview.getByRole('status')).toBeInViewport({ ratio: 1 });
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => {
+    const root = document.documentElement;
+    root.dataset.nativeKeyboard = 'closed';
+    root.style.removeProperty('--app-viewport-height');
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
   release();
   await expect(preview).toHaveCount(0, { timeout: 8000 });
   await expect(page.getByTestId('coach-loading')).toBeVisible();

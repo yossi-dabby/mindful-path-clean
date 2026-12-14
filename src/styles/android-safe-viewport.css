@@ -244,20 +244,21 @@ html[data-native-platform="android"] :is([data-testid="therapist-chat-input"], [
 /* While a local bubble carries its own status, reserve the short landscape
    viewport for the user's text, the composer, support and the disclaimer. */
 @media (min-width: 540px) and (max-height: 540px) {
-  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] [data-chat-preview="true"] :is([data-chat-queue-hint], [data-delivery="saving"], [data-delivery="sent"]) {
+  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] [data-chat-preview="true"] :is([data-chat-queue-hint], [data-delivery="saving"], [data-delivery="sent"], [data-testid="chat-loading"]),
+  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] [data-coach-preview="true"] [data-testid="coach-loading"] {
     display: none;
   }
   html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] [data-chat-preview="true"] [data-chat-transcript] {
     padding-block-end: 0;
   }
-  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] [data-chat-preview="true"] [data-testid="chat-local-message"] > div {
+  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] :is([data-chat-preview="true"], [data-coach-preview="true"]) [data-testid="chat-local-message"] > div {
     display: flex;
     align-items: flex-end;
     gap: 8px;
     padding-block: 4px;
     line-height: 1.25;
   }
-  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] [data-chat-preview="true"] [data-testid="chat-local-message"] [role="status"] {
+  html[data-native-platform="android"][data-native-orientation="landscape"][data-native-keyboard="open"] :is([data-chat-preview="true"], [data-coach-preview="true"]) [data-testid="chat-local-message"] [role="status"] {
     flex-shrink: 0;
     margin: 0;
   }

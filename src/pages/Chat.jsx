@@ -1,3 +1,4 @@
+import { createSessionLabels } from '@/lib/chatSessionLabels';
 import { useAuth } from '@/lib/AuthContext';
 import PendingChatMessages from '@/components/chat/PendingChatMessages';
 import { createSendTiming, createReplyPollScheduler } from '@/lib/chatSendPerformance';
@@ -403,6 +404,7 @@ export default function Chat() {
     : null;
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const { user: authenticatedUser } = useAuth();
+  const sessionLabels = useMemo(() => createSessionLabels(), [authenticatedUser?.id]);
   const {
     currentConversationId, currentConversationIdRef, setCurrentConversationId,
     inputMessage, inputMessageRef, setInputMessage, forgetConversationDraft, conversationMemory,
@@ -2200,7 +2202,7 @@ export default function Chat() {
                 intentParam === 'goal_work' ? 'Goal Setting Session' :
                 intentParam === 'daily_checkin' ? 'Daily Check-in' :
                 intentParam === 'grounding' ? 'Grounding Exercise' :
-                `Session ${conversations.length + 1}`,
+                sessionLabels.reserve(conversations),
                 description: 'CBT Therapy Session',
                 intent: intentParam,
                 safety_profile: safetyProfile,
@@ -2273,7 +2275,7 @@ export default function Chat() {
                 intentParam === 'goal_work' ? 'Goal Setting Session' :
                 intentParam === 'daily_checkin' ? 'Daily Check-in' :
                 intentParam === 'grounding' ? 'Grounding Exercise' :
-                `Session ${conversations.length + 1}`,
+                sessionLabels.reserve(conversations),
                 description: 'CBT Therapy Session',
                 intent: intentParam,
                 safety_profile: safetyProfile,
@@ -2818,6 +2820,7 @@ export default function Chat() {
       const deletedConversations = await base44.entities.UserDeletedConversations.list();
       const deletedIds = Array.isArray(deletedConversations) ? deletedConversations.map((d) => d.agent_conversation_id) : [];
       const conversationsArray = Array.isArray(flatConversations) ? flatConversations : [];
+      sessionLabels.observe(conversationsArray, Array.isArray(deletedConversations) ? deletedConversations : []);
       return conversationsArray.filter((c) => !deletedIds.includes(c.id));
     },
     initialData: [],
@@ -2847,17 +2850,11 @@ export default function Chat() {
       .map((record) => [record.agent_conversation_id, record])
   ), [conversationPreferences]);
 
-  const displayConversations = useMemo(() => conversations.map((conversation) => {
-    const preference = preferenceByConversationId.get(conversation.id);
-    return {
-      ...conversation,
-      metadata: {
-        ...conversation.metadata,
-        name: preference?.title || conversation.metadata?.name
-      },
-      ui_is_pinned: preference?.is_pinned === true
-    };
-  }), [conversations, preferenceByConversationId]);
+  const sessionPrefix = t('chat.conversations_list.session_prefix');
+  const displayConversations = useMemo(
+    () => sessionLabels.display(conversations, preferenceByConversationId, sessionPrefix),
+    [conversations, preferenceByConversationId, sessionLabels, sessionPrefix],
+  );
 
   const conversationPreferenceMutation = useMutation({
     mutationFn: async ({ conversationId, changes }) => {
@@ -3170,7 +3167,7 @@ export default function Chat() {
         agent_name: agentName,
         tool_configs: effectiveWiring.tool_configs,
         metadata: {
-          name: intentParam ? `${intentParam} session` : `Session ${conversations.length + 1}`,
+          name: intentParam ? `${intentParam} session` : sessionLabels.reserve(conversations),
           description: 'CBT Therapy Session',
           intent: intentParam,
           safety_profile: safetyProfile,
@@ -4227,7 +4224,7 @@ export default function Chat() {
           agent_name: agentName,
           tool_configs: newConversationEffectiveWiring.tool_configs,
           metadata: {
-            name: `Session ${conversations?.length + 1 || 1}`,
+            name: sessionLabels.reserve(conversations),
             description: 'Therapy session',
             safety_profile: safetyProfile,
             session_instance_id: newSessionInstanceId

@@ -174,3 +174,32 @@ test('Android CBT keeps an unsent draft across Journal, human support and a sing
   expect(storage).not.toContain('טקסט לבדיקה בלבד');
   expect(state.requests.filter(req => req.startsWith('POST ') && req.includes('/messages'))).toEqual([]);
 });
+
+for (const existing of [false, true]) {
+  test('Android CBT pending Hebrew text stays readable above the landscape keyboard, ' +
+    (existing ? 'existing session' : 'new session'), async ({ page, baseURL }) => {
+    await isolate(page, baseURL!);
+    await prepareChatStage2(page, { language: 'he' });
+    if (existing) await openStage2Conversation(page, 390);
+    const input = page.getByTestId('therapist-chat-input');
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(/\/functions\/enhancedCrisisDetector(?:[/?]|$)/, async route => {
+      await held;
+      await route.fulfill({ json: { is_crisis: false } });
+    });
+    await nativeGeometry(page, 768, 162, 'landscape', true);
+    const text = 'האם אפשר להכין תוכנית להיום?';
+    await input.fill(text);
+    await input.scrollIntoViewIfNeeded();
+    try {
+      await input.press('Enter');
+      const preview = page.getByTestId('chat-local-message');
+      await expect(preview.getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(preview.getByRole('status')).toBeInViewport({ ratio: 1 });
+      await expect(input).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('chat-human-support')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('chat-disclaimer')).toBeInViewport({ ratio: 1 });
+    } finally { release(); }
+  });
+}

@@ -1,4 +1,7 @@
 import { useAuth } from '@/lib/AuthContext';
+import PendingChatMessages from '@/components/chat/PendingChatMessages';
+import { createSendTiming, createReplyPollScheduler } from '@/lib/chatSendPerformance';
+import { useChatSendFeedback } from '@/hooks/useChatSendFeedback';
 import { useChatDraft } from '@/hooks/useChatDraft';
 import { runRetentionCleanup } from '@/lib/retentionCleanup';
 import { uploadPrivateAttachment } from '@/lib/privateAttachments';
@@ -469,6 +472,12 @@ export default function Chat() {
   const sessionInstanceIdByConversationRef = useRef(new Map());
   const formulationPersistedMessageIdsByConversationRef = useRef(new Map());
   const messagesContainerRef = useRef(null);
+  const feedback = useChatSendFeedback({
+    conversationId: currentConversationId, messages, isLoading,
+    enabled: canUseChatAI && !showRiskPanel,
+    listRef: messagesContainerRef, memory: conversationMemory,
+  });
+  const hasPreview = feedback.previews.length > 0;
   const crisisDetectionLifecycleRef = useRef(createCrisisDetectionLifecycle());
   const formsPolicyVersionCacheRef = useRef(new Map());
   const pendingTherapeuticFormsPolicyRefreshRef = useRef(new Map());
@@ -479,6 +488,7 @@ export default function Chat() {
   const subscriptionActiveRef = useRef(false);
   const loadingTimeoutRef = useRef(null);
   const pollingIntervalRef = useRef(null);
+  const wakeReplyPollRef = useRef(null);
   const expectedReplyCountRef = useRef(0);
   const lastMessageHashRef = useRef('');
   const lastConfirmedMessagesRef = useRef([]);
@@ -2435,6 +2445,9 @@ export default function Chat() {
         if (!chatOrchestratorV2EnabledRef.current && shouldSuppressSubscriptionEventWhileLoading(isLoadingRef.current, {
           hasAuthoritativePolling: Boolean(pollingIntervalRef.current),
         })) {
+          // A matching final signal can advance one scheduled read. Only
+          // the authoritative read can pass the usual rendering guards.
+          wakeReplyPollRef.current?.(data);
           logS2DebugLifecycle({
             delivery_source: 'subscription',
             active_request_count: isLoadingRef.current ? 1 : 0,
@@ -2761,6 +2774,7 @@ export default function Chat() {
     return () => {
       console.log('[Subscription] Cleanup - unsubscribing');
       isSubscribed = false;
+      wakeReplyPollRef.current = null;
       subscriptionActiveRef.current = false;
       if (responseTimeoutId) {
         clearTimeout(responseTimeoutId);
@@ -2933,6 +2947,9 @@ export default function Chat() {
   const { data: currentConversationData, isError: currentConversationError } = useQuery({
     queryKey: ['currentConversation', currentConversationId],
     queryFn: () => currentConversationId ? base44.agents.getConversation(currentConversationId) : null,
+    // A new text session seeds this query with the creation response.
+    // A second hydration read could race the first reply and reset its baseline.
+    refetchOnMount: !hasPreview,
     enabled: !!currentConversationId,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -3025,7 +3042,7 @@ export default function Chat() {
     }
     releaseLegacyReply();
     legacyRapidQueueRef.current = legacyRapidQueueRef.current.filter(
-      (queuedSend) => !queuedSend.conversationId || queuedSend.conversationId === currentConversationId,
+      (queuedSend) => queuedSend.conversationId === currentConversationId,
     );
   }, [currentConversationId]);
 
@@ -3236,6 +3253,10 @@ export default function Chat() {
 
   const loadConversation = async (conversationId) => {
     if (riskPanelOpenRef.current) return;
+    if (conversationId === currentConversationId && feedback.preflight.current) {
+      setShowSidebar(false);
+      return;
+    }
     const selection = ++conversationSelectionRef.current;
     setConversationLoadError(null);
     setIsConversationLoading(true);
@@ -3288,6 +3309,12 @@ export default function Chat() {
       crisisDetectionLifecycleRef.current.invalidate();
       setShowRiskPanel(false);
       if (!isSameConversation) clearLocalAudioDraft();
+      if (!isSameConversation && feedback.preflight.current) {
+        isLoadingRef.current = false;
+        setIsLoading(false);
+        setDeliveryStatus('idle');
+        if (chatOrchestratorV2EnabledRef.current) chatCoordinatorV2Ref.current.reset();
+      }
       setCurrentConversationId(conversationId);
 
       // CRITICAL: Reset confirmed-messages baseline when switching conversations.
@@ -3834,11 +3861,11 @@ export default function Chat() {
    * A new active turn has already been atomically created before this is called.
    * This function only runs when chatOrchestratorV2EnabledRef.current is true.
    */
-  const handleSendMessageWithParams = async ({ messageText, attachmentToUpload, isVoiceDerivedSend, conversationId }) => {
+  const handleSendMessageWithParams = async (params) => {
     if (!mountedRef.current) return;
     // Delegate to handleSendMessage with the queued params via a special params arg.
     // handleSendMessage is defined below and will handle these directly.
-    await handleSendMessage({ _v2QueuedParams: { messageText, attachmentToUpload, isVoiceDerivedSend, conversationId } });
+    await handleSendMessage({ _v2QueuedParams: params });
   };
 
   const handleSendMessage = async (_opts = {}) => {
@@ -3853,9 +3880,9 @@ export default function Chat() {
     const _v2QueuedParams = _opts?._v2QueuedParams || null;
     const _isV2QueuedExecution = _v2QueuedParams !== null;
     const isSummaryRequest = typeof _opts?.summaryMessage === 'string';
-    const sendConversationId = _isV2QueuedExecution
-      ? _v2QueuedParams.conversationId
-      : currentConversationIdRef.current;
+    const mark = _v2QueuedParams?.mark ?? createSendTiming(isS2DebugEnabled());
+    let sendConversationId = _v2QueuedParams?.conversationId ?? currentConversationIdRef.current;
+    if (sendConversationId !== currentConversationIdRef.current) return;
 
     const hasRecordedAudioDraft = audioDraftStatus === 'recorded' && !!audioDraftFile;
     const isAndroidVoiceDraftSend =
@@ -3878,6 +3905,7 @@ export default function Chat() {
     // never enter the send queue or start an asynchronous detection lifecycle.
     const reasonCode = detectCrisisWithReason(rawInputText);
     if (reasonCode) {
+      feedback.clear();
       setShowRiskPanel(true);
       if (mediaRecorderRef.current?.state === 'recording') handleStopRecording();
       // Invalidate any pending preflight and discard queued follow-ups. A
@@ -3893,6 +3921,12 @@ export default function Chat() {
       return;
     }
 
+    // Capture only the user's own text, never runtime prompts or attachments.
+    // Queue rejection leaves the composer untouched.
+    const acceptPreview = () => !isSummaryRequest && !attachmentToUpload && !isVoiceDerivedSend
+      ? feedback.accept(rawInputText, mark)
+      : null;
+
     // Reserve the V2 turn before any asynchronous work. This closes the small
     // preflight window in which several rapid Enter presses could each start a
     // Layer-2 check and invalidate the preceding message. Later sends are now
@@ -3902,6 +3936,9 @@ export default function Chat() {
       if (_isV2QueuedExecution) {
         v2ActiveTurn = chatCoordinatorV2Ref.current.getActiveTurn();
       } else {
+        // The coordinator discards its old queue when a timed-out turn
+        // is replaced. Retire its pending indicators at the same boundary.
+        if (chatCoordinatorV2Ref.current.getActiveTurn()?.status === 'timed_out') feedback.clear();
         const capturedParams = {
           messageText: rawInputText,
           attachmentToUpload,
@@ -3925,6 +3962,8 @@ export default function Chat() {
         }
 
         if (registration.queued) {
+          capturedParams.preview = acceptPreview();
+          capturedParams.mark = mark;
           inputMessageRef.current = '';
           setInputMessage('');
           console.log('[V2Orchestrator] Short follow-up queued safely, depth:', chatCoordinatorV2Ref.current.getPendingTurnCount());
@@ -3944,6 +3983,8 @@ export default function Chat() {
         return;
       }
       legacyRapidQueueRef.current.push({
+        preview: acceptPreview(),
+        mark,
         messageText: rawInputText,
         attachmentToUpload,
         isVoiceDerivedSend,
@@ -3954,6 +3995,13 @@ export default function Chat() {
       return;
     }
 
+    const preview = _isV2QueuedExecution ? _v2QueuedParams.preview : acceptPreview();
+    if (preview) {
+      feedback.preflight.current = { ...preview, conversationId: sendConversationId };
+      if (!_isV2QueuedExecution) setInputMessage('');
+    }
+    mark('dequeued');
+    setDeliveryStatus('idle');
     ++refreshSendRevisionRef.current;
     isLoadingRef.current = true;
     setIsLoading(true);
@@ -3986,9 +4034,13 @@ export default function Chat() {
     });
 
     // Layer 2: LLM-based crisis detection (nuanced, implicit patterns)
+    let sender = null;
     try {
         const user = await base44.auth.me().catch(() => null);
+        sender = user;
+        mark('profile');
         if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
+        if (!mountedRef.current || currentConversationIdRef.current !== sendConversationId) return;
         let enhancedCheck = { data: { is_crisis: false, severity: 'none', confidence: 0 } };
         try {
           enhancedCheck = await base44.functions.invoke('enhancedCrisisDetector', {
@@ -4015,6 +4067,7 @@ export default function Chat() {
       enhancedCheck.data.severity === 'severe' || enhancedCheck.data.severity === 'high') &&
       enhancedCheck.data.confidence > 0.7 &&
       !suppressEnhancedHardStop) {
+        feedback.clear();
         setShowRiskPanel(true);
         if (mediaRecorderRef.current?.state === 'recording') handleStopRecording();
         legacyRapidQueueRef.current = [];
@@ -4056,6 +4109,7 @@ export default function Chat() {
     }
 
     if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
+    mark('preflight');
     const messageText = rawInputText;
     const assistantCountBeforeSend = lastConfirmedMessagesRef.current.filter((message) => message.role === 'assistant').length;
     beginTimeToFirstValue({
@@ -4065,7 +4119,7 @@ export default function Chat() {
       conversationId: sendConversationId,
       baselineAssistantCount: assistantCountBeforeSend,
     });
-    if (!_isV2QueuedExecution) {
+    if (!_isV2QueuedExecution && !preview) {
       inputMessageRef.current = '';
       setInputMessage('');
     }
@@ -4151,6 +4205,7 @@ export default function Chat() {
     try {
       let convId = sendConversationId || currentConversationIdRef.current;
       let isNewConversation = false;
+      let conversation = null;
       // Phase 0.2A: holds the locked effective wiring when a new conversation is created.
       // Set in the isNewConversation block; used in the session-start content block below.
       let newConversationEffectiveWiring = null;
@@ -4159,7 +4214,8 @@ export default function Chat() {
         isNewConversation = true;
         sessionLanguageRef.current = i18n.language || 'en';
         // Get safety profile from user settings or default to 'standard'
-        const user = await base44.auth.me().catch(() => null);
+        // Use the fresh profile from this turn only. Keep the original retry on failure.
+        const user = sender ?? await base44.auth.me().catch(() => null);
         const safetyProfile = user?.preferences?.safety_profile || 'standard';
         // Phase 0.2A: lock and consume the effective wiring for this session.
         newConversationEffectiveWiring = sessionWiringControllerRef.current.lockAndConsume();
@@ -4167,7 +4223,7 @@ export default function Chat() {
         newSessionInstanceId = createSessionInstanceId();
         if (!newSessionInstanceId) throw new Error('Unable to create a secure session identity');
 
-        const conversation = await base44.agents.createConversation({
+        conversation = await base44.agents.createConversation({
           agent_name: agentName,
           tool_configs: newConversationEffectiveWiring.tool_configs,
           metadata: {
@@ -4177,16 +4233,30 @@ export default function Chat() {
             session_instance_id: newSessionInstanceId
           }
         });
+        if (!mountedRef.current || currentConversationIdRef.current !== sendConversationId ||
+          riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
         convId = conversation.id;
+        sendConversationId = convId;
+        currentConversationIdRef.current = convId;
+        feedback.bindCreatedConversation(convId);
+        if (preview) {
+          feedback.preflight.current = { ...preview, conversationId: convId };
+          if (conversation.agent_name && Array.isArray(conversation.messages)) {
+            queryClient.setQueryData(['currentConversation', convId], conversation);
+          }
+        }
+        legacyRapidQueueRef.current = legacyRapidQueueRef.current.map(queued =>
+          queued.conversationId == null ? { ...queued, conversationId: convId } : queued);
         rememberConversationSessionIdentity(convId, newSessionInstanceId);
         setCurrentConversationId(convId, { carryDraft: true });
         refetchConversations();
         setShowSidebar(false);
       }
       bindTimeToFirstValueConversation(convId, messages.filter((message) => message.role === 'assistant').length);
-      let conversation = null;
+      // The SDK posts by id. A complete creation result already identifies
+      // the agent for the variant guard. Existing conversations still get a fresh read.
       try {
-        conversation = await base44.agents.getConversation(convId);
+        if (!conversation?.agent_name) conversation = await base44.agents.getConversation(convId);
         rememberConversationSessionIdentity(
           convId,
           resolveConversationSessionInstanceId(conversation),
@@ -4204,6 +4274,9 @@ export default function Chat() {
       // Only block when agent_name is EXPLICITLY a known legacy variant.
       // Absent agent_name (Preview platform may not return it) is treated as the primary agent
       // to avoid incorrectly blocking all conversations in environments where the field is omitted.
+      mark('conversation');
+      if (!mountedRef.current || currentConversationIdRef.current !== convId ||
+        riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
       const conversationAgentName = conversation?.agent_name;
       if (conversationAgentName && LEGACY_VARIANT_PROFILES.includes(conversationAgentName)) {
         if (loadingTimeoutRef.current) {
@@ -4211,6 +4284,10 @@ export default function Chat() {
           loadingTimeoutRef.current = null;
         }
         setIsLoading(false);
+        feedback.remove(preview);
+        feedback.preflight.current = null;
+        if (preview) setInputMessage(draft => draft || messageText);
+        setDeliveryStatus('idle');
         setVariantProfileBlocked(true);
         return;
       }
@@ -4331,6 +4408,7 @@ export default function Chat() {
       }
 
       // Upload file attachment if present
+      mark('context');
       let attachmentMeta = undefined;
       let attachmentDeliveryUrl;
       let pdfAttachmentMetadata = {};
@@ -4428,13 +4506,21 @@ export default function Chat() {
 
       if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
 
-      await base44.agents.addMessage(conversation, {
+      if (!mountedRef.current || currentConversationIdRef.current !== convId) return;
+      feedback.preflight.current = null;
+      feedback.update(preview, { baseline: lastConfirmedMessagesRef.current.length });
+      mark('post');
+      const receipt = await base44.agents.addMessage(conversation, {
         role: 'user',
         content: finalContent,
         ...(attachmentMeta ? {
           file_urls: [attachmentDeliveryUrl]
         } : {})
       });
+      mark('ack');
+      if (!mountedRef.current || currentConversationIdRef.current !== convId ||
+        riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
+      feedback.update(preview, { saved: true, messageId: receipt?.role === 'user' ? receipt.id : null });
       legacyMessagePersistencePendingRef.current = false;
       legacyAwaitingReplyRef.current = !chatOrchestratorV2EnabledRef.current;
       if (!chatOrchestratorV2EnabledRef.current) {
@@ -4495,10 +4581,18 @@ export default function Chat() {
       let pollAttempts = 0;
       const { pollDelays, maxPollAttempts } = getDefaultPollingLifecycle();
 
+      const schedulePoll = createReplyPollScheduler({
+        timerRef: pollingIntervalRef,
+        wakeRef: wakeReplyPollRef,
+        conversationId: convId,
+        userRowId: !chatOrchestratorV2EnabledRef.current && receipt?.role === 'user' ? receipt.id : null,
+        isFinal: isExplicitlyFinalAssistantMessage,
+        mark,
+      });
       const pollWithBackoff = (attemptIndex) => {
         const delay = getPollingDelayForAttempt(attemptIndex, pollDelays);
 
-        pollingIntervalRef.current = setTimeout(async () => {
+        schedulePoll(async () => {
           pollAttempts++;
           const pollingExhausted = hasPollingAttemptTimedOut(pollAttempts, maxPollAttempts);
           logS2DebugLifecycle({
@@ -4510,10 +4604,13 @@ export default function Chat() {
           console.log(`[Polling] Attempt ${pollAttempts}/${maxPollAttempts} (delay: ${delay}ms, hidden: ${document.hidden})`);
 
           try {
+            mark('first_read');
             const updatedConv = await base44.agents.getConversation(convId);
+            mark('first_snapshot');
             const guardedPoll = buildVisibleConversationMessages(updatedConv.messages || [], sessionLanguageRef.current);
             const pollFinality = evaluatePollingAssistantFinality(guardedPoll);
             const hasExpectedReplyCount = guardedPoll.length >= expectedReplyCountRef.current;
+            if (hasExpectedReplyCount && pollFinality.isFinal) mark('final_snapshot');
 
             console.log(
               `[Polling] Retrieved ${guardedPoll.length} messages, expected ${expectedReplyCountRef.current}, finality=${pollFinality.reason}`
@@ -5027,11 +5124,16 @@ export default function Chat() {
               pollWithBackoff(pollAttempts);
             }
           }
-        }, delay);
+        }, delay, attemptIndex + 1 === maxPollAttempts);
       };
 
       pollWithBackoff(0);
     } catch (error) {
+      feedback.remove(preview);
+      if (feedback.preflight.current?.key === preview?.key) feedback.preflight.current = null;
+      mark('failed');
+      if (!mountedRef.current || riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch ||
+        currentConversationIdRef.current !== sendConversationId) return;
       console.error('[Send] ❌ SEND ERROR:', error);
       releaseLegacyReply();
       setDeliveryStatus('failed');
@@ -5343,11 +5445,12 @@ export default function Chat() {
       <div className="garden-chat rounded-2xl flex relative"
 
       data-testid="chat-root"
-      data-chat-empty={!currentConversationId}
+      data-chat-empty={!currentConversationId && !hasPreview}
+      data-chat-preview={hasPreview}
       data-page-ready={isPageReady}
       style={{
-        height: currentConversationId ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))))` : 'auto',
-        minHeight: !currentConversationId ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))))` : undefined
+        height: currentConversationId || hasPreview ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))))` : 'auto',
+        minHeight: !currentConversationId && !hasPreview ? `calc(100dvh - var(--mobile-header-height, calc(${MOBILE_HEADER_HEIGHT}px + var(--sat,0px))) - var(--mobile-bottom-nav-height, calc(${BOTTOM_NAV_HEIGHT}px + var(--sab,0px))))` : undefined
       }}>
 
         {/* On tablet/desktop (≥768px) there is no fixed mobile header or bottom nav,
@@ -5474,7 +5577,7 @@ export default function Chat() {
 
         {/* Messages Area */}
         <div className="garden-chat-content text-foreground my-1 px-1 py-1 flex-1 min-h-0 overflow-hidden flex flex-col">
-          {!currentConversationId ?
+          {!currentConversationId && !hasPreview ?
             <div
               data-testid="chat-empty-state-scroll"
               className="min-h-0 shrink-0 pb-3 sm:pb-4">
@@ -5514,21 +5617,21 @@ export default function Chat() {
 
             <div data-testid="chat-messages" ref={messagesContainerRef} onScroll={handleMessagesScroll} className="my-1 flex-1 min-h-0 overflow-y-auto" style={{ backgroundColor: 'transparent', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
               {/* Therapy State Machine */}
-              {canUseChatAI && showTherapyFlow && messages.length === 0 &&
+              {canUseChatAI && !hasPreview && showTherapyFlow && messages.length === 0 &&
               <div className="p-4 md:p-6" style={{ background: 'transparent' }}>
                   <TherapyStateMachine onComplete={() => setShowTherapyFlow(false)} />
                 </div>
               }
 
               {/* Insight Cards - Show if no flow active */}
-              {canUseChatAI && messages.length === 0 && !showTherapyFlow &&
+              {canUseChatAI && !hasPreview && messages.length === 0 && !showTherapyFlow &&
                     <ErrorBoundary>
                       <ProactiveCheckIn className="mx-auto max-w-3xl p-4 md:p-6" onSendMessage={(prompt) => setInputMessage(prompt)} />
                     </ErrorBoundary>
               }
 
               {/* Active Chat Messages */}
-              <div className="bg-transparent pb-8 p-3 sm:p-4 lg:p-6 space-y-3">
+              <div data-chat-transcript className="bg-transparent pb-8 p-3 sm:p-4 lg:p-6 space-y-3">
                 {/* Required consent for further AI actions. */}
                 {showConsentBanner &&
                 <InlineConsentBanner onAccept={handleConsentAccept} />
@@ -5573,7 +5676,8 @@ export default function Chat() {
                   conversationId={currentConversationId}
                   sessionLanguage={sessionLanguageRef.current}
                 />
-                {((isLoading && currentConversationId) || (isConversationInitializing && messages.length === 0)) && (() => {
+                <PendingChatMessages previews={feedback.previews} />
+                {!hasPreview && ((isLoading && currentConversationId) || (isConversationInitializing && messages.length === 0)) && (() => {
                   instrumentationRef.current.PLACEHOLDER_RENDERED++;
                   return (
                     <div
@@ -5710,7 +5814,7 @@ export default function Chat() {
                       <button onClick={() => setAttachedFile(null)} aria-label={t('chat.attachments.remove_button_aria')} className="ms-auto flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-xl p-2 text-primary hover:bg-secondary">✕<span className="mobile-action-label md:hidden">{t('chat.attachments.remove_button_aria')}</span></button>
                     </div>
                   )}
-                  {!showRiskPanel && messages.filter((message) => message.role === 'user').length === 0 && !inputMessage.trim() && (
+                  {!hasPreview && !showRiskPanel && messages.filter((message) => message.role === 'user').length === 0 && !inputMessage.trim() && (
                     <div className="mb-1 flex min-w-0 flex-col items-stretch gap-2 rounded-2xl border border-border bg-[hsl(var(--card)/0.97)] p-1.5 sm:block sm:p-2.5" data-testid="chat-intent-chooser">
                       <p className="mb-0 shrink-0 text-[10px] font-semibold leading-4 text-muted-foreground sm:mb-2 sm:w-auto sm:text-xs">{t('chat_stage.intent_label')}</p>
                       <div data-testid="chat-intent-options" className="grid min-w-0 grid-cols-3 gap-2">
@@ -5728,7 +5832,7 @@ export default function Chat() {
                     </div>
                   )}
                   {isLoading && (
-                    <p className="px-1 text-xs leading-5 text-primary">{t('chat_stage.queue_hint')}</p>
+                    <p data-chat-queue-hint className="px-1 text-xs leading-5 text-primary">{t('chat_stage.queue_hint')}</p>
                   )}
                   <div data-testid="chat-composer-row" className="flex min-w-0 items-end gap-2">
                     <Textarea
@@ -5856,6 +5960,7 @@ export default function Chat() {
               role="status"
               aria-live="polite"
               data-testid="chat-delivery-status"
+              data-delivery={deliveryStatus}
               className={`text-center mt-1 text-xs ${deliveryStatus === 'failed' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'}`}
             >
               {t(`chat.delivery.${deliveryStatus}`)}

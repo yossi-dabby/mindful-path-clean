@@ -28,3 +28,18 @@ test('a failed deletion leaves the active draft and attachment intact', async ({
   await expect(page.getByText('draft.txt').first()).toBeVisible();
   await expect(page.getByRole('log')).toContainText('One small step is enough.');
 });
+
+test('separate turns keep identical answers and long shared prefixes', async ({ page }) => {
+  const { conversation } = await prepareChatStage2(page);
+  const prefix = 'Follow the same instructions for this exercise. '.repeat(3);
+  for (const [index, ending] of ['First ending.', 'First ending.', 'New ending.'].entries()) {
+    conversation.messages.push(
+      { ...conversation.messages[0], id: 'user-' + index, content: 'Exercise ' + index },
+      { ...conversation.messages[1], id: 'answer-' + index, content: prefix + ending },
+    );
+  }
+  await openStage2Conversation(page, 390);
+  const log = page.getByRole('log');
+  await expect(log.getByText(/First ending\./)).toHaveCount(2);
+  await expect(log.getByText(/New ending\./)).toHaveCount(1);
+});

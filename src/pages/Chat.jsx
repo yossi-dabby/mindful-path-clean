@@ -1903,47 +1903,8 @@ export default function Chat() {
       }
     }
 
-    // CRITICAL: Check for duplicate assistant messages in new batch
-    const assistantMessages = sanitized.filter((m) => m.role === 'assistant');
-    const assistantContents = assistantMessages.map((m) => String(m.content).substring(0, 100));
-    const uniqueContents = new Set(assistantContents);
-
-    if (assistantContents.length !== uniqueContents.size) {
-      console.error(`[${source}] ✗ DUPLICATE OCCURRED: ${assistantContents.length - uniqueContents.size} duplicate assistant messages found`);
-      instrumentationRef.current.DUPLICATE_OCCURRED += assistantContents.length - uniqueContents.size;
-
-      // Further deduplicate by content
-      const seenContents = new Set();
-      const fullyDeduplicated = sanitized.filter((msg) => {
-        if (msg.role !== 'assistant') return true;
-        const contentKey = String(msg.content).substring(0, 100);
-        if (seenContents.has(contentKey)) {
-          console.warn('[Dedup] Removing duplicate assistant message');
-          return false;
-        }
-        seenContents.add(contentKey);
-        return true;
-      });
-
-      // Update with fully deduplicated version
-      const finalityTaggedMessages = applyAssistantFeedbackFinalityMetadata(
-        fullyDeduplicated,
-        finalityDecision.isFinal === true && !suppressFeedback
-      );
-      lastConfirmedMessagesRef.current = finalityTaggedMessages;
-      setMessages(finalityTaggedMessages);
-      instrumentationRef.current.SAFE_UPDATES++;
-      logS2DebugStateUpdate({
-        source,
-        incomingMessages: finalityTaggedMessages,
-        accepted: true,
-        preservedExistingGuardedReplacement,
-        snapshotSequence,
-        pollFinality: finalityDecision,
-      });
-      return true;
-    }
-
+    // The lifecycle pass already drops replays by identity. Different turns
+    // can legitimately share a prefix or even the entire assistant answer.
     // Check if this is actually new content
     const lastConfirmedAssistant = lastConfirmedMessagesRef.current.filter((m) => m.role === 'assistant').pop();
     const newAssistant = sanitized.filter((m) => m.role === 'assistant').pop();

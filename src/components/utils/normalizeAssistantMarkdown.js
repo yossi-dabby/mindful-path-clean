@@ -21,27 +21,15 @@
  *  7. Trailing whitespace on list items before newline
  */
 
-// A stray acute-u (precomposed or decomposed) sometimes prefixes a Hebrew
-// word. Only repair that observed pattern between Hebrew words in plain
-// assistant prose. Leave literal examples, links and mixed-script names alone.
-function repairHebrewPrefix(text) {
-  if (!/(?:ú|u\u0301)[א-ת]/u.test(text)) return text;
-  // Be conservative around code, links, block quotes and other markup.
-  if (/^(?: {4}|\t|[ \t]*>)|~~~|[`\[\]<>]/mu.test(text)) return text;
-  // Consume quoted spans unchanged, including multiline and open quotations.
-  return text.replace(
-    /"[^"]*"?|'[^']*'?|“[^”]*”?|‘[^’]*’?|״[^״]*״?|«[^»]*»?|([א-ת][ \t]+)(?:ú|u\u0301)(?=[א-ת]{3,}(?:[\s,.:;!?…)]|$))/gu,
-    (match, prefix) => prefix || match,
-  );
-}
+// Protect literal spans independently. A link in another sentence should
+// not disable a verified prose repair. Preserve open quotes and code fences.
+const literal = /(^[ \t]*>[^\n]*|^(?: {4}|\t)[^\n]*|~~~[\s\S]*?(?:~~~|(?![\s\S]))|\x60{3}[\s\S]*?(?:\x60{3}|(?![\s\S]))|\x60[^\x60]*\x60?|\[[^\]\n]*\](?:\([^\n)]*\))?|<[^>\n]*>|https?:\/\/[^\s]+|"[^"]*"?|'[^']*'?|“[^”]*”?|‘[^’]*’?|״[^״]*״?|«[^»]*»?)/gmu;
 
-// Repair only verified phrases in assistant prose. A replacement character in
-// another word may represent missing data, so it must never be stripped globally.
-function repairKnownHebrewPhrases(text) {
-  if (!/[\uFFFD]|לבחור בוקר אחד|ההקלה המיידית הזו|דימיון/u.test(text)) return text;
-  if (/^(?: {4}|\t|[ \t]*>)|~~~|[\x60\[\]<>]|https?:\/\//mu.test(text)) return text;
-  return text.split(/("[^"]*"?|'[^']*'?|“[^”]*”?|‘[^’]*’?|״[^״]*״?|«[^»]*»?)/gu)
+function repairHebrewProse(text) {
+  if (!/\uFFFD|ú|u\u0301|לבחור בוקר אחד|ההקלה המיידית הזו|דימיון/u.test(text)) return text;
+  return text.split(literal)
     .map((part, index) => index % 2 ? part : part
+      .replace(/([א-ת][ \t]+)(?:ú|u\u0301)(?=[א-ת]{3,}(?:[\s,.:;!?…)]|$))/gu, '$1')
       .replace(/(^|[\s*(])שה\uFFFDיום(?=[\s*),.:;!?…]|$)/gu, '$1שהיום')
       .replace(/(^|[\s*(])לבחור בוקר אחד יעד מרכזי ליום(?=[\s*),.:;!?…]|$)/gu, '$1בכל בוקר לבחור יעד מרכזי אחד ליום')
       .replace(/(^|[\s*(])ההקלה המיידית הזו היא שלומדת אותך(?=[\s*),.:;!?…]|$)/gu, '$1ההקלה המיידית הזו מלמדת אותך')
@@ -56,7 +44,7 @@ function repairKnownHebrewPhrases(text) {
 export function normalizeAssistantMarkdown(text) {
   if (!text || typeof text !== 'string') return text;
 
-  let result = repairKnownHebrewPhrases(repairHebrewPrefix(text));
+  let result = repairHebrewProse(text);
 
   // 1. Collapse space-padded bold markers: "** word **" → "**word**"
   //    Also handles italic: "* word *" → "*word*"

@@ -51,8 +51,22 @@ it('checks only an explicit prior recommendation and accepts the corrected workd
 it('provides every review message in every supported locale', () => {
   expect(new Set(Object.values(chatUiByLanguage).map(item => item.chat.review.bounds)).size).toBe(7);
   for (const lang of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
-    for (const code of ['bounds', 'overlap', 'gap', 'duration', 'focus', 'batch', 'encoding']) {
+    for (const code of ['bounds', 'overlap', 'gap', 'duration', 'focus', 'batch', 'clock', 'encoding']) {
       expect(chatUiByLanguage[lang].chat.review[code]).toBeTruthy();
     }
   }
+});
+
+it('repairs ordinary Hebrew next to protected links, code and quotations', () => {
+  const keep = '[שה�יום](https://example.org) ״היא úאומרת״ \x60שה�יום\x60 André Jesús כת�ה';
+  expect(normalize('היא úאומרת שה�יום יש פגישה. ' + keep)).toBe('היא אומרת שהיום יש פגישה. ' + keep);
+});
+
+it('recognizes the alternate one-window recommendation without inferring gaps from a malformed time', () => {
+  const prior = { role: 'assistant', content: 'כדאי לעבוד בריכוז פעם אחת במשך 25 עד 45 דקות, ואת כל המשימות הקטנות לאסוף לפרק זמן יחיד ביום.' };
+  const limits = workdayLimits(prior, 'תן דוגמה ללוח יום עבודה');
+  const schedule = 'יום עבודה של שמונה שעות 09:00–17:00\n09:00–10:00 עבודה עמוקה\n10:00–10:30 משימות קטנות\n10.30–11:00 פגישות\n11:00–11:30 משימות קטנות\n11:30–17:00 פגישות';
+  expect(reviewWorkday(schedule, limits)).toEqual(['focus', 'batch']);
+  expect(reviewWorkday(schedule)).toEqual([]);
+  expect(reviewWorkday(schedule.replace('10.30', '10:77'), limits)).toEqual(['clock']);
 });

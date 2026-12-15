@@ -66,3 +66,14 @@ test('private file card remains visible while its link is being resolved', async
   }
   await expect(log.getByRole('link', { name: /check.pdf/ })).toBeVisible();
 });
+
+test('soft breaks in a Hebrew timetable remain line breaks in the bubble', async ({ page }) => {
+  const { conversation } = await prepareChatStage2(page);
+  conversation.messages.push(
+    { ...conversation.messages[0], id: 'u3', content: 'לוח עבודה' },
+    { ...conversation.messages[1], id: 'a3', content: '09:00–09:40 עבודה עמוקה\n09:40–17:00 פגישות והפסקות' },
+  );
+  await openStage2Conversation(page, 390);
+  await expect(page.getByRole('log').locator('p').filter({ hasText: '09:00' })).toHaveCSS('white-space', 'pre-line');
+  await expect(page.getByTestId('assistant-reply-review')).toHaveCount(0);
+});

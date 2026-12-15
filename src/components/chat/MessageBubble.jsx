@@ -532,7 +532,7 @@ export default function MessageBubble({ message, conversationId, messageIndex, a
                 return <a href={href} target="_blank" rel="noopener noreferrer" className="underline hover:opacity-80 transition-opacity">{children}</a>;
               },
               p: ({ children }) =>
-              <p dir="auto" className="my-2 leading-relaxed text-[15px]">{children || ''}</p>,
+              <p dir="auto" className="my-2 whitespace-pre-line leading-relaxed text-[15px]">{children || ''}</p>,
 
               ul: ({ children }) =>
               <ul dir="auto" className="my-2 ms-4 list-disc space-y-1">{children || ''}</ul>,

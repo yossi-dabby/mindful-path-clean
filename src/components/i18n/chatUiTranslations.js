@@ -136,6 +136,7 @@ const replyReview = {
     duration: 'The listed activities do not add up to eight hours.',
     focus: 'Check the number and length of focus blocks against the earlier suggestion.',
     batch: 'The earlier suggestion grouped small tasks into a single block.',
+    clock: 'A time range is unclear. Check the times before adding them up.',
     encoding: 'Part of a word may be unreadable. You can ask for a rephrasing.',
   },
   he: {
@@ -145,6 +146,7 @@ const replyReview = {
     duration: 'משך הפעילויות בלוח אינו מסתכם בשמונה שעות.',
     focus: 'מספר מקטעי הריכוז או משכם שונה מההמלצה הקודמת.',
     batch: 'בהמלצה הקודמת הוקצה חלון אחד למשימות קטנות.',
+    clock: 'אחד מטווחי השעות אינו ברור. כדאי לבדוק את השעות לפני חישוב הסכום.',
     encoding: 'חלק מהמילה אינו קריא. אפשר לבקש ניסוח חוזר.',
   },
   pt: {
@@ -154,6 +156,7 @@ const replyReview = {
     duration: 'As atividades não somam oito horas.',
     focus: 'Verifique o número e a duração dos períodos de concentração sugeridos.',
     batch: 'A sugestão anterior agrupava as tarefas pequenas num único período.',
+    clock: 'Um intervalo de tempo não está claro. Confira os horários antes de somar.',
     encoding: 'Parte de uma palavra está ilegível. Pode pedir uma reformulação.',
   },
   it: {
@@ -163,6 +166,7 @@ const replyReview = {
     duration: 'Le attività non sommano otto ore.',
     focus: 'Verifica il numero e la durata dei blocchi di concentrazione suggeriti.',
     batch: 'Prima era stato suggerito un solo blocco per le attività brevi.',
+    clock: 'Un intervallo orario non è chiaro. Verifica gli orari prima di sommarli.',
     encoding: 'Parte di una parola è illeggibile. Puoi chiedere di riformulare.',
   },
   de: {
@@ -172,6 +176,7 @@ const replyReview = {
     duration: 'Die Aktivitäten ergeben keine acht Stunden.',
     focus: 'Prüfe Anzahl und Dauer der zuvor empfohlenen Fokuszeiten.',
     batch: 'Zuvor wurde ein einzelner Zeitblock für kleine Aufgaben empfohlen.',
+    clock: 'Eine Zeitspanne ist unklar. Prüfe die Uhrzeiten vor dem Zusammenrechnen.',
     encoding: 'Ein Wort ist teilweise unlesbar. Du kannst um eine neue Formulierung bitten.',
   },
   fr: {
@@ -181,6 +186,7 @@ const replyReview = {
     duration: 'Les activités ne totalisent pas huit heures.',
     focus: 'Vérifiez le nombre et la durée des créneaux de concentration proposés.',
     batch: 'La proposition précédente regroupait les petites tâches dans un seul créneau.',
+    clock: 'Une plage horaire est ambiguë. Vérifiez les horaires avant de calculer le total.',
     encoding: 'Un mot est en partie illisible. Vous pouvez demander une reformulation.',
   },
   es: {
@@ -190,6 +196,7 @@ const replyReview = {
     duration: 'Las actividades no suman ocho horas.',
     focus: 'Revisa la cantidad y duración de los bloques de concentración sugeridos.',
     batch: 'Antes se sugirió un solo bloque para tareas pequeñas.',
+    clock: 'Un intervalo de tiempo no está claro. Revisa las horas antes de sumarlas.',
     encoding: 'Parte de una palabra es ilegible. Puedes pedir otra redacción.',
   },
 };

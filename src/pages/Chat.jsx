@@ -5845,11 +5845,11 @@ export default function Chat() {
                       autoCapitalize="sentences"
                       autoComplete="off"
                       autoCorrect="on"
-                      disabled={deletingActive || showRiskPanel || isUploadingFile} />
+                      disabled={showRiskPanel || isUploadingFile || deletingActive} />
                     <Button
                       onClick={handleSendMessage}
                       aria-describedby={showConsentBanner ? "chat-review-consent" : undefined}
-                      disabled={deletingActive || showRiskPanel || (!inputMessage.trim() && !attachedFile) || isConversationInitializing || isUploadingFile || isTranscribingAudio || !isConsentResolved || showConsentBanner}
+                      disabled={showRiskPanel || (!inputMessage.trim() && !attachedFile) || isConversationInitializing || isUploadingFile || isTranscribingAudio || !isConsentResolved || showConsentBanner || deletingActive}
                       mobileLabelKey="send" aria-label={t('mobile_actions.send')} data-testid="therapist-chat-send" className="bg-primary text-primary-foreground px-4 py-2 font-medium tracking-[0.005em] leading-none rounded-[var(--radius-card)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-[48px] min-h-[48px] w-[48px] flex-shrink-0 p-0 sm:h-[44px] sm:min-h-[44px] sm:w-[44px]">
                       {isUploadingFile ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
                     </Button>
@@ -5860,7 +5860,7 @@ export default function Chat() {
                       variant="ghost"
                       size="icon"
                       onClick={() => fileInputRef.current?.click()}
-                      disabled={deletingActive || showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                      disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio || deletingActive}
                       aria-label={t('chat.attachments.attach_button_aria')}
                       className="text-primary h-[44px] w-[44px] min-h-[44px] min-w-[44px] hover:bg-secondary/70" mobileLabelKey="attach">
                       <Paperclip className="w-5 h-5" />
@@ -5871,7 +5871,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleStartRecording}
-                          disabled={deletingActive || showRiskPanel || !canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={showRiskPanel || !canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio || deletingActive}
                           aria-label={t('chat.voice.record_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                         <Mic className="w-4 h-4 mr-1" />
@@ -5907,7 +5907,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handlePlayRecording}
-                          disabled={deletingActive || showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio || deletingActive}
                           aria-label={t('chat.voice.play_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                           <Play className="w-4 h-4 mr-1" />
@@ -5918,7 +5918,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleTranscribeRecording}
-                          disabled={deletingActive || showRiskPanel || !canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={showRiskPanel || !canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio || deletingActive}
                           aria-label={t('chat.voice.transcribe_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                           {isTranscribingAudio ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : null}
@@ -5929,7 +5929,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleDeleteRecording}
-                          disabled={deletingActive || showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio || deletingActive}
                           aria-label={t('chat.voice.delete_aria')}
                           className="text-red-700 hover:bg-red-100 min-h-[44px] min-w-[44px] px-3">
                           <Trash2 className="w-4 h-4 mr-1" />

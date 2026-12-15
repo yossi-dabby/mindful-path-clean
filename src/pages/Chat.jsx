@@ -3,7 +3,7 @@ import { createSessionLabels } from '@/lib/chatSessionLabels';
 import { useAuth } from '@/lib/AuthContext';
 import PendingChatMessages from '@/components/chat/PendingChatMessages';
 import { createSendTiming, createReplyPollScheduler } from '@/lib/chatSendPerformance';
-import { useChatSendFeedback } from '@/hooks/useChatSendFeedback';
+import { ChatAttachmentPreview, findTurnRows, useChatSendFeedback } from '@/hooks/useChatSendFeedback';
 import { useChatDraft } from '@/hooks/useChatDraft';
 import { runRetentionCleanup } from '@/lib/retentionCleanup';
 import { uploadPrivateAttachment } from '@/lib/privateAttachments';
@@ -2630,8 +2630,9 @@ export default function Chat() {
           }
 
           if (updated) {
-            if (legacyAwaitingReplyRef.current &&
-                (!subscriptionFinality.isFinal || processedMessages.length < expectedReplyCountRef.current)) {
+            if ((legacyMessagePersistencePendingRef.current || legacyAwaitingReplyRef.current) &&
+                (!subscriptionFinality.isFinal || processedMessages.length < expectedReplyCountRef.current ||
+                 processedMessages.at(-1)?.role !== 'assistant')) {
               // A user-only or previous-turn update cannot release the pending reply.
               setIsLoading(true);
               return;
@@ -4512,7 +4513,11 @@ export default function Chat() {
 
       if (!mountedRef.current || currentConversationIdRef.current !== convId) return;
       feedback.preflight.current = null;
-      feedback.update(preview, { baseline: lastConfirmedMessagesRef.current.length });
+      const baseline = lastConfirmedMessagesRef.current.length;
+      feedback.update(preview, { baseline });
+      if (preview?.file && attachmentMeta) {
+        feedback.bridgeAttachment({ conversationId: convId, reference: attachmentMeta.url, file: preview.file });
+      }
       mark('post');
       const receipt = await base44.agents.addMessage(conversation, {
         role: 'user',
@@ -4524,12 +4529,20 @@ export default function Chat() {
       mark('ack');
       if (!mountedRef.current || currentConversationIdRef.current !== convId ||
         riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
-      feedback.update(preview, { saved: true, messageId: receipt?.role === 'user' ? receipt.id : null });
+      const messageId = receipt?.role === 'user' ? receipt.id : null;
+      feedback.update(preview, { saved: true, messageId });
       legacyMessagePersistencePendingRef.current = false;
-      legacyAwaitingReplyRef.current = chatOrchestratorV2EnabledRef.current ? null : convId;
+      // A subscription may have committed both rows while addMessage was pending.
+      // Match only this send, then wake the FIFO without restarting the spinner.
+      const alreadyAnswered = !chatOrchestratorV2EnabledRef.current && findTurnRows(
+        lastConfirmedMessagesRef.current,
+        { baseline, messageId, text: rawInputText, file: attachmentToUpload },
+      ).answered === true;
       if (!chatOrchestratorV2EnabledRef.current) {
-        isLoadingRef.current = true;
-        setIsLoading(true);
+        legacyAwaitingReplyRef.current = convId;
+        isLoadingRef.current = !alreadyAnswered;
+        setIsLoading(!alreadyAnswered);
+        if (alreadyAnswered) releaseLegacyReply();
       }
       setDeliveryStatus('sent');
       // Consume the correction intent only after successful addMessage.
@@ -4567,6 +4580,7 @@ export default function Chat() {
         clearLocalAudioDraft();
       }
 
+      if (alreadyAnswered) return;
       console.log('[Send] ✅ Message sent - starting authoritative polling');
 
       // V2: Mark the active turn as generating now that addMessage succeeded.
@@ -5310,6 +5324,7 @@ export default function Chat() {
     failed.forEach(id => pending.delete(id));
     setHiddenSessions(new Set(pending));
     if (hidden.includes(currentConversationIdRef.current)) {
+      feedback.clear();
       setAttachedFile(null);
       clearLocalAudioDraft();
       setCurrentConversationId(null);
@@ -5650,12 +5665,14 @@ export default function Chat() {
                     </button>
                   </div>
                 }
-                <MessageList
-                  messages={messages}
-                  visibleCount={visibleCount}
-                  conversationId={currentConversationId}
-                  sessionLanguage={sessionLanguageRef.current}
-                />
+                <ChatAttachmentPreview.Provider value={feedback.attachmentPreview}>
+                  <MessageList
+                    messages={messages}
+                    visibleCount={visibleCount}
+                    conversationId={currentConversationId}
+                    sessionLanguage={sessionLanguageRef.current}
+                  />
+                </ChatAttachmentPreview.Provider>
                 <PendingChatMessages previews={feedback.previews} />
                 {!showRiskPanel && ((isLoading && hasPreview) || (isLoading && currentConversationId) || (isConversationInitializing && messages.length === 0)) && (() => {
                   instrumentationRef.current.PLACEHOLDER_RENDERED++;

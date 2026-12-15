@@ -43,3 +43,26 @@ test('separate turns keep identical answers and long shared prefixes', async ({ 
   await expect(log.getByText(/First ending\./)).toHaveCount(2);
   await expect(log.getByText(/New ending\./)).toHaveCount(1);
 });
+
+test('private file card remains visible while its link is being resolved', async ({ page }) => {
+  const { conversation } = await prepareChatStage2(page);
+  const file_ref = 'mp-private:1234567890abcdef12345678';
+  Object.assign(conversation.messages[0], {
+    metadata: { attachment: { url: file_ref, type: 'pdf', name: 'check.pdf' } },
+  });
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/functions\/uploadAttachment(?:[/?]|$)/, async route => {
+    await held;
+    await route.fulfill({ json: { file_ref, file_url: 'https://example.org/check.pdf', expires_in: 90 } });
+  });
+  const log = page.getByRole('log');
+  try {
+    await openStage2Conversation(page, 390);
+    await expect(log.getByText('check.pdf', { exact: true })).toBeVisible();
+    await expect(log.getByRole('link', { name: /check.pdf/ })).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(log.getByRole('link', { name: /check.pdf/ })).toBeVisible();
+});

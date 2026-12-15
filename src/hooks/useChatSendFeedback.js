@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useLayoutEffect, useRef, useState } from 'react';
+
+export const ChatAttachmentPreview = createContext(null);
 
 // Only newly committed user rows can replace a preview. The same question
 // may already occur in history or be waiting in the FIFO a second time.
@@ -24,8 +26,22 @@ export function useChatSendFeedback({ conversationId, messages, isLoading, enabl
   const serial = useRef(0);
   const [turns, setTurns] = useState([]);
   const preflight = useRef(null);
+  // One recent local File, never a signed URL. Discard it on navigation,
+  // blocked chat, replacement or expiry, even when the resolver is offline.
+  const [bridge, bridgeAttachment] = useState(null);
+  const attachmentPreview = enabled && bridge?.conversationId === conversationId ? bridge : null;
+  useLayoutEffect(() => {
+    if (!bridge) return;
+    if (!attachmentPreview) {
+      bridgeAttachment(null);
+      return;
+    }
+    const timer = setTimeout(() => bridgeAttachment(null), 60000);
+    return () => clearTimeout(timer);
+  }, [bridge, attachmentPreview]);
   const clear = () => {
     preflight.current = null;
+    bridgeAttachment(null);
     setTurns([]);
   };
   const remove = (turn) => {
@@ -90,5 +106,5 @@ export function useChatSendFeedback({ conversationId, messages, isLoading, enabl
     latest.mark('preview_dom');
   }, [latest?.key, listRef]);
 
-  return { accept, update, remove, clear, preflight, previews, bindCreatedConversation };
+  return { bridgeAttachment, attachmentPreview, accept, update, remove, clear, preflight, previews, bindCreatedConversation };
 }

@@ -1,3 +1,4 @@
+import { hideChatSessions } from '@/lib/chatDeletion';
 import { createSessionLabels } from '@/lib/chatSessionLabels';
 import { useAuth } from '@/lib/AuthContext';
 import PendingChatMessages from '@/components/chat/PendingChatMessages';
@@ -406,6 +407,9 @@ export default function Chat() {
   const restoredPdfViewerConversationId = location.state?.pdfViewerReturn?.source === 'chat'
     ? location.state.pdfViewerReturn.chatConversationId || null
     : null;
+  const unavailableSessions = useRef(new Set());
+  const [hiddenSessions, setHiddenSessions] = useState(() => new Set());
+  const attachmentOwners = useRef(new WeakMap());
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const { user: authenticatedUser } = useAuth();
   const sessionLabels = useMemo(() => createSessionLabels(), [authenticatedUser?.id]);
@@ -413,6 +417,7 @@ export default function Chat() {
     currentConversationId, currentConversationIdRef, setCurrentConversationId,
     inputMessage, inputMessageRef, setInputMessage, forgetConversationDraft, conversationMemory,
   } = useChatDraft(authenticatedUser?.id, restoredPdfViewerConversationId);
+  const deletingActive = hiddenSessions.has(currentConversationId);
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isConversationInitializing, setIsConversationInitializing] = useState(false);
@@ -2856,8 +2861,9 @@ export default function Chat() {
 
   const sessionPrefix = t('chat.conversations_list.session_prefix');
   const displayConversations = useMemo(
-    () => sessionLabels.display(conversations, preferenceByConversationId, sessionPrefix),
-    [conversations, preferenceByConversationId, sessionLabels, sessionPrefix],
+    () => sessionLabels.display(conversations, preferenceByConversationId, sessionPrefix)
+      .filter(row => !hiddenSessions.has(row.id)),
+    [conversations, preferenceByConversationId, sessionLabels, sessionPrefix, hiddenSessions],
   );
 
   const conversationPreferenceMutation = useMutation({
@@ -3196,6 +3202,7 @@ export default function Chat() {
 
       if (!stillOpening()) return;
       rememberConversationSessionIdentity(conversation.id, newSessionInstanceId);
+      if (!leavingId && attachedFile) attachmentOwners.current.set(attachedFile, conversation.id);
       setCurrentConversationId(conversation.id, { carryDraft: true });
       bindTimeToFirstValueConversation(conversation.id, 0);
       subscriptionSucceededRef.current = false;
@@ -3266,6 +3273,7 @@ export default function Chat() {
   };
 
   const loadConversation = async (conversationId) => {
+    if (unavailableSessions.current.has(conversationId)) return;
     if (riskPanelOpenRef.current) return;
     if (conversationId === currentConversationId && feedback.preflight.current) {
       setShowSidebar(false);
@@ -3318,7 +3326,8 @@ export default function Chat() {
         conversationId,
         resolveConversationSessionInstanceId(conversation),
       );
-      const isSameConversation = conversationId === currentConversationId;
+      if (unavailableSessions.current.has(conversationId)) return;
+      const isSameConversation = conversationId === currentConversationIdRef.current;
       if (riskPanelOpenRef.current) return;
       crisisDetectionLifecycleRef.current.invalidate();
       setShowRiskPanel(false);
@@ -3397,6 +3406,7 @@ export default function Chat() {
       });
       return;
     }
+    attachmentOwners.current.set(validation.file, scope);
     setAttachedFile(validation.file);
   };
 
@@ -3908,7 +3918,8 @@ export default function Chat() {
     const isSummaryRequest = typeof _opts?.summaryMessage === 'string';
     const mark = _v2QueuedParams?.mark ?? createSendTiming(isS2DebugEnabled());
     let sendConversationId = _v2QueuedParams?.conversationId ?? currentConversationIdRef.current;
-    if (sendConversationId !== currentConversationIdRef.current) return;
+    if (sendConversationId !== currentConversationIdRef.current ||
+      unavailableSessions.current.has(sendConversationId)) return;
 
     const hasRecordedAudioDraft = audioDraftStatus === 'recorded' && !!audioDraftFile;
     const isAndroidVoiceDraftSend =
@@ -3922,6 +3933,8 @@ export default function Chat() {
     const rawInputText = _isV2QueuedExecution ? _v2QueuedParams.messageText : isSummaryRequest ? _opts.summaryMessage : inputMessageRef.current;
 
     if (!_isV2QueuedExecution && checkingAttachment.current) return;
+    if (attachmentToUpload && attachmentToUpload !== audioDraftFile &&
+        attachmentOwners.current.get(attachmentToUpload) !== sendConversationId) return;
     if (!rawInputText.trim() && !attachmentToUpload) {
       console.log('[Send] ❌ Blocked - empty message');
       return;
@@ -4265,6 +4278,7 @@ export default function Chat() {
           riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
         convId = conversation.id;
         sendConversationId = convId;
+        if (attachmentToUpload) attachmentOwners.current.set(attachmentToUpload, convId);
         setCurrentConversationId(convId, { carryDraft: true });
         feedback.bindCreatedConversation(convId);
         if (preview) {
@@ -4442,6 +4456,10 @@ export default function Chat() {
       let pdfAttachmentMetadata = {};
       let usedAudioDraftAttachment = false;
       if (attachmentToUpload) {
+        if (currentConversationIdRef.current !== convId || unavailableSessions.current.has(convId) ||
+          (attachmentToUpload !== audioDraftFile && attachmentOwners.current.get(attachmentToUpload) !== convId)) {
+          throw new Error('Attachment scope changed');
+        }
         setIsUploadingFile(true);
         try {
           const { file_url, file_ref } = await uploadPrivateAttachment(base44, attachmentToUpload);
@@ -5303,81 +5321,50 @@ export default function Chat() {
     }
   };
 
-  const deleteConversationMutation = useMutation({
-    mutationFn: async (conversationId) => {
-      const conversation = conversations.find((c) => c.id === conversationId);
-      await base44.entities.UserDeletedConversations.create({
-        agent_conversation_id: conversationId,
-        conversation_title: conversation?.metadata?.name || 'Deleted Session'
-      });
-      return conversationId;
-    },
-    onMutate: async (conversationId) => {
-      await queryClient.cancelQueries({ queryKey: ['conversations'] });
-      const previousConversations = queryClient.getQueryData(['conversations']);
-      const previousConversationId = currentConversationId;
-      const previousMessages = messages;
-      queryClient.setQueryData(['conversations'], (old = []) => old.filter((conversation) => conversation.id !== conversationId));
-      guardedAssistantMemoryByConversationRef.current.delete(conversationId);
-      if (currentConversationId === conversationId) {
-        setAttachedFile(null);
-        clearLocalAudioDraft();
-        setCurrentConversationId(null);
-        setMessages([]);
-        lastConfirmedMessagesRef.current = []; // Reset baseline when deleting active conversation
-      }
-      return { previousConversations, previousConversationId, previousMessages };
-    },
-    onSuccess: (conversationId) => {
-      forgetConversationDraft(conversationId);
-      refetchConversations();
-    },
-    onError: (error, _conversationId, context) => {
-      if (context?.previousConversations) {
-        queryClient.setQueryData(['conversations'], context.previousConversations);
-      }
-      if (context?.previousConversationId) {
-        setCurrentConversationId(context.previousConversationId);
-        setMessages(context.previousMessages || []);
-      }
-      console.error('Delete error:', error);
-      toast({ title: t('chat.delete_error', 'Failed to delete session'), description: t('chat.delete_error_desc', 'Please try again.'), variant: 'destructive' });
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['conversations'] });
-    }
-  });
-
   const handleDeleteConversation = (conversationId, opener) => {
     deleteReturnFocusRef.current = opener || document.activeElement;
     setPendingDeleteId(conversationId);
   };
 
   const handleBulkDeleteConversations = async (ids) => {
-    if (!ids?.length) return;
+    const pending = unavailableSessions.current;
+    const targets = ids.filter(id => !pending.has(id) && conversations.some(row => row.id === id));
+    if (!targets.length) return;
+    targets.forEach(id => pending.add(id));
+    setHiddenSessions(new Set(pending));
 
-    queryClient.setQueryData(['conversations'], (old = []) =>
-      old.filter((c) => !ids.includes(c.id))
+    const { hidden, failed } = await hideChatSessions(targets, id =>
+      base44.entities.UserDeletedConversations.create({
+        agent_conversation_id: id,
+        conversation_title: conversations.find(row => row.id === id)?.metadata?.name || 'Deleted Session',
+      })
     );
-    ids.forEach((id) => guardedAssistantMemoryByConversationRef.current.delete(id));
-
-    if (ids.includes(currentConversationId)) {
+    // Forget only confirmed deletions. A failure leaves the latest draft,
+    // attachment, selection, history and in-flight queries untouched.
+    hidden.forEach(id => {
+      forgetConversationDraft(id);
+      guardedAssistantMemoryByConversationRef.current.delete(id);
+    });
+    if (!mountedRef.current) return;
+    failed.forEach(id => pending.delete(id));
+    setHiddenSessions(new Set(pending));
+    if (hidden.includes(currentConversationIdRef.current)) {
       setAttachedFile(null);
       clearLocalAudioDraft();
       setCurrentConversationId(null);
       setMessages([]);
       lastConfirmedMessagesRef.current = [];
     }
-
-    await Promise.all(
-      ids.map((id) =>
-        base44.entities.UserDeletedConversations.create({
-          agent_conversation_id: id,
-          conversation_title: conversations.find((c) => c.id === id)?.metadata?.name || 'Deleted Session'
-        }).then(() => forgetConversationDraft(id)).catch(() => {})
-      )
-    );
-    refetchConversations();
+    if (failed.length) {
+      toast({
+        title: t('chat.delete_error', 'Failed to delete session') +
+          (targets.length > 1 ? ' (' + failed.length + '/' + targets.length + ')' : ''),
+        description: t('chat.delete_error_desc', 'Please try again.'),
+        variant: 'destructive',
+      });
+    }
+    if (hidden.length) refetchConversations();
+    return failed;
   };
   const handleCheckInComplete = async (checkinData) => {
     if (riskPanelOpenRef.current || !canUseChatAI || !currentConversationId) return;
@@ -5467,7 +5454,7 @@ export default function Chat() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel', 'Cancel')}</AlertDialogCancel>
-            <AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => {if (pendingDeleteId) deleteConversationMutation.mutate(pendingDeleteId);setPendingDeleteId(null);}}>{t('common.delete', 'Delete')}</AlertDialogAction>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => {if (pendingDeleteId) void handleBulkDeleteConversations([pendingDeleteId]);setPendingDeleteId(null);}}>{t('common.delete', 'Delete')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -5880,11 +5867,11 @@ export default function Chat() {
                       autoCapitalize="sentences"
                       autoComplete="off"
                       autoCorrect="on"
-                      disabled={showRiskPanel || isUploadingFile} />
+                      disabled={deletingActive || showRiskPanel || isUploadingFile} />
                     <Button
                       onClick={handleSendMessage}
                       aria-describedby={showConsentBanner ? "chat-review-consent" : undefined}
-                      disabled={showRiskPanel || (!inputMessage.trim() && !attachedFile) || isConversationInitializing || isUploadingFile || isTranscribingAudio || !isConsentResolved || showConsentBanner}
+                      disabled={deletingActive || showRiskPanel || (!inputMessage.trim() && !attachedFile) || isConversationInitializing || isUploadingFile || isTranscribingAudio || !isConsentResolved || showConsentBanner}
                       mobileLabelKey="send" aria-label={t('mobile_actions.send')} data-testid="therapist-chat-send" className="bg-primary text-primary-foreground px-4 py-2 font-medium tracking-[0.005em] leading-none rounded-[var(--radius-card)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-[48px] min-h-[48px] w-[48px] flex-shrink-0 p-0 sm:h-[44px] sm:min-h-[44px] sm:w-[44px]">
                       {isUploadingFile ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
                     </Button>
@@ -5895,7 +5882,7 @@ export default function Chat() {
                       variant="ghost"
                       size="icon"
                       onClick={() => fileInputRef.current?.click()}
-                      disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                      disabled={deletingActive || showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                       aria-label={t('chat.attachments.attach_button_aria')}
                       className="text-primary h-[44px] w-[44px] min-h-[44px] min-w-[44px] hover:bg-secondary/70" mobileLabelKey="attach">
                       <Paperclip className="w-5 h-5" />
@@ -5906,7 +5893,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleStartRecording}
-                          disabled={showRiskPanel || !canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={deletingActive || showRiskPanel || !canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                           aria-label={t('chat.voice.record_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                         <Mic className="w-4 h-4 mr-1" />
@@ -5942,7 +5929,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handlePlayRecording}
-                          disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={deletingActive || showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                           aria-label={t('chat.voice.play_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                           <Play className="w-4 h-4 mr-1" />
@@ -5953,7 +5940,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleTranscribeRecording}
-                          disabled={showRiskPanel || !canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={deletingActive || showRiskPanel || !canUseChatAI || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                           aria-label={t('chat.voice.transcribe_aria')}
                           className="text-primary hover:bg-secondary/70 min-h-[44px] min-w-[44px] px-3">
                           {isTranscribingAudio ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : null}
@@ -5964,7 +5951,7 @@ export default function Chat() {
                           variant="ghost"
                           size="sm"
                           onClick={handleDeleteRecording}
-                          disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
+                          disabled={deletingActive || showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio}
                           aria-label={t('chat.voice.delete_aria')}
                           className="text-red-700 hover:bg-red-100 min-h-[44px] min-w-[44px] px-3">
                           <Trash2 className="w-4 h-4 mr-1" />

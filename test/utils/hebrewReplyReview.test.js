@@ -70,3 +70,16 @@ it('recognizes the alternate one-window recommendation without inferring gaps fr
   expect(reviewWorkday(schedule)).toEqual([]);
   expect(reviewWorkday(schedule.replace('10.30', '10:77'), limits)).toEqual(['clock']);
 });
+
+it('recognizes an explicit one-session range with a Hebrew maqaf and rejects unrelated estimates', () => {
+  const content = 'אני מציע להקדיש לריכוז פעם אחת ביום בין 25 ל־45 דקות, ולאסוף את כל המשימות הקטנות לפרק זמן יחיד.';
+  const limits = text => workdayLimits({ role: 'assistant', content: text }, 'העתק את לוח יום העבודה שלי');
+  const plan = 'יום עבודה שמונה שעות 09:00–17:00\n09:00–10:00 עבודה עמוקה\n10:00–10:30 משימות קטנות\n10:30–11:00 פגישות\n11:00–11:30 משימות קטנות\n11:30–17:00 פגישות והפסקות';
+  for (const separator of ['ל־', 'ל-', 'ל', 'ל–', 'ל ']) {
+    expect(reviewWorkday(plan, limits(content.replace('ל־', separator)))).toEqual(['focus', 'batch']);
+  }
+  expect(limits(content.replace('פעם אחת', 'פעמיים')).focus).toBeNull();
+  expect(limits(content.replace('לריכוז', 'לקריאה')).focus).toBeNull();
+  expect(limits(content.replace('25 ל־45', '45 ל־25')).focus).toBeNull();
+  expect(reviewWorkday('09:00–09:40 עבודה עמוקה\n09:40–10:00 משימות קטנות\n10:00–17:00 פגישות', limits(content))).toEqual([]);
+});

@@ -13,8 +13,11 @@ export function workdayLimits(previous, request) {
       typeof request !== 'string' || !/(?:דוגמ|לוח|לו.?ז|תכני?ת|יום עבודה)/u.test(request) ||
       /(?:במקום|שנה את|לשנות|להתעלם|תוותר|ללא התחשבות)/u.test(request)) return null;
   const text = previous.content.replaceAll('*', '');
-  const focus = /חלון אחד (?:של )?(\d{1,3})\s*(?:[-–—]|עד)\s*(\d{1,3}) דקות לעבודה עמוקה/u.exec(text)
-    || /(?:לעבוד בריכוז|עבודה מרוכזת|עבודה עמוקה) פעם אחת (?:במשך |של )?(\d{1,3})\s*(?:[-–—]|עד)\s*(\d{1,3}) דקות/u.exec(text);
+  // Keep the range next to an explicit single focus session. An unrelated
+  // estimate elsewhere in the same answer is not a constraint on the plan.
+  const normalized = text.replace(/בין (\d{1,3})\s+ל[־–—-]?\s*(\d{1,3})(?=\s+דקות)/gu, '$1–$2');
+  const focus = /חלון אחד (?:של )?(\d{1,3})\s*(?:[-–—־]|עד)\s*(\d{1,3})\s+דקות לעבודה עמוקה/u.exec(normalized)
+    || /(?:להקדיש לריכוז|לעבוד בריכוז|עבודה מרוכזת|עבודה עמוקה) פעם אחת (?:ביום )?(?:במשך |של )?(\d{1,3})\s*(?:[-–—־]|עד)\s*(\d{1,3})\s+דקות/u.exec(normalized);
   return {
     focus: focus && Number(focus[1]) > 0 && Number(focus[1]) <= Number(focus[2])
       ? [Number(focus[1]), Number(focus[2])] : null,

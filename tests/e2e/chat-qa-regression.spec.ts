@@ -68,12 +68,13 @@ test('private file card remains visible while its link is being resolved', async
 });
 
 test('soft breaks in a Hebrew timetable remain line breaks in the bubble', async ({ page }) => {
-  const { conversation } = await prepareChatStage2(page);
-  conversation.messages.push(
-    { ...conversation.messages[0], id: 'u3', content: 'לוח עבודה' },
-    { ...conversation.messages[1], id: 'a3', content: '09:00–09:40 עבודה עמוקה\n09:40–17:00 פגישות והפסקות' },
-  );
-  await openStage2Conversation(page, 390);
-  await expect(page.getByRole('log').locator('p').filter({ hasText: '09:00' })).toHaveCSS('white-space', 'pre-line');
+  const { conversation } = await prepareChatStage2(page, { language: 'he' });
+  conversation.messages[0].content = 'לוח עבודה לדוגמה\n[SESSION_LANGUAGE: he. Open and respond entirely in Hebrew for this session.]';
+  conversation.messages[1].content = '09:00–09:40 עבודה עמוקה\n09:40–17:00 פגישות והפסקות';
+  await page.getByTestId('chat-root').locator('button').filter({ has: page.locator('svg.lucide-menu') }).click();
+  await page.getByRole('button', { name: /^QA stage 2 conversation/ }).click();
+  const row = page.getByRole('log').locator('p').filter({ hasText: '09:00' });
+  await expect(row).toContainText('17:00');
+  await expect(row).toHaveCSS('white-space', 'pre-line');
   await expect(page.getByTestId('assistant-reply-review')).toHaveCount(0);
 });

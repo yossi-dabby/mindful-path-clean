@@ -97,13 +97,14 @@ export default function ConversationsList({
     }
   };
 
-  const handleBulkDelete = () => {
+  const handleBulkDelete = async () => {
     // Capture the full set synchronously before clearing state
     const idsToDelete = Array.from(selected);
     setSelected(new Set());
     setShowBulkConfirm(false);
     if (onBulkDeleteConversations) {
-      onBulkDeleteConversations(idsToDelete);
+      const failed = await onBulkDeleteConversations(idsToDelete);
+      if (failed?.length) setSelected(previous => new Set([...previous, ...failed]));
     }
   };
 

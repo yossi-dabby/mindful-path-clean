@@ -1,6 +1,8 @@
 import AIContentReportButton from './AIContentReportButton';
 import PrivateAttachmentMedia from '@/components/PrivateAttachmentMedia';
-import React, { useState } from 'react';
+import LocalAttachment from './LocalAttachment';
+import { ChatAttachmentPreview } from '@/hooks/useChatSendFeedback';
+import React, { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
@@ -166,6 +168,7 @@ export default function MessageBubble({ message, conversationId, messageIndex, a
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [thinkingExpanded, setThinkingExpanded] = useState(false);
+  const preview = useContext(ChatAttachmentPreview);
   // CRITICAL GATE 1: Strict null/undefined/empty gating
   if (!message || !message.role) {
     return null;
@@ -188,6 +191,12 @@ export default function MessageBubble({ message, conversationId, messageIndex, a
   const isPdfAttachment = attachmentType === 'pdf' && !!attachmentUrl;
   const isGenericFileAttachment = attachmentType === 'file' && !!attachmentUrl;
   const isAudioAttachment = attachmentType === 'audio' && !!attachmentUrl;
+  const pendingAttachment = isUser && attachmentUrl ? (
+    <span role="status" className="inline-flex max-w-full items-center gap-2 rounded-lg border p-2 text-sm">
+      {preview?.reference === attachmentUrl ? <LocalAttachment file={preview.file} /> : <FileText aria-hidden className="size-4 shrink-0" />}
+      <span className="truncate">{attachmentName || t('chat_stage2.file_attachment')}</span>
+    </span>
+  ) : null;
   const hasRenderableAttachment = isImageAttachment || isPdfAttachment || isGenericFileAttachment || isAudioAttachment;
   const generatedFiles = (() => {
     if (isUser) return [];
@@ -368,16 +377,17 @@ export default function MessageBubble({ message, conversationId, messageIndex, a
                 {(isImageAttachment || isPdfAttachment || isAudioAttachment || isGenericFileAttachment) &&
             <div className="mb-3">
                     {isImageAttachment &&
-              <PrivateAttachmentMedia as="a" reference={attachmentUrl} target="_blank" rel="noopener noreferrer" className="inline-block">
-                        <PrivateAttachmentMedia
-                  reference={attachmentUrl}
-                  alt={t('chat.attachments.image_preview_alt')}
-                  className="max-w-full max-h-[180px] rounded-lg object-cover border border-primary-foreground/20" />
-                      </PrivateAttachmentMedia>
+              <PrivateAttachmentMedia as="linkedImage" reference={attachmentUrl}
+                pendingFallback={pendingAttachment} target="_blank" rel="noopener noreferrer" className="inline-block"
+                imageProps={{
+                  alt: t('chat.attachments.image_preview_alt'),
+                  className: 'max-w-full max-h-[180px] rounded-lg object-cover border border-primary-foreground/20',
+                }} />
               }
                     {(isPdfAttachment || isGenericFileAttachment) &&
               <PrivateAttachmentMedia as="a"
                 reference={attachmentUrl}
+                pendingFallback={pendingAttachment}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex max-w-full items-center gap-2 rounded-lg border border-primary-foreground/20 px-3 py-2 text-sm !text-primary-foreground hover:bg-primary-foreground/10 transition-colors">
@@ -522,7 +532,7 @@ export default function MessageBubble({ message, conversationId, messageIndex, a
                 return <a href={href} target="_blank" rel="noopener noreferrer" className="underline hover:opacity-80 transition-opacity">{children}</a>;
               },
               p: ({ children }) =>
-              <p dir="auto" className="my-2 leading-relaxed text-[15px]">{children || ''}</p>,
+              <p dir="auto" className="my-2 whitespace-pre-line leading-relaxed text-[15px]">{children || ''}</p>,
 
               ul: ({ children }) =>
               <ul dir="auto" className="my-2 ms-4 list-disc space-y-1">{children || ''}</ul>,

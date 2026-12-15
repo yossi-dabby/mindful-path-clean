@@ -4,7 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { isPrivateAttachmentRef, resolvePrivateAttachment } from '@/lib/privateAttachments';
 import { createAttachmentRefresh } from '@/lib/attachmentRefresh';
 
-export function usePrivateAttachmentUrl(reference) {
+export function usePrivateAttachmentUrl(reference, pendingValue = null) {
   const { user, isAuthenticated } = useAuth();
   const userId = isAuthenticated ? user?.id : null;
   const [resolved, setResolved] = useState(null);
@@ -14,7 +14,7 @@ export function usePrivateAttachmentUrl(reference) {
     const controller = createAttachmentRefresh({
       resolve: () => resolvePrivateAttachment(base44, reference),
       onResolved: (data, expiresAt) => setResolved({ reference, userId, url: data.file_url, expiresAt }),
-      onUnavailable: () => setResolved(null),
+      onUnavailable: () => setResolved({ reference, userId, expiresAt: 0 }),
       isOnline: () => window.navigator.onLine !== false,
     });
     const resume = () => { if (!document.hidden) controller.resume(); };
@@ -33,6 +33,7 @@ export function usePrivateAttachmentUrl(reference) {
     };
   }, [reference, userId]);
   if (!isPrivateAttachmentRef(reference)) return reference;
+  if (userId && (resolved?.reference !== reference || resolved?.userId !== userId)) return pendingValue;
   // A previously resolved URL must not appear while another account is active.
   return resolved?.reference === reference && resolved?.userId === userId && resolved.expiresAt > Date.now() ? resolved.url : null;
 }

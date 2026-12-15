@@ -220,18 +220,6 @@ function hasExplicitLanguageRequestFor(userQuery, targetLanguage) {
   return false;
 }
 
-const PDF_ASSISTANT_SHORT_REPLY_CHAR_LIMIT = 420;
-const PDF_ASSISTANT_MAX_PARAGRAPH_SENTENCES = 3;
-const PDF_ASSISTANT_MAX_BULLETS = 4;
-const PDF_ASSISTANT_INTRO_CHAR_LIMIT = 180;
-const PDF_ASSISTANT_BULLET_MODE_SENTENCE_CAP = 10;
-// Search near the split target for a natural line break so the short chat reply
-// ends cleanly (usually after a bullet or sentence) instead of mid-phrase.
-const PDF_SPLIT_NEWLINE_LOOKBACK = 100;
-const PDF_SPLIT_NEWLINE_LOOKAHEAD = 120;
-// Do not split when the remainder would be tiny; tiny tails feel like truncation
-// noise and are better kept inline with the short response.
-const PDF_MIN_OVERFLOW_LENGTH = 80;
 // OCR/extraction dumps often produce very long, punctuation-free lines.
 // This threshold suppresses those lines in main chat while keeping normal prose.
 const PDF_RAW_LINE_MIN_WORDS = 28;
@@ -672,42 +660,6 @@ function getAttachmentContextType(message) {
   return null;
 }
 
-function splitSentences(text) {
-  if (typeof text !== 'string') return [];
-  return text
-    .replace(/\s+/g, ' ')
-    .trim()
-    .match(/[^.!?]+[.!?]?/g)?.map((s) => s.trim()).filter(Boolean) || [];
-}
-
-function clampTextBySentences(text, maxSentences, maxChars) {
-  const normalized = typeof text === 'string' ? text.trim() : '';
-  if (!normalized) return '';
-  const sentences = splitSentences(normalized);
-  let compact = sentences.length > 0 ? sentences.slice(0, maxSentences).join(' ').trim() : normalized;
-  if (compact.length > maxChars) {
-    compact = compact.slice(0, maxChars).trim().replace(/[,:;\s-]+$/g, '');
-    if (compact && !/[.!?…]$/.test(compact)) compact += '…';
-  }
-  return compact;
-}
-
-function keepSingleFollowUpPrompt(text) {
-  const sentences = splitSentences(text);
-  if (sentences.length <= 1) return typeof text === 'string' ? text.trim() : '';
-  const next = [];
-  let questionUsed = false;
-  for (const sentence of sentences) {
-    const isQuestion = /\?$/.test(sentence);
-    if (isQuestion) {
-      if (questionUsed) continue;
-      questionUsed = true;
-    }
-    next.push(sentence);
-  }
-  return next.join(' ').trim();
-}
-
 function isLikelyRawPdfExtractionLine(line) {
   if (typeof line !== 'string') return false;
   const normalized = line.trim();
@@ -719,82 +671,21 @@ function isLikelyRawPdfExtractionLine(line) {
   return words.length >= PDF_RAW_LINE_MIN_WORDS && punctuationCount === 0;
 }
 
-function shapePdfAssistantReply(content) {
-  const normalized = typeof content === 'string' ? content.trim() : '';
-  if (!normalized) return '';
-
-  const lines = normalized
+// Filter the entire reply before display. Splitting by punctuation or taking
+// the first few bullets can drop a code, a numbered item or a final total.
+function filterPdfReply(content) {
+  return content
+    .replace(/\[PDF_TEXT\][\s\S]*?\[\/PDF_TEXT\]/gi, '')
     .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .filter((line) => !/^extracted_text\s*:/i.test(line) && !/^\[PDF_TEXT\]/i.test(line))
-    .filter((line) => !isLikelyRawPdfExtractionLine(line));
-  const bulletLines = lines.filter((line) => /^[-*•]\s+/.test(line));
-  if (lines.length === 0) {
-    return "I'm here with you. What's on your mind right now?";
-  }
-
-  if (bulletLines.length > 0) {
-    const introLine = lines.find((line) => !/^[-*•]\s+/.test(line));
-    const compactIntro = introLine ? clampTextBySentences(introLine, 1, PDF_ASSISTANT_INTRO_CHAR_LIMIT) : '';
-    const compactBullets = bulletLines.slice(0, PDF_ASSISTANT_MAX_BULLETS);
-    const merged = [compactIntro, ...compactBullets].filter(Boolean).join('\n').trim();
-    return keepSingleFollowUpPrompt(
-      clampTextBySentences(merged, PDF_ASSISTANT_BULLET_MODE_SENTENCE_CAP, PDF_ASSISTANT_SHORT_REPLY_CHAR_LIMIT)
-    );
-  }
-
-  const asParagraph = lines.join(' ').trim();
-  const compactParagraph = clampTextBySentences(
-    asParagraph,
-    PDF_ASSISTANT_MAX_PARAGRAPH_SENTENCES,
-    PDF_ASSISTANT_SHORT_REPLY_CHAR_LIMIT
-  );
-  return keepSingleFollowUpPrompt(compactParagraph);
+    .filter(line => !/^\s*(?:(?:pdf_)?extracted_text\s*:|\[\/?PDF_TEXT\]|\[ATTACHMENT_CONTEXT\])/i.test(line))
+    .filter(line => !isLikelyRawPdfExtractionLine(line))
+    .join('\n')
+    .trim();
 }
 
-function splitAssistantPdfMessageIfNeeded(message, assistantContent, previousMessage) {
-  const normalizedContent = typeof assistantContent === 'string' ? assistantContent.trim() : '';
-  const existingOverflow = typeof message?.metadata?.[PDF_ANALYSIS_OVERFLOW_METADATA_KEY] === 'string' ?
-    message.metadata[PDF_ANALYSIS_OVERFLOW_METADATA_KEY].trim() :
-    '';
-  if (!normalizedContent) {
-    return { content: normalizedContent, overflow: existingOverflow || null };
-  }
-  const attachmentType = getAttachmentContextType(previousMessage);
-  if (attachmentType === 'image') {
-    // A numbered list can exhaust a sentence cap on its very first item.
-    // This text has already passed the shared assistant output filters.
-    return { content: normalizedContent, overflow: null };
-  }
-  if (attachmentType !== 'pdf') {
-    return { content: normalizedContent, overflow: existingOverflow || null };
-  }
-  if (existingOverflow) {
-    return { content: shapePdfAssistantReply(normalizedContent), overflow: existingOverflow };
-  }
-  if (normalizedContent.length <= PDF_ASSISTANT_SHORT_REPLY_CHAR_LIMIT + PDF_MIN_OVERFLOW_LENGTH) {
-    return { content: shapePdfAssistantReply(normalizedContent), overflow: null };
-  }
-
-  let splitAt = PDF_ASSISTANT_SHORT_REPLY_CHAR_LIMIT;
-  const splitWindowStart = Math.max(0, PDF_ASSISTANT_SHORT_REPLY_CHAR_LIMIT - PDF_SPLIT_NEWLINE_LOOKBACK);
-  const splitWindowEnd = Math.min(normalizedContent.length - 1, PDF_ASSISTANT_SHORT_REPLY_CHAR_LIMIT + PDF_SPLIT_NEWLINE_LOOKAHEAD);
-  const newlineIdx = normalizedContent.lastIndexOf('\n', splitWindowEnd);
-  if (newlineIdx >= splitWindowStart) {
-    splitAt = newlineIdx + 1;
-  } else {
-    const sentenceEnd = normalizedContent.lastIndexOf('. ', splitWindowEnd);
-    if (sentenceEnd >= splitWindowStart) splitAt = sentenceEnd + 1;
-  }
-
-  const shortContent = normalizedContent.slice(0, splitAt).trim();
-  const overflow = normalizedContent.slice(splitAt).trim();
-  if (!overflow || overflow.length < PDF_MIN_OVERFLOW_LENGTH) {
-    return { content: normalizedContent, overflow: null };
-  }
-
-  return { content: shapePdfAssistantReply(shortContent), overflow };
+function visibleAssistantReply(assistantContent, previousMessage) {
+  const text = typeof assistantContent === 'string' ? assistantContent.trim() : '';
+  return getAttachmentContextType(previousMessage) === 'pdf' ? filterPdfReply(text) : text;
 }
 
 export function stripLeadingInternalAssistantTags(content) {
@@ -1551,7 +1442,8 @@ export function sanitizeConversationMessagesAligned(messages, sessionLanguage = 
         // (the marker is placed inside the assistant_message field, not the JSON wrapper).
         const { cleanedContent: cleanedAssistantMsg, generatedFile, generatedFiles, formSuppressed } =
           extractAndResolveFormIntent(validated.assistant_message || '', effectiveLang, triggeringUserMsg, previousUserContext);
-        const separated = splitAssistantPdfMessageIfNeeded(msg, cleanedAssistantMsg, previousMessage);
+        const visibleReply = visibleAssistantReply(cleanedAssistantMsg, previousMessage);
+        if (!visibleReply) return null;
         const nextMetadata = {
           ...(msg.metadata || {}),
           structured_data: validated,
@@ -1564,11 +1456,9 @@ export function sanitizeConversationMessagesAligned(messages, sessionLanguage = 
         if (!nextMetadata.generated_file && Array.isArray(nextMetadata.generated_files) && nextMetadata.generated_files.length > 0) {
           nextMetadata.generated_file = nextMetadata.generated_files[0];
         }
-        if (separated.overflow) {
-          nextMetadata[PDF_ANALYSIS_OVERFLOW_METADATA_KEY] = separated.overflow;
-        }
+        delete nextMetadata[PDF_ANALYSIS_OVERFLOW_METADATA_KEY];
         const deterministicApplied = applyDeterministicFormRouteToAssistant({
-          content: separated.content,
+          content: visibleReply,
           metadata: nextMetadata,
           formRoute: deterministicFormRoute,
         });
@@ -1614,7 +1504,8 @@ export function sanitizeConversationMessagesAligned(messages, sessionLanguage = 
           if (parsed.assistant_message) {
             const { cleanedContent: cleanedAssistantMsg, generatedFile, generatedFiles, formSuppressed } =
               extractAndResolveFormIntent(parsed.assistant_message, effectiveLang, triggeringUserMsg, previousUserContext);
-            const separated = splitAssistantPdfMessageIfNeeded(msg, cleanedAssistantMsg, previousMessage);
+            const visibleReply = visibleAssistantReply(cleanedAssistantMsg, previousMessage);
+            if (!visibleReply) return null;
             const nextMetadata = {
               ...(msg.metadata || {}),
               structured_data: parsed,
@@ -1627,11 +1518,9 @@ export function sanitizeConversationMessagesAligned(messages, sessionLanguage = 
             if (!nextMetadata.generated_file && Array.isArray(nextMetadata.generated_files) && nextMetadata.generated_files.length > 0) {
               nextMetadata.generated_file = nextMetadata.generated_files[0];
             }
-            if (separated.overflow) {
-              nextMetadata[PDF_ANALYSIS_OVERFLOW_METADATA_KEY] = separated.overflow;
-            }
+            delete nextMetadata[PDF_ANALYSIS_OVERFLOW_METADATA_KEY];
             const deterministicApplied = applyDeterministicFormRouteToAssistant({
-              content: separated.content,
+              content: visibleReply,
               metadata: nextMetadata,
               formRoute: deterministicFormRoute,
             });
@@ -1730,7 +1619,8 @@ export function sanitizeConversationMessagesAligned(messages, sessionLanguage = 
           console.log('[sanitizeConversationMessagesAligned] Hiding assistant turn — all content filtered');
           return null;
         }
-        const separated = splitAssistantPdfMessageIfNeeded(msg, cleaned, previousMessage);
+        const visibleReply = visibleAssistantReply(cleaned, previousMessage);
+        if (!visibleReply) return null;
         const nextMetadata = { ...(msg.metadata || {}) };
         if (generatedFile && !nextMetadata.generated_file) nextMetadata.generated_file = generatedFile;
         if (Array.isArray(generatedFiles) && generatedFiles.length > 0 && !Array.isArray(nextMetadata.generated_files)) {
@@ -1739,11 +1629,9 @@ export function sanitizeConversationMessagesAligned(messages, sessionLanguage = 
         if (!nextMetadata.generated_file && Array.isArray(nextMetadata.generated_files) && nextMetadata.generated_files.length > 0) {
           nextMetadata.generated_file = nextMetadata.generated_files[0];
         }
-        if (separated.overflow) {
-          nextMetadata[PDF_ANALYSIS_OVERFLOW_METADATA_KEY] = separated.overflow;
-        }
+        delete nextMetadata[PDF_ANALYSIS_OVERFLOW_METADATA_KEY];
         const deterministicApplied = applyDeterministicFormRouteToAssistant({
-          content: separated.content,
+          content: visibleReply,
           metadata: nextMetadata,
           formRoute: deterministicFormRoute,
         });

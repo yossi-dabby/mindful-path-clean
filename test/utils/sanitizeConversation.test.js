@@ -351,7 +351,7 @@ describe('sanitizeConversationMessages — exported frontend function', () => {
     });
   });
 
-  it('separates long assistant PDF analysis into short content plus metadata overflow', () => {
+  it('keeps long filtered PDF answers in the visible message', () => {
     const longAssistantReply = `I read your PDF.\n- Key point one from the document.\n- Key point two from the document.\n- Key point three from the document.\n${'Additional detail line from the document. '.repeat(30)}`.trim();
     const messages = [
       {
@@ -371,12 +371,8 @@ describe('sanitizeConversationMessages — exported frontend function', () => {
 
     const result = sanitizeConversationMessages(messages);
     expect(result).toHaveLength(2);
-    expect(result[1].content.length).toBeLessThan(longAssistantReply.length);
-    expect(result[1].metadata?.pdf_analysis_overflow).toBeTruthy();
-    expect(result[1].metadata.pdf_analysis_overflow.length).toBeGreaterThan(80);
-    expect(result[1].content.endsWith('\n')).toBe(false);
-    expect(result[1].metadata.pdf_analysis_overflow.startsWith('\n')).toBe(false);
-    expect(result[1].content + result[1].metadata.pdf_analysis_overflow).toContain('Additional detail line from the document.');
+    expect(result[1].content).toBe(longAssistantReply);
+    expect(result[1].metadata?.pdf_analysis_overflow).toBeUndefined();
   });
 
   it('does not split long assistant text when previous user message is not a PDF turn', () => {
@@ -419,7 +415,27 @@ describe('sanitizeConversationMessages — exported frontend function', () => {
     expect(rows[1].content).toBe(list);
   });
 
-  it('limits PDF-turn assistant replies to max 4 concise bullets in main chat', () => {
+  it('keeps the document code, every time and the final total through rehydration', () => {
+    const user = { role: 'user', content: 'סכם את המסמך', metadata: {
+      attachment: { type: 'pdf', name: 'qa.pdf', url: 'https://example.org/qa.pdf' },
+    } };
+    const answer = [
+      'קוד **QN-4827**', '',
+      '- **בדיקת מלאי:** 08:40, 35 דקות.',
+      '- **הדרכת עובדים:** 10:05, 50 דקות.',
+      '- **עדכון מחירים:** 12:25, 15 דקות.',
+      '- **תיאום משלוחים:** 15:10, 25 דקות.',
+      '', 'סה״כ 125 דקות, שעתיים ו-5 דקות.',
+    ].join('\n');
+    const content = answer + '\n[PDF_TEXT]\nprivate raw extract\n[/PDF_TEXT]';
+    for (const reply of [content, JSON.stringify({ assistant_message: content })]) {
+      const result = sanitizeConversationMessages([user, { role: 'assistant', content: reply }]);
+      expect(result[1].content).toBe(answer);
+      expect(sanitizeConversationMessages(result)[1].content).toBe(answer);
+    }
+  });
+
+  it('preserves every PDF bullet and line break', () => {
     const messages = [
       {
         role: 'user',
@@ -450,7 +466,8 @@ describe('sanitizeConversationMessages — exported frontend function', () => {
     const result = sanitizeConversationMessages(messages);
     expect(result).toHaveLength(2);
     const bullets = result[1].content.match(/^[-*•]\s+/gm) || [];
-    expect(bullets.length).toBeLessThanOrEqual(4);
+    expect(bullets).toHaveLength(6);
+    expect(result[1].content).toBe(messages[1].content);
   });
 
   it('removes raw PDF extraction markers from assistant main chat output', () => {
@@ -476,10 +493,10 @@ describe('sanitizeConversationMessages — exported frontend function', () => {
     const result = sanitizeConversationMessages(messages);
     expect(result).toHaveLength(2);
     expect(result[1].content).not.toMatch(/extracted_text\s*:/i);
-    expect(result[1].content.length).toBeLessThanOrEqual(420);
+    expect(result[1].content).not.toContain('direct raw extraction dump');
   });
 
-  it('limits PDF-turn assistant replies to one follow-up question', () => {
+  it('preserves questions in a filtered PDF summary', () => {
     const messages = [
       {
         role: 'user',
@@ -502,7 +519,7 @@ describe('sanitizeConversationMessages — exported frontend function', () => {
     const result = sanitizeConversationMessages(messages);
     expect(result).toHaveLength(2);
     const questionCount = (result[1].content.match(/\?/g) || []).length;
-    expect(questionCount).toBeLessThanOrEqual(1);
+    expect(questionCount).toBe(2);
   });
 
   it('filters likely raw OCR/page-dump lines from PDF-turn assistant replies', () => {

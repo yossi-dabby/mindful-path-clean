@@ -1,3 +1,4 @@
+import MediaPicker from '../components/media/MediaPicker.jsx';
 import ConnectionNotice, { offlineNow, useOffline } from '../components/media/ConnectionNotice.jsx';
 import { attachmentGrounding, inConversation, requireConversation } from '../lib/conversationScope.js';
 import { hideChatSessions } from '@/lib/chatDeletion';
@@ -21,7 +22,7 @@ import AuthErrorBanner from '../components/utils/AuthErrorBanner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { Send, Loader2, Menu, Sparkles, ArrowLeft, Trash2, Paperclip, Mic, Square, Play, PanelLeftClose, PanelLeftOpen, LifeBuoy, MoreHorizontal, RefreshCw } from 'lucide-react';
+import { Send, Loader2, Menu, Sparkles, ArrowLeft, Trash2, Mic, Square, Play, PanelLeftClose, PanelLeftOpen, LifeBuoy, MoreHorizontal, RefreshCw } from 'lucide-react';
 import PremiumIcon from '@/components/ui/PremiumIcon';
 import { useToast } from '@/components/ui/use-toast';
 import { useChatRefresh } from '@/hooks/useChatRefresh';
@@ -43,7 +44,7 @@ import ChatConversationsSidebar from '../components/chat/ChatConversationsSideba
 import SessionSummary from '../components/chat/SessionSummary';
 import ProactiveCheckIn from '../components/chat/ProactiveCheckIn';
 import LocalAttachment from '../components/chat/LocalAttachment';
-import { inspectChatAttachment } from '../components/chat/utils/fileValidation';
+import { prepareAttachment } from '../components/chat/utils/fileValidation';
 import TherapyStateMachine from '../components/chat/TherapyStateMachine';
 import EnhancedMoodCheckIn from '../components/home/EnhancedMoodCheckIn';
 import InlineConsentBanner from '../components/chat/InlineConsentBanner';
@@ -3361,14 +3362,19 @@ export default function Chat() {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
+    await selectAttachment(file);
+  };
+
+  const selectAttachment = async file => {
+    if (!file || riskPanelOpenRef.current || audioDraftStatus !== 'idle') return;
     const revision = ++selectionRevision.current;
     const scope = currentConversationIdRef.current;
+    const selection = conversationSelectionRef.current;
     checkingAttachment.current = true;
-    setAttachedFile(null);
-    const validation = await inspectChatAttachment(file);
+    const validation = await prepareAttachment(file);
     if (revision !== selectionRevision.current) return;
     checkingAttachment.current = false;
-    if (!mountedRef.current || riskPanelOpenRef.current || currentConversationIdRef.current !== scope) return;
+    if (!mountedRef.current || riskPanelOpenRef.current || currentConversationIdRef.current !== scope || selection !== conversationSelectionRef.current) return;
     if (!validation.valid) {
       const isTooLarge = validation.reason === 'too_large';
       toast({
@@ -5878,17 +5884,12 @@ export default function Chat() {
                     </Button>
                   </div>
                   <div data-testid="chat-actions-row" className="flex min-w-0 items-center flex-wrap gap-1 px-1 py-0.5 sm:gap-2 sm:py-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio || deletingActive}
-                      aria-label={t('chat.attachments.attach_button_aria')}
-                      className="text-primary h-[44px] w-[44px] min-h-[44px] min-w-[44px] hover:bg-secondary/70" mobileLabelKey="attach">
-                      <Paperclip className="w-5 h-5" />
-                    </Button>
-                    {audioDraftStatus === 'idle' &&
+                    <MediaPicker key={currentConversationId || 'new'} documentInput={fileInputRef}
+                      onRecord={!attachedFile && canUseChatAI ? handleStartRecording : undefined}
+                      title={t('chat.attachments.attach_button_aria')}
+                      disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio || deletingActive || audioDraftStatus !== 'idle'}
+                      onSelect={selectAttachment} />
+                    {!attachedFile && audioDraftStatus === 'idle' &&
                         <Button
                           type="button"
                           variant="ghost"

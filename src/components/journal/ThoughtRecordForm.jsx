@@ -1,3 +1,5 @@
+import MediaPicker from '../media/MediaPicker.jsx';
+import { prepareAttachment } from '../chat/utils/fileValidation.js';
 import { journalDraftSession, readJournalDraft, clearSavedJournalDraft } from '@/lib/journalDraftSession';
 import { newJournalWrite, saveJournalEntry } from '@/lib/journalWrite';
 import { saveJournalEdit, rebaseJournalDraft } from '@/lib/journalConcurrentEdit';
@@ -313,6 +315,15 @@ Provide:
   const handleFileUpload = async (file, type) => {
     // Validate file size (max 5MB)
     const maxSize = 5 * 1024 * 1024;
+    if (type === 'image') {
+      const prepared = await prepareAttachment(file, maxSize);
+      if (!mountedRef.current) return;
+      if (!prepared.valid) {
+        setUploadError(t(prepared.reason === 'too_large' ? 'journal_ui.form.file_too_large' : 'journal_ui.form.invalid_image'));
+        return;
+      }
+      file = prepared.file;
+    }
     if (file.size > maxSize) {
       setUploadError(t('journal_ui.form.file_too_large'));
       return;
@@ -923,7 +934,8 @@ Provide:
                     {uploadError}
                   </div>
                 )}
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <MediaPicker journal disabled={uploadingFile} key={draftKey} onSelect={file => handleFileUpload(file, 'image')}/>
                   <Button
                     variant="outline"
                     onClick={() => document.getElementById('image-upload').click()}

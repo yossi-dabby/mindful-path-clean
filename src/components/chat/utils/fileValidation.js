@@ -40,9 +40,10 @@ const typedExtensions = {
   gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf',
 };
 
-export async function inspectChatAttachment(file) {
+export async function inspectChatAttachment(file, compress = false) {
   const validation = validateChatAttachment(file);
-  if (!validation.valid) return validation;
+  if (!validation.valid && !(compress && validation.reason === 'too_large' &&
+    file.type?.startsWith('image/') && file.size <= 24 * 1024 * 1024)) return validation;
   const extension = getExtension(file.name);
   const byName = Object.hasOwn(typedExtensions, extension) ? typedExtensions[extension] : '';
   const mime = file.type?.toLowerCase();
@@ -64,5 +65,22 @@ export async function inspectChatAttachment(file) {
     }
     if (mime !== signature) file = new File([file], file.name, { type: signature, lastModified: file.lastModified });
   }
-  return { ...validation, file };
+  return { valid:true, file };
+}
+
+// Validate the source before re-encoding. A disguised image must never become
+// a valid document just because the browser can decode it.
+export async function prepareAttachment(file, limit = MAX_CHAT_ATTACHMENT_BYTES) {
+  if (!file?.size) return {valid:false, reason:'unreadable'};
+  const inspected = await inspectChatAttachment(file, true);
+  if (!inspected.valid) return inspected;
+  if (!inspected.file.type.startsWith('image/')) return inspected;
+  try {
+    const { cleanPhoto } = await import('../../../lib/photoDraft.js');
+    const photo = await cleanPhoto(inspected.file,limit);
+    if (photo.size > limit) return {valid:false, reason:'too_large'};
+    return inspectChatAttachment(photo);
+  } catch (err) {
+    return {valid:false, reason:err.message === 'tooLarge' ? 'too_large' : 'unreadable'};
+  }
 }

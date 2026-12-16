@@ -11,7 +11,7 @@ const TEXT = 'Synthetic private-file verification. No personal information.';
 const bytes = new TextEncoder().encode(TEXT);
 const metadata = () => ({ id: ID, owner_user_id: USER.id, name: 'example.txt', mime_type: 'text/plain', size_bytes: bytes.length, status: 'active' });
 
-async function environment() {
+async function environment(headers = {}) {
   let user = USER; let now = NOW; let row; const storage = new Map();
   const core = {
     UploadPrivateFile: vi.fn(async ({ file }) => {
@@ -33,7 +33,7 @@ async function environment() {
     User: { get: vi.fn(async () => owner) }, AccountAccess: { filter: vi.fn(async () => [access]) },
   }, integrations: { Core: core } } };
   const deps = { createClientFromRequest: () => client, now: () => now, fetchFile: vi.fn(async url => new Response(storage.get(decodeURIComponent(new URL(url).pathname.slice(1))))), downloadBase: 'https://app.example.test/functions/uploadAttachment' };
-  const post = (body) => handlePrivateAttachment(new Request('https://app.example.test/functions/uploadAttachment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), deps);
+  const post = (body) => handlePrivateAttachment(new Request('https://app.example.test/functions/uploadAttachment', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), deps);
   const uploaded = await post({ file_base64: btoa(TEXT), file_name: 'example.txt', file_type: 'text/plain' });
   expect(uploaded.status).toBe(200); const result = await uploaded.json();
   return { client, result, core, records, deps, post, storage, row: () => row, setRow: value => { row = value; }, setUser: value => { user = value; }, setTime: value => { now = value; }, get: (url = result.file_url, init) => handlePrivateAttachment(new Request(url, init), deps) };
@@ -228,4 +228,18 @@ describe('real cryptography through upload and download handlers', () => {
     expect(e.row().file_uri).not.toBe(legacy.file_uri); expect(result.file_ref).toBe(e.result.file_ref);
     expect(await (await e.get(result.file_url)).text()).toBe(TEXT);
   });
+});
+
+it('keeps test uploads and reissued URLs bound to Test even with the same row and signing key', async () => {
+  const headers = { 'X-Data-Env': 'dev' };
+  const test = await environment(headers);
+  const renewed = await (await test.post({ action: 'resolve', file_ref: test.result.file_ref })).json();
+  for (const file of [test.result, renewed]) {
+    expect(new URL(file.file_url).searchParams.get('data_env')).toBe('dev');
+    expect((await test.get(file.file_url)).status).toBe(403);
+    expect(await (await test.get(file.file_url, { headers })).text()).toBe(TEXT);
+  }
+  const prod = await environment();
+  expect(new URL(prod.result.file_url).searchParams.has('data_env')).toBe(false);
+  expect((await prod.get(prod.result.file_url, { headers })).status).toBe(403);
 });

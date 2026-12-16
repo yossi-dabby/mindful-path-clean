@@ -6,7 +6,7 @@ test('a failed deletion leaves the active draft and attachment intact', async ({
   await openStage2Conversation(page, 390);
   const input = page.getByTestId('therapist-chat-input');
   await input.fill('Retain this draft');
-  await page.locator('input[type=file]').first().setInputFiles({
+  await page.getByTestId('chat-file-input').setInputFiles({
     name: 'draft.txt', mimeType: 'text/plain', buffer: Buffer.from('Synthetic attachment'),
   });
   await expect(page.getByText('draft.txt').first()).toBeVisible();

@@ -10,7 +10,7 @@ export const journalCatalogNames = (language: string) => Object.values(journalCo
 const audioBytes = Buffer.alloc(844,128);
 audioBytes.write('RIFF',0);audioBytes.writeUInt32LE(836,4);audioBytes.write('WAVEfmt ',8);audioBytes.writeUInt32LE(16,16);audioBytes.writeUInt16LE(1,20);audioBytes.writeUInt16LE(1,22);audioBytes.writeUInt32LE(8000,24);audioBytes.writeUInt32LE(8000,28);audioBytes.writeUInt16LE(1,32);audioBytes.writeUInt16LE(8,34);audioBytes.write('data',36);audioBytes.writeUInt32LE(800,40);
 export const journalAudioFile = {name:'qa-audio.wav',mimeType:'audio/wav',buffer:audioBytes};
-export const journalImageFile = {name:'qa-image.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8x8AAAAASUVORK5CYII=','base64')};
+export const journalImageFile = {name:'qa-image.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg6Cj/DwADigH/0ReXRgAAAABJRU5ErkJggg==','base64')};
 
 export async function prepareJournalStage4(page: Page, { language = 'en', theme = 'light', populated = true } = {}) {
   // An empty journal can still belong to a returning user with goals and moods.

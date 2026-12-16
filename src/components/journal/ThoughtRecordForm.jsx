@@ -312,7 +312,22 @@ Provide:
     }
   };
 
+  const uploadingRef = React.useRef(false);
   const handleFileUpload = async (file, type) => {
+    if (!file || uploadingRef.current || isSavingRef.current || !mountedRef.current) return;
+    uploadingRef.current = true;
+    setUploadingFile(true);
+    setUploadError(null);
+    try {
+      await validateAndUpload(file,type);
+    } catch {
+      if (mountedRef.current) setUploadError(t('journal_ui.form.upload_error'));
+    } finally {
+      uploadingRef.current = false;
+      if (mountedRef.current) setUploadingFile(false);
+    }
+  };
+  const validateAndUpload = async (file, type) => {
     // Validate file size (max 5MB)
     const maxSize = 5 * 1024 * 1024;
     if (type === 'image') {
@@ -343,26 +358,19 @@ Provide:
       return;
     }
 
-    setUploadingFile(true);
-    setUploadError(null);
-    try {
-      const { file_ref } = await uploadPrivateAttachment(base44, file);
-      if (type === 'image') {
-        setFormData(prev => ({
-          ...prev,
-          images: [...(prev.images || []), file_ref]
-        }));
-      } else if (type === 'audio') {
-        setFormData(prev => ({
-          ...prev,
-          audio_notes: [...(prev.audio_notes || []), file_ref]
-        }));
-      }
-    } catch (error) {
-      console.error('Private upload failed');
-      setUploadError(t('journal_ui.form.upload_error'));
-    } finally {
-      setUploadingFile(false);
+    if (!mountedRef.current || navigator.onLine === false) throw new Error('offline');
+    const { file_ref } = await uploadPrivateAttachment(base44, file);
+    if (!mountedRef.current) return;
+    if (type === 'image') {
+      setFormData(prev => ({
+        ...prev,
+        images: [...(prev.images || []), file_ref]
+      }));
+    } else if (type === 'audio') {
+      setFormData(prev => ({
+        ...prev,
+        audio_notes: [...(prev.audio_notes || []), file_ref]
+      }));
     }
   };
 
@@ -399,6 +407,7 @@ Provide:
 
   // Cleanup on unmount
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       if (abortControllerRef.current) {
@@ -1017,7 +1026,7 @@ Provide:
                 </Button>
                 <Button
                   onClick={() => {
-                    if (isSavingRef.current || saveMutation.isPending || uploadingFile) return;
+                    if (isSavingRef.current || saveMutation.isPending || uploadingFile || uploadingRef.current) return;
                     isSavingRef.current = true;
                     setSaveError(null);
                     setEditConflict(null);

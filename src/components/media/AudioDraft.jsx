@@ -14,6 +14,7 @@ export default function AudioDraft({ raw, limit, label, finish, transcribe, jour
   const [duration,setDuration] = useState(0);
   const [busy,setBusy] = useState(false);
   const [text,setText] = useState('');
+  const [editing,setEditing] = useState(false);
   const [task,setTask] = useState('');
   const [question,setQuestion] = useState('');
   const [ready,setReady] = useState(false);
@@ -84,7 +85,7 @@ export default function AudioDraft({ raw, limit, label, finish, transcribe, jour
     try {
       const value = await transcribe(preview.file);
       if (typeof value !== 'string' || !value.trim()) throw Error('empty');
-      if (alive.current) setText(value.trim());
+      if (alive.current) { setEditing(true); setText(value.trim()); }
     } catch { if(alive.current) setError('failed'); }
     finally { pending.current=false; if(alive.current) setBusy(false); }
   };
@@ -103,9 +104,9 @@ export default function AudioDraft({ raw, limit, label, finish, transcribe, jour
       onError={()=>setError('invalid')} onDurationChange={e=>{if(Number.isFinite(e.target.duration)) setDuration(e.target.duration);}}/>
     {transcribe && <p className="text-sm">{label('disclosure')}</p>}
     {error && <p role="alert">{label(error)}</p>}
-    {transcribe && !text && <button type="button" className={button} data-testid="transcribe-audio" disabled={busy} onClick={run}>
+    {transcribe && !editing && <button type="button" className={button} data-testid="transcribe-audio" disabled={busy} onClick={run}>
       <span role="status">{label(busy?'processing':'transcribe')}</span></button>}
-    {text !== '' && <>
+    {editing && <>
       <label>{label('transcript')}<textarea dir="auto" className="block w-full rounded-lg border bg-background p-2" rows={4}
         value={text} onChange={e=>setText(e.target.value)}/></label>
       {!journal && <><div className="flex flex-wrap gap-1">{['summary','tasks'].map(key=>

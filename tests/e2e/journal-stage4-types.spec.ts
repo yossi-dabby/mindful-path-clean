@@ -52,7 +52,15 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
           await remove.click();await expect(images).toHaveCount(0);
           await dialog.locator('#image-upload').setInputFiles(journalImageFile);
           await expect(images.locator('img')).toHaveCount(1);
+          const beforeAudio=state.uploads.length;
           await dialog.locator('#audio-upload').setInputFiles(journalAudioFile);
+          await expect(dialog.getByTestId('draft-player')).toBeVisible();
+          expect(state.uploads.length).toBe(beforeAudio);
+          await dialog.getByTestId('media-cancel').click();
+          expect(state.uploads.length).toBe(beforeAudio);
+          await dialog.locator('#audio-upload').setInputFiles(journalAudioFile);
+          await dialog.getByTestId('confirm-audio').click();
+          await expect.poll(()=>state.uploads.length).toBe(beforeAudio+1);
           await expect(dialog.getByTestId('journal-audio-attachments').locator('audio')).toHaveCount(1);
           await expect.poll(()=>dialog.locator('audio').evaluate((el:HTMLAudioElement)=>el.duration)).toBeGreaterThan(0);
           await page.setViewportSize({width,height:width===768?700:420});

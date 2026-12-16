@@ -20,7 +20,7 @@ export default function LocalAttachment({ file }) {
       <button type="button" onClick={() => dialog.current?.showModal()} data-testid="local-image-preview">
         <img className="size-12 rounded object-cover" src={preview.url} alt={label} />
       </button>
-      <dialog ref={dialog} aria-label={label} className="m-auto rounded-lg bg-background p-2 backdrop:bg-black/60">
+      <dialog data-local-preview="" ref={dialog} aria-label={label} className="m-auto rounded-lg bg-background p-2 backdrop:bg-black/60">
         <button type="button" className="flex size-11 items-center justify-center text-foreground"
           aria-label={t('common.close')} onClick={() => dialog.current.close()}><X /></button>
         <img src={preview.url} className="max-h-[70dvh] max-w-[85vw] object-contain" alt={label} />

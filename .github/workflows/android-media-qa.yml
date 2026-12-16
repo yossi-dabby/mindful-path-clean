@@ -68,11 +68,19 @@ jobs:
         timeout-minutes: 12
         run: |
           set -eu
-          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          if ! command -v sdkmanager; then
+            manager=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+            test -n "$manager"
+            export PATH="$(dirname "$manager"):$PATH"
+          fi
           sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
           echo no | avdmanager create avd -n mediaqa --device pixel_6 -k "system-images;android-35;google_apis;x86_64"
-          if [ ! -w /dev/kvm ]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
-          emulator -avd mediaqa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back emulated -camera-front emulated >"$RUNNER_TEMP/avd.log" 2>&1 &
+          if [ ! -w /dev/kvm ]; then
+            if ! command -v setfacl; then sudo apt-get install -y acl; fi
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          emulator -avd mediaqa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -camera-back emulated -camera-front emulated >"$RUNNER_TEMP/avd.log" 2>&1 &
           trap 'adb -e emu kill >/dev/null || true' EXIT
           timeout 240 adb -e wait-for-device || { tail -25 "$RUNNER_TEMP/avd.log"; exit 1; }
           for i in {1..120}; do

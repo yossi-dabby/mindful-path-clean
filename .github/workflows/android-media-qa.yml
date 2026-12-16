@@ -54,11 +54,22 @@ jobs:
         run: |
           npm run android:build
           node scripts/qa/pack-android-test.mjs
-          (cd android && bash gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest)
+          (
+            cd android
+            set -o pipefail
+            for attempt in 1 2 3; do
+              if bash gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee "$RUNNER_TEMP/build-media.log"; then break; fi
+              if [ "$attempt" = 3 ] || ! grep -Eqi 'status code (429|50[0234])|connection timed out' "$RUNNER_TEMP/build-media.log"; then exit 1; fi
+              sleep $((30 * attempt))
+            done
+          )
           mkdir qa-pair
           cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk scripts/qa/device.ps1 qa-pair/
           git rev-parse HEAD > qa-pair/commit.txt
           (cd qa-pair && sha256sum *.apk device.ps1 | tee sha256.txt)
+      - name: Validate the USB runner with synthetic ADB responses
+        shell: pwsh
+        run: ./scripts/qa/check-device-runner.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: android-device-qa

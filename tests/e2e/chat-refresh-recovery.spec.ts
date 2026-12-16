@@ -170,13 +170,19 @@ test('legacy messages without stable IDs do not cause repeated background refres
   await expect(page.getByRole('log')).toContainText('One small step is enough.');
 });
 
-test('offline manual refresh shows retry and reconnect recovers without losing the draft', async ({ page }, info) => {
+test('offline manual refresh is disabled and reconnect recovers without losing the draft', async ({ page }, info) => {
   const { state } = await setup(page, info.project.name);
   await page.getByTestId('therapist-chat-input').fill(draft);
-  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
-  await refresh(page);
-  await expect(page.getByTestId('chat-load-error')).toBeVisible();
-  await expect(page.getByTestId('chat-load-error').getByRole('button', { name: 'Try again' })).toBeEnabled();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    window.dispatchEvent(new Event('offline'));
+  });
+  await expect(page.getByTestId('offline-draft')).toHaveCount(1);
+  await openMenu(page);
+  await expect(page.getByRole('menuitem', { name: 'Refresh conversation', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('chat-load-error')).toHaveCount(0);
+  await expect(page.getByTestId('therapist-chat-input')).toHaveValue(draft);
   appendReply(state, 'back-online');
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });

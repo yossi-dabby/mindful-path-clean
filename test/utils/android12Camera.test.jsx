@@ -54,3 +54,12 @@ it('keeps the gallery and cancel available after denial',async()=>{
   expect(host.querySelector('dialog')).toBeNull();
   expect(select).not.toHaveBeenCalled();
 });
+it('releases the camera immediately if image encoding fails, even before closing', async () => {
+  HTMLCanvasElement.prototype.toBlob.mockImplementationOnce(cb=>cb(null));
+  await click('open-camera');
+  await click('camera-capture');
+  expect(stop).toHaveBeenCalledOnce();
+  expect(select).not.toHaveBeenCalled();
+  expect(host.querySelector('[role=alert]')).toBeTruthy();
+  expect(host.querySelector('[data-testid="media-cancel"]')).toBeTruthy();
+});

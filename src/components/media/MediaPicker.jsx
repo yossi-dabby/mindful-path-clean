@@ -20,12 +20,12 @@ function CameraView({ label, choose, gallery }) {
     return () => { alive.current = false; };
   }, []);
   useEffect(() => {
+    if (error) return;
     if (photo) return () => URL.revokeObjectURL(photo.url);
     let current = true;
     let stream;
     const stop = () => stream?.getTracks().forEach(track => track.stop());
     setReady(false);
-    setError(false);
     async function start() {
       try {
         stream = await navigator.mediaDevices.getUserMedia({
@@ -36,13 +36,12 @@ function CameraView({ label, choose, gallery }) {
         await video.current.play();
         if (current) setReady(true);
       } catch {
-        stop();
-        if (current) setError(true);
+        if (current) setError(true); // Cleanup stops the stream even if encoding or play fails.
       }
     }
     void start();
     return () => { current = false; stop(); };
-  }, [front, photo]);
+  }, [front, photo, error]);
   const capture = async () => {
     if (busy.current || !ready) return;
     busy.current = true;

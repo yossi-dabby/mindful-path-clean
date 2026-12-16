@@ -1,6 +1,8 @@
 // Each row follows the same order as the seven supported UI languages.
 export const locales = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 export const mediaCopy = {
+  loadingAttachment: ["Loading attachment…","טוען את הקובץ…","Cargando archivo…","Chargement du fichier…","Datei wird geladen…","Caricamento allegato…","Carregando anexo…"],
+  unavailableAudio: ["Audio unavailable.","קובץ השמע אינו זמין.","Audio no disponible.","Audio indisponible.","Audio nicht verfügbar.","Audio non disponibile.","Áudio indisponível."],
   uploading: ["Uploading file…","מעלה את הקובץ…","Subiendo archivo…","Envoi du fichier…","Datei wird hochgeladen…","Caricamento file…","Enviando arquivo…"],
   reading: ["Reading document…","קורא את המסמך…","Leyendo el documento…","Lecture du document…","Dokument wird gelesen…","Lettura documento…","Lendo documento…"],
   expired: ["Your temporary file expired. Attach it again.","העותק הזמני של הקובץ פג. אפשר לצרף אותו שוב.","El archivo temporal caducó. Vuelve a adjuntarlo.","Le fichier temporaire a expiré. Joignez-le à nouveau.","Die temporäre Datei ist abgelaufen. Bitte erneut anhängen.","Il file temporaneo è scaduto. Allegalo di nuovo.","O arquivo temporário expirou. Anexe-o de novo."],

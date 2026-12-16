@@ -69,3 +69,24 @@ it('can switch spoken language or retry with automatic detection without attachi
   expect(transcribe.mock.calls[1][1]).toBeUndefined();
   expect(finish).not.toHaveBeenCalled();
 });
+
+vi.mock('react-i18next',()=>({useTranslation:()=>({i18n:{language:'he'},t:key=>key})}));
+const linkState=vi.hoisted(()=>({value:'pending'}));
+vi.mock('../../src/hooks/usePrivateAttachmentUrl',()=>({
+  usePrivateAttachmentUrl:(_,pending)=>linkState.value==='pending' ? pending : linkState.value,
+}));
+it('shows loading, playable and unavailable private audio without flashing a PDF error',async()=>{
+  const {default:Media}=await import('../../src/components/PrivateAttachmentMedia.jsx');
+  const render=async value=>{
+    linkState.value=value;
+    await act(async()=>root.render(<Media reference="mp-private:111111111111111111111111" as="audio" controls/>));
+    expect(host.textContent).not.toContain('pdf_ui.unavailable');
+  };
+  await render('pending');
+  expect(host.textContent).toContain('טוען את הקובץ');
+  await render('https://example.invalid/audio.mp3');
+  expect(host.querySelector('audio').controls).toBe(true);
+  await render(null);
+  expect(host.querySelector('audio')).toBeNull();
+  expect(host.textContent).toContain('קובץ השמע אינו זמין');
+});

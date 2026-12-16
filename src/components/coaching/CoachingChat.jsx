@@ -535,7 +535,7 @@ export default function CoachingChat({ session, memory, onBack }) {
               <Button
                 data-testid="coach-chat-send"
                 onClick={handleSendMessage}
-                disabled={showRiskPanel || checking || (!file && !inputMessage.trim()) || isLoading || !isConsentResolved || showConsentBanner}
+                disabled={showRiskPanel || !inputMessage.trim() && !file || checking || isLoading || !isConsentResolved || showConsentBanner}
                 aria-label={t('coach.chat.send_aria')}
                 className="inline-flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-primary p-0 text-primary-foreground shadow-[var(--shadow-md)] transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 sm:h-[60px] sm:w-[60px]" mobileLabelKey="send">
 

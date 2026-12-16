@@ -53,6 +53,7 @@ async function startChatWithRuntimeMocks(page: Parameters<typeof mockApi>[0]) {
     uploadedPayloads: [] as Array<{ file_name?: string; file_type?: string }>,
     postedMessages: [] as Array<{ content?: string; file_urls?: string[]; metadata?: any }>,
     extractPdfTextCalls: 0,
+    imageReadCalls: 0,
     metadata422Bodies: [] as Array<any>,
   };
 
@@ -122,6 +123,12 @@ async function startChatWithRuntimeMocks(page: Parameters<typeof mockApi>[0]) {
     }
 
     if (routeFingerprint.includes('extractPdfText')) {
+      if (body?.kind === 'image') {
+        expect(body).toEqual({ file_ref: IMAGE_FILE_REF, kind: 'image' });
+        captured.imageReadCalls += 1;
+        await route.fulfill({ json: { success: true, kind: 'image', text: 'QA-7293 Tag books 10:15' } });
+        return;
+      }
       expect(body?.file_ref).toBe(PDF_FILE_REF);
       expect(body?.file_url).toBeUndefined();
       captured.extractPdfTextCalls += 1;
@@ -301,6 +308,9 @@ test.describe('Stage 4 runtime file-understanding verification', () => {
     const postedContent = String(posted.content || '');
 
     expect(postedContent).toContain('Please describe this image.');
+    expect(captured.imageReadCalls).toBe(1);
+    expect(postedContent).toContain('image_extracted_text: "QA-7293 Tag books 10:15"');
+    await expect(page.getByText('QA-7293', { exact: false })).toHaveCount(0);
     expect(posted.file_urls).toEqual([IMAGE_FILE_URL]);
     expect(postedContent).toContain(IMAGE_FILE_REF);
     expect(posted.metadata).toBeUndefined();

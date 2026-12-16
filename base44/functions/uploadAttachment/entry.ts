@@ -17,7 +17,7 @@ export default async function(req: Request): Promise<Response> {
   const bytes=await read.arrayBuffer();
   const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
   if(actual!==checks[data.name]) return fail('mismatch');
-  const registration=await fetch(origin+'/qa13/fixture',{method:'POST',body:bytes,redirect:'error',signal:AbortSignal.timeout(9000)});
+  const registration=await fetch(origin+'/qa13/fixture',{method:'POST',body:bytes,redirect:'manual',signal:AbortSignal.timeout(9000)});
   if(!registration.ok)return fail('stage-'+registration.status);
   const info=await registration.json();
   if(typeof info.path!=='string'||!info.path.startsWith('/api/private-attachments/'))return fail('path-error');

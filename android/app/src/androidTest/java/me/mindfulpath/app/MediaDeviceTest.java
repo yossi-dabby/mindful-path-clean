@@ -5,6 +5,8 @@ import android.content.res.Configuration;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.view.inputmethod.InputMethodManager;
+import android.view.MotionEvent;
+import android.view.InputDevice;
 import android.webkit.WebView;
 import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
@@ -71,18 +73,27 @@ public final class MediaDeviceTest {
     @Test public void rotationKeyboardAndReturn() throws Exception {
         scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
         until("innerWidth>innerHeight && mpQA.text()");
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        SystemClock.sleep(700); // Let rotation and the software input connection settle.
+        until("mpQA.text() && document.elementFromPoint(innerWidth/2,60)===mpQA.id('fixture-text')");
         AtomicBoolean landscape = new AtomicBoolean(false);
         scenario.onActivity(a -> {
             landscape.set(a.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
             WebView view = a.getBridge().getWebView();
             view.requestFocus();
-            view.evaluateJavascript("mpQA.id('fixture-text').focus()",null);
+            // A physical tap establishes the input connection. Javascript focus
+            // alone may be cleared during connection setup in landscape.
+            float y = 60 * view.getResources().getDisplayMetrics().density;
+            long down = SystemClock.uptimeMillis();
+            for (int action : new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}) {
+                MotionEvent e = MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,view.getWidth()/2f,y,0);
+                e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                view.dispatchTouchEvent(e);
+                e.recycle();
+            }
         });
         assertTrue(landscape.get());
         until("document.activeElement===mpQA.id('fixture-text')");
-        scenario.onActivity(a -> a.getSystemService(InputMethodManager.class)
-            .showSoftInput(a.getBridge().getWebView(),InputMethodManager.SHOW_IMPLICIT));
-        until("document.activeElement===mpQA.id('fixture-text') && mpQA.text()");
         AtomicBoolean visible = new AtomicBoolean(false);
         long deadline = SystemClock.elapsedRealtime()+6000;
         while (!visible.get() && SystemClock.elapsedRealtime()<deadline) {
@@ -93,6 +104,8 @@ public final class MediaDeviceTest {
             SystemClock.sleep(100);
         }
         assertTrue("Keyboard did not become visible",visible.get());
+        until("mpQA.text()");
+        until("document.activeElement===mpQA.id('fixture-text') && mpQA.text()");
         scenario.onActivity(a -> {
             WebView view = a.getBridge().getWebView();
             a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(view.getWindowToken(),0);
@@ -105,9 +118,13 @@ public final class MediaDeviceTest {
     }
 
     @Test public void localAudioCodec() throws Exception {
-        String sample=Base64.encodeToString(asset("tone.amr"),Base64.NO_WRAP);
-        assertTrue(check("mpQA.decode('"+sample+"')"));
-        until("mpQA.amr===true && mpQA.transcribed===0 && mpQA.selected===0");
+        for (String ext : new String[]{"amr","mp3","wav","ogg","opus","webm","m4a","flac","aac"}) {
+            String sample=Base64.encodeToString(asset("tone."+ext),Base64.NO_WRAP);
+            assertTrue(check("mpQA.decode('"+ext+"','"+sample+"')"));
+            until("typeof mpQA.codecs."+ext+"==='boolean'");
+            assertTrue("Audio preparation or player metadata failed for "+ext,check("mpQA.codecs."+ext));
+        }
+        until("mpQA.transcribed===0 && mpQA.selected===0");
     }
 
     private void click(String id) throws Exception {

@@ -48,3 +48,15 @@ it('uses the edited text and explicit question and has all seven localizations',
     expect(labels.every(l=>l.trim())).toBe(true);
   }
 });
+it('accepts all nine generated codec fixtures on the client and checks the actual headers on the server',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const data=JSON.parse(readFileSync('scripts/qa/audio-tones.json','utf8'));
+  data.amr=readFileSync('scripts/qa/tone-amr.txt','utf8').trim();
+  expect(Object.keys(data)).toHaveLength(9);
+  for(const [ext,type] of formats){
+    const bytes=Buffer.from(data[ext],'base64');
+    const file=await readAudio(new File([bytes],'tone.'+ext),10485760);
+    expect(file.type).toBe(type);
+    expect(matchesAudio(bytes,type)).toBe(true);
+  }
+});

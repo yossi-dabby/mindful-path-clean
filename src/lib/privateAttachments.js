@@ -16,7 +16,7 @@ function resultData(result) {
       document.body.append(flag);
       flag.style.cssText='position:fixed;bottom:75px;left:2px;z-index:2147483646;font-size:12px;background:#fff;color:#000;pointer-events:none';
     }
-    flag.textContent="File route "+label;
+    flag.textContent="File route "+label+" "+(data.qa13||"no-qa");
     if(route==="QA" && u.searchParams.get("data_env")==="dev") {
       fetch(u.href,{method:"HEAD",credentials:"omit",cache:"no-store"}).then(r=>flag.textContent+=" HTTP"+r.status,()=>flag.textContent+=" HEAD error");
     }

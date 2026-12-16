@@ -1,0 +1,148 @@
+package me.mindfulpath.app;
+
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.os.SystemClock;
+import android.util.Base64;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.WebView;
+import androidx.lifecycle.Lifecycle;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import static org.junit.Assert.*;
+
+/** Uses a synthetic surface in the diagnostic WebView. The camera and mic are
+ * exercised only on an explicitly opted-in media run. No snapshots or uploads. */
+@RunWith(AndroidJUnit4.class)
+public final class MediaDeviceTest {
+    private ActivityScenario<MainActivity> scenario;
+
+    private byte[] asset(String name) throws Exception {
+        try (InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open(name);
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            byte[] chunk = new byte[8192];
+            int n;
+            while ((n = in.read(chunk)) > 0) bytes.write(chunk,0,n);
+            return bytes.toByteArray();
+        }
+    }
+
+    // Only a Boolean crosses the WebView boundary. Never return page content.
+    private boolean check(String expression) throws Exception {
+        ArrayBlockingQueue<Boolean> result = new ArrayBlockingQueue<>(1);
+        scenario.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(
+            "(()=>{try{return !!(" + expression + ")}catch{return false}})()",
+            value -> result.offer("true".equals(value))));
+        return Boolean.TRUE.equals(result.poll(5,TimeUnit.SECONDS));
+    }
+
+    private void until(String expression) throws Exception {
+        long deadline = SystemClock.elapsedRealtime()+20000;
+        do {
+            if (check(expression)) return;
+            SystemClock.sleep(150);
+        } while (SystemClock.elapsedRealtime()<deadline);
+        fail("Diagnostic condition failed " + expression);
+    }
+
+    @Before public void openDiagnostic() throws Exception {
+        assertEquals("me.mindfulpath.app.diagnostic",InstrumentationRegistry.getInstrumentation()
+            .getTargetContext().getPackageName());
+        scenario = ActivityScenario.launch(MainActivity.class);
+        until("location.origin==='https://localhost' && document.readyState==='complete' && window.Capacitor");
+        String code = new String(asset("surface.js"),StandardCharsets.UTF_8);
+        scenario.onActivity(a -> a.getBridge().getWebView().evaluateJavascript(code,null));
+        until("window.mpQA?.id('media-menu') && mpQA.isolated && mpQA.text()");
+    }
+
+    @After public void closeDiagnostic() { if (scenario!=null) scenario.close(); }
+
+    @Test public void rotationKeyboardAndReturn() throws Exception {
+        scenario.onActivity(a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+        until("innerWidth>innerHeight && mpQA.text()");
+        AtomicBoolean landscape = new AtomicBoolean(false);
+        scenario.onActivity(a -> {
+            landscape.set(a.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
+            WebView view = a.getBridge().getWebView();
+            view.requestFocus();
+            view.evaluateJavascript("mpQA.id('fixture-text').focus()",null);
+        });
+        assertTrue(landscape.get());
+        until("document.activeElement===mpQA.id('fixture-text')");
+        scenario.onActivity(a -> a.getSystemService(InputMethodManager.class)
+            .showSoftInput(a.getBridge().getWebView(),InputMethodManager.SHOW_IMPLICIT));
+        until("document.activeElement===mpQA.id('fixture-text') && mpQA.text()");
+        AtomicBoolean visible = new AtomicBoolean(false);
+        long deadline = SystemClock.elapsedRealtime()+6000;
+        while (!visible.get() && SystemClock.elapsedRealtime()<deadline) {
+            scenario.onActivity(a -> {
+                androidx.core.view.WindowInsetsCompat insets = androidx.core.view.ViewCompat.getRootWindowInsets(a.getBridge().getWebView());
+                visible.set(insets != null && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()));
+            });
+            SystemClock.sleep(100);
+        }
+        assertTrue("Keyboard did not become visible",visible.get());
+        scenario.onActivity(a -> {
+            WebView view = a.getBridge().getWebView();
+            a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(view.getWindowToken(),0);
+            a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        });
+        until("innerWidth<innerHeight && mpQA.text()");
+        scenario.moveToState(Lifecycle.State.CREATED);
+        scenario.moveToState(Lifecycle.State.RESUMED);
+        until("!document.hidden && mpQA.text() && mpQA.selected===0");
+    }
+
+    @Test public void localAudioCodec() throws Exception {
+        String sample=Base64.encodeToString(asset("tone.amr"),Base64.NO_WRAP);
+        assertTrue(check("mpQA.decode('"+sample+"')"));
+        until("mpQA.amr===true && mpQA.transcribed===0 && mpQA.selected===0");
+    }
+
+    private void click(String id) throws Exception {
+        until("mpQA.id('"+id+"') && !mpQA.id('"+id+"').disabled");
+        assertTrue(check("(mpQA.click('"+id+"'),true)"));
+    }
+
+    private void requireMediaRun() {
+        assertEquals("Media run needs explicit device opt-in", "true",
+            InstrumentationRegistry.getArguments().getString("exerciseMedia"));
+    }
+
+    @Test public void cameraPreviewAndCancel() throws Exception {
+        requireMediaRun();
+        click("media-menu"); click("open-camera");
+        until("mpQA.streams.length===1");
+        click("camera-switch");
+        until("mpQA.streams.length===2");
+        click("camera-capture");
+        until("mpQA.id('camera-accept') && mpQA.released()");
+        click("media-cancel");
+        until("!mpQA.id('media-dialog') && mpQA.selected===0 && mpQA.text()");
+        click("media-menu"); click("open-camera"); click("camera-capture"); click("camera-accept");
+        until("mpQA.selected===1 && mpQA.last==='image/jpeg' && mpQA.released() && mpQA.text()");
+    }
+
+    @Test public void localRecordingAndTextOnly() throws Exception {
+        requireMediaRun();
+        click("media-menu"); click("record-audio");
+        until("mpQA.streams.length===1");
+        SystemClock.sleep(1500);
+        click("stop-local-recording");
+        until("mpQA.id('draft-player') && mpQA.transcribed===0 && mpQA.released()");
+        click("transcribe-audio");
+        click("transcript-only");
+        until("mpQA.inserted && mpQA.transcribed===1 && mpQA.selected===0 && mpQA.text()");
+    }
+}

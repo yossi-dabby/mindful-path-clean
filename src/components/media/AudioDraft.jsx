@@ -93,7 +93,7 @@ export default function AudioDraft({ raw, limit, label, finish, transcribe, jour
     finish(withAudio ? preview.file : null,text.trim() ? transcriptDraft(text,task ? label(task) : '',question) : '');
   };
   if (error && !['failed','offline'].includes(error)) return <p role="alert">{label(error)}</p>;
-  if (!source) return <button type="button" className={button} disabled={!ready} onClick={()=>{
+  if (!source) return <button type="button" data-testid="stop-local-recording" className={button} disabled={!ready} onClick={()=>{
     if (recording.current?.state === 'recording') recording.current.stop();
   }}>{label('stop')} · {clock(seconds)}</button>;
   if (!preview) return <p role="status">{label('processingLocal')}</p>;

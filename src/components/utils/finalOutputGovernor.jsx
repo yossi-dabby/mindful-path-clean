@@ -106,6 +106,16 @@ const LATIN_LANG_MARKERS = {
   en: /\b(the|is|are|was|were|and|with|for|you|your|that|this|have|will|can|not)\b/gi,
 };
 
+function isRequestedHebrewReply(question, answer) {
+  if (typeof question !== 'string' || typeof answer !== 'string') return false;
+  const hebrew = s => (s.match(/[\u05D0-\u05EA]/g) || []).length;
+  const mostlyHebrew = s => hebrew(s) > (s.match(/\p{L}/gu) || []).length / 2;
+  if (!mostlyHebrew(answer)) return false;
+  if (/\b(?:in|using)\s+(?:english|spanish|french|german|portuguese|italian)\b|ב(?:אנגלית|ספרדית|צרפתית|גרמנית|פורטוגזית|איטלקית)/iu.test(question)) return false;
+  return /\b(?:in|using)\s+hebrew\b|\bhebrew\s+only\b|בעברית/iu.test(question) ||
+    mostlyHebrew(question);
+}
+
 function hasLanguageContamination(text, lang) {
   if (!text || !lang) return false;
 
@@ -833,7 +843,11 @@ export function applyFinalOutputGovernor(text, opts = {}) {
   // Normalise the caller-supplied session language before any use.
   // An absent, empty, or unrecognised value fails safely to English — never Hebrew.
   const rawLang = opts.lang;
-  const normalizedLang = rawLang !== undefined ? normalizeSessionLanguage(rawLang) : undefined;
+  const lockedLang = rawLang !== undefined ? normalizeSessionLanguage(rawLang) : undefined;
+  // The preceding visible user turn can request Hebrew inside a Latin
+  // session. Apply Hebrew checks for this reply only. Never change the lock.
+  const normalizedLang = !opts.preserveCoachingResponse && lockedLang &&
+    isRequestedHebrewReply(opts.userMessage, text) ? 'he' : lockedLang;
 
   if (!text || typeof text !== 'string') return getFailsafe(normalizedLang || 'en');
 

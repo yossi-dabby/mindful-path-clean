@@ -4,6 +4,7 @@ import { renderTour, renderTourTeaser } from './tour.mjs';
 import { getKnowledgeCopy, getKnowledgeMeta, isKnowledgePath, isArticlePath, ARTICLE_LANGUAGES } from './knowledge/catalog.mjs';
 import { renderKnowledge, renderKnowledgeTeaser } from './knowledge/render.mjs';
 import { KNOWLEDGE_CSS } from './knowledge/styles.mjs';
+import { policyNavigation, POLICY_NAV_CSS } from '../policy-navigation.mjs';
 import { INTRODUCTION_CSS } from './styles.mjs';
 import { getTrustCopy, getTrustMeta, isTrustPath } from './trust-copy.mjs';
 import { renderFaq, renderStart, renderFaqTeaser, renderStartTeaser } from './trust.mjs';
@@ -40,7 +41,7 @@ const ico = name => '<span class="ico" aria-hidden="true">' + icon(name) + '</sp
 const brand = lang => '<a class="brand" href="' + pathFor('/',lang) + '"><span class="brand-mark"><img src="/icons/icon-192.png" width="43" height="43" alt=""></span><span>Mindful Path</span></a>';
 const button = (text,href,variant='primary',withArrow=true,small=false) => '<a class="btn btn-' + variant + (small?' btn-small':'') + '" href="' + esc(href) + '">' + esc(text) + (withArrow?arrow:'') + '</a>';
 const plot = '<svg class="plot" viewBox="0 0 320 108" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false"><g stroke="#c5d6c6" stroke-width="1"><path d="M12 19H308M12 43H308M12 67H308M12 91H308"/></g><path d="M15 77 62 51 110 60 158 33 206 53 254 27 305 47V91H15Z" fill="#bad8c3" opacity=".55"/><path d="M15 77 62 51 110 60 158 33 206 53 254 27 305 47" fill="none" stroke="#397c68" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><g fill="#397c68">'+[["15","77"],["62","51"],["110","60"],["158","33"],["206","53"],["254","27"],["305","47"]].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="3.6"/>').join('')+'</g></svg>';
-function header(c, lang, pathname) {
+function header(c, lang, pathname, copy, commerce) {
   const home = pathFor('/',lang);
   const knowledge = getKnowledgeCopy(lang);
   const trustCopy = getTrustCopy(lang);
@@ -48,7 +49,7 @@ function header(c, lang, pathname) {
   const localeLinks = available.map(code => '<a lang="' + code + '" hreflang="' + code + '" href="' + pathFor(pathname,code) + '"' + (code===lang?' aria-current="true"':'') + '>' + localeNames[code] + '</a>').join('');
   return '<a class="skip" href="#main">' + esc(c.skip) + '</a><header class="site-header"><div class="wrap nav">'+brand(lang)
     +'<nav class="navlinks" aria-label="'+esc(c.nav)+'"><a href="'+home+'#tools">'+esc(knowledge.navTools)+'</a><a href="'+pathFor('/tour',lang)+'"'+(pathname==='/tour'?' aria-current="page"':'')+'>'+esc(knowledge.navTour)+'</a><a href="'+home+'#path">'+esc(knowledge.navPath)+'</a><a href="'+pathFor('/knowledge',lang)+'"'+(isKnowledgePath(pathname)?' aria-current="page"':'')+'>'+esc(knowledge.navKnowledge)+'</a><a href="'+pathFor('/faq',lang)+'"'+(pathname==='/faq'?' aria-current="page"':'')+'>'+esc(trustCopy.nav)+'</a></nav>'
-    +'<div class="actions"><details class="locale"><summary aria-label="'+esc(c.language+': '+localeNames[lang])+'">'+icon('globe')+'<span lang="'+lang+'">'+localeNames[lang]+'</span></summary><div class="locale-menu">'+localeLinks+'</div></details>'+button(c.open,appUrl,'primary',false,true)+'</div></div></header>';
+    +'<div class="actions"><details class="locale"><summary aria-label="'+esc(c.language+': '+localeNames[lang])+'">'+icon('globe')+'<span lang="'+lang+'">'+localeNames[lang]+'</span></summary><div class="locale-menu">'+localeLinks+'</div></details>'+button(c.open,appUrl,'primary',false,true)+'</div></div>'+policyNavigation(copy, commerce, esc, pathname)+'</header>';
 }
 function footer(c, lang, copy, ui, commerce, pathname) {
   const links=[['/about',ui.about_title],['/features',c.allTools],['/tour',getTourCopy(lang).nav],['/knowledge',getKnowledgeCopy(lang).nav],['/faq',getTrustCopy(lang).nav],['/start',getTrustCopy(lang).start],['/pricing',commerce.pricing],['/refunds',commerce.refunds],['/privacy',copy.common.privacy],['/terms',copy.common.terms],['/account-deletion',ui.account_delete_title],['/data-deletion',ui.data_delete_title],['/contact',copy.common.contact]];
@@ -107,5 +108,5 @@ export function renderIntroduction({ pathname, copy, ui, commerce, offer }) {
   const lang=copy.language, dir=copy.direction, c=getIntroductionCopy(lang);
   const title=isTrustPath(pathname)?getTrustMeta(pathname,lang).title:isKnowledgePath(pathname)?getKnowledgeMeta(pathname,lang).title:pathname==='/tour'?getTourCopy(lang).title:pathname==='/features'?c.detailTitle:'Mindful Path';
   const body=pathname==='/faq'?renderFaq(c,lang,copy,ui,commerce,offer):pathname==='/start'?renderStart(c,lang,copy,ui,commerce):isKnowledgePath(pathname)?renderKnowledge(c,lang,pathname):pathname==='/tour'?renderTour(c,lang):pathname==='/features'?details(c,lang,commerce):home(c,lang,dir,ui,copy,commerce,offer);
-  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
+  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+POLICY_NAV_CSS+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname,copy,commerce)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
 }

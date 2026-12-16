@@ -2939,12 +2939,15 @@ export default function Chat() {
     },
   });
 
-  const { data: currentConversationData, isError: currentConversationError } = useQuery({
+  const { data: currentConversationData, isError: currentConversationError, isFetching: refreshingConversation } = useQuery({
     queryKey: ['currentConversation', currentConversationId],
     queryFn: async () => currentConversationId ? requireConversation(await base44.agents.getConversation(currentConversationId), currentConversationId) : null,
     // A new text session seeds this query with the creation response.
     // A second hydration read could race the first reply and reset its baseline.
-    refetchOnMount: !hasPreview,
+    // Returning from another page can expose a cached opening turn while
+    // this read runs. Only seed the empty timeline after the read settles.
+    staleTime: 0,
+    refetchOnMount: hasPreview ? false : 'always',
     enabled: !!currentConversationId,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -2963,6 +2966,7 @@ export default function Chat() {
     // Skip hydration once local message state already exists so subscription/polling
     // updates remain authoritative for the active in-memory session.
     if (!currentConversationId || !currentConversationData || messages.length > 0) return;
+    if (refreshingConversation && !hasPreview) return;
 
     const firstUserMsg = (currentConversationData.messages || []).find((m) => m.role === 'user' && m.content);
     const embeddedLang = firstUserMsg?.content?.match(/\[SESSION_LANGUAGE:\s*([a-zA-Z]{2})\b/)?.[1]?.toLowerCase();
@@ -3024,7 +3028,7 @@ export default function Chat() {
         clearLoadingTimeout: true,
       });
     }
-  }, [currentConversationData, currentConversationId, i18n.language, messages.length]);
+  }, [currentConversationData, currentConversationId, i18n.language, messages.length, refreshingConversation, hasPreview]);
 
   useEffect(() => {
     const controller = sessionStartOpenerFallbackRef.current;

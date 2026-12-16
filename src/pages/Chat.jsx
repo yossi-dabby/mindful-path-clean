@@ -27,7 +27,7 @@ import { Send, Loader2, Menu, Sparkles, ArrowLeft, Trash2, Mic, Square, Play, Pa
 import PremiumIcon from '@/components/ui/PremiumIcon';
 import { useToast } from '@/components/ui/use-toast';
 import { useChatRefresh } from '@/hooks/useChatRefresh';
-import { readRefreshSnapshot, commitRefreshedSnapshot } from '@/lib/chatRefreshRecovery';
+import { readRefreshSnapshot, commitRefreshedSnapshot, conversationReadOptions, initialConversationSnapshot } from '@/lib/chatRefreshRecovery';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
   AlertDialog,
@@ -2939,18 +2939,18 @@ export default function Chat() {
     },
   });
 
-  const { data: currentConversationData, isError: currentConversationError } = useQuery({
+  const conversationQuery = useQuery({
     queryKey: ['currentConversation', currentConversationId],
     queryFn: async () => currentConversationId ? requireConversation(await base44.agents.getConversation(currentConversationId), currentConversationId) : null,
-    // A new text session seeds this query with the creation response.
-    // A second hydration read could race the first reply and reset its baseline.
-    refetchOnMount: !hasPreview,
+    ...conversationReadOptions(hasPreview),
     enabled: !!currentConversationId,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false
   });
 
+  const currentConversationError = conversationQuery.isError;
+  const currentConversationData = initialConversationSnapshot(conversationQuery, hasPreview);
   useEffect(() => {
     if (!currentConversationId || !currentConversationData) return;
     rememberConversationSessionIdentity(

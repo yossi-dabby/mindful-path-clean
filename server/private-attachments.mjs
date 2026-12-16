@@ -27,9 +27,14 @@ export function createPrivateAttachmentHandler({ fetchFile = fetch, upstream = U
     const token = url.searchParams.get('token');
     if (!match || !Object.hasOwn(MIME, match[2]) || !/^\d{10}\.\d{10}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/.test(token || '')) return reply(403);
     if (url.searchParams.get('attachment') && url.searchParams.get('attachment') !== match[1]) return reply(403);
+    // Never forward caller headers. The vault authenticates the selected
+    // environment as part of the capability, even for otherwise identical rows.
+    const env = url.searchParams.getAll('data_env');
+    if (env.length && (env.length !== 1 || env[0] !== 'dev')) return reply(403);
     const target = new URL(upstream); target.searchParams.set('attachment', match[1]); target.searchParams.set('token', token);
     try {
       const headers = req.headers.range ? { Range: req.headers.range } : {};
+      if (env[0] === 'dev') headers['X-Data-Env'] = 'dev';
       const response = await fetchFile(target, { method: req.method, headers, redirect: 'error', signal: AbortSignal.timeout(30000), cache: 'no-store' });
       if (![200, 206].includes(response.status)) return reply([401, 403, 404, 416].includes(response.status) ? response.status : 503);
       const type = (response.headers.get('content-type') || '').split(';')[0].toLowerCase();

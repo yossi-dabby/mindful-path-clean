@@ -253,3 +253,43 @@ test('disconnect keeps one localized notice and does not resubmit a draft on rec
   await expect(page.getByText('pending.txt')).toBeVisible();
   expect(state.writes.length).toBe(before);
 });
+
+// Follow actual links: a page.goto would reload the document and destroy
+// the in-memory, intentionally non-persistent draft.
+async function goHomeAndReturn(page: Page) {
+  const origin = await page.evaluate(() => performance.timeOrigin);
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(page.getByTestId('chat-root')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Chat', exact: true }).click();
+  await expect(page.getByTestId('chat-root')).toHaveAttribute('data-page-ready', 'true');
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin);
+}
+
+test('preserves the first unsent attachment across Home and never revives it after removal', async ({ page }, info) => {
+  const state = await prepareChatStage2(page, { width: info.project.name === 'web-desktop' ? 1440 : 390 });
+  const input = page.getByTestId('therapist-chat-input');
+  await input.fill(draft);
+  const name = 'pending-qa13.txt';
+  const file = page.getByText(name, { exact: true });
+  await page.getByTestId('chat-file-input').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from('QA') });
+  await expect(file).toBeVisible();
+  await goHomeAndReturn(page);
+  await expect(input).toHaveValue(draft);
+  await expect(file).toBeVisible();
+  await page.getByRole('button', { name: 'Remove attachment' }).click();
+  await expect(file).toHaveCount(0);
+  await goHomeAndReturn(page);
+  await expect(input).toHaveValue(draft);
+  await expect(file).toHaveCount(0);
+  expect(state.requests.filter(request => request.startsWith('POST'))).toEqual([]);
+});
+
+test('returns to the latest saved turn once even when a stale opener was cached', async ({ page }, info) => {
+  const { state } = await setup(page, info.project.name);
+  appendReply(state, 'after-cache');
+  await goHomeAndReturn(page);
+  const log = page.getByRole('log');
+  await expect(log.getByText('Synthetic saved question after-cache.', { exact: true })).toHaveCount(1);
+  await expect(log.getByText('Synthetic saved response after-cache.', { exact: true })).toHaveCount(1);
+  expect(state.requests.filter(request => request.startsWith('POST'))).toEqual([]);
+});

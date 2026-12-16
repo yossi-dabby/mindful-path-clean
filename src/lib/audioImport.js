@@ -52,6 +52,16 @@ export async function normalizeAudio(raw, limit = 10*1024*1024) {
   const file = await readAudio(raw,limit);
   // The existing private vault and transcription endpoint accept these directly.
   if (!['audio/flac','audio/amr','audio/aac'].includes(file.type)) return file;
+  return speechWav(file, limit);
+}
+
+// Only prepare a WAV for an explicit transcription request. Preserve the
+// validated original for playback, cancellation and optional attachment.
+export function transcriptionInput(file, limit = 10*1024*1024) {
+  return file.type === 'audio/mp4' ? speechWav(file, limit) : file;
+}
+
+async function speechWav(file, limit) {
   let decoded;
   try {
     const ctx = new OfflineAudioContext(1,1,16000);

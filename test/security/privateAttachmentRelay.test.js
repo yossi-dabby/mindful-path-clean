@@ -38,6 +38,17 @@ describe('bounded private-file relay', () => {
     }
     expect(fetchFile).not.toHaveBeenCalled();
   });
+  it('routes explicit Test links, ignores arbitrary headers and rejects ambiguous environments', async () => {
+    for (const suffix of ['&data_env=prod', '&data_env=dev&data_env=dev', '&data_env=']) {
+      expect((await fetch(url() + suffix)).status).toBe(403);
+    }
+    expect(fetchFile).not.toHaveBeenCalled();
+    fetchFile.mockImplementation(async () => new Response('file', { headers: { 'Content-Type': 'application/pdf' } }));
+    await fetch(url() + '&data_env=dev', { headers: { 'X-Data-Env': 'prod', Range: 'bytes=0-3' } });
+    expect(fetchFile.mock.calls[0][1].headers).toEqual({ 'X-Data-Env': 'dev', Range: 'bytes=0-3' });
+    await fetch(url(), { headers: { 'X-Data-Env': 'dev' } });
+    expect(fetchFile.mock.calls[1][1].headers).toEqual({});
+  });
   it('does not proxy mutations', async () => {
     expect((await fetch(url(), { method: 'POST', body: 'test' })).status).toBe(405); expect(fetchFile).not.toHaveBeenCalled();
   });

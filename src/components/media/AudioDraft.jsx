@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { locales } from '../../lib/mediaCopy.js';
-import { normalizeAudio, transcriptDraft } from '../../lib/audioImport.js';
+import { normalizeAudio, transcriptDraft, transcriptionInput } from '../../lib/audioImport.js';
 
 const button = 'min-h-11 rounded-xl border border-border p-2 text-sm bg-card hover:bg-secondary disabled:opacity-50';
 const clock = s => Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,'0');
@@ -90,10 +90,12 @@ export default function AudioDraft({ raw, limit, label, finish, transcribe, jour
     setError('');
     setBusy(true);
     try {
-      const value = await transcribe(preview.file, spoken || undefined);
+      const input = await transcriptionInput(preview.file, limit);
+      if (!alive.current) return;
+      const value = await transcribe(input, spoken || undefined);
       if (typeof value !== 'string' || !value.trim()) throw Error('empty');
       if (alive.current) { setEditing(true); setText(value.trim()); }
-    } catch { if(alive.current) setError('failed'); }
+    } catch (e) { if(alive.current) setError(['tooLarge','noDecoder'].includes(e.message) ? e.message : 'failed'); }
     finally { pending.current=false; if(alive.current) setBusy(false); }
   };
   const done = withAudio => {

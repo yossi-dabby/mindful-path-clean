@@ -11,7 +11,7 @@ export function policyNavigation(copy, commerce, escapeHtml, currentPath) {
     const current = path === currentPath ? ' aria-current="page"' : '';
     return `<a href="${path}?lang=${copy.language}"${current}>${escapeHtml(label)}</a>`;
   });
-  return `<nav class="policy-nav" aria-label="${escapeHtml(commerce.policies)}">${anchors.join('')}</nav>`;
+  return `<nav class="policy-nav" aria-label="Mindful Path · ${escapeHtml(commerce.policies)}">${anchors.join('')}</nav>`;
 }
 
 export const POLICY_NAV_CSS = `
@@ -20,6 +20,14 @@ header .policy-nav a{display:flex;align-items:center;justify-content:center;min-
 header .policy-nav a:is(:hover,:focus-visible,[aria-current]){text-decoration:underline;text-underline-offset:4px}
 header .policy-nav a:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
 @media(max-width:760px){header .policy-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;padding-inline:8px}}
+@media(max-width:420px){
+  .site-header .nav{padding-block:6px;row-gap:4px}
+  .site-header .navlinks{padding-top:0;column-gap:10px}
+  .hero{padding-top:16px}
+  .hero-copy{padding-block:0}
+  .hero-copy h1{font-size:clamp(30px,9vw,37px)}
+  .hero-copy .lede{line-height:1.55;margin-block:12px 16px}
+}
 @media(min-width:901px) and (max-width:1150px){.site-header{position:relative;top:auto}}
 @media(min-width:1151px) and (min-height:601px){html{scroll-padding-top:186px}}
 `;

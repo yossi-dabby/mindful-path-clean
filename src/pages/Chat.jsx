@@ -1,3 +1,4 @@
+import { attachmentGrounding, inConversation, requireConversation } from '../lib/conversationScope.js';
 import { hideChatSessions } from '@/lib/chatDeletion';
 import { createSessionLabels } from '@/lib/chatSessionLabels';
 import { useAuth } from '@/lib/AuthContext';
@@ -2332,6 +2333,7 @@ export default function Chat() {
           console.log('[Visibility] Still loading - forcing refetch');
           try {
             const conversation = await base44.agents.getConversation(currentConversationId);
+            if (!mountedRef.current || currentConversationIdRef.current !== currentConversationId || !inConversation(conversation, currentConversationId)) return;
             const guarded = buildVisibleConversationMessages(conversation.messages || [], sessionLanguageRef.current);
             const visibilityFinality = evaluateAssistantSnapshotFinality(guarded, 'VisibilityRefetch');
             const updated = safeUpdateMessages(guarded, 'VisibilityRefetch');
@@ -2401,6 +2403,8 @@ export default function Chat() {
           return;
         }
 
+        if (currentConversationIdRef.current !== currentConversationId ||
+          !inConversation(data, currentConversationId, 'chat', true)) return;
         // Summary metadata is independent of streaming message reconciliation.
         // Keep the rendered summary current without requiring a page refresh.
         if (data && Object.prototype.hasOwnProperty.call(data, 'session_summary')) {
@@ -2471,6 +2475,10 @@ export default function Chat() {
             refetchDebounceRef.current = setTimeout(async () => {
               try {
                 const refetched = await base44.agents.getConversation(currentConversationId);
+                if (!mountedRef.current || currentConversationIdRef.current !== currentConversationId || !inConversation(refetched, currentConversationId)) {
+                  isRefetchingRef.current = false;
+                  return;
+                }
                 const guardedRefetch = buildVisibleConversationMessages(refetched.messages || [], sessionLanguageRef.current);
                 safeUpdateMessages(guardedRefetch, 'Refetch');
                 // Phase 2 fix: clear loading after refetch completes.  The subscription
@@ -2882,7 +2890,7 @@ export default function Chat() {
         (async () => {
           if (!conversationId) return;
           const snapshot = await readRefreshSnapshot({
-            read: () => base44.agents.getConversation(conversationId),
+            read: async () => requireConversation(await base44.agents.getConversation(conversationId), conversationId),
             prepare: (messages) => buildVisibleConversationMessages(messages, sessionLanguageRef.current),
             isCurrent,
             hasAssistantChanges: (messages) => hasAssistantSnapshotContentChange(lastConfirmedMessagesRef.current, messages),
@@ -2915,7 +2923,7 @@ export default function Chat() {
 
   const { data: currentConversationData, isError: currentConversationError } = useQuery({
     queryKey: ['currentConversation', currentConversationId],
-    queryFn: () => currentConversationId ? base44.agents.getConversation(currentConversationId) : null,
+    queryFn: async () => currentConversationId ? requireConversation(await base44.agents.getConversation(currentConversationId), currentConversationId) : null,
     // A new text session seeds this query with the creation response.
     // A second hydration read could race the first reply and reset its baseline.
     refetchOnMount: !hasPreview,
@@ -3262,7 +3270,7 @@ export default function Chat() {
         clearLoadingTimeout: true,
       });
 
-      let conversation = await base44.agents.getConversation(conversationId);
+      let conversation = requireConversation(await base44.agents.getConversation(conversationId), conversationId);
       if (!mountedRef.current || selection !== conversationSelectionRef.current) return;
       // Lock session language for this conversation.
       // Prefer the SESSION_LANGUAGE directive embedded in the first user message.
@@ -4280,6 +4288,7 @@ export default function Chat() {
       mark('conversation');
       if (!mountedRef.current || currentConversationIdRef.current !== convId ||
         riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
+      requireConversation(conversation, convId);
       const conversationAgentName = conversation?.agent_name;
       if (conversationAgentName && LEGACY_VARIANT_PROFILES.includes(conversationAgentName)) {
         if (loadingTimeoutRef.current) {
@@ -4496,8 +4505,8 @@ export default function Chat() {
         const lines = [
         '[ATTACHMENT_CONTEXT]',
         `type: ${attachmentMeta.type}`,
-        `url: ${attachmentDeliveryUrl}`];
-        if (attachmentMeta.name) lines.push(`name: ${attachmentMeta.name}`);
+        `url: ${attachmentDeliveryUrl}`, attachmentGrounding];
+        if (attachmentMeta.name) lines.push(`name: ${attachmentMeta.name.replace(/[\r\n[\]]/g, ' ')}`);
         if (typeof pdfAttachmentMetadata.pdf_page_count === 'number') {
           lines.push(`pdf_page_count: ${pdfAttachmentMetadata.pdf_page_count}`);
         }
@@ -4624,6 +4633,8 @@ export default function Chat() {
           try {
             mark('first_read');
             const updatedConv = await base44.agents.getConversation(convId);
+            if (!mountedRef.current || currentConversationIdRef.current !== convId) return;
+            requireConversation(updatedConv, convId);
             mark('first_snapshot');
             const guardedPoll = buildVisibleConversationMessages(updatedConv.messages || [], sessionLanguageRef.current);
             const pollFinality = evaluatePollingAssistantFinality(guardedPoll);
@@ -5347,6 +5358,7 @@ export default function Chat() {
     const sendRiskEpoch = riskEpochRef.current;
 
     const conversation = await base44.agents.getConversation(currentConversationId);
+    if (!mountedRef.current || currentConversationIdRef.current !== currentConversationId || !inConversation(conversation, currentConversationId)) return;
     if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
     setIsLoading(true);
 

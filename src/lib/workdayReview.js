@@ -1,6 +1,6 @@
 // Review only explicit, same-day Hebrew work schedules. Never invent a plan
 // or rewrite quoted times. Carry numeric constraints across one exchange only.
-const clock = /(?:^|[^\d])([01]?\d|2[0-3])[:.]([0-5]\d)\s*[-–—]\s*([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/u;
+const clock = /(?:^|[^\d])([01]?\d|2[0-3])[:.]([0-5]\d)\s*[-–—־]\s*([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/u;
 const asMinutes = (hour, minute) => Number(hour) * 60 + Number(minute);
 function span(line) {
   const match = clock.exec(line);
@@ -16,13 +16,30 @@ export function workdayLimits(previous, request) {
   // Keep the range next to an explicit single focus session. An unrelated
   // estimate elsewhere in the same answer is not a constraint on the plan.
   const normalized = text.replace(/בין (\d{1,3})\s+ל[־–—-]?\s*(\d{1,3})(?=\s+דקות)/gu, '$1–$2');
-  const focus = /חלון אחד (?:של )?(\d{1,3})\s*(?:[-–—־]|עד)\s*(\d{1,3})\s+דקות לעבודה עמוקה/u.exec(normalized)
+  const focus = /חלון (?:ה)?ריכוז (?:אחד|יחיד) (?:ביום )?(?:של |במשך )?(\d{1,3})\s*(?:[-–—־]|עד)\s*(\d{1,3})\s+דקות/u.exec(normalized)
+    || /חלון אחד (?:של )?(\d{1,3})\s*(?:[-–—־]|עד)\s*(\d{1,3})\s+דקות לעבודה עמוקה/u.exec(normalized)
     || /(?:להקדיש לריכוז|לעבוד בריכוז|עבודה מרוכזת|עבודה עמוקה) פעם אחת (?:ביום )?(?:במשך |של )?(\d{1,3})\s*(?:[-–—־]|עד)\s*(\d{1,3})\s+דקות/u.exec(normalized);
   return {
     focus: focus && Number(focus[1]) > 0 && Number(focus[1]) <= Number(focus[2])
       ? [Number(focus[1]), Number(focus[2])] : null,
-    singleBatch: /משימות (?:ה)?קטנות[^\n.]{0,100}ל(?:חלון|פרק) (?:זמן )?(?:אחד|יחיד)(?:[\s,.]|$)/u.test(text),
+    singleBatch: /משימות (?:ה)?קטנות[^\n.]{0,100}[בל](?:חלון|פרק) (?:זמן )?(?:אחד|יחיד)(?:[\s,.]|$)/u.test(text),
   };
+}
+
+// A copied schedule in the request can contain many intervals. Only a
+// separate heading or explicit day request can establish bounds.
+function declaredDay(text) {
+  if (typeof text !== 'string') return null;
+  for (const line of text.replaceAll('*', '').split('\n')) {
+    const match = clock.exec(line);
+    if (!match) continue;
+    if (/^\s*(?:(?:[-•–]|\d+[.)])\s*)?\d{1,2}[:.]/u.test(line)) break;
+    const label = line.slice(0, match.index + 1).trim();
+    if (/(?:יום (?:ה)?עבודה|שעות (?:ה)?עבודה|יום של|לוח|לו.?ז|היום|טווח היום|תכני?ת)/u.test(label) &&
+        !/(?:פגיש|הפסק|משימ|חלון|שיחת|ריכוז|עבודה עמוקה)/u.test(label) &&
+        !clock.test(line.slice(match.index + match[0].length))) return span(line);
+  }
+  return null;
 }
 
 export function reviewWorkday(text, limits, request) {
@@ -34,7 +51,7 @@ export function reviewWorkday(text, limits, request) {
   const header = [];
   for (const line of lines) {
     const times = span(line);
-    const row = /^\s*(?:(?:[-•–]|\d+[.)]\s)\s*)?\d{1,2}[:.]\S*\s*[-–—]/u.test(line);
+    const row = /^\s*(?:(?:[-•–]|\d+[.)]\s)\s*)?\d{1,2}[:.]\S*\s*[-–—־]/u.test(line);
     if (!row) {
       if (!slots.length) header.push(line);
     } else if (times && times.end >= times.start) {
@@ -47,7 +64,7 @@ export function reviewWorkday(text, limits, request) {
   if (malformed && slots.length) return ['clock'];
   if (slots.length < 2) return [];
   const heading = header.join(' ');
-  const day = span(heading) || (typeof request === 'string' && span(request));
+  const day = declaredDay(request) || declaredDay(header.join('\n'));
   const issues = [];
   if (day && day.end > day.start &&
     (slots[0].start !== day.start || slots.at(-1).end !== day.end)) issues.push('bounds');

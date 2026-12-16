@@ -1,3 +1,4 @@
+import { inConversation, requireConversation } from '../../lib/conversationScope.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -109,7 +110,7 @@ export default function CoachingChat({ session, memory, onBack }) {
     setIsLoading(true);
 
     const acceptSnapshot = (data) => {
-      if (!active) return;
+      if (!active || !inConversation(data, conversationId, 'coach', true)) return;
       revision += 1;
       const next = data?.messages || [];
       const turn = pendingRef.current;
@@ -154,7 +155,7 @@ export default function CoachingChat({ session, memory, onBack }) {
       try {
         const data = await base44.agents.getConversation(conversationId);
         // A late initial read must not replace a newer subscription event.
-        if (active && revision === readRevision) acceptSnapshot(data);
+        if (active && revision === readRevision && inConversation(data, conversationId, 'coach')) acceptSnapshot(data);
       } catch (error) {
         if (active) console.error('Conversation hydration error:', error);
       } finally {
@@ -286,6 +287,7 @@ export default function CoachingChat({ session, memory, onBack }) {
     let submitted = false;
     try {
       const conversation = await base44.agents.getConversation(currentSession.agent_conversation_id);
+      requireConversation(conversation, currentSession.agent_conversation_id, 'coach');
       if (pendingRef.current !== turn || riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
       if (!composerRef.current?.isConnected || memory.read(session.id) !== inputMessage) {
         pendingRef.current = null;

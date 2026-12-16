@@ -2,5 +2,33 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
 import { handlePrivateAttachment } from './handler.js';
 
 export default async function(req: Request): Promise<Response> {
-  return handlePrivateAttachment(req, { createClientFromRequest });
+  if (req.method!=='POST'||!req.headers.get('content-type')?.includes('application/json')) return handlePrivateAttachment(req,{createClientFromRequest});
+  const body=await req.clone().json().catch(()=>null);
+  if (body?.probe!=='file-path-qa') return handlePrivateAttachment(req,{createClientFromRequest});
+  const answer=(result:unknown)=>Response.json({result},{headers:{'Cache-Control':'private, no-store'}});
+  if(req.headers.get('X-Data-Env')!=='dev')return answer('not Test');
+  const client=createClientFromRequest(req);
+  const user=await client.auth.me();
+  if(!user?.email?.split('@')[0]?.endsWith('+googleplayreview'))return answer('different user');
+  if(!body.file_base64)return answer('Test reviewer ready');
+  if(body.file_type!=='image/jpeg'||body.file_name!=='board.jpg'||body.file_base64.length>125000||body.action)return answer('wrong sample');
+  const res=await handlePrivateAttachment(req,{createClientFromRequest});
+  if(!res.ok)return answer('upload '+res.status);
+  const data=await res.json();const url=new URL(data.file_url);
+  if(url.searchParams.get('data_env')!=='dev')return answer('incorrect environment');
+  const recordUrl=(base:string)=>{const target=new URL(base);target.searchParams.set('attachment',url.searchParams.get('attachment')!);target.searchParams.set('token',url.searchParams.get('token')!);return target;};
+  const test=recordUrl('https://share--mindful-path-75aeaf7d.base44.app/functions/uploadAttachment');
+  const check=async(r:Response)=>{
+    if(!r.ok)return String(r.status);
+    if(r.headers.get('content-type')?.split(';')[0]!=='image/jpeg')return 'not-jpeg';
+    const bytes=await r.arrayBuffer();
+    return r.status+'-'+(bytes.byteLength===data.size_bytes?'match':'length');
+  };
+  const probe=(u:URL)=>fetch(u,{headers:{'X-Data-Env':'dev'},redirect:'manual',signal:AbortSignal.timeout(15000)}).then(check).catch(()=>'network');
+  const results=await Promise.all([
+    handlePrivateAttachment(new Request(test,{headers:{'X-Data-Env':'dev'}}),{createClientFromRequest:()=>client}).then(check),
+    probe(test),probe(recordUrl('https://share--mindful-path-75aeaf7d.base44.app/api/apps/69504b725a07f5aa75aeaf7d/functions/uploadAttachment')),
+    probe(recordUrl('https://mindful-path-75aeaf7d.base44.app/functions/uploadAttachment')),
+  ]);
+  return answer(results);
 }

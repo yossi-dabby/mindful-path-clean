@@ -62,3 +62,14 @@ export function commitRefreshedSnapshot({ messages, finality, coordinator, start
   } : null;
   return { updated, nextQueuedSend };
 }
+
+// A new send seeds the creation response. A competing read could reset
+// its baseline. Returning to an existing chat must instead await a fresh
+// snapshot before the non-empty timeline guard locks in the first render.
+export function conversationReadOptions(hasPreview) {
+  return { staleTime: 0, refetchOnMount: hasPreview ? false : 'always' };
+}
+
+export function initialConversationSnapshot(query, hasPreview) {
+  return !hasPreview && query.isFetching ? undefined : query.data;
+}

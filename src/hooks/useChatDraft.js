@@ -5,7 +5,7 @@ import { chatDraftSession } from '../lib/chatDraftSession.js';
  * navigation immediately after typing cannot outrun a persistence effect.
  */
 export function useChatDraft(userId, restoredConversationId = null) {
-  const session = useMemo(() => chatDraftSession.forUser(userId), [userId]);
+  const session = useMemo(() => chatDraftSession.forUser(userId, { bindComposer: true }), [userId]);
   const [currentConversationId, setConversationState] = useState(
     () => restoredConversationId || session.active(),
   );
@@ -29,6 +29,7 @@ export function useChatDraft(userId, restoredConversationId = null) {
     if (next === conversationRef.current) return;
     const draft = carryDraft ? inputMessageRef.current : session.read(next);
     if (carryDraft) {
+      if (conversationRef.current === null && next) session.bindPendingFile(next);
       session.write(conversationRef.current, '');
       session.write(next, draft);
     }

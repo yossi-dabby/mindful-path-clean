@@ -855,7 +855,11 @@ function sanitizeAssistantMessage(message, { preventFallback = false } = {}) {
   // When preventFallback is true (e.g. for provisional session-start turns), return null
   // so the caller can hide the turn instead of injecting an English placeholder into
   // a potentially non-English session.
-  if (!sanitized || sanitized.length < 10) {
+  // A complete time is a common answer to a scheduling question. Admit
+  // only intact short replies, never remnants of filtered reasoning/JSON.
+  const shortReply = sanitized === message.trim() &&
+    /^(?:(?:[01]?\d|2[0-3]):[0-5]\d|[\p{L}\p{N}][\p{L}\p{N} ,.'’!-]{4,8})$/u.test(sanitized);
+  if (!sanitized || (sanitized.length < 10 && !shortReply)) {
     if (preventFallback || strippedInternal.removedAny) {
       console.log('[Reasoning Filter] Message empty after filtering — preventFallback: hiding turn');
       return null;

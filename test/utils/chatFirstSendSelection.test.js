@@ -42,3 +42,24 @@ it('keeps a new send bound to its conversation through an intervening urgent ren
   });
   expect(draft.inputMessage).toBe('');
 });
+
+it.each(['pdf', 'jpg', 'mp3'])('retains pending %s across navigation, then moves it exactly once', ext => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  chatDraftSession.setOwner('tester');
+  let draft;
+  function Probe() { draft = useChatDraft('tester'); return null; }
+  root = createRoot(document.createElement('div'));
+  act(() => root.render(React.createElement(Probe)));
+  const file = new File(['sample'], 'draft.' + ext);
+  act(() => { draft.setInputMessage('test'); draft.conversationMemory.setFile(null, file); });
+  act(() => root.render(null));
+  act(() => root.render(React.createElement(Probe)));
+  expect(draft.inputMessage).toBe('test');
+  expect(draft.conversationMemory.file(null)).toBe(file);
+  expect(draft.conversationMemory.file('different')).toBeNull();
+  act(() => draft.setCurrentConversationId('new', { carryDraft: true }));
+  expect(draft.conversationMemory.file('new')).toBe(file);
+  expect(draft.conversationMemory.file(null)).toBeNull();
+  draft.conversationMemory.setFile('new', null);
+  expect(draft.conversationMemory.file('new')).toBeNull();
+});

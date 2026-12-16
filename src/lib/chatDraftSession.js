@@ -7,6 +7,9 @@ export function createChatDraftSession() {
   const drafts = new Map();
   const positions = new Map();
   const media = new Map();
+  // Private to this store. Only the composer may explicitly bind its pre-chat
+  // draft. Never accept an empty/missing ID as a general media cache key.
+  const pending = Symbol('pending-composer');
   const expired = new Set();
   const discard = id => {
     clearTimeout(media.get(id)?.timer);
@@ -37,7 +40,8 @@ export function createChatDraftSession() {
       clear();
       owner = nextOwner;
     },
-    forUser(userId) {
+    forUser(userId, { bindComposer = false } = {}) {
+      const keyFor = id => bindComposer && id === null ? pending : id;
       const leaseGeneration = generation;
       const valid = () => Boolean(userId && userId === owner && leaseGeneration === generation);
       return {
@@ -53,13 +57,15 @@ export function createChatDraftSession() {
           else drafts.delete(key);
         },
         file(id) {
+          id = keyFor(id);
           if (!valid() || !id) return null;
           const entry = media.get(id);
           if (entry && entry.until <= Date.now()) evict(id);
           return media.get(id)?.file || null;
         },
-        fileExpired: id => valid() && expired.has(id),
+        fileExpired: id => valid() && expired.has(keyFor(id)),
         setFile(id, file) {
+          id = keyFor(id);
           if (!valid() || !id) return;
           discard(id);
           if (!file || !(file.size>0 && file.size<=10*1024*1024)) return;
@@ -69,6 +75,17 @@ export function createChatDraftSession() {
           timer.unref?.();
           media.set(id,{file,timer,until:Date.now()+ttl});
         },
+        bindPendingFile(id) {
+          if (!valid() || !bindComposer || !id || !media.has(pending)) return;
+          const entry = media.get(pending);
+          discard(pending);
+          if (media.has(id)) return;
+          if (entry.until <= Date.now()) { evict(id); return; }
+          expired.delete(id);
+          entry.timer = setTimeout(() => evict(id), entry.until - Date.now());
+          entry.timer.unref?.();
+          media.set(id, entry);
+        },
         position: (id) => valid() ? positions.get(id) : undefined,
         rememberPosition(id, top, visibleCount) {
           if (!valid() || !id) return;
@@ -77,7 +94,7 @@ export function createChatDraftSession() {
         },
         forget(conversationId) {
           if (!valid()) return;
-          discard(conversationId);
+          discard(keyFor(conversationId));
           drafts.delete(conversationId || null);
           positions.delete(conversationId);
           if (activeConversationId === conversationId) activeConversationId = null;

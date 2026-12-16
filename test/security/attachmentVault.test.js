@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import { createPrivateAttachmentHandler } from '../../server/private-attachments.mjs';
 import { accountAccessResult } from '../helpers/accountAccessFixture.js';
 import { describe, it, expect, vi } from 'vitest';
 import { handlePrivateAttachment } from '../../base44/functions/uploadAttachment/handler.js';
@@ -11,7 +13,7 @@ const TEXT = 'Synthetic private-file verification. No personal information.';
 const bytes = new TextEncoder().encode(TEXT);
 const metadata = () => ({ id: ID, owner_user_id: USER.id, name: 'example.txt', mime_type: 'text/plain', size_bytes: bytes.length, status: 'active' });
 
-async function environment(headers = {}) {
+async function environment(headers = {}, downloadBase = 'https://app.example.test/functions/uploadAttachment') {
   let user = USER; let now = NOW; let row; const storage = new Map();
   const core = {
     UploadPrivateFile: vi.fn(async ({ file }) => {
@@ -32,7 +34,7 @@ async function environment(headers = {}) {
     PrivateAttachment: records, FileDeletionRequest: { filter: vi.fn(async () => []) },
     User: { get: vi.fn(async () => owner) }, AccountAccess: { filter: vi.fn(async () => [access]) },
   }, integrations: { Core: core } } };
-  const deps = { createClientFromRequest: () => client, now: () => now, fetchFile: vi.fn(async url => new Response(storage.get(decodeURIComponent(new URL(url).pathname.slice(1))))), downloadBase: 'https://app.example.test/functions/uploadAttachment' };
+  const deps = { createClientFromRequest: () => client, now: () => now, fetchFile: vi.fn(async url => new Response(storage.get(decodeURIComponent(new URL(url).pathname.slice(1))))), downloadBase };
   const post = (body) => handlePrivateAttachment(new Request('https://app.example.test/functions/uploadAttachment', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), deps);
   const uploaded = await post({ file_base64: btoa(TEXT), file_name: 'example.txt', file_type: 'text/plain' });
   expect(uploaded.status).toBe(200); const result = await uploaded.json();
@@ -242,4 +244,47 @@ it('keeps test uploads and reissued URLs bound to Test even with the same row an
   const prod = await environment();
   expect(new URL(prod.result.file_url).searchParams.has('data_env')).toBe(false);
   expect((await prod.get(prod.result.file_url, { headers })).status).toBe(403);
+});
+
+// Both handlers are the production implementations. Only identity, database
+// and encrypted object storage are fixtures. No outbound request is made.
+it.each([
+  ['photo.jpg', 'image/jpeg', '\xff\xd8\xff\xe0synthetic-photo\xff\xd9'],
+  ['schedule.pdf', 'application/pdf', '%PDF-1.7\nSynthetic schedule for QA\n%%EOF'],
+  ['speech.mp3', 'audio/mpeg', 'ID3\x03\0\0\0\0\0\0synthetic-audio-for-range'],
+])('serves scoped %s bytes through the HTTP relay and vault, including range and expiry', async (file_name, file_type, payload) => {
+  const test = await environment({ 'X-Data-Env': 'dev' }, 'https://app.example.test/api/private-attachments/{id}/attachment.{ext}');
+  const upload = await test.post({ file_name, file_type, file_base64: btoa(payload) });
+  expect(upload.status).toBe(200);
+  const { file_ref } = await upload.json();
+  const resolved = await test.post({ action: 'resolve', file_ref });
+  expect(resolved.status).toBe(200);
+  const { file_url } = await resolved.json();
+  const link = new URL(file_url);
+  const relay = createPrivateAttachmentHandler({
+    fetchFile: (target, init) => handlePrivateAttachment(new Request(target, init), test.deps),
+  });
+  const server = createServer(async (req, res) => {
+    if (!await relay(req, res)) { res.writeHead(404); res.end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const local = 'http://127.0.0.1:' + server.address().port;
+    const addr = local + link.pathname + link.search;
+    const result = await fetch(addr);
+    expect(result.status).toBe(200);
+    expect(result.headers.get('content-type')).toBe(file_type);
+    expect(new Uint8Array(await result.arrayBuffer())).toEqual(Uint8Array.from(payload, c=>c.charCodeAt(0)));
+    const range = await fetch(addr, { headers: { Range: 'bytes=0-2' } });
+    expect(range.status).toBe(206);
+    expect(range.headers.get('content-range')).toBe('bytes 0-2/' + payload.length);
+    expect(new Uint8Array(await range.arrayBuffer())).toEqual(Uint8Array.from(payload.slice(0,3), c=>c.charCodeAt(0)));
+    link.searchParams.delete('data_env');
+    expect((await fetch(local + link.pathname + link.search)).status).toBe(403);
+    test.setTime(NOW + 300000);
+    expect((await fetch(addr)).status).toBe(403);
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
 });

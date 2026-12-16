@@ -335,7 +335,7 @@ export default function CoachingChat({ session, memory, onBack }) {
         const { file_ref, file_url } = await uploadPrivateAttachment(base44, file);
         if (pendingRef.current !== turn || riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch ||
           !composerRef.current?.isConnected || memory.read(session.id) !== inputMessage) throw new Error('Selection changed');
-        const type = file.type.startsWith('image/') ? 'image' : file.type === 'application/pdf' ? 'pdf' : 'file';
+        const type = file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('image/') ? 'image' : file.type === 'application/pdf' ? 'pdf' : 'file';
         const meta = { type, name:file.name, url:file_ref };
         delivery += '\n[ATTACHMENT_CONTEXT]\ntype: ' + type + '\nurl: ' + file_url + '\n' +
           attachmentGrounding + '\n' + serializeAttachmentMetadataMarker(meta);
@@ -512,7 +512,9 @@ export default function CoachingChat({ session, memory, onBack }) {
               <button type="button" className="ms-auto min-h-11" disabled={isLoading} onClick={() => setFile(null)}>{mediaLabel(i18n.language,'remove')}</button>
             </div>}
             <div className="mx-auto flex max-w-4xl min-w-0 items-end gap-2 text-primary sm:gap-3">
-              <MediaPicker onSelect={selectFile} documentInput={documentInput}
+              <MediaPicker key={session.id} onSelect={selectFile} documentInput={documentInput}
+                transcribe={async file => (await base44.functions.invoke('transcribeMobileAudio', { file }))?.data?.transcription}
+                onText={text=>setInputMessage([inputMessage,text].filter(Boolean).join('\n'))}
                 disabled={showRiskPanel || checking || isLoading || !isConsentResolved || showConsentBanner}/>
               <Textarea
                 data-testid="coach-chat-input"

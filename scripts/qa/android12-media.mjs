@@ -13,6 +13,8 @@ const output = await build({ bundle:true, write:false, define:{'process.env.NODE
     import { prepareAttachment } from './src/components/chat/utils/fileValidation.js';
     i18n.use(initReactI18next).init({lng:'he',resources:{he:{translation:{}}}});
     window.files = [];
+    window.transcriptions=0;
+    window.drafts=[];
     window.streams = [];
     window.prepare = prepareAttachment;
     const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
@@ -22,7 +24,8 @@ const output = await build({ bundle:true, write:false, define:{'process.env.NODE
       window.streams.push(stream);
       return stream;
     };
-    createRoot(document.getElementById('root')).render(<MediaPicker onSelect={async file => {
+    createRoot(document.getElementById('root')).render(<MediaPicker transcribe={async () => { window.transcriptions++; return 'QA speech'; }}
+      onText={text=>window.drafts.push(text)} onSelect={async file => {
       const result = await prepareAttachment(file);
       window.files.push([result.valid, result.file?.type, result.file?.size]);
     }}/>);
@@ -72,6 +75,33 @@ try {
     return [bmp.width,bmp.height,(await file.text()).includes('GPS-TEST'),fake.valid];
   });
   assert.deepEqual(check,[2560,1024,false,false]);
+  // A locally generated PCM wave. Never request real microphone input here.
+  const pcm = Buffer.alloc(32044);
+  pcm.write('RIFF'); pcm.writeUInt32LE(32036,4); pcm.write('WAVEfmt ',8);
+  pcm.writeUInt32LE(16,16); pcm.writeUInt16LE(1,20); pcm.writeUInt16LE(1,22);
+  pcm.writeUInt32LE(16000,24); pcm.writeUInt32LE(32000,28);
+  pcm.writeUInt16LE(2,32); pcm.writeUInt16LE(16,34);
+  pcm.write('data',36); pcm.writeUInt32LE(32000,40);
+  const audio = page.getByTestId('media-audio-input');
+  const pick = () => audio.setInputFiles({name:'sample.wav',mimeType:'audio/wav',buffer:pcm});
+  await pick();
+  await page.getByTestId('draft-player').waitFor();
+  await click('media-cancel');
+  assert.equal(await page.evaluate(()=>window.transcriptions),0);
+  await pick();
+  await click('transcribe-audio');
+  await page.locator('dialog textarea').fill('edited');
+  await click('transcript-only');
+  assert.deepEqual(await page.evaluate(()=>[window.transcriptions,window.drafts,window.files.length]),[1,['edited'],1]);
+  await pick();
+  await click('confirm-audio');
+  await page.waitForFunction(()=>window.files.length===2);
+  assert.deepEqual(await page.evaluate(()=>window.files[1]),[true,'audio/wav',32044]);
+  await audio.setInputFiles({name:'wrong.mp3',mimeType:'audio/mpeg',buffer:pcm});
+  await page.getByRole('alert').waitFor();
+  await click('media-cancel');
+  assert.equal(await page.evaluate(()=>window.transcriptions),1);
   assert.deepEqual(errors,[]);
+  console.log('PASS simulated audio playback UI, cancel, opt-in transcription, text-only draft, WAV attachment, mismatch');
   console.log('PASS simulated camera • switch, capture, retake, landscape, confirm, cancel, denial, tracks released, single selection, resized, metadata removed, spoof rejected');
 } finally { await browser.close(); }

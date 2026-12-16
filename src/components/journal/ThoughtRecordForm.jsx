@@ -20,7 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import BottomSheetSelect from '@/components/ui/bottom-sheet-select';
-import { X, Image as ImageIcon, Mic, Trash2, Plus, Sparkles, Brain, Lightbulb, Target, Loader2, Link2 } from 'lucide-react';
+import { X, Image as ImageIcon, Trash2, Plus, Sparkles, Brain, Lightbulb, Target, Loader2, Link2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import JournalRichTextEditor from './JournalRichTextEditor';
 import { sanitizeJournalRichText } from './journalRichText';
@@ -331,7 +331,7 @@ Provide:
 
     // Validate file type
     const validImageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-    const validAudioTypes = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg', 'audio/webm'];
+    const validAudioTypes = ['audio/mp4', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg', 'audio/webm'];
     
     if (type === 'image' && !validImageTypes.includes(file.type)) {
       setUploadError(t('journal_ui.form.invalid_image'));
@@ -945,15 +945,8 @@ Provide:
                     <ImageIcon className="w-4 h-4 mr-2" />
                     {t('journal_ui.form.add_image')}
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => document.getElementById('audio-upload').click()}
-                    disabled={uploadingFile}
-                    className="min-w-0 flex-1"
-                  >
-                    <Mic className="w-4 h-4 mr-2" />
-                    {t('journal_ui.form.add_audio')}
-                  </Button>
+                  <MediaPicker journal audioOnly disabled={uploadingFile} key={'audio-'+draftKey}
+                    title={t('journal_ui.form.add_audio')} onSelect={file => handleFileUpload(file,'audio')}/>
                   <input
                     id="image-upload"
                     type="file"
@@ -961,13 +954,7 @@ Provide:
                     className="hidden"
                     onChange={(event) => { const file = event.target.files?.[0]; if (file) handleFileUpload(file, 'image'); event.target.value = ''; }}
                   />
-                  <input
-                    id="audio-upload"
-                    type="file"
-                    accept="audio/*"
-                    className="hidden"
-                    onChange={(event) => { const file = event.target.files?.[0]; if (file) handleFileUpload(file, 'audio'); event.target.value = ''; }}
-                  />
+
                 </div>
 
                 {/* Display attached files */}

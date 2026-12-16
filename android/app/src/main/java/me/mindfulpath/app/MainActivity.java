@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
             WebView.setWebContentsDebuggingEnabled(true);
         }
 
+        registerPlugin(LocalAudioPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

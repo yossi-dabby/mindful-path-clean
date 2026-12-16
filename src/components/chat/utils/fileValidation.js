@@ -72,6 +72,12 @@ export async function inspectChatAttachment(file, compress = false) {
 // a valid document just because the browser can decode it.
 export async function prepareAttachment(file, limit = MAX_CHAT_ATTACHMENT_BYTES) {
   if (!file?.size) return {valid:false, reason:'unreadable'};
+  if (file.type?.startsWith('audio/')) {
+    try {
+      const { readAudio } = await import('../../../lib/audioImport.js');
+      return { valid:true, file:await readAudio(file, limit) };
+    } catch (e) { return { valid:false, reason:e.message === 'tooLarge' ? 'too_large':'mismatch' }; }
+  }
   const inspected = await inspectChatAttachment(file, true);
   if (!inspected.valid) return inspected;
   if (!inspected.file.type.startsWith('image/')) return inspected;

@@ -1,6 +1,21 @@
 // Each row follows the same order as the seven supported UI languages.
 export const locales = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 export const mediaCopy = {
+  uploadAudio: ["Upload to journal","העלאת שמע ליומן","Subir al diario","Envoyer au journal","Ins Tagebuch hochladen","Carica nel diario","Enviar ao diário"],
+  audio: ["Audio file","קובץ שמע","Archivo de audio","Fichier audio","Audiodatei","File audio","Arquivo de áudio"],
+  transcribe: ["Transcribe","תמלול","Transcribir","Transcrire","Transkribieren","Trascrivi","Transcrever"],
+  processing: ["Transcribing…","מתמלל את ההקלטה…","Transcribiendo…","Transcription…","Transkription…","Trascrizione…","Transcrevendo…"],
+  transcript: ["Edit transcript","עריכת התמלול","Editar transcripción","Modifier la transcription","Transkript bearbeiten","Modifica trascrizione","Editar transcrição"],
+  disclosure: ["Transcription sends this audio for processing. Review the text before sending.","לחיצה על תמלול תעביר את השמע לעיבוד. ניתן לערוך את הטקסט לפני השליחה.","La transcripción envía el audio para procesarlo. Revisa el texto antes de enviar.","La transcription transmet le son pour traitement. Vérifiez le texte avant envoi.","Die Transkription sendet die Aufnahme zur Verarbeitung. Text vor dem Senden prüfen.","La trascrizione invia l’audio per elaborarlo. Controlla il testo prima di inviare.","A transcrição envia o áudio para processamento. Revise o texto antes de enviar."],
+  transcriptOnly: ["Add text only","הוספת הטקסט בלבד","Añadir solo texto","Ajouter le texte seul","Nur Text einfügen","Aggiungi solo testo","Adicionar só o texto"],
+  summary: ["Summarize this transcript.","סכם את התמלול הבא.","Resume esta transcripción.","Résume cette transcription.","Fasse dieses Transkript zusammen.","Riassumi la trascrizione.","Resuma a transcrição."],
+  tasks: ["Extract key points and tasks.","חלץ נקודות מרכזיות ומשימות.","Extrae ideas y tareas.","Extrais les idées et les tâches.","Kernaussagen und Aufgaben auflisten.","Estrai punti chiave e attività.","Extraia pontos e tarefas."],
+  question: ["My question about this transcript","השאלה שלי על התמלול","Mi pregunta sobre la transcripción","Ma question sur la transcription","Meine Frage zum Transkript","La mia domanda sulla trascrizione","Minha pergunta sobre a transcrição"],
+  stop: ["Stop recording","סיום הקלטה","Detener grabación","Arrêter","Aufnahme beenden","Termina registrazione","Parar gravação"],
+  failed: ["Processing failed. Retry or remove the file.","העיבוד נכשל. אפשר לנסות שוב או להסיר את הקובץ.","Error al procesar. Reintenta o elimina el archivo.","Échec du traitement. Réessayez ou retirez le fichier.","Verarbeitung fehlgeschlagen. Wiederholen oder Datei entfernen.","Elaborazione non riuscita. Riprova o rimuovi il file.","Falha no processamento. Tente novamente ou remova o arquivo."],
+  micError: ["Microphone unavailable. Check permission.","המיקרופון לא זמין. בדקו את ההרשאה.","Micrófono no disponible. Revisa permisos.","Micro indisponible. Vérifiez les autorisations.","Mikrofon nicht verfügbar. Berechtigung prüfen.","Microfono non disponibile. Verifica i permessi.","Microfone indisponível. Verifique as permissões."],
+  processingLocal: ["Preparing file…","מכין את הקובץ…","Preparando archivo…","Préparation du fichier…","Datei wird vorbereitet…","Preparazione file…","Preparando arquivo…"],
+  attachAudio: ["Attach the audio too","לצרף גם את קובץ השמע","Adjuntar también el audio","Joindre également le son","Audio ebenfalls anhängen","Allega anche l’audio","Anexar também o áudio"],
   attach: ["Attach","צירוף","Adjuntar","Joindre","Anhängen","Allega","Anexar"],
   camera: ["Take a photo","צילום תמונה","Tomar foto","Prendre une photo","Foto aufnehmen","Scatta una foto","Tirar foto"],
   switchCamera: ["Switch camera","החלפת מצלמה","Cambiar cámara","Changer de caméra","Kamera wechseln","Cambia fotocamera","Trocar câmera"],

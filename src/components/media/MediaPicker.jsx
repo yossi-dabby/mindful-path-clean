@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import AudioDraft from './AudioDraft.jsx';
+import { audioAccept } from '../../lib/audioImport.js';
 import { Camera, FileText, Image as Photo, Mic, Paperclip, RefreshCw, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { mediaLabel } from '../../lib/mediaCopy.js';
@@ -70,13 +72,21 @@ function CameraView({ label, choose, gallery }) {
 
 // Key by conversation. Closing, backgrounding and changing sessions release
 // camera tracks, including a permission response arriving after unmount.
-export default function MediaPicker({ disabled, onSelect, documentInput, onRecord, journal = false, title }) {
+export default function MediaPicker({ disabled, onSelect, documentInput, onRecord, journal = false, title, audioOnly = false, transcribe, onText }) {
   const { i18n } = useTranslation();
   const label = key => mediaLabel(i18n.language, key);
   const [mode, setMode] = useState('');
   const dialog = useRef(null);
   const gallery = useRef(null);
-  const close = () => setMode('');
+  const audio = useRef(null);
+  const [raw,setRaw] = useState(null);
+  const close = () => { setMode(''); setRaw(null); };
+  const finish = (file,text) => {
+    close();
+    if (disabled) return;
+    if (text) onText?.(text);
+    if (file) onSelect(file);
+  };
   const choose = file => { close(); if (file && !disabled) onSelect(file); };
   const open = target => { close(); target.current?.click(); };
   useEffect(() => {
@@ -94,23 +104,33 @@ export default function MediaPicker({ disabled, onSelect, documentInput, onRecor
   }, [mode]);
   useEffect(() => { if (disabled) close(); },[disabled]);
   return <>
-    <button type="button" aria-haspopup="dialog" data-testid="media-menu" disabled={disabled}
-      onClick={() => setMode(journal ? 'camera' : 'menu')} aria-label={title || label('attach')}
+    <button type="button" aria-haspopup="dialog" data-testid={audioOnly ? 'journal-audio-menu' : 'media-menu'} disabled={disabled}
+      onClick={() => setMode(journal && !audioOnly ? 'camera' : 'menu')} aria-label={title || label('attach')}
       className="flex min-h-11 min-w-11 flex-col items-center justify-center rounded-xl px-1 text-primary hover:bg-secondary disabled:opacity-50">
-      {journal ? <Camera size={20}/> : <Paperclip size={20}/>}
-      <span className="text-xs">{journal ? label('camera') : label('attach')}</span>
+      {audioOnly ? <Mic size={20}/> : journal ? <Camera size={20}/> : <Paperclip size={20}/>}
+      <span className="text-xs">{audioOnly ? label('audio') : journal ? label('camera') : label('attach')}</span>
     </button>
+    {(!journal || audioOnly) && <input hidden ref={audio} id={audioOnly ? 'audio-upload' : undefined} type="file" accept={audioAccept}
+      data-testid="media-audio-input" onChange={e=>{
+        const f=e.target.files?.[0]; e.target.value='';
+        if (f && !disabled) { setRaw(f); setMode('audio'); }
+      }}/>}
     <input hidden ref={gallery} data-testid="media-gallery-input" type="file" accept="image/*"
       onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; choose(file); }}/>
     {mode && <dialog ref={dialog} role="dialog" data-state="open" aria-label={label(mode === 'camera' ? 'camera':'attach')}
       onCancel={close} onClose={close} data-testid="media-dialog"
       className="m-auto max-h-[90dvh] w-[min(92vw,26rem)] overflow-auto rounded-2xl bg-background p-4 text-foreground shadow-xl backdrop:bg-black/60">
       <div className="grid gap-2">
-        {mode === 'camera' ? <CameraView label={label} choose={choose} gallery={() => open(gallery)}/> : <>
-          <button type="button" className={row} data-testid="open-camera" onClick={() => setMode('camera')}><Camera size={18}/>{label('camera')}</button>
-          <button type="button" className={row} data-testid="pick-gallery" onClick={() => open(gallery)}><Photo size={18}/>{label('gallery')}</button>
+        {mode === 'audio' ? <AudioDraft raw={raw} label={label} finish={finish} transcribe={transcribe}
+          journal={journal} limit={(journal ? 5 : 10)*1024*1024}/> : mode === 'camera' ? <CameraView label={label} choose={choose} gallery={() => open(gallery)}/> : <>
+          {!audioOnly && <><button type="button" className={row} data-testid="open-camera" onClick={() => setMode('camera')}><Camera size={18}/>{label('camera')}</button>
+          <button type="button" className={row} data-testid="pick-gallery" onClick={() => open(gallery)}><Photo size={18}/>{label('gallery')}</button></>}
           {documentInput && <button type="button" className={row} onClick={() => open(documentInput)}><FileText size={18}/>{label('document')}</button>}
-          {onRecord && <button type="button" className={row} onClick={() => { close(); onRecord(); }}><Mic size={18}/>{label('record')}</button>}
+          <button type="button" className={row} data-testid="pick-audio" onClick={() => open(audio)}><FileText size={18}/>{label('audio')}</button>
+          {onRecord !== false && <button type="button" data-testid="record-audio" className={row} onClick={() => {
+            if (onRecord) { close(); onRecord(); }
+            else { setRaw(null); setMode('audio'); }
+          }}><Mic size={18}/>{label('record')}</button>}
         </>}
         <button type="button" className={row} data-testid="media-cancel" onClick={close}><X size={18}/>{label('cancel')}</button>
       </div>

@@ -44,3 +44,49 @@ it('does not send when offline',async()=>{
   expect(host.querySelector('[role=alert]').textContent).toBe('offline');
   vi.restoreAllMocks();
 });
+
+it.each([['he-IL','he'],['en_US','en'],['fr','fr'],['ja','']])('uses supported UI language %s as a selectable default',async(initialLanguage,expected)=>{
+  const file = new File(['fixture'],'demo.wav',{ type:'audio/wav' });
+  await act(async()=>root.render(<AudioDraft key={initialLanguage} initialLanguage={initialLanguage}
+    label={k=>k} finish={finish} raw={file} transcribe={transcribe}/>));
+  const select=host.querySelector('select');
+  expect(select.options).toHaveLength(8);
+  expect(select.value).toBe(expected);
+  expect(transcribe).not.toHaveBeenCalled();
+  await click('transcribe-audio');
+  expect(transcribe).toHaveBeenCalledWith(file,expected || undefined);
+  expect(host.querySelector('select')).toBeNull();
+});
+it('can switch spoken language or retry with automatic detection without attaching the file',async()=>{
+  const select=host.querySelector('select');
+  const choose=value=>act(async()=>{select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));});
+  await choose('he');
+  transcribe.mockRejectedValueOnce(Error('temporary'));
+  await click('transcribe-audio');
+  expect(transcribe.mock.calls[0][1]).toBe('he');
+  await choose('');
+  await click('transcribe-audio');
+  expect(transcribe.mock.calls[1][1]).toBeUndefined();
+  expect(finish).not.toHaveBeenCalled();
+});
+
+vi.mock('react-i18next',()=>({useTranslation:()=>({i18n:{language:'he'},t:key=>key})}));
+const linkState=vi.hoisted(()=>({value:'pending'}));
+vi.mock('../../src/hooks/usePrivateAttachmentUrl',()=>({
+  usePrivateAttachmentUrl:(_,pending)=>linkState.value==='pending' ? pending : linkState.value,
+}));
+it('shows loading, playable and unavailable private audio without flashing a PDF error',async()=>{
+  const {default:Media}=await import('../../src/components/PrivateAttachmentMedia.jsx');
+  const render=async value=>{
+    linkState.value=value;
+    await act(async()=>root.render(<Media reference="mp-private:111111111111111111111111" as="audio" controls/>));
+    expect(host.textContent).not.toContain('pdf_ui.unavailable');
+  };
+  await render('pending');
+  expect(host.textContent).toContain('טוען את הקובץ');
+  await render('https://example.invalid/audio.mp3');
+  expect(host.querySelector('audio').controls).toBe(true);
+  await render(null);
+  expect(host.querySelector('audio')).toBeNull();
+  expect(host.textContent).toContain('קובץ השמע אינו זמין');
+});

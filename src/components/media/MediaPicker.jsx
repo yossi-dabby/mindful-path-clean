@@ -121,7 +121,7 @@ export default function MediaPicker({ disabled, onSelect, documentInput, onRecor
       className="m-auto max-h-[90dvh] w-[min(92vw,26rem)] overflow-auto rounded-2xl bg-background p-4 text-foreground shadow-xl backdrop:bg-black/60">
       <div className="grid gap-2">
         {mode === 'audio' ? <AudioDraft raw={raw} label={label} finish={finish} transcribe={transcribe}
-          journal={journal} limit={(journal ? 5 : 10)*1024*1024}/> : mode === 'camera' ? <CameraView label={label} choose={choose} gallery={() => open(gallery)}/> : <>
+          initialLanguage={i18n.resolvedLanguage || i18n.language} journal={journal} limit={(journal ? 5 : 10)*1024*1024}/> : mode === 'camera' ? <CameraView label={label} choose={choose} gallery={() => open(gallery)}/> : <>
           {!audioOnly && <><button type="button" className={row} data-testid="open-camera" onClick={() => setMode('camera')}><Camera size={18}/>{label('camera')}</button>
           <button type="button" className={row} data-testid="pick-gallery" onClick={() => open(gallery)}><Photo size={18}/>{label('gallery')}</button></>}
           {documentInput && <button type="button" className={row} onClick={() => open(documentInput)}><FileText size={18}/>{label('document')}</button>}

@@ -1,11 +1,16 @@
 // Each row follows the same order as the seven supported UI languages.
 export const locales = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 export const mediaCopy = {
+  loadingAttachment: ["Loading attachment…","טוען את הקובץ…","Cargando archivo…","Chargement du fichier…","Datei wird geladen…","Caricamento allegato…","Carregando anexo…"],
+  unavailableAudio: ["Audio unavailable.","קובץ השמע אינו זמין.","Audio no disponible.","Audio indisponible.","Audio nicht verfügbar.","Audio non disponibile.","Áudio indisponível."],
   uploading: ["Uploading file…","מעלה את הקובץ…","Subiendo archivo…","Envoi du fichier…","Datei wird hochgeladen…","Caricamento file…","Enviando arquivo…"],
   reading: ["Reading document…","קורא את המסמך…","Leyendo el documento…","Lecture du document…","Dokument wird gelesen…","Lettura documento…","Lendo documento…"],
   expired: ["Your temporary file expired. Attach it again.","העותק הזמני של הקובץ פג. אפשר לצרף אותו שוב.","El archivo temporal caducó. Vuelve a adjuntarlo.","Le fichier temporaire a expiré. Joignez-le à nouveau.","Die temporäre Datei ist abgelaufen. Bitte erneut anhängen.","Il file temporaneo è scaduto. Allegalo di nuovo.","O arquivo temporário expirou. Anexe-o de novo."],
   uploadAudio: ["Upload to journal","העלאת שמע ליומן","Subir al diario","Envoyer au journal","Ins Tagebuch hochladen","Carica nel diario","Enviar ao diário"],
+  noDecoder: ["This browser could not decode the audio. Try the Android app or a WAV or MP3 file.","הדפדפן לא הצליח לפענח את השמע. אפשר לנסות באפליקציית Android או לצרף WAV או MP3.","El navegador no pudo decodificar el audio. Prueba la app de Android o un archivo WAV o MP3.","Ce navigateur ne peut pas décoder le son. Essayez l’application Android ou un fichier WAV ou MP3.","Audio konnte im Browser nicht dekodiert werden. Versuche die Android-App oder eine WAV- oder MP3-Datei.","Il browser non ha decodificato l’audio. Prova l’app Android o un file WAV o MP3.","O navegador não conseguiu decodificar o áudio. Tente o app Android ou um arquivo WAV ou MP3."],
   audio: ["Audio file","קובץ שמע","Archivo de audio","Fichier audio","Audiodatei","File audio","Arquivo de áudio"],
+  spokenLanguage: ["Spoken language","שפת הדיבור","Idioma del audio","Langue parlée","Gesprochene Sprache","Lingua parlata","Idioma falado"],
+  automatic: ["Detect automatically","זיהוי אוטומטי","Detectar automáticamente","Détection automatique","Automatisch erkennen","Riconosci automaticamente","Detectar automaticamente"],
   transcribe: ["Transcribe","תמלול","Transcribir","Transcrire","Transkribieren","Trascrivi","Transcrever"],
   processing: ["Transcribing…","מתמלל את ההקלטה…","Transcribiendo…","Transcription…","Transkription…","Trascrizione…","Transcrevendo…"],
   transcript: ["Edit transcript","עריכת התמלול","Editar transcripción","Modifier la transcription","Transkript bearbeiten","Modifica trascrizione","Editar transcrição"],

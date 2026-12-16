@@ -524,7 +524,7 @@ export default function CoachingChat({ session, memory, onBack }) {
             </div>}
             <div className="mx-auto flex max-w-4xl min-w-0 items-end gap-2 text-primary sm:gap-3">
               <MediaPicker key={session.id} onSelect={selectFile} documentInput={documentInput}
-                transcribe={async file => (await base44.functions.invoke('transcribeMobileAudio', { file }))?.data?.transcription}
+                transcribe={async (file, language) => (await base44.functions.invoke('transcribeMobileAudio', { file, ...(language ? { language } : {}) }))?.data?.transcription}
                 onText={text=>setInputMessage([inputMessage,text].filter(Boolean).join('\n'))}
                 disabled={showRiskPanel || checking || isLoading || !isConsentResolved || showConsentBanner}/>
               <Textarea

@@ -60,3 +60,24 @@ it('accepts all nine generated codec fixtures on the client and checks the actua
     expect(matchesAudio(bytes,type)).toBe(true);
   }
 });
+
+it('accepts audio WebM from a video/webm file picker without accepting video tracks',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const bytes=Buffer.from(JSON.parse(readFileSync('scripts/qa/audio-tones.json','utf8')).webm,'base64');
+  const picked = extra => new File([bytes,extra],'note.webm',{type:'video/webm'});
+  const result=await normalizeAudio(picked(''));
+  expect(result.type).toBe('audio/webm');
+  expect((await prepareAttachment(result)).valid).toBe(true);
+  for (const codec of ['V_VP8','V_VP9','V_AV1','V_MPEG4/ISO/AVC'])
+    await expect(normalizeAudio(picked(codec))).rejects.toThrow('invalid');
+  await expect(readAudio(new File([bytes],'note.mp3',{type:'video/webm'}),1e6)).rejects.toThrow('invalid');
+});
+it('reports an unsupported decoder on the web separately from invalid file headers', async()=>{
+  const { readFileSync }=await import('node:fs');
+  const bytes=Buffer.from(readFileSync('scripts/qa/tone-amr.txt','utf8').trim(),'base64');
+  vi.stubGlobal('OfflineAudioContext',class { async decodeAudioData(){ throw Error('no decoder'); }});
+  try {
+    await expect(normalizeAudio(new File([bytes],'note.amr',{type:'audio/amr'}))).rejects.toThrow('noDecoder');
+    await expect(normalizeAudio(new File(['not audio'],'note.amr',{type:'audio/amr'}))).rejects.toThrow('invalid');
+  } finally { vi.unstubAllGlobals(); }
+});

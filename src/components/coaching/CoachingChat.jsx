@@ -39,10 +39,12 @@ export default function CoachingChat({ session, memory, onBack }) {
   const queryClient = useQueryClient();
   const offline = useOffline();
   const wideActionPlan = useCoachViewport();
-  const [file, setFile] = useState(null);
+  const [file, setLocalFile] = useState(()=>memory.file?.(session.id) || null);
+  const setFile = value => { memory.setFile?.(session.id,value); setLocalFile(value); };
+  const [uploading,setUploading] = useState(false);
   const fileVersion = useRef(0);
   const [checking, setChecking] = useState(false);
-  const [fileError, setFileError] = useState('');
+  const [fileError, setFileError] = useState(()=>memory.fileExpired?.(session.id) ? mediaLabel(i18n.language,'expired') : '');
   const documentInput = useRef(null);
   const selectFile = async raw => {
     if (!raw || riskPanelOpenRef.current || pendingRef.current) return;
@@ -330,9 +332,15 @@ export default function CoachingChat({ session, memory, onBack }) {
       if (offlineNow()) throw new Error('Offline');
       turn.baseline = Math.max(turn.baseline, conversation.messages?.length || 0);
       mark('conversation');
-      let delivery = inputMessage;
+      let delivery = inputMessage, deliveryUrl;
       if (file) {
-        const { file_ref, file_url } = await uploadPrivateAttachment(base44, file);
+        mark('upload_start');
+        setUploading(true);
+        let result;
+        try { result = await uploadPrivateAttachment(base44, file); }
+        finally { setUploading(false); mark('upload_end'); }
+        const { file_ref, file_url } = result;
+        deliveryUrl = file_url;
         if (pendingRef.current !== turn || riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch ||
           !composerRef.current?.isConnected || memory.read(session.id) !== inputMessage) throw new Error('Selection changed');
         const type = file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('image/') ? 'image' : file.type === 'application/pdf' ? 'pdf' : 'file';
@@ -343,11 +351,13 @@ export default function CoachingChat({ session, memory, onBack }) {
       if (offlineNow()) throw new Error('Offline');
       setInputMessage('');
       submitted = true;
+      if (file) memory.setFile?.(session.id,null);
       memory.rememberPosition(session.id, null);
       mark('post');
       const receipt = await base44.agents.addMessage(conversation, {
         role: 'user',
-        content: delivery
+        content: delivery,
+        ...(file ? {file_urls:[deliveryUrl]} : {})
       });
       if (pendingRef.current !== turn) return;
       if (file) setFile(null);
@@ -366,6 +376,7 @@ export default function CoachingChat({ session, memory, onBack }) {
       mark('failed');
       pendingRef.current = null;
       setPreview(null);
+      if (submitted && file) memory.setFile?.(session.id,file);
       if (submitted && !memory.read(session.id)) setInputMessage(inputMessage);
       setIsLoading(false);
       if (!offlineNow()) alert(t('coach.chat.send_error'));
@@ -471,7 +482,7 @@ export default function CoachingChat({ session, memory, onBack }) {
                     <Loader2 className="w-4 h-4 text-primary-foreground animate-spin" />
                   </div>
                   <div className="bg-card rounded-2xl px-4 py-3 shadow-[var(--shadow-sm)] border border-border/80">
-                    <p className="text-sm text-muted-foreground">{t('coach.chat.thinking')}</p>
+                    <p className="text-sm text-muted-foreground">{uploading ? mediaLabel(i18n.language,'uploading') : t('coach.chat.thinking')}</p>
                   </div>
                 </div>
               }

@@ -68,6 +68,7 @@ export function useChatSendFeedback({ conversationId, messages, isLoading, enabl
     const turn = preflight.current;
     if (turn && turn.conversationId === conversationId && !memory.read(conversationId)) {
       memory.write(conversationId, turn.text);
+      if (turn.file && !memory.file?.(conversationId)) memory.setFile?.(conversationId,turn.file);
     }
     if (turn?.conversationId === conversationId) preflight.current = null;
   }, [conversationId, memory]);

@@ -997,3 +997,24 @@ html:lang(pt) .journal-rich-text { --format-bold: "Negrito"; --format-italic: "I
   --secondary-foreground: 200 20% 88%;
   --sidebar-primary: 200 15% 72%;
 }
+
+/* Leave room for the keyboard in short split-screen and landscape windows.
+   Keep send, recording, consent and safety controls reachable in both directions. */
+@media (max-height: 510px) and (orientation: landscape) {
+  [data-testid="chat-composer"], [data-testid="coach-chat-composer"] {
+    padding-block: .125rem;
+    padding-inline: max(.5rem, env(safe-area-inset-left)) max(.5rem, env(safe-area-inset-right));
+    min-inline-size: 0;
+  }
+  [data-testid="chat-composer-row"] textarea, [data-testid="coach-chat-input"] {
+    max-height: min(5rem, 28dvh);
+    overflow-y: auto;
+  }
+  [data-testid="chat-actions-row"] { padding-block: 0; }
+  [data-testid="coach-quick-prompts"]:has(+ [data-testid="coach-chat-composer"]:focus-within),
+  [data-testid="chat-composer"]:focus-within [data-chat-queue-hint] { display: none; }
+}
+[data-testid="media-dialog"] { color-scheme: light; overflow-wrap: anywhere; }
+.dark [data-testid="media-dialog"] { color-scheme: dark; }
+[data-testid="media-dialog"] :where(input,textarea,audio) { min-inline-size: 0; max-inline-size: 100%; }
+[data-testid="media-dialog"] :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

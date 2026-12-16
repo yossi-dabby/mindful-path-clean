@@ -6,7 +6,7 @@ export function createSendTiming(enabled) {
   const offsets = {};
   const milestones = new Set([
     'accepted', 'preview_dom', 'dequeued', 'profile', 'preflight', 'conversation',
-    'context', 'post', 'ack', 'first_read', 'first_snapshot', 'final_signal', 'final_snapshot', 'user_dom', 'reply_dom', 'failed',
+    'context', 'upload_start', 'upload_end', 'pdf_start', 'pdf_end', 'post', 'ack', 'first_read', 'first_snapshot', 'final_signal', 'final_snapshot', 'user_dom', 'reply_dom', 'failed',
   ]);
   return (stage) => {
     if (!milestones.has(stage) || stage in offsets) return;

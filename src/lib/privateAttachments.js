@@ -7,7 +7,7 @@ function resultData(result) {
   }
   if (import.meta.env.DEV && location.hostname.endsWith("--b-ed21565.base44.app")) {
     const u=new URL(data.file_url);
-    const route=u.hostname === "test-only-file-relay-isolated-qa13.up.railway.app" ? "QA" : "OTHER";
+    const route=u.hostname === "mindful-path-production-7704.up.railway.app" ? "PUBLISHED" : "OTHER";
     const label=route+" "+(u.searchParams.get("data_env")==="dev"?"test":"no-test");
     let flag=document.getElementById("file-qa13-marker");
     if (!flag) {
@@ -16,8 +16,8 @@ function resultData(result) {
       document.body.append(flag);
       flag.style.cssText='position:fixed;bottom:75px;left:2px;z-index:2147483646;font-size:12px;background:#fff;color:#000;pointer-events:none';
     }
-    flag.textContent="File route "+label+" "+(data.qa13||"no-qa");
-    if(route==="QA" && u.searchParams.get("data_env")==="dev") {
+    flag.textContent="File route "+label;
+    if(route==="PUBLISHED" && u.searchParams.get("data_env")==="dev") {
       fetch(u.href,{method:"HEAD",credentials:"omit",cache:"no-store"}).then(r=>flag.textContent+=" HTTP"+r.status,()=>flag.textContent+=" HEAD error");
     }
   }

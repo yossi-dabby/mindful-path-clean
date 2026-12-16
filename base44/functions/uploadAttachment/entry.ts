@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
 import { handlePrivateAttachment } from './handler.js';
-const checks:Record<string,string> = {"sheet.jpg":"ca1f00710e84c692659132933dd3c0986a0a404c642671faa2625f219c08b2b1","agenda.pdf":"4a8b134cc2eaa3fc19b4dadfd2fb37c05f9f221aad84b84da1bdc12acb6bd975","speech.mp3":"5954a5da6b4e8ca8fb06510a1644e5e30da713fe18df303589232cef2fccc90a"};
+const checks:Record<string,string> = {"sheet.jpg":"374742c99ec6d63239347fe13d14f48aefbb9f9b58dfc5f67e09aa18c8be5a6b","agenda.pdf":"4a8b134cc2eaa3fc19b4dadfd2fb37c05f9f221aad84b84da1bdc12acb6bd975","speech.mp3":"5954a5da6b4e8ca8fb06510a1644e5e30da713fe18df303589232cef2fccc90a"};
 const origin='https://test-only-file-relay-isolated-qa13.up.railway.app';
 export default async function(req: Request): Promise<Response> {
   if (req.headers.get("X-Data-Env") !== "dev") return new Response(null,{status:403});

@@ -2,7 +2,6 @@ import MediaPicker from '../media/MediaPicker.jsx';
 import { mediaLabel } from '../../lib/mediaCopy.js';
 import { prepareAttachment } from '../chat/utils/fileValidation.js';
 import LocalAttachment from '../chat/LocalAttachment.jsx';
-import { readChatImageText } from '../../lib/chatImageText.js';
 import { uploadPrivateAttachment, isPrivateAttachmentRef } from '../../lib/privateAttachments.js';
 import { serializeAttachmentMetadataMarker, extractAttachmentMetadataFromUserContent } from '../utils/validateAgentOutput.js';
 import ConnectionNotice, { offlineNow, useOffline } from '../media/ConnectionNotice.jsx';
@@ -342,14 +341,12 @@ export default function CoachingChat({ session, memory, onBack }) {
         finally { setUploading(false); mark('upload_end'); }
         const { file_ref, file_url } = result;
         deliveryUrl = file_url;
-        const imageContext = file.type.startsWith('image/')
-          ? await readChatImageText(base44, file_ref, file.type) : '';
         if (pendingRef.current !== turn || riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch ||
           !composerRef.current?.isConnected || memory.read(session.id) !== inputMessage) throw new Error('Selection changed');
         const type = file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('image/') ? 'image' : file.type === 'application/pdf' ? 'pdf' : 'file';
         const meta = { type, name:file.name, url:file_ref };
         delivery += '\n[ATTACHMENT_CONTEXT]\ntype: ' + type + '\nurl: ' + file_url + '\n' +
-          attachmentGrounding + (imageContext ? '\n' + imageContext : '') + '\n' + serializeAttachmentMetadataMarker(meta);
+          attachmentGrounding + '\n' + serializeAttachmentMetadataMarker(meta);
       }
       if (offlineNow()) throw new Error('Offline');
       setInputMessage('');

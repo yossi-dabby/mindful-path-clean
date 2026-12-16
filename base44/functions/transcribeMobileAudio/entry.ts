@@ -1,5 +1,5 @@
 import { requireAccountAccess } from './accountAccessGuard.js';
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
 import OpenAI from 'npm:openai';
 
 const MAX_REQUEST_BYTES = 4_096;

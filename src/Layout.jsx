@@ -1,3 +1,4 @@
+import { mediaLabel } from './lib/mediaCopy.js';
 import ThemeChromeSync from './components/layout/ThemeChromeSync';
 import { createPageTransitionVariants, pageTransitionDirection } from '@/lib/pageTransitions';
 import { applyAppearancePalette } from '@/lib/appearancePalettes';
@@ -193,9 +194,9 @@ export default function Layout({ children, currentPageName }) {
 
         <ThemeChromeSync />
         {/* Offline Banner - Global */}
-        {isOffline &&
-        <div role="status" aria-live="polite" className="fixed inset-x-0 top-0 border-b border-border/70 bg-accent text-accent-foreground px-4 py-2 text-center text-sm font-medium shadow-[var(--shadow-md)]" style={{ zIndex: 100 }}>
-            {i18n.t('offline_banner', "You're offline. Check your connection.")}
+        {isOffline && currentPageName !== 'Chat' && currentPageName !== 'Coach' &&
+        <div role="status" aria-live="polite" className="fixed inset-x-0 top-[env(safe-area-inset-top,0px)] border-b border-border/70 bg-accent text-accent-foreground px-4 py-2 text-center text-sm font-medium shadow-[var(--shadow-md)]" style={{ zIndex: 100 }}>
+            {mediaLabel(i18n.language, 'offline')}
           </div>
         }
 

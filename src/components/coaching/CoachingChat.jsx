@@ -1,3 +1,4 @@
+import ConnectionNotice, { offlineNow, useOffline } from '../media/ConnectionNotice.jsx';
 import { inConversation, requireConversation } from '../../lib/conversationScope.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -30,6 +31,7 @@ export default function CoachingChat({ session, memory, onBack }) {
   // Stage 1 runtime-path clarification:
   // This is the Coach surface chat (route: /Coach), not the therapist /Chat runtime path.
   const queryClient = useQueryClient();
+  const offline = useOffline();
   const wideActionPlan = useCoachViewport();
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputState] = useState(() => memory.read(session.id));
@@ -276,6 +278,7 @@ export default function CoachingChat({ session, memory, onBack }) {
       return;
     }
 
+    if (offlineNow()) return;
     const mark = createSendTiming(isS2DebugEnabledFromSearch(window.location.search));
     const turn = { key: 1, text: inputMessage, baseline: messages.length, mark };
     pendingRef.current = turn;
@@ -295,6 +298,7 @@ export default function CoachingChat({ session, memory, onBack }) {
         setIsLoading(false);
         return;
       }
+      if (offlineNow()) throw new Error('Offline');
       turn.baseline = Math.max(turn.baseline, conversation.messages?.length || 0);
       mark('conversation');
       setInputMessage('');
@@ -323,7 +327,7 @@ export default function CoachingChat({ session, memory, onBack }) {
       setPreview(null);
       if (submitted && !memory.read(session.id)) setInputMessage(inputMessage);
       setIsLoading(false);
-      alert(t('coach.chat.send_error'));
+      if (!offlineNow()) alert(t('coach.chat.send_error'));
     }
   };
 
@@ -457,6 +461,7 @@ export default function CoachingChat({ session, memory, onBack }) {
 
           {/* Input Area */}
           <div ref={composerRef} tabIndex={-1} data-testid="coach-chat-composer" className="min-w-0 shrink-0 border-t border-border/70 bg-card p-3 sm:p-4">
+            {offline && !showRiskPanel && <ConnectionNotice />}
             {showRiskPanel && <CrisisComposerNotice />}
             <div className="mx-auto flex max-w-4xl min-w-0 items-end gap-2 text-primary sm:gap-3">
               <Textarea

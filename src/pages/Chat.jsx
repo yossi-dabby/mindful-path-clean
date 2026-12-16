@@ -1,3 +1,4 @@
+import ConnectionNotice, { offlineNow, useOffline } from '../components/media/ConnectionNotice.jsx';
 import { attachmentGrounding, inConversation, requireConversation } from '../lib/conversationScope.js';
 import { hideChatSessions } from '@/lib/chatDeletion';
 import { createSessionLabels } from '@/lib/chatSessionLabels';
@@ -422,6 +423,7 @@ export default function Chat() {
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isConversationInitializing, setIsConversationInitializing] = useState(false);
+  const offline = useOffline();
   const [deliveryStatus, setDeliveryStatus] = useState('idle');
   const [conversationLoadError, setConversationLoadError] = useState(null);
   const [isConversationLoading, setIsConversationLoading] = useState(false);
@@ -3931,6 +3933,10 @@ export default function Chat() {
       return;
     }
 
+    // Do not consume the draft or enter the queue while offline. Keep
+    // the synchronous crisis check above this connectivity gate.
+    if (!_isV2QueuedExecution && offlineNow()) return;
+
     // Keep local File objects in the outbox only. No URLs or runtime context.
     const acceptPreview = () => {
       if (isSummaryRequest || isVoiceDerivedSend || (attachmentToUpload && attachmentToUpload === audioDraftFile)) return null;
@@ -4421,6 +4427,7 @@ export default function Chat() {
       }
 
       // Upload file attachment if present
+      if (offlineNow()) throw new Error('Offline');
       mark('context');
       let attachmentMeta = undefined;
       let attachmentDeliveryUrl;
@@ -4528,6 +4535,7 @@ export default function Chat() {
         feedback.bridgeAttachment({ conversationId: convId, reference: attachmentMeta.url, file: preview.file });
       }
       mark('post');
+      if (offlineNow()) throw new Error('Offline');
       const receipt = await base44.agents.addMessage(conversation, {
         role: 'user',
         content: finalContent,
@@ -5166,7 +5174,7 @@ export default function Chat() {
       console.error('[Send] Message submission failed');
       if (preview?.file && !inputMessageRef.current.trim()) setAttachedFile(previous => previous || preview.file);
       releaseLegacyReply();
-      setDeliveryStatus('failed');
+      setDeliveryStatus(offlineNow() ? 'idle' : 'failed');
       if (currentConversationIdRef.current === sendConversationId) {
         setInputMessage((currentDraft) => currentDraft.trim() ? currentDraft : messageText);
       }
@@ -5188,6 +5196,8 @@ export default function Chat() {
 
       if (isAuthError(error) && shouldShowAuthError()) {
         setShowAuthError(true);
+      } else if (offlineNow()) {
+        return; // The local draft notice is the only offline announcement.
       } else if (error?.uploadFailed) {
         toast({
           title: t('chat.errors.file_upload_title'),
@@ -5565,7 +5575,7 @@ export default function Chat() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => requestRefresh()} disabled={refreshBlocked || isRefreshingConversation}>
+                <DropdownMenuItem onSelect={() => requestRefresh()} disabled={offline || refreshBlocked || isRefreshingConversation}>
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   {t(currentConversationId ? 'chat.refresh.action' : 'chat.refresh.list_action')}
                 </DropdownMenuItem>
@@ -5574,13 +5584,13 @@ export default function Chat() {
             </DropdownMenu>
           </div>
 
-          {(conversationLoadError || conversationRefreshError || currentConversationError || conversationsError) && (
+          {!offline && (conversationLoadError || conversationRefreshError || currentConversationError || conversationsError) && (
             <div role="alert" data-testid="chat-load-error" className="mx-3 my-2 flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm shrink-0">
               <span className="flex-1">{t(conversationLoadError ? 'chat.refresh.load_error' : conversationsError && !conversationRefreshError && !currentConversationError ? 'chat.refresh.list_error' : 'chat.refresh.error')}</span>
-              <Button variant="outline" size="sm" disabled={refreshBlocked || isRefreshingConversation} onClick={() => conversationLoadError ? loadConversation(conversationLoadError) : requestRefresh()}>{t('chat.refresh.retry')}</Button>
+              <Button variant="outline" size="sm" disabled={offline || refreshBlocked || isRefreshingConversation} onClick={() => conversationLoadError ? loadConversation(conversationLoadError) : requestRefresh()}>{t('chat.refresh.retry')}</Button>
             </div>
           )}
-          {(isRefreshingConversation || isConversationLoading) && <p role="status" className="px-4 py-1 text-sm text-muted-foreground shrink-0">{t('chat.refresh.loading')}</p>}
+          {!offline && (isRefreshingConversation || isConversationLoading) && <p role="status" className="px-4 py-1 text-sm text-muted-foreground shrink-0">{t('chat.refresh.loading')}</p>}
 
         {/* Messages Area */}
         <div className="garden-chat-content text-foreground my-1 px-1 py-1 flex-1 min-h-0 overflow-hidden flex flex-col">
@@ -5789,6 +5799,7 @@ export default function Chat() {
         <div ref={composerRef} tabIndex={-1} data-testid="chat-composer" className="bg-[hsl(var(--card)/0.97)] text-foreground rounded-2xl px-2 py-1 sm:px-4 sm:py-2 lg:px-5 relative border-t border-border/70 backdrop-blur-xl shadow-[var(--shadow-md)]" style={{
             zIndex: currentConversationId ? 50 : 20
           }}>
+          {offline && !showRiskPanel && <ConnectionNotice />}
           {showRiskPanel && <CrisisComposerNotice />}
           <div className="text-primary mx-auto max-w-5xl flex min-w-0">
             {variantProfileBlocked ?
@@ -5964,7 +5975,7 @@ export default function Chat() {
               </>
               }
           </div>
-          {deliveryStatus !== 'idle' && (
+          {!offline && deliveryStatus !== 'idle' && (
             <p
               role="status"
               aria-live="polite"

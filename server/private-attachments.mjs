@@ -2,6 +2,10 @@
 // and decryption remain in the Base44 function. This relay never signs storage
 // objects, stores plaintext, receives keys, or accepts a caller-selected host.
 const UPSTREAM = 'https://mindful-path-75aeaf7d.base44.app/functions/uploadAttachment';
+// Base44 published functions always use production records. Only the app's
+// testing link resolves the separate Test store for a browserless consumer.
+// Both destinations are fixed. Never retry a denial in the other environment.
+const TEST_UPSTREAM = 'https://share--mindful-path-75aeaf7d.base44.app/functions/uploadAttachment';
 const MAX_BYTES = 10 * 1024 * 1024;
 const MIME = {
   pdf: ['application/pdf'], txt: ['text/plain'], csv: ['text/csv'],
@@ -31,7 +35,8 @@ export function createPrivateAttachmentHandler({ fetchFile = fetch, upstream = U
     // environment as part of the capability, even for otherwise identical rows.
     const env = url.searchParams.getAll('data_env');
     if (env.length && (env.length !== 1 || env[0] !== 'dev')) return reply(403);
-    const target = new URL(upstream); target.searchParams.set('attachment', match[1]); target.searchParams.set('token', token);
+    const target = new URL(env[0] === 'dev' ? TEST_UPSTREAM : upstream);
+    target.searchParams.set('attachment', match[1]); target.searchParams.set('token', token);
     try {
       const headers = req.headers.range ? { Range: req.headers.range } : {};
       if (env[0] === 'dev') headers['X-Data-Env'] = 'dev';

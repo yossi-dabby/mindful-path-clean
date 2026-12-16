@@ -45,9 +45,30 @@ describe('bounded private-file relay', () => {
     expect(fetchFile).not.toHaveBeenCalled();
     fetchFile.mockImplementation(async () => new Response('file', { headers: { 'Content-Type': 'application/pdf' } }));
     await fetch(url() + '&data_env=dev', { headers: { 'X-Data-Env': 'prod', Range: 'bytes=0-3' } });
-    expect(fetchFile.mock.calls[0][1].headers).toEqual({ 'X-Data-Env': 'dev', Range: 'bytes=0-3' });
+    const [testTarget, testOptions] = fetchFile.mock.calls[0];
+    expect(testTarget.origin).toBe('https://share--mindful-path-75aeaf7d.base44.app');
+    expect(testTarget.pathname).toBe('/functions/uploadAttachment');
+    expect(testTarget.searchParams.get('attachment')).toBe(ID);
+    expect(testTarget.searchParams.get('token')).toBe(TOKEN);
+    expect(testOptions.headers).toEqual({ 'X-Data-Env': 'dev', Range: 'bytes=0-3' });
+    expect(testOptions.redirect).toBe('error');
     await fetch(url(), { headers: { 'X-Data-Env': 'dev' } });
+    expect(fetchFile.mock.calls[1][0].origin).toBe('https://mindful-path-75aeaf7d.base44.app');
     expect(fetchFile.mock.calls[1][1].headers).toEqual({});
+  });
+  it.each(['GET', 'HEAD'])('keeps a Test denial in Test for %s, without forwarding credentials', async method => {
+    fetchFile.mockResolvedValue(new Response(null, { status: 403 }));
+    const response = await fetch(url() + '&data_env=dev&upstream=https://ignored.example', {
+      method, headers: { Cookie: 'ignore=this', Authorization: 'Bearer synthetic' },
+    });
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe('');
+    expect(fetchFile).toHaveBeenCalledTimes(1);
+    const [target, options] = fetchFile.mock.calls[0];
+    expect(target.origin).toBe('https://share--mindful-path-75aeaf7d.base44.app');
+    expect([...target.searchParams.keys()].sort()).toEqual(['attachment', 'token']);
+    expect(options.method).toBe(method);
+    expect(options.headers).toEqual({ 'X-Data-Env': 'dev' });
   });
   it('does not proxy mutations', async () => {
     expect((await fetch(url(), { method: 'POST', body: 'test' })).status).toBe(405); expect(fetchFile).not.toHaveBeenCalled();

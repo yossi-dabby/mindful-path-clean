@@ -122,17 +122,6 @@ export default function MediaPicker({ disabled, onSelect, documentInput, onRecor
       <div className="grid gap-2">
         {mode === 'audio' ? <AudioDraft raw={raw} label={label} finish={finish} transcribe={transcribe}
           initialLanguage={i18n.resolvedLanguage || i18n.language} journal={journal} limit={(journal ? 5 : 10)*1024*1024}/> : mode === 'camera' ? <CameraView label={label} choose={choose} gallery={() => open(gallery)}/> : <>
-          {/* QA13 fixtures — temporary branch-only picker for the embedded Test preview. */}
-          {import.meta.env.DEV && documentInput && location.hostname === 'preview-sandbox--69504b725a07f5aa75aeaf7d--b-ae9934d.base44.app' &&
-            <div className="flex flex-wrap gap-1">{['tasks.new.pdf','tasks.jpg','planning.mp3','planning.m4a','planning.fast.m4a','planning.stereo.m4a'].map(name =>
-             <button type="button" className="p-1 border" key={name} onClick={async()=>{
-               const fixtures = import.meta.glob('./qa13files.local', { query: '?raw', import: 'default' });
-               const samples = JSON.parse(await fixtures['./qa13files.local']());
-               const type = {pdf:'application/pdf',jpg:'image/jpeg',mp3:'audio/mpeg',m4a:'audio/mp4'}[name.split('.').pop()];
-               const file = new File([Uint8Array.from(atob(samples[name]), c=>c.charCodeAt(0))],name,{type});
-               if (disabled) return;
-               if (type.startsWith('audio/')) { setRaw(file); setMode('audio'); } else choose(file);
-             }}>QA13 {name}</button>)}</div>}
           {!audioOnly && <><button type="button" className={row} data-testid="open-camera" onClick={() => setMode('camera')}><Camera size={18}/>{label('camera')}</button>
           <button type="button" className={row} data-testid="pick-gallery" onClick={() => open(gallery)}><Photo size={18}/>{label('gallery')}</button></>}
           {documentInput && <button type="button" className={row} onClick={() => open(documentInput)}><FileText size={18}/>{label('document')}</button>}

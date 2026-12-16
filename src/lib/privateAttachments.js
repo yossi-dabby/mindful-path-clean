@@ -5,22 +5,6 @@ function resultData(result) {
   if (!isPrivateAttachmentRef(data?.file_ref) || !/^https:\/\//.test(data?.file_url || '')) {
     throw new Error('Private file service is unavailable');
   }
-  if (import.meta.env.DEV && location.hostname.endsWith("--b-ed21565.base44.app")) {
-    const u=new URL(data.file_url);
-    const route=u.hostname === "mindful-path-production-7704.up.railway.app" ? "PUBLISHED" : "OTHER";
-    const label=route+" "+(u.searchParams.get("data_env")==="dev"?"test":"no-test");
-    let flag=document.getElementById("file-qa13-marker");
-    if (!flag) {
-      flag=document.createElement('output');
-      flag.id="file-qa13-marker";
-      document.body.append(flag);
-      flag.style.cssText='position:fixed;bottom:75px;left:2px;z-index:2147483646;font-size:12px;background:#fff;color:#000;pointer-events:none';
-    }
-    flag.textContent="File route "+label+" "+(data.qa13||"no-code");
-    if(route==="PUBLISHED" && u.searchParams.get("data_env")==="dev") {
-      fetch(u.href,{method:"HEAD",credentials:"omit",cache:"no-store"}).then(r=>flag.textContent+=" HTTP"+r.status,()=>flag.textContent+=" HEAD error");
-    }
-  }
   return data;
 }
 

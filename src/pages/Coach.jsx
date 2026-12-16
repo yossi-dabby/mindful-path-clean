@@ -1,3 +1,5 @@
+import { useOffline } from '../components/media/ConnectionNotice.jsx';
+import { mediaLabel } from '../lib/mediaCopy.js';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +20,8 @@ import CoachingChat from '../components/coaching/CoachingChat';
 import PersonalizedInsights from '../components/coaching/PersonalizedInsights';
 
 export default function Coach() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const offline = useOffline();
   const navigate = useNavigate();
   const { user: account } = useAuth();
   const memory = React.useMemo(() => coachDraftSession.forUser(account?.id), [account?.id]);
@@ -112,6 +115,7 @@ export default function Coach() {
   return (
     <>
     <main data-testid="coach-page" className="min-h-[100dvh] w-full bg-transparent p-3 sm:p-5">
+      {offline && <p role="status" className="p-2 text-center text-sm">{mediaLabel(i18n.language, 'offline')}</p>}
       {/* Mobile Header - Matches web structure */}
       <motion.header className="rounded-[26px] border border-border/70 bg-card/95 p-3 shadow-[var(--shadow-sm)] backdrop-blur-2xl md:hidden"
 

@@ -1,3 +1,5 @@
+import MediaPicker from '../media/MediaPicker.jsx';
+import { prepareAttachment } from '../chat/utils/fileValidation.js';
 import { journalDraftSession, readJournalDraft, clearSavedJournalDraft } from '@/lib/journalDraftSession';
 import { newJournalWrite, saveJournalEntry } from '@/lib/journalWrite';
 import { saveJournalEdit, rebaseJournalDraft } from '@/lib/journalConcurrentEdit';
@@ -18,7 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import BottomSheetSelect from '@/components/ui/bottom-sheet-select';
-import { X, Image as ImageIcon, Mic, Trash2, Plus, Sparkles, Brain, Lightbulb, Target, Loader2, Link2 } from 'lucide-react';
+import { X, Image as ImageIcon, Trash2, Plus, Sparkles, Brain, Lightbulb, Target, Loader2, Link2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import JournalRichTextEditor from './JournalRichTextEditor';
 import { sanitizeJournalRichText } from './journalRichText';
@@ -310,9 +312,33 @@ Provide:
     }
   };
 
+  const uploadingRef = React.useRef(false);
   const handleFileUpload = async (file, type) => {
+    if (!file || uploadingRef.current || isSavingRef.current || !mountedRef.current) return;
+    uploadingRef.current = true;
+    setUploadingFile(true);
+    setUploadError(null);
+    try {
+      await validateAndUpload(file,type);
+    } catch {
+      if (mountedRef.current) setUploadError(t('journal_ui.form.upload_error'));
+    } finally {
+      uploadingRef.current = false;
+      if (mountedRef.current) setUploadingFile(false);
+    }
+  };
+  const validateAndUpload = async (file, type) => {
     // Validate file size (max 5MB)
     const maxSize = 5 * 1024 * 1024;
+    if (type === 'image') {
+      const prepared = await prepareAttachment(file, maxSize);
+      if (!mountedRef.current) return;
+      if (!prepared.valid) {
+        setUploadError(t(prepared.reason === 'too_large' ? 'journal_ui.form.file_too_large' : 'journal_ui.form.invalid_image'));
+        return;
+      }
+      file = prepared.file;
+    }
     if (file.size > maxSize) {
       setUploadError(t('journal_ui.form.file_too_large'));
       return;
@@ -320,7 +346,7 @@ Provide:
 
     // Validate file type
     const validImageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-    const validAudioTypes = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg', 'audio/webm'];
+    const validAudioTypes = ['audio/mp4', 'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg', 'audio/webm'];
     
     if (type === 'image' && !validImageTypes.includes(file.type)) {
       setUploadError(t('journal_ui.form.invalid_image'));
@@ -332,26 +358,19 @@ Provide:
       return;
     }
 
-    setUploadingFile(true);
-    setUploadError(null);
-    try {
-      const { file_ref } = await uploadPrivateAttachment(base44, file);
-      if (type === 'image') {
-        setFormData(prev => ({
-          ...prev,
-          images: [...(prev.images || []), file_ref]
-        }));
-      } else if (type === 'audio') {
-        setFormData(prev => ({
-          ...prev,
-          audio_notes: [...(prev.audio_notes || []), file_ref]
-        }));
-      }
-    } catch (error) {
-      console.error('Private upload failed');
-      setUploadError(t('journal_ui.form.upload_error'));
-    } finally {
-      setUploadingFile(false);
+    if (!mountedRef.current || navigator.onLine === false) throw new Error('offline');
+    const { file_ref } = await uploadPrivateAttachment(base44, file);
+    if (!mountedRef.current) return;
+    if (type === 'image') {
+      setFormData(prev => ({
+        ...prev,
+        images: [...(prev.images || []), file_ref]
+      }));
+    } else if (type === 'audio') {
+      setFormData(prev => ({
+        ...prev,
+        audio_notes: [...(prev.audio_notes || []), file_ref]
+      }));
     }
   };
 
@@ -388,6 +407,7 @@ Provide:
 
   // Cleanup on unmount
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       if (abortControllerRef.current) {
@@ -923,7 +943,8 @@ Provide:
                     {uploadError}
                   </div>
                 )}
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <MediaPicker journal disabled={uploadingFile} key={draftKey} onSelect={file => handleFileUpload(file, 'image')}/>
                   <Button
                     variant="outline"
                     onClick={() => document.getElementById('image-upload').click()}
@@ -933,15 +954,8 @@ Provide:
                     <ImageIcon className="w-4 h-4 mr-2" />
                     {t('journal_ui.form.add_image')}
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => document.getElementById('audio-upload').click()}
-                    disabled={uploadingFile}
-                    className="min-w-0 flex-1"
-                  >
-                    <Mic className="w-4 h-4 mr-2" />
-                    {t('journal_ui.form.add_audio')}
-                  </Button>
+                  <MediaPicker journal audioOnly disabled={uploadingFile} key={'audio-'+draftKey}
+                    title={t('journal_ui.form.add_audio')} onSelect={file => handleFileUpload(file,'audio')}/>
                   <input
                     id="image-upload"
                     type="file"
@@ -949,13 +963,7 @@ Provide:
                     className="hidden"
                     onChange={(event) => { const file = event.target.files?.[0]; if (file) handleFileUpload(file, 'image'); event.target.value = ''; }}
                   />
-                  <input
-                    id="audio-upload"
-                    type="file"
-                    accept="audio/*"
-                    className="hidden"
-                    onChange={(event) => { const file = event.target.files?.[0]; if (file) handleFileUpload(file, 'audio'); event.target.value = ''; }}
-                  />
+
                 </div>
 
                 {/* Display attached files */}
@@ -1018,7 +1026,7 @@ Provide:
                 </Button>
                 <Button
                   onClick={() => {
-                    if (isSavingRef.current || saveMutation.isPending || uploadingFile) return;
+                    if (isSavingRef.current || saveMutation.isPending || uploadingFile || uploadingRef.current) return;
                     isSavingRef.current = true;
                     setSaveError(null);
                     setEditConflict(null);

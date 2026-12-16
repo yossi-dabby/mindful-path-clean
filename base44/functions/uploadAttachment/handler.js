@@ -221,13 +221,16 @@ export async function handlePrivateAttachment(req, { createClientFromRequest, fe
     if (file.size > MAX_FILE_BYTES) throw fail(413, 'File is too large');
     const mimeType = file.type.split(';')[0].trim().toLowerCase();
     if (!TYPES.has(mimeType)) throw fail(415, 'Unsupported file type');
+    const bytes = await file.arrayBuffer();
+    if ((mimeType.startsWith('audio/') || mimeType === 'video/webm') &&
+        !matchesAudio(new Uint8Array(bytes), mimeType)) throw fail(415, 'Unsupported audio content');
     const name = safeAttachmentName(file.name);
     const record = await records.create({
       owner_user_id: user.id, owner_email: user.email, name, mime_type: mimeType,
       size_bytes: file.size, status: 'uploading',
     });
     if (!REFERENCE.test(`mp-private:${record?.id}`)) throw fail(503, 'Private file is unavailable');
-    const encrypted = await storeEncrypted(client, records, record, await file.arrayBuffer());
+    const encrypted = await storeEncrypted(client, records, record, bytes);
     return json(await signedResult(encrypted, downloadBase, now));
   } catch (error) {
     // Provider errors may contain storage links or user data. Never return them.
@@ -285,4 +288,27 @@ export async function verifyAccessToken(record, token, now = Date.now()) {
     decode(parts[2], 16);
     return await crypto.subtle.verify('HMAC', await signingKey(record, 'verify'), decode(parts[3], 32), tokenData(record, parts.slice(0, 3).join('.')));
   } catch { return false; }
+}
+
+export function audioSignature(b) {
+  if (b.length < 16) return null;
+  const text = new TextDecoder('latin1').decode(b);
+  if (text.startsWith('RIFF') && text.startsWith('WAVE',8)) return 'audio/wav';
+  if (text.startsWith('OggS') && /OpusHead|vorbis/.test(text)) return 'audio/ogg';
+  if (text.startsWith('fLaC')) return 'audio/flac';
+  if (/^#!AMR(?:-WB)?\n/.test(text)) return 'audio/amr';
+  if (text.startsWith('ftyp',4)) return 'audio/mp4';
+  if (b[0]===26 && b[1]===69 && b[2]===223 && b[3]===163 && text.includes('webm')) return 'audio/webm';
+  if (b[0]===255 && (b[1]&246)===240) return 'audio/aac';
+  if (text.startsWith('ID3') || (b[0]===255 && (b[1]&230)===226)) return 'audio/mpeg';
+  return null;
+}
+
+export function matchesAudio(bytes,mime) {
+  const expected = ({'audio/x-m4a':'audio/mp4','audio/x-wav':'audio/wav','audio/mp3':'audio/mpeg','video/webm':'audio/webm'})[mime] || mime;
+  if (audioSignature(bytes.subarray(0,65536)) !== expected) return false;
+  if (!['audio/mp4','audio/webm'].includes(expected)) return true;
+  const body = new TextDecoder('latin1').decode(bytes);
+  return expected==='audio/mp4' ? body.includes('soun') && !body.includes('vide\0') :
+      body.includes('A_') && !/V_(VP8|VP9|AV1|MPEG)/.test(body);
 }

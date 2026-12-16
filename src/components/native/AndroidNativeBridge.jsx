@@ -12,6 +12,8 @@ const OVERLAY_SELECTOR =
 const ROOT_PATHS = new Set(['/', '/Home', '/Journal', '/Chat', '/MyPath', '/Tools']);
 
 function closeTopOverlay() {
+  const media = document.querySelector('dialog[data-testid="media-dialog"][open], dialog[data-local-preview][open]');
+  if (media) { media.close(); return true; }
   if (!document.querySelector(OVERLAY_SELECTOR)) return false;
 
   if (window.history.state?.overlayOpen) {

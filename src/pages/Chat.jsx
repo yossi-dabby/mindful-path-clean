@@ -1,3 +1,7 @@
+import { mediaLabel } from '../lib/mediaCopy.js';
+import MediaPicker from '../components/media/MediaPicker.jsx';
+import ConnectionNotice, { offlineNow, useOffline } from '../components/media/ConnectionNotice.jsx';
+import { attachmentGrounding, inConversation, requireConversation } from '../lib/conversationScope.js';
 import { hideChatSessions } from '@/lib/chatDeletion';
 import { createSessionLabels } from '@/lib/chatSessionLabels';
 import { useAuth } from '@/lib/AuthContext';
@@ -19,7 +23,7 @@ import AuthErrorBanner from '../components/utils/AuthErrorBanner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { Send, Loader2, Menu, Sparkles, ArrowLeft, Trash2, Paperclip, Mic, Square, Play, PanelLeftClose, PanelLeftOpen, LifeBuoy, MoreHorizontal, RefreshCw } from 'lucide-react';
+import { Send, Loader2, Menu, Sparkles, ArrowLeft, Trash2, Mic, Square, Play, PanelLeftClose, PanelLeftOpen, LifeBuoy, MoreHorizontal, RefreshCw } from 'lucide-react';
 import PremiumIcon from '@/components/ui/PremiumIcon';
 import { useToast } from '@/components/ui/use-toast';
 import { useChatRefresh } from '@/hooks/useChatRefresh';
@@ -41,7 +45,7 @@ import ChatConversationsSidebar from '../components/chat/ChatConversationsSideba
 import SessionSummary from '../components/chat/SessionSummary';
 import ProactiveCheckIn from '../components/chat/ProactiveCheckIn';
 import LocalAttachment from '../components/chat/LocalAttachment';
-import { inspectChatAttachment } from '../components/chat/utils/fileValidation';
+import { prepareAttachment } from '../components/chat/utils/fileValidation';
 import TherapyStateMachine from '../components/chat/TherapyStateMachine';
 import EnhancedMoodCheckIn from '../components/home/EnhancedMoodCheckIn';
 import InlineConsentBanner from '../components/chat/InlineConsentBanner';
@@ -421,6 +425,7 @@ export default function Chat() {
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isConversationInitializing, setIsConversationInitializing] = useState(false);
+  const offline = useOffline();
   const [deliveryStatus, setDeliveryStatus] = useState('idle');
   const [conversationLoadError, setConversationLoadError] = useState(null);
   const [isConversationLoading, setIsConversationLoading] = useState(false);
@@ -450,7 +455,21 @@ export default function Chat() {
   }, []);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [savePromptData, setSavePromptData] = useState(null);
-  const [attachedFile, setAttachedFile] = useState(null);
+  const [attachedFile, setAttachedFile] = useState(() => {
+    const restored = conversationMemory.file?.(currentConversationId);
+    if (restored) attachmentOwners.current.set(restored,currentConversationId);
+    return restored || null;
+  });
+  const [phase,setPhase] = useState('');
+  const [fileExpired,setFileExpired] = useState(()=>conversationMemory.fileExpired?.(currentConversationId));
+  const cachedDelivery = useRef(new WeakMap());
+  React.useLayoutEffect(()=>{
+    const restored = conversationMemory.file?.(currentConversationId);
+    if (restored) attachmentOwners.current.set(restored,currentConversationId);
+    setAttachedFile(previous => restored || (previous && attachmentOwners.current.get(previous) === currentConversationId ? previous : null));
+    setFileExpired(conversationMemory.fileExpired?.(currentConversationId));
+    setPhase('');
+  },[currentConversationId,conversationMemory]);
   const [isUploadingFile, setIsUploadingFile] = useState(false);
   const [audioDraftStatus, setAudioDraftStatus] = useState('idle');
   const [audioDraftUrl, setAudioDraftUrl] = useState(null);
@@ -2332,6 +2351,7 @@ export default function Chat() {
           console.log('[Visibility] Still loading - forcing refetch');
           try {
             const conversation = await base44.agents.getConversation(currentConversationId);
+            if (!mountedRef.current || currentConversationIdRef.current !== currentConversationId || !inConversation(conversation, currentConversationId)) return;
             const guarded = buildVisibleConversationMessages(conversation.messages || [], sessionLanguageRef.current);
             const visibilityFinality = evaluateAssistantSnapshotFinality(guarded, 'VisibilityRefetch');
             const updated = safeUpdateMessages(guarded, 'VisibilityRefetch');
@@ -2401,6 +2421,8 @@ export default function Chat() {
           return;
         }
 
+        if (currentConversationIdRef.current !== currentConversationId ||
+          !inConversation(data, currentConversationId, 'chat', true)) return;
         // Summary metadata is independent of streaming message reconciliation.
         // Keep the rendered summary current without requiring a page refresh.
         if (data && Object.prototype.hasOwnProperty.call(data, 'session_summary')) {
@@ -2471,6 +2493,10 @@ export default function Chat() {
             refetchDebounceRef.current = setTimeout(async () => {
               try {
                 const refetched = await base44.agents.getConversation(currentConversationId);
+                if (!mountedRef.current || currentConversationIdRef.current !== currentConversationId || !inConversation(refetched, currentConversationId)) {
+                  isRefetchingRef.current = false;
+                  return;
+                }
                 const guardedRefetch = buildVisibleConversationMessages(refetched.messages || [], sessionLanguageRef.current);
                 safeUpdateMessages(guardedRefetch, 'Refetch');
                 // Phase 2 fix: clear loading after refetch completes.  The subscription
@@ -2882,7 +2908,7 @@ export default function Chat() {
         (async () => {
           if (!conversationId) return;
           const snapshot = await readRefreshSnapshot({
-            read: () => base44.agents.getConversation(conversationId),
+            read: async () => requireConversation(await base44.agents.getConversation(conversationId), conversationId),
             prepare: (messages) => buildVisibleConversationMessages(messages, sessionLanguageRef.current),
             isCurrent,
             hasAssistantChanges: (messages) => hasAssistantSnapshotContentChange(lastConfirmedMessagesRef.current, messages),
@@ -2915,7 +2941,7 @@ export default function Chat() {
 
   const { data: currentConversationData, isError: currentConversationError } = useQuery({
     queryKey: ['currentConversation', currentConversationId],
-    queryFn: () => currentConversationId ? base44.agents.getConversation(currentConversationId) : null,
+    queryFn: async () => currentConversationId ? requireConversation(await base44.agents.getConversation(currentConversationId), currentConversationId) : null,
     // A new text session seeds this query with the creation response.
     // A second hydration read could race the first reply and reset its baseline.
     refetchOnMount: !hasPreview,
@@ -3262,7 +3288,7 @@ export default function Chat() {
         clearLoadingTimeout: true,
       });
 
-      let conversation = await base44.agents.getConversation(conversationId);
+      let conversation = requireConversation(await base44.agents.getConversation(conversationId), conversationId);
       if (!mountedRef.current || selection !== conversationSelectionRef.current) return;
       // Lock session language for this conversation.
       // Prefer the SESSION_LANGUAGE directive embedded in the first user message.
@@ -3351,14 +3377,19 @@ export default function Chat() {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = '';
+    await selectAttachment(file);
+  };
+
+  const selectAttachment = async file => {
+    if (!file || riskPanelOpenRef.current || audioDraftStatus !== 'idle') return;
     const revision = ++selectionRevision.current;
     const scope = currentConversationIdRef.current;
+    const selection = conversationSelectionRef.current;
     checkingAttachment.current = true;
-    setAttachedFile(null);
-    const validation = await inspectChatAttachment(file);
+    const validation = await prepareAttachment(file);
     if (revision !== selectionRevision.current) return;
     checkingAttachment.current = false;
-    if (!mountedRef.current || riskPanelOpenRef.current || currentConversationIdRef.current !== scope) return;
+    if (!mountedRef.current || riskPanelOpenRef.current || currentConversationIdRef.current !== scope || selection !== conversationSelectionRef.current) return;
     if (!validation.valid) {
       const isTooLarge = validation.reason === 'too_large';
       toast({
@@ -3369,6 +3400,8 @@ export default function Chat() {
       return;
     }
     attachmentOwners.current.set(validation.file, scope);
+    conversationMemory.setFile?.(scope,validation.file);
+    setFileExpired(false);
     setAttachedFile(validation.file);
   };
 
@@ -3923,10 +3956,17 @@ export default function Chat() {
       return;
     }
 
+    // Do not consume the draft or enter the queue while offline. Keep
+    // the synchronous crisis check above this connectivity gate.
+    if (!_isV2QueuedExecution && offlineNow()) return;
+
     // Keep local File objects in the outbox only. No URLs or runtime context.
     const acceptPreview = () => {
       if (isSummaryRequest || isVoiceDerivedSend || (attachmentToUpload && attachmentToUpload === audioDraftFile)) return null;
-      if (attachmentToUpload) setAttachedFile(null);
+      if (attachmentToUpload) {
+        conversationMemory.setFile?.(sendConversationId,null);
+        setAttachedFile(null);
+      }
       return feedback.accept(rawInputText, mark, attachmentToUpload);
     };
 
@@ -4280,6 +4320,7 @@ export default function Chat() {
       mark('conversation');
       if (!mountedRef.current || currentConversationIdRef.current !== convId ||
         riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
+      requireConversation(conversation, convId);
       const conversationAgentName = conversation?.agent_name;
       if (conversationAgentName && LEGACY_VARIANT_PROFILES.includes(conversationAgentName)) {
         if (loadingTimeoutRef.current) {
@@ -4290,7 +4331,10 @@ export default function Chat() {
         feedback.remove(preview);
         feedback.preflight.current = null;
         if (preview) setInputMessage(draft => draft || messageText);
-        if (preview?.file && !inputMessageRef.current.trim()) setAttachedFile(preview.file);
+        if (preview?.file && currentConversationIdRef.current === sendConversationId) {
+          conversationMemory.setFile?.(sendConversationId,preview.file);
+          setAttachedFile(preview.file);
+        }
         setDeliveryStatus('idle');
         setVariantProfileBlocked(true);
         return;
@@ -4412,6 +4456,7 @@ export default function Chat() {
       }
 
       // Upload file attachment if present
+      if (offlineNow()) throw new Error('Offline');
       mark('context');
       let attachmentMeta = undefined;
       let attachmentDeliveryUrl;
@@ -4424,15 +4469,30 @@ export default function Chat() {
         }
         setIsUploadingFile(true);
         try {
-          const { file_url, file_ref } = await uploadPrivateAttachment(base44, attachmentToUpload);
+          const cached = cachedDelivery.current.get(attachmentToUpload);
+          const reuse = cached && cached.session === conversationMemory && cached.id === convId &&
+            cached.validUntil > Date.now() && cached.attempt === rawInputText;
+          setPhase('uploading');
+          mark('upload_start');
+          const { file_url, file_ref } = reuse ? cached : await uploadPrivateAttachment(base44, attachmentToUpload);
+          mark('upload_end');
+          // A failed post can be retried with the same File object and draft.
+          // Never index by name, persist a capability or reuse across sessions.
+          if (!reuse) cachedDelivery.current.set(attachmentToUpload, {
+            session:conversationMemory, id:convId, file_url, file_ref, validUntil:Date.now()+60000, attempt:rawInputText
+          });
           attachmentDeliveryUrl = file_url;
-          const type = attachmentToUpload === audioDraftFile ? 'audio'
+          const type = attachmentToUpload === audioDraftFile || attachmentToUpload.type?.startsWith('audio/') ? 'audio'
             : attachmentToUpload.type?.startsWith('image/') ? 'image'
             : attachmentToUpload.type === 'application/pdf' ? 'pdf' : resolveAttachmentType(attachmentToUpload.name);
           attachmentMeta = { type, url: file_ref, name: attachmentToUpload.name };
           usedAudioDraftAttachment = attachmentToUpload === audioDraftFile;
 
-          if (type === 'pdf') {
+          if (type === 'pdf' && reuse && cached.pdf) {
+            pdfAttachmentMetadata = cached.pdf;
+          } else if (type === 'pdf') {
+            setPhase('reading');
+            mark('pdf_start');
             try {
               const extractionResult = await base44.functions.invoke('extractPdfText', {
                 file_ref,
@@ -4445,14 +4505,18 @@ export default function Chat() {
               if (Number.isFinite(extractionData.page_count) && extractionData.page_count > 0) {
                 pdfAttachmentMetadata.pdf_page_count = extractionData.page_count;
               }
-            } catch (err) {
-              console.warn('[Upload] PDF text extraction failed:', err?.message || err);
+              if (pdfAttachmentMetadata.pdf_extracted_text) cachedDelivery.current.get(attachmentToUpload).pdf = pdfAttachmentMetadata;
+            } catch {
+              console.warn('[Upload] PDF text extraction failed');
+            } finally {
+              mark('pdf_end');
             }
           }
         } catch (cause) {
           // Never send the text of a failed attachment turn on its own.
           throw Object.assign(new Error('Attachment upload failed', { cause }), { uploadFailed: true });
         } finally {
+          setPhase('');
           setIsUploadingFile(false);
         }
       }
@@ -4496,8 +4560,8 @@ export default function Chat() {
         const lines = [
         '[ATTACHMENT_CONTEXT]',
         `type: ${attachmentMeta.type}`,
-        `url: ${attachmentDeliveryUrl}`];
-        if (attachmentMeta.name) lines.push(`name: ${attachmentMeta.name}`);
+        `url: ${attachmentDeliveryUrl}`, attachmentGrounding];
+        if (attachmentMeta.name) lines.push(`name: ${attachmentMeta.name.replace(/[\r\n[\]]/g, ' ')}`);
         if (typeof pdfAttachmentMetadata.pdf_page_count === 'number') {
           lines.push(`pdf_page_count: ${pdfAttachmentMetadata.pdf_page_count}`);
         }
@@ -4519,6 +4583,7 @@ export default function Chat() {
         feedback.bridgeAttachment({ conversationId: convId, reference: attachmentMeta.url, file: preview.file });
       }
       mark('post');
+      if (offlineNow()) throw new Error('Offline');
       const receipt = await base44.agents.addMessage(conversation, {
         role: 'user',
         content: finalContent,
@@ -4526,6 +4591,7 @@ export default function Chat() {
           file_urls: [attachmentDeliveryUrl]
         } : {})
       });
+      if (attachmentToUpload) cachedDelivery.current.delete(attachmentToUpload);
       mark('ack');
       if (!mountedRef.current || currentConversationIdRef.current !== convId ||
         riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
@@ -4624,6 +4690,8 @@ export default function Chat() {
           try {
             mark('first_read');
             const updatedConv = await base44.agents.getConversation(convId);
+            if (!mountedRef.current || currentConversationIdRef.current !== convId) return;
+            requireConversation(updatedConv, convId);
             mark('first_snapshot');
             const guardedPoll = buildVisibleConversationMessages(updatedConv.messages || [], sessionLanguageRef.current);
             const pollFinality = evaluatePollingAssistantFinality(guardedPoll);
@@ -5153,9 +5221,12 @@ export default function Chat() {
       if (!mountedRef.current || riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch ||
         currentConversationIdRef.current !== sendConversationId) return;
       console.error('[Send] Message submission failed');
-      if (preview?.file && !inputMessageRef.current.trim()) setAttachedFile(previous => previous || preview.file);
+      if (preview?.file && !conversationMemory.file?.(sendConversationId)) {
+        conversationMemory.setFile?.(sendConversationId,preview.file);
+        setAttachedFile(previous => previous || preview.file);
+      }
       releaseLegacyReply();
-      setDeliveryStatus('failed');
+      setDeliveryStatus(offlineNow() ? 'idle' : 'failed');
       if (currentConversationIdRef.current === sendConversationId) {
         setInputMessage((currentDraft) => currentDraft.trim() ? currentDraft : messageText);
       }
@@ -5177,6 +5248,8 @@ export default function Chat() {
 
       if (isAuthError(error) && shouldShowAuthError()) {
         setShowAuthError(true);
+      } else if (offlineNow()) {
+        return; // The local draft notice is the only offline announcement.
       } else if (error?.uploadFailed) {
         toast({
           title: t('chat.errors.file_upload_title'),
@@ -5347,6 +5420,7 @@ export default function Chat() {
     const sendRiskEpoch = riskEpochRef.current;
 
     const conversation = await base44.agents.getConversation(currentConversationId);
+    if (!mountedRef.current || currentConversationIdRef.current !== currentConversationId || !inConversation(conversation, currentConversationId)) return;
     if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
     setIsLoading(true);
 
@@ -5553,7 +5627,7 @@ export default function Chat() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => requestRefresh()} disabled={refreshBlocked || isRefreshingConversation}>
+                <DropdownMenuItem onSelect={() => requestRefresh()} disabled={offline || refreshBlocked || isRefreshingConversation}>
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   {t(currentConversationId ? 'chat.refresh.action' : 'chat.refresh.list_action')}
                 </DropdownMenuItem>
@@ -5562,13 +5636,13 @@ export default function Chat() {
             </DropdownMenu>
           </div>
 
-          {(conversationLoadError || conversationRefreshError || currentConversationError || conversationsError) && (
+          {!offline && (conversationLoadError || conversationRefreshError || currentConversationError || conversationsError) && (
             <div role="alert" data-testid="chat-load-error" className="mx-3 my-2 flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm shrink-0">
               <span className="flex-1">{t(conversationLoadError ? 'chat.refresh.load_error' : conversationsError && !conversationRefreshError && !currentConversationError ? 'chat.refresh.list_error' : 'chat.refresh.error')}</span>
-              <Button variant="outline" size="sm" disabled={refreshBlocked || isRefreshingConversation} onClick={() => conversationLoadError ? loadConversation(conversationLoadError) : requestRefresh()}>{t('chat.refresh.retry')}</Button>
+              <Button variant="outline" size="sm" disabled={offline || refreshBlocked || isRefreshingConversation} onClick={() => conversationLoadError ? loadConversation(conversationLoadError) : requestRefresh()}>{t('chat.refresh.retry')}</Button>
             </div>
           )}
-          {(isRefreshingConversation || isConversationLoading) && <p role="status" className="px-4 py-1 text-sm text-muted-foreground shrink-0">{t('chat.refresh.loading')}</p>}
+          {!offline && (isRefreshingConversation || isConversationLoading) && <p role="status" className="px-4 py-1 text-sm text-muted-foreground shrink-0">{t('chat.refresh.loading')}</p>}
 
         {/* Messages Area */}
         <div className="garden-chat-content text-foreground my-1 px-1 py-1 flex-1 min-h-0 overflow-hidden flex flex-col">
@@ -5696,7 +5770,7 @@ export default function Chat() {
                         willChange: 'auto'
                       }}>
                         <p className="text-sm text-muted-foreground" aria-live="polite">
-                          {!hasPreview && messages.length === 0
+                          {phase ? mediaLabel(i18n.language,phase) : !hasPreview && messages.length === 0
                             ? t('chat_stage.opening_preview')
                             : responseWaitSeconds >= 20
                               ? t('chat.wait.still_working')
@@ -5777,6 +5851,8 @@ export default function Chat() {
         <div ref={composerRef} tabIndex={-1} data-testid="chat-composer" className="bg-[hsl(var(--card)/0.97)] text-foreground rounded-2xl px-2 py-1 sm:px-4 sm:py-2 lg:px-5 relative border-t border-border/70 backdrop-blur-xl shadow-[var(--shadow-md)]" style={{
             zIndex: currentConversationId ? 50 : 20
           }}>
+          {offline && !showRiskPanel && <ConnectionNotice />}
+          {fileExpired && !attachedFile && !showRiskPanel && <p role="status" className="text-sm">{mediaLabel(i18n.language,'expired')}</p>}
           {showRiskPanel && <CrisisComposerNotice />}
           <div className="text-primary mx-auto max-w-5xl flex min-w-0">
             {variantProfileBlocked ?
@@ -5808,7 +5884,7 @@ export default function Chat() {
                     <div className="flex items-center gap-2 px-2 py-1 rounded-lg bg-secondary/70 border border-border text-xs text-primary">
                       <LocalAttachment file={attachedFile} />
                       <span className="truncate max-w-[160px]">{attachedFile.name}</span>
-                      <button onClick={() => setAttachedFile(null)} aria-label={t('chat.attachments.remove_button_aria')} className="ms-auto flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-xl p-2 text-primary hover:bg-secondary">✕<span className="mobile-action-label md:hidden">{t('chat.attachments.remove_button_aria')}</span></button>
+                      <button onClick={() => { conversationMemory.setFile?.(currentConversationId,null); setAttachedFile(null); }} aria-label={t('chat.attachments.remove_button_aria')} className="ms-auto flex min-h-11 min-w-11 shrink-0 flex-col items-center justify-center rounded-xl p-2 text-primary hover:bg-secondary">✕<span className="mobile-action-label md:hidden">{t('chat.attachments.remove_button_aria')}</span></button>
                     </div>
                   )}
                   {!isConversationInitializing && !hasPreview && !showRiskPanel && messages.filter((message) => message.role === 'user').length === 0 && !inputMessage.trim() && (
@@ -5855,17 +5931,14 @@ export default function Chat() {
                     </Button>
                   </div>
                   <div data-testid="chat-actions-row" className="flex min-w-0 items-center flex-wrap gap-1 px-1 py-0.5 sm:gap-2 sm:py-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio || deletingActive}
-                      aria-label={t('chat.attachments.attach_button_aria')}
-                      className="text-primary h-[44px] w-[44px] min-h-[44px] min-w-[44px] hover:bg-secondary/70" mobileLabelKey="attach">
-                      <Paperclip className="w-5 h-5" />
-                    </Button>
-                    {audioDraftStatus === 'idle' &&
+                    <MediaPicker key={currentConversationId || 'new'} documentInput={fileInputRef}
+                      onRecord={!attachedFile && canUseChatAI ? handleStartRecording : false}
+                      transcribe={canUseChatAI ? async file => (await base44.functions.invoke('transcribeMobileAudio', { file }))?.data?.transcription : undefined}
+                      onText={text=>setInputMessage(prev=>[prev,text].filter(Boolean).join('\n'))}
+                      title={t('chat.attachments.attach_button_aria')}
+                      disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio || deletingActive || audioDraftStatus !== 'idle'}
+                      onSelect={selectAttachment} />
+                    {!attachedFile && audioDraftStatus === 'idle' &&
                         <Button
                           type="button"
                           variant="ghost"
@@ -5952,7 +6025,7 @@ export default function Chat() {
               </>
               }
           </div>
-          {deliveryStatus !== 'idle' && (
+          {!offline && deliveryStatus !== 'idle' && (
             <p
               role="status"
               aria-live="polite"

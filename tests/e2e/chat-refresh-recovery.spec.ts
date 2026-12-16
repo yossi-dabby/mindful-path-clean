@@ -30,7 +30,7 @@ test('manual refresh retrieves new messages without a page reload or loss of dra
   const { state } = await setup(page, info.project.name);
   const input = page.getByTestId('therapist-chat-input');
   await input.fill(draft);
-  await page.locator('input[type=file]').setInputFiles({ name: 'synthetic-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Synthetic test only') });
+  await page.getByTestId('chat-file-input').setInputFiles({ name: 'synthetic-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Synthetic test only') });
   const origin = await page.evaluate(() => performance.timeOrigin);
   const writes = state.writes.length;
   appendReply(state, 'manual');
@@ -170,13 +170,19 @@ test('legacy messages without stable IDs do not cause repeated background refres
   await expect(page.getByRole('log')).toContainText('One small step is enough.');
 });
 
-test('offline manual refresh shows retry and reconnect recovers without losing the draft', async ({ page }, info) => {
+test('offline manual refresh is disabled and reconnect recovers without losing the draft', async ({ page }, info) => {
   const { state } = await setup(page, info.project.name);
   await page.getByTestId('therapist-chat-input').fill(draft);
-  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
-  await refresh(page);
-  await expect(page.getByTestId('chat-load-error')).toBeVisible();
-  await expect(page.getByTestId('chat-load-error').getByRole('button', { name: 'Try again' })).toBeEnabled();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    window.dispatchEvent(new Event('offline'));
+  });
+  await expect(page.getByTestId('offline-draft')).toHaveCount(1);
+  await openMenu(page);
+  await expect(page.getByRole('menuitem', { name: 'Refresh conversation', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('chat-load-error')).toHaveCount(0);
+  await expect(page.getByTestId('therapist-chat-input')).toHaveValue(draft);
   appendReply(state, 'back-online');
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
@@ -219,4 +225,31 @@ test('unstable replies stay hidden and bounded refresh offers retry', async ({ p
   await expect(page.getByRole('log')).not.toContainText('Synthetic changing reply');
   await expect(page.getByRole('log')).toContainText('One small step is enough.');
   await expect(page.getByTestId('therapist-chat-input')).toHaveValue(draft);
+});
+
+
+test('disconnect keeps one localized notice and does not resubmit a draft on reconnection', async ({ page }, info) => {
+  const { state } = await setup(page,info.project.name);
+  const input = page.getByTestId('therapist-chat-input');
+  await input.fill(draft);
+  await page.getByTestId('chat-file-input').setInputFiles({name:'pending.txt',mimeType:'text/plain',buffer:Buffer.from('pending')});
+  await expect(page.getByText('pending.txt')).toBeVisible();
+  const before=state.writes.length;
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+    window.dispatchEvent(new Event('offline'));
+  });
+  await expect(page.getByTestId('offline-draft')).toHaveCount(1);
+  await page.getByTestId('therapist-chat-send').click();
+  await expect(page.getByTestId('chat-load-error')).toHaveCount(0);
+  await expect(input).toHaveValue(draft);
+  expect(state.writes.length).toBe(before);
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'onLine',{configurable:true,value:true});
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect(page.getByTestId('offline-draft')).toHaveCount(0);
+  await expect(input).toHaveValue(draft);
+  await expect(page.getByText('pending.txt')).toBeVisible();
+  expect(state.writes.length).toBe(before);
 });

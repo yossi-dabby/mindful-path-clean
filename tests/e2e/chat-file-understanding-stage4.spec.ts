@@ -14,7 +14,7 @@ const METADATA_422_RESPONSE = {
 };
 
 const IMAGE_PNG_1X1_BASE64 =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9WnR1F4AAAAASUVORK5CYII=';
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNg6Cj/DwADigH/0ReXRgAAAABJRU5ErkJggg==';
 
 const MINIMAL_PDF_BYTES = `%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R >>\nendobj\n4 0 obj\n<< /Length 44 >>\nstream\nBT /F1 12 Tf 72 72 Td (Stage 4 PDF) Tj ET\nendstream\nendobj\nxref\n0 5\n0000000000 65535 f \n0000000010 00000 n \n0000000061 00000 n \n0000000118 00000 n \n0000000213 00000 n \ntrailer\n<< /Root 1 0 R /Size 5 >>\nstartxref\n306\n%%EOF\n`;
 
@@ -278,7 +278,7 @@ test.describe('Stage 4 runtime file-understanding verification', () => {
   test('image upload path grounds AI turn with image attachment context', async ({ page }) => {
     const captured = await startChatWithRuntimeMocks(page);
 
-    await page.locator('input[type="file"]').setInputFiles({
+    await page.getByTestId('chat-file-input').setInputFiles({
       name: 'stage4-image.png',
       mimeType: 'image/png',
       buffer: Buffer.from(IMAGE_PNG_1X1_BASE64, 'base64'),
@@ -320,7 +320,7 @@ test.describe('Stage 4 runtime file-understanding verification', () => {
   test('pdf upload path includes extracted text and keeps assistant output short/clean', async ({ page }) => {
     const captured = await startChatWithRuntimeMocks(page);
 
-    await page.locator('input[type="file"]').setInputFiles({
+    await page.getByTestId('chat-file-input').setInputFiles({
       name: 'stage4-doc.pdf',
       mimeType: 'application/pdf',
       buffer: Buffer.from(MINIMAL_PDF_BYTES, 'utf8'),

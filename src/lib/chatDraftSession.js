@@ -1,14 +1,27 @@
-/** Text-only drafts live in memory for this signed-in browser session.
- * No localStorage, server writes, attachments or cross-account retention.
- */
+/** Session-only drafts. Files use a separate three-entry cache, with no
+ * serialization, persistent URLs, network or automatic submission. */
 export function createChatDraftSession() {
   let owner = null;
   let generation = 0;
   let activeConversationId = null;
   const drafts = new Map();
   const positions = new Map();
+  const media = new Map();
+  const expired = new Set();
+  const discard = id => {
+    clearTimeout(media.get(id)?.timer);
+    media.delete(id);
+    expired.delete(id);
+  };
+  const evict = id => {
+    discard(id);
+    if (expired.size >= 50) expired.delete(expired.values().next().value);
+    expired.add(id);
+  };
 
   const clear = () => {
+    for (const id of media.keys()) discard(id);
+    expired.clear();
     drafts.clear();
     positions.clear();
     activeConversationId = null;
@@ -39,6 +52,23 @@ export function createChatDraftSession() {
           if (text) drafts.set(key, text);
           else drafts.delete(key);
         },
+        file(id) {
+          if (!valid() || !id) return null;
+          const entry = media.get(id);
+          if (entry && entry.until <= Date.now()) evict(id);
+          return media.get(id)?.file || null;
+        },
+        fileExpired: id => valid() && expired.has(id),
+        setFile(id, file) {
+          if (!valid() || !id) return;
+          discard(id);
+          if (!file || !(file.size>0 && file.size<=10*1024*1024)) return;
+          if (media.size >= 3) evict(media.keys().next().value);
+          const ttl = 600000;
+          const timer = setTimeout(()=>evict(id),ttl);
+          timer.unref?.();
+          media.set(id,{file,timer,until:Date.now()+ttl});
+        },
         position: (id) => valid() ? positions.get(id) : undefined,
         rememberPosition(id, top, visibleCount) {
           if (!valid() || !id) return;
@@ -47,6 +77,7 @@ export function createChatDraftSession() {
         },
         forget(conversationId) {
           if (!valid()) return;
+          discard(conversationId);
           drafts.delete(conversationId || null);
           positions.delete(conversationId);
           if (activeConversationId === conversationId) activeConversationId = null;

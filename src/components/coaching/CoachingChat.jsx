@@ -1,3 +1,11 @@
+import MediaPicker from '../media/MediaPicker.jsx';
+import { mediaLabel } from '../../lib/mediaCopy.js';
+import { prepareAttachment } from '../chat/utils/fileValidation.js';
+import LocalAttachment from '../chat/LocalAttachment.jsx';
+import { uploadPrivateAttachment, isPrivateAttachmentRef } from '../../lib/privateAttachments.js';
+import { serializeAttachmentMetadataMarker, extractAttachmentMetadataFromUserContent } from '../utils/validateAgentOutput.js';
+import ConnectionNotice, { offlineNow, useOffline } from '../media/ConnectionNotice.jsx';
+import { attachmentGrounding, inConversation, requireConversation } from '../../lib/conversationScope.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,7 +37,27 @@ export default function CoachingChat({ session, memory, onBack }) {
   // Stage 1 runtime-path clarification:
   // This is the Coach surface chat (route: /Coach), not the therapist /Chat runtime path.
   const queryClient = useQueryClient();
+  const offline = useOffline();
   const wideActionPlan = useCoachViewport();
+  const [file, setLocalFile] = useState(()=>memory.file?.(session.id) || null);
+  const setFile = value => { memory.setFile?.(session.id,value); setLocalFile(value); };
+  const [uploading,setUploading] = useState(false);
+  const fileVersion = useRef(0);
+  const [checking, setChecking] = useState(false);
+  const [fileError, setFileError] = useState(()=>memory.fileExpired?.(session.id) ? mediaLabel(i18n.language,'expired') : '');
+  const documentInput = useRef(null);
+  const selectFile = async raw => {
+    if (!raw || riskPanelOpenRef.current || pendingRef.current) return;
+    const version = ++fileVersion.current;
+    setChecking(true);
+    setFileError('');
+    const result = await prepareAttachment(raw);
+    if (fileVersion.current !== version) return;
+    setChecking(false);
+    if (riskPanelOpenRef.current || !composerRef.current?.isConnected) return;
+    if (!result.valid) setFileError(mediaLabel(i18n.language, result.reason === 'too_large' ? 'tooLarge' : 'invalid'));
+    else setFile(result.file);
+  };
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputState] = useState(() => memory.read(session.id));
   const setInputMessage = (text) => {
@@ -109,9 +137,14 @@ export default function CoachingChat({ session, memory, onBack }) {
     setIsLoading(true);
 
     const acceptSnapshot = (data) => {
-      if (!active) return;
+      if (!active || !inConversation(data, conversationId, 'coach', true)) return;
       revision += 1;
-      const next = data?.messages || [];
+      const next = (data?.messages || []).map(row => {
+        if (row?.role !== 'user' || typeof row.content !== 'string') return row;
+        const { content, attachment } = extractAttachmentMetadataFromUserContent(row.content);
+        if (!isPrivateAttachmentRef(attachment?.url)) return row;
+        return { ...row, content:content.split('\n[ATTACHMENT_CONTEXT]')[0], metadata:{...row.metadata,attachment} };
+      });
       const turn = pendingRef.current;
       if (turn) {
         const { echoed, answered } = matchCoachTurn(next, turn);
@@ -154,7 +187,7 @@ export default function CoachingChat({ session, memory, onBack }) {
       try {
         const data = await base44.agents.getConversation(conversationId);
         // A late initial read must not replace a newer subscription event.
-        if (active && revision === readRevision) acceptSnapshot(data);
+        if (active && revision === readRevision && inConversation(data, conversationId, 'coach')) acceptSnapshot(data);
       } catch (error) {
         if (active) console.error('Conversation hydration error:', error);
       } finally {
@@ -192,6 +225,7 @@ export default function CoachingChat({ session, memory, onBack }) {
     void hydrateOpening();
     return () => {
       active = false;
+      fileVersion.current++;
       pendingRef.current = null;
       pollReply.current = null;
       clearTimeout(deadline);
@@ -264,7 +298,7 @@ export default function CoachingChat({ session, memory, onBack }) {
       return;
     }
 
-    if (!inputMessage.trim() || !currentSession.agent_conversation_id) return;
+    if (checking || (!file && !inputMessage.trim()) || !currentSession.agent_conversation_id) return;
 
     // Crisis detection gate - check before sending
     const reasonCode = detectCrisisWithReason(inputMessage);
@@ -275,8 +309,9 @@ export default function CoachingChat({ session, memory, onBack }) {
       return;
     }
 
+    if (offlineNow()) return;
     const mark = createSendTiming(isS2DebugEnabledFromSearch(window.location.search));
-    const turn = { key: 1, text: inputMessage, baseline: messages.length, mark };
+    const turn = { key: 1, file, text: inputMessage, baseline: messages.length, mark };
     pendingRef.current = turn;
     followLatestRef.current = true;
     setDelayed(false);
@@ -286,6 +321,7 @@ export default function CoachingChat({ session, memory, onBack }) {
     let submitted = false;
     try {
       const conversation = await base44.agents.getConversation(currentSession.agent_conversation_id);
+      requireConversation(conversation, currentSession.agent_conversation_id, 'coach');
       if (pendingRef.current !== turn || riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
       if (!composerRef.current?.isConnected || memory.read(session.id) !== inputMessage) {
         pendingRef.current = null;
@@ -293,17 +329,38 @@ export default function CoachingChat({ session, memory, onBack }) {
         setIsLoading(false);
         return;
       }
+      if (offlineNow()) throw new Error('Offline');
       turn.baseline = Math.max(turn.baseline, conversation.messages?.length || 0);
       mark('conversation');
+      let delivery = inputMessage, deliveryUrl;
+      if (file) {
+        mark('upload_start');
+        setUploading(true);
+        let result;
+        try { result = await uploadPrivateAttachment(base44, file); }
+        finally { setUploading(false); mark('upload_end'); }
+        const { file_ref, file_url } = result;
+        deliveryUrl = file_url;
+        if (pendingRef.current !== turn || riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch ||
+          !composerRef.current?.isConnected || memory.read(session.id) !== inputMessage) throw new Error('Selection changed');
+        const type = file.type.startsWith('audio/') ? 'audio' : file.type.startsWith('image/') ? 'image' : file.type === 'application/pdf' ? 'pdf' : 'file';
+        const meta = { type, name:file.name, url:file_ref };
+        delivery += '\n[ATTACHMENT_CONTEXT]\ntype: ' + type + '\nurl: ' + file_url + '\n' +
+          attachmentGrounding + '\n' + serializeAttachmentMetadataMarker(meta);
+      }
+      if (offlineNow()) throw new Error('Offline');
       setInputMessage('');
       submitted = true;
+      if (file) memory.setFile?.(session.id,null);
       memory.rememberPosition(session.id, null);
       mark('post');
       const receipt = await base44.agents.addMessage(conversation, {
         role: 'user',
-        content: inputMessage
+        content: delivery,
+        ...(file ? {file_urls:[deliveryUrl]} : {})
       });
       if (pendingRef.current !== turn) return;
+      if (file) setFile(null);
       mark('ack');
       turn.saved = true;
       turn.messageId = receipt?.role === 'user' ? receipt.id : null;
@@ -319,9 +376,10 @@ export default function CoachingChat({ session, memory, onBack }) {
       mark('failed');
       pendingRef.current = null;
       setPreview(null);
+      if (submitted && file) memory.setFile?.(session.id,file);
       if (submitted && !memory.read(session.id)) setInputMessage(inputMessage);
       setIsLoading(false);
-      alert(t('coach.chat.send_error'));
+      if (!offlineNow()) alert(t('coach.chat.send_error'));
     }
   };
 
@@ -401,7 +459,7 @@ export default function CoachingChat({ session, memory, onBack }) {
                 setIsConsentResolved(true);
               }} />
               }
-              {messages.filter((m) => m && m.content).map((message, index) =>
+              {messages.filter((m) => m && (m.content || m.metadata?.attachment)).map((message, index) =>
               <MessageBubble
                 key={index}
                 message={message}
@@ -424,7 +482,7 @@ export default function CoachingChat({ session, memory, onBack }) {
                     <Loader2 className="w-4 h-4 text-primary-foreground animate-spin" />
                   </div>
                   <div className="bg-card rounded-2xl px-4 py-3 shadow-[var(--shadow-sm)] border border-border/80">
-                    <p className="text-sm text-muted-foreground">{t('coach.chat.thinking')}</p>
+                    <p className="text-sm text-muted-foreground">{uploading ? mediaLabel(i18n.language,'uploading') : t('coach.chat.thinking')}</p>
                   </div>
                 </div>
               }
@@ -455,8 +513,20 @@ export default function CoachingChat({ session, memory, onBack }) {
 
           {/* Input Area */}
           <div ref={composerRef} tabIndex={-1} data-testid="coach-chat-composer" className="min-w-0 shrink-0 border-t border-border/70 bg-card p-3 sm:p-4">
+            {offline && !showRiskPanel && <ConnectionNotice />}
             {showRiskPanel && <CrisisComposerNotice />}
+            <input ref={documentInput} type="file" hidden accept=".pdf,.doc,.docx,.txt,.csv"
+              onChange={e => { const raw = e.target.files?.[0]; e.target.value=''; selectFile(raw); }}/>
+            {fileError && <p role="alert">{fileError}</p>}
+            {file && !preview && !showRiskPanel && <div className="flex items-center gap-2">
+              <LocalAttachment file={file}/><span className="truncate">{file.name}</span>
+              <button type="button" className="ms-auto min-h-11" disabled={isLoading} onClick={() => setFile(null)}>{mediaLabel(i18n.language,'remove')}</button>
+            </div>}
             <div className="mx-auto flex max-w-4xl min-w-0 items-end gap-2 text-primary sm:gap-3">
+              <MediaPicker key={session.id} onSelect={selectFile} documentInput={documentInput}
+                transcribe={async file => (await base44.functions.invoke('transcribeMobileAudio', { file }))?.data?.transcription}
+                onText={text=>setInputMessage([inputMessage,text].filter(Boolean).join('\n'))}
+                disabled={showRiskPanel || checking || isLoading || !isConsentResolved || showConsentBanner}/>
               <Textarea
                 data-testid="coach-chat-input"
                 value={preview && !preview.saved ? '' : inputMessage}
@@ -478,7 +548,7 @@ export default function CoachingChat({ session, memory, onBack }) {
               <Button
                 data-testid="coach-chat-send"
                 onClick={handleSendMessage}
-                disabled={showRiskPanel || !inputMessage.trim() || isLoading || !isConsentResolved || showConsentBanner}
+                disabled={showRiskPanel || !inputMessage.trim() && !file || checking || isLoading || !isConsentResolved || showConsentBanner}
                 aria-label={t('coach.chat.send_aria')}
                 className="inline-flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-primary p-0 text-primary-foreground shadow-[var(--shadow-md)] transition hover:bg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 sm:h-[60px] sm:w-[60px]" mobileLabelKey="send">
 

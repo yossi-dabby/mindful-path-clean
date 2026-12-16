@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { locales } from '../../lib/mediaCopy.js';
 import { normalizeAudio, transcriptDraft } from '../../lib/audioImport.js';
 
 const button = 'min-h-11 rounded-xl border border-border p-2 text-sm bg-card hover:bg-secondary disabled:opacity-50';
@@ -6,7 +7,13 @@ const clock = s => Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,
 
 // No remote work on select, record, seek or cancel. Only the explicit
 // transcription button receives a callback capable of calling a provider.
-export default function AudioDraft({ raw, limit, label, finish, transcribe, journal }) {
+const names = { en:'English', he:'עברית', es:'Español', fr:'Français', de:'Deutsch', it:'Italiano', pt:'Português' };
+
+export default function AudioDraft({ raw, limit, label, finish, transcribe, journal, initialLanguage }) {
+  const [spoken,setSpoken] = useState(()=>{
+    const code = initialLanguage?.toLowerCase().split(/[-_]/)[0];
+    return locales.includes(code) ? code : '';
+  });
   const [source,setSource] = useState(raw);
   const [preview,setPreview] = useState(null);
   const [error,setError] = useState('');
@@ -73,7 +80,7 @@ export default function AudioDraft({ raw, limit, label, finish, transcribe, jour
       if (!current) return;
       url = URL.createObjectURL(file);
       setPreview({file,url});
-    }).catch(e=>{if(current) setError(e.message==='tooLarge'?'tooLarge':'invalid');});
+    }).catch(e=>{if(current) setError(['tooLarge','noDecoder'].includes(e.message) ? e.message : 'invalid');});
     return ()=>{ current=false; if(url) URL.revokeObjectURL(url); };
   },[source,limit]);
   const run = async () => {
@@ -83,7 +90,7 @@ export default function AudioDraft({ raw, limit, label, finish, transcribe, jour
     setError('');
     setBusy(true);
     try {
-      const value = await transcribe(preview.file);
+      const value = await transcribe(preview.file, spoken || undefined);
       if (typeof value !== 'string' || !value.trim()) throw Error('empty');
       if (alive.current) { setEditing(true); setText(value.trim()); }
     } catch { if(alive.current) setError('failed'); }
@@ -104,6 +111,14 @@ export default function AudioDraft({ raw, limit, label, finish, transcribe, jour
       onError={()=>setError('invalid')} onDurationChange={e=>{if(Number.isFinite(e.target.duration)) setDuration(e.target.duration);}}/>
     {transcribe && <p className="text-sm">{label('disclosure')}</p>}
     {error && <p role="alert">{label(error)}</p>}
+    {transcribe && !editing && <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      {label('spokenLanguage')}
+      <select className="min-h-11 max-w-full rounded-xl border border-border bg-card p-2 text-foreground"
+        data-testid="speech-language" value={spoken} disabled={busy} onChange={e=>setSpoken(e.target.value)}>
+        <option value="">{label('automatic')}</option>
+        {locales.map(code=><option key={code} lang={code} dir="auto" value={code}>{names[code]}</option>)}
+      </select>
+    </label>}
     {transcribe && !editing && <button type="button" className={button} data-testid="transcribe-audio" disabled={busy} onClick={run}>
       <span role="status">{label(busy?'processing':'transcribe')}</span></button>}
     {editing && <>

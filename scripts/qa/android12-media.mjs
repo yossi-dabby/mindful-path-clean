@@ -1,5 +1,6 @@
 // Run from the repository root with Playwright Chromium installed.
 // Only generated fixtures and loopback requests. No account or uploads.
+import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -24,7 +25,7 @@ const output = await build({ bundle:true, write:false, define:{'process.env.NODE
       window.streams.push(stream);
       return stream;
     };
-    createRoot(document.getElementById('root')).render(<MediaPicker transcribe={async () => { window.transcriptions++; return 'QA speech'; }}
+    createRoot(document.getElementById('root')).render(<MediaPicker transcribe={async (file, language) => { window.language=language; window.transcriptions++; return 'QA speech'; }}
       onText={text=>window.drafts.push(text)} onSelect={async file => {
       const result = await prepareAttachment(file);
       window.files.push([result.valid, result.file?.type, result.file?.size]);
@@ -89,7 +90,10 @@ try {
   await click('media-cancel');
   assert.equal(await page.evaluate(()=>window.transcriptions),0);
   await pick();
+  assert.equal(await page.getByTestId('speech-language').inputValue(),'he');
   await click('transcribe-audio');
+  await page.locator('dialog textarea').waitFor();
+  assert.equal(await page.evaluate(()=>window.language),'he');
   await page.locator('dialog textarea').fill('edited');
   await click('transcript-only');
   assert.deepEqual(await page.evaluate(()=>[window.transcriptions,window.drafts,window.files.length]),[1,['edited'],1]);
@@ -101,6 +105,16 @@ try {
   await page.getByRole('alert').waitFor();
   await click('media-cancel');
   assert.equal(await page.evaluate(()=>window.transcriptions),1);
+  const webm=Buffer.from(JSON.parse(readFileSync('scripts/qa/audio-tones.json','utf8')).webm,'base64');
+  await audio.setInputFiles({name:'tone.webm',mimeType:'video/webm',buffer:webm});
+  await page.waitForFunction(()=>document.querySelector('audio')?.duration > 0);
+  await click('confirm-audio');
+  await page.waitForFunction(()=>window.files.length===3);
+  assert.deepEqual(await page.evaluate(()=>window.files[2]),[true,'audio/webm',webm.length]);
+  await audio.setInputFiles({name:'video.webm',mimeType:'video/webm',buffer:Buffer.concat([webm,Buffer.from('V_VP9')])});
+  await page.getByRole('alert').waitFor();
+  await click('media-cancel');
+  assert.equal(await page.evaluate(()=>window.files.length),3);
   assert.deepEqual(errors,[]);
   console.log('PASS simulated audio playback UI, cancel, opt-in transcription, text-only draft, WAV attachment, mismatch');
   console.log('PASS simulated camera • switch, capture, retake, landscape, confirm, cancel, denial, tracks released, single selection, resized, metadata removed, spoof rejected');

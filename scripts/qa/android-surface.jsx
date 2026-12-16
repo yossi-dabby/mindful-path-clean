@@ -39,7 +39,7 @@ qa.codecs = {};
 qa.decode=async (ext,b64)=>{
   let url;
   try {
-    const sample=new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],'tone.'+ext);
+    const sample=new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],'tone.'+ext,{type:ext==='webm'?'video/webm':''});
     const file=await normalizeAudio(sample);
     if (['amr','flac','aac'].includes(ext) && (file.type!=='audio/wav'||file.size<=44)) throw Error('conversion');
     const accepted=await prepareAttachment(file);
@@ -64,6 +64,6 @@ createRoot(surface).render(<>
   <MediaPicker onSelect={async raw=>{
     const r=await prepareAttachment(raw);
     if (r.valid) { qa.selected++; qa.last=r.file.type; }
-  }} transcribe={async()=>{qa.transcribed++; return 'בדיקה';}}
+  }} transcribe={async(file,language)=>{if (language!=='he') throw Error('language'); qa.transcribed++; return 'בדיקה';}}
     onText={value=>{qa.inserted=value==='בדיקה';}}/>
 </>);

@@ -5933,7 +5933,7 @@ export default function Chat() {
                   <div data-testid="chat-actions-row" className="flex min-w-0 items-center flex-wrap gap-1 px-1 py-0.5 sm:gap-2 sm:py-1">
                     <MediaPicker key={currentConversationId || 'new'} documentInput={fileInputRef}
                       onRecord={!attachedFile && canUseChatAI ? handleStartRecording : false}
-                      transcribe={canUseChatAI ? async file => (await base44.functions.invoke('transcribeMobileAudio', { file }))?.data?.transcription : undefined}
+                      transcribe={canUseChatAI ? async (file, language) => (await base44.functions.invoke('transcribeMobileAudio', { file, ...(language ? { language } : {}) }))?.data?.transcription : undefined}
                       onText={text=>setInputMessage(prev=>[prev,text].filter(Boolean).join('\n'))}
                       title={t('chat.attachments.attach_button_aria')}
                       disabled={showRiskPanel || isLoading || isConversationInitializing || isUploadingFile || isTranscribingAudio || deletingActive || audioDraftStatus !== 'idle'}

@@ -1,7 +1,9 @@
 import { audioBufferToMonoWavBlob } from '../utils/androidAudioTranscoder.js';
 export const audioAccept = 'audio/*,.mp3,.m4a,.wav,.ogg,.opus,.aac,.webm,.flac,.amr';
 const formats = {mp3:'audio/mpeg',m4a:'audio/mp4',mp4:'audio/mp4',wav:'audio/wav',ogg:'audio/ogg',opus:'audio/ogg',aac:'audio/aac',webm:'audio/webm',flac:'audio/flac',amr:'audio/amr'};
-const aliases = {'audio/mp3':'audio/mpeg','audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/x-wav':'audio/wav','audio/opus':'audio/ogg','application/ogg':'audio/ogg','audio/x-flac':'audio/flac','audio/x-aac':'audio/aac','audio/amr-wb':'audio/amr','audio/3gpp':'audio/amr'};
+// Chromium can label an audio-only WebM as video/webm. Keep the signature,
+// extension and audio/video track checks below before normalizing this type.
+const aliases = {'video/webm':'audio/webm','audio/mp3':'audio/mpeg','audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/x-wav':'audio/wav','audio/opus':'audio/ogg','application/ogg':'audio/ogg','audio/x-flac':'audio/flac','audio/x-aac':'audio/aac','audio/amr-wb':'audio/amr','audio/3gpp':'audio/amr'};
 
 export function audioSignature(b) {
   if (b.length < 16) return null;
@@ -27,14 +29,14 @@ export async function readAudio(file, limit) {
   if (['audio/mp4','audio/webm'].includes(detected)) {
     const body = new TextDecoder('latin1').decode(await file.arrayBuffer());
     if (detected==='audio/mp4' ? (!body.includes('soun') || body.includes('vide\0')) :
-      (!body.includes('A_') || /V_(VP8|VP9|AV1|MPEG)/.test(body))) throw new Error('invalid');
+      (!/A_(OPUS|VORBIS)/.test(body) || /V_(VP[89]|AV1|MPEG|THEORA|MS\/VFW)/.test(body))) throw new Error('invalid');
   }
   return new File([file],file.name,{type:detected});
 }
 
 async function decodeAndroid(file) {
   const { Capacitor, registerPlugin } = await import('@capacitor/core');
-  if (Capacitor.getPlatform() !== 'android') throw new Error('invalid');
+  if (Capacitor.getPlatform() !== 'android') throw new Error('noDecoder');
   const data = await new Promise((resolve,reject)=>{
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('invalid'));

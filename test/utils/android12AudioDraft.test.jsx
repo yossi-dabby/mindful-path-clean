@@ -44,3 +44,28 @@ it('does not send when offline',async()=>{
   expect(host.querySelector('[role=alert]').textContent).toBe('offline');
   vi.restoreAllMocks();
 });
+
+it.each([['he-IL','he'],['en_US','en'],['fr','fr'],['ja','']])('uses supported UI language %s as a selectable default',async(initialLanguage,expected)=>{
+  const file = new File(['fixture'],'demo.wav',{ type:'audio/wav' });
+  await act(async()=>root.render(<AudioDraft key={initialLanguage} initialLanguage={initialLanguage}
+    label={k=>k} finish={finish} raw={file} transcribe={transcribe}/>));
+  const select=host.querySelector('select');
+  expect(select.options).toHaveLength(8);
+  expect(select.value).toBe(expected);
+  expect(transcribe).not.toHaveBeenCalled();
+  await click('transcribe-audio');
+  expect(transcribe).toHaveBeenCalledWith(file,expected || undefined);
+  expect(host.querySelector('select')).toBeNull();
+});
+it('can switch spoken language or retry with automatic detection without attaching the file',async()=>{
+  const select=host.querySelector('select');
+  const choose=value=>act(async()=>{select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));});
+  await choose('he');
+  transcribe.mockRejectedValueOnce(Error('temporary'));
+  await click('transcribe-audio');
+  expect(transcribe.mock.calls[0][1]).toBe('he');
+  await choose('');
+  await click('transcribe-audio');
+  expect(transcribe.mock.calls[1][1]).toBeUndefined();
+  expect(finish).not.toHaveBeenCalled();
+});

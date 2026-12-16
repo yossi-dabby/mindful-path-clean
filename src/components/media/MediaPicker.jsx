@@ -131,6 +131,15 @@ export default function MediaPicker({ disabled, onSelect, documentInput, onRecor
                const type = {pdf:'application/pdf',jpg:'image/jpeg',mp3:'audio/mpeg',m4a:'audio/mp4'}[name.split('.').pop()];
                const file = new File([Uint8Array.from(atob(samples[name]), c=>c.charCodeAt(0))],name,{type});
                if (disabled) return;
+               if (name==='sheet.jpg') {
+                 const {prepareAttachment}=await import('../chat/utils/fileValidation.js');
+                 const result=await prepareAttachment(file);
+                 if(!result.valid)return;
+                 const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await result.file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+                 const note=document.createElement('output');
+                 note.textContent='Synthetic sample QA13 '+result.file.name+' '+digest;
+                 document.body.append(note);
+               }
                if (type.startsWith('audio/')) { setRaw(file); setMode('audio'); } else choose(file);
              }}>QA13 {name}</button>)}</div>}
           {!audioOnly && <><button type="button" className={row} data-testid="open-camera" onClick={() => setMode('camera')}><Camera size={18}/>{label('camera')}</button>

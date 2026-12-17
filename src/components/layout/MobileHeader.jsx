@@ -41,7 +41,7 @@ export default function MobileHeader({ currentPageName: currentPageNameProp }) {
   const getPageTitle = () => {
     const titles = {
       'Home': t('global.app_name'),
-      'Chat': t('sidebar.chat.name'),
+      'Chat': t('chat.title'),
       'Coach': t('sidebar.coach.name'),
       'Journal': t('sidebar.journal.name'),
       'MoodTracker': t('mood_tracker.page_title'),

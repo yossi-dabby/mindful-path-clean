@@ -14,6 +14,7 @@ for (const origin of ['sidebar', 'welcome']) {
     let finish!: () => void;
     const gate = new Promise<void>(resolve => { finish = resolve; });
     let creates = 0;
+    const agentNames: string[] = [];
     const posts: string[] = [];
     const next = { ...conversation, id: 'draft-new', messages: [] };
     await page.route(/\/agents\/conversations(?:[/?]|$)/, async route => {
@@ -25,6 +26,7 @@ for (const origin of ['sidebar', 'welcome']) {
       }
       if (req.method() === 'POST') {
         creates++;
+        agentNames.push(req.postDataJSON().agent_name);
         await gate;
         return route.fulfill({ json: next });
       }
@@ -48,6 +50,7 @@ for (const origin of ['sidebar', 'welcome']) {
     expect(posts).toHaveLength(1);
     expect(posts[0]).not.toContain('New draft');
     expect(creates).toBe(1);
+    expect(agentNames).toEqual(['cbt_therapist']);
     if (origin === 'sidebar') {
       await openStage2Conversation(page, 390);
       await expect(input).toHaveValue('Previous draft');

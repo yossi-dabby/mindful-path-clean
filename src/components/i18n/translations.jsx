@@ -1,3 +1,4 @@
+import { cbtGuideNames } from './cbtGuideNames.js';
 import { readinessTranslations } from './readinessTranslations';
 import { fileDeletionTranslations } from './fileDeletionTranslations';
 // Updated Hebrew translations - rebuild [current date]
@@ -90,7 +91,7 @@ export const translations = {
       ...wave3Batch3Translations.en,
       sidebar: {
         home: { name: "Home", description: "Dashboard & overview" },
-        chat: { name: "Chat", description: "AI-assisted chat" },
+        chat: { name: "Chat", description: `${cbtGuideNames.en} · AI` },
         coach: { name: "Coach", description: "AI Wellness Coach" },
         mood: { name: "Mood", description: "Track your mood" },
         journal: { name: "Journal", description: "Thought records" },
@@ -170,7 +171,7 @@ export const translations = {
       quick_actions: {
         title: "Quick Actions",
         recommended: { title: "Recommended for You", description: "AI-tailored suggestions" },
-        ai_therapist: { title: "AI Therapist", description: "Talk to your therapist" },
+        ai_therapist: { title: cbtGuideNames.en, description: "Chat with your AI guide" },
         journal_thought: { title: "Journal a Thought", description: "Challenge thinking" },
         set_goal: { title: "Set a Goal", description: "Define objectives" },
         mind_games: { title: "Mind Games", description: "Quick mental exercises" },
@@ -306,7 +307,7 @@ export const translations = {
         footer: {
           need_help: "Need help?",
           contact_support: "Contact Support",
-          version: "MindCare CBT Therapist · Version 1.0"
+          version: `MindCare ${cbtGuideNames.en} · Version 1.0`
         }
       },
       common: {
@@ -329,7 +330,7 @@ export const translations = {
         open_pdf_directly: "Open PDF directly"
       },
       chat: {
-        title: "Your AI chat",
+        title: cbtGuideNames.en,
         subtitle: "A safe space to talk",
         thinking: "Thinking...",
         wait: { preparing: "Preparing your response…", checking_context: "Reviewing the conversation context…", still_working: "Still working — there is no need to resend." },
@@ -348,7 +349,7 @@ export const translations = {
           open_conversations: "Open conversations sidebar",
           close_conversations: "Close conversations sidebar"
         },
-        therapist_title: "Your Therapist",
+        therapist_title: cbtGuideNames.en,
         therapist_subtitle: "A safe space to talk",
         welcome: {
           title: "Welcome to Therapy",
@@ -1139,7 +1140,7 @@ export const translations = {
         subtitle: "Evidence-based escalation protocol for safety gate triggers",
         filters_label: "Filters:",
         all_surfaces: "All Surfaces",
-        therapist_chat: "Therapist Chat",
+        therapist_chat: cbtGuideNames.en,
         ai_companion: "AI Companion",
         coach_chat: "Coach Chat",
         all_reasons: "All Reasons",
@@ -1871,7 +1872,7 @@ export const translations = {
       ...wave3Batch3Translations.he,
       sidebar: {
         home: { name: "בית", description: "לוח בקרה וסקירה" },
-        chat: { name: "צ'אט", description: "שיחה בסיוע בינה מלאכותית" },
+        chat: { name: "צ'אט", description: `${cbtGuideNames.he} · בינה מלאכותית` },
         coach: { name: "מאמן", description: "מאמן רווחה" },
         mood: { name: "מצב רוח", description: "עקבו אחר מצב הרוח" },
         journal: { name: "יומן", description: "רשומות מחשבה" },
@@ -1951,7 +1952,7 @@ export const translations = {
       quick_actions: {
         title: "פעולות מהירות",
         recommended: { title: "מומלץ עבורך", description: "הצעות מותאמות אישית" },
-        ai_therapist: { title: "מטפל AI", description: "שוחחו עם המטפל" },
+        ai_therapist: { title: cbtGuideNames.he, description: "שיחה עם מדריך מבוסס בינה מלאכותית" },
         journal_thought: { title: "רשמו מחשבה", description: "אתגרו חשיבה" },
         set_goal: { title: "הגדירו מטרה", description: "הגדירו יעדים" },
         mind_games: { title: "משחקי מוח", description: "תרגילים מנטליים מהירים" },
@@ -2087,7 +2088,7 @@ export const translations = {
         footer: {
           need_help: "צריכים עזרה?",
           contact_support: "צרו קשר עם התמיכה",
-          version: "MindCare CBT Therapist · גרסה 1.0"
+          version: `MindCare ${cbtGuideNames.he} · גרסה 1.0`
         }
       },
       common: {
@@ -2110,7 +2111,7 @@ export const translations = {
         open_pdf_directly: "פתח PDF ישירות"
       },
       chat: {
-        title: "מרחב השיחה שלכם",
+        title: cbtGuideNames.he,
         subtitle: "מרחב בטוח לדבר",
         thinking: "חושב...",
         wait: { preparing: "מכין תשובה…", checking_context: "בודק את הקשר השיחה…", still_working: "עדיין עובד — אין צורך לשלוח שוב." },
@@ -2129,7 +2130,7 @@ export const translations = {
           open_conversations: "פתח סרגל שיחות",
           close_conversations: "סגור סרגל שיחות"
         },
-        therapist_title: "המטפל שלך",
+        therapist_title: cbtGuideNames.he,
         therapist_subtitle: "מרחב בטוח לשיחה",
         welcome: {
           title: "ברוכים הבאים לטיפול",
@@ -2920,7 +2921,7 @@ export const translations = {
         subtitle: "פרוטוקול הסלמה מבוסס ראיות לטריגרי שערי בטיחות",
         filters_label: "סינון:",
         all_surfaces: "כל הממשקים",
-        therapist_chat: "שיחת מטפל",
+        therapist_chat: cbtGuideNames.he,
         ai_companion: "מלווה AI",
         coach_chat: "שיחת מאמן",
         all_reasons: "כל הסיבות",
@@ -3652,7 +3653,7 @@ export const translations = {
       ...wave3Batch3Translations.es,
       sidebar: {
         home: { name: "Inicio", description: "Panel y resumen" },
-        chat: { name: "Chat", description: "Chat con IA" },
+        chat: { name: "Chat", description: `${cbtGuideNames.es} · IA` },
         coach: { name: "Coach", description: "Coach de Bienestar IA" },
         mood: { name: "Estado de ánimo", description: "Rastrea tu estado de ánimo" },
         journal: { name: "Diario", description: "Registros de pensamientos" },
@@ -3732,7 +3733,7 @@ export const translations = {
       quick_actions: {
         title: "Acciones Rápidas",
         recommended: { title: "Recomendado para Ti", description: "Sugerencias personalizadas por IA" },
-        ai_therapist: { title: "Terapeuta IA", description: "Habla con tu terapeuta" },
+        ai_therapist: { title: cbtGuideNames.es, description: "Habla con tu guía de IA" },
         journal_thought: { title: "Registrar un Pensamiento", description: "Desafía el pensamiento" },
         set_goal: { title: "Establecer un Objetivo", description: "Define objetivos" },
         mind_games: { title: "Juegos Mentales", description: "Ejercicios mentales rápidos" },
@@ -3868,7 +3869,7 @@ export const translations = {
         footer: {
           need_help: "¿Necesitas ayuda?",
           contact_support: "Contactar Soporte",
-          version: "MindCare CBT Therapist · Versión 1.0"
+          version: `MindCare ${cbtGuideNames.es} · Versión 1.0`
         }
       },
       common: {
@@ -3891,7 +3892,7 @@ export const translations = {
         open_pdf_directly: "Abrir PDF directamente"
       },
       chat: {
-        title: "Tu chat con IA",
+        title: cbtGuideNames.es,
         subtitle: "Un espacio seguro para hablar",
         thinking: "Pensando...",
         wait: { preparing: "Preparando tu respuesta…", checking_context: "Revisando el contexto de la conversación…", still_working: "Sigo trabajando; no hace falta volver a enviarlo." },
@@ -3910,7 +3911,7 @@ export const translations = {
           open_conversations: "Abrir barra lateral de conversaciones",
           close_conversations: "Cerrar barra lateral de conversaciones"
         },
-        therapist_title: "Tu Terapeuta",
+        therapist_title: cbtGuideNames.es,
         therapist_subtitle: "Un espacio seguro para hablar",
         welcome: {
           title: "Bienvenido a Terapia",
@@ -4657,7 +4658,7 @@ export const translations = {
         subtitle: "Protocolo de escalada basado en evidencia para disparadores de seguridad",
         filters_label: "Filtros:",
         all_surfaces: "Todas las Superficies",
-        therapist_chat: "Chat con Terapeuta",
+        therapist_chat: cbtGuideNames.es,
         ai_companion: "Compañero IA",
         coach_chat: "Chat con Coach",
         all_reasons: "Todas las Razones",
@@ -5387,7 +5388,7 @@ export const translations = {
       ...wave3Batch3Translations.fr,
       sidebar: {
         home: { name: "Accueil", description: "Tableau de bord et aperçu" },
-        chat: { name: "Chat", description: "Discussion avec IA" },
+        chat: { name: "Chat", description: `${cbtGuideNames.fr} · IA` },
         coach: { name: "Coach", description: "Coach de Bien-être IA" },
         mood: { name: "Humeur", description: "Suivez votre humeur" },
         journal: { name: "Journal", description: "Enregistrements de pensées" },
@@ -5467,7 +5468,7 @@ export const translations = {
       quick_actions: {
         title: "Actions Rapides",
         recommended: { title: "Recommandé pour Vous", description: "Suggestions personnalisées par IA" },
-        ai_therapist: { title: "Thérapeute IA", description: "Parlez à votre thérapeute" },
+        ai_therapist: { title: cbtGuideNames.fr, description: "Discutez avec votre guide IA" },
         journal_thought: { title: "Noter une Pensée", description: "Défiez la pensée" },
         set_goal: { title: "Définir un Objectif", description: "Définir des objectifs" },
         mind_games: { title: "Jeux Mentaux", description: "Exercices mentaux rapides" },
@@ -5603,7 +5604,7 @@ export const translations = {
         footer: {
           need_help: "Besoin d'aide ?",
           contact_support: "Contacter le Support",
-          version: "MindCare CBT Therapist · Version 1.0"
+          version: `MindCare ${cbtGuideNames.fr} · Version 1.0`
         }
       },
       common: {
@@ -5626,7 +5627,7 @@ export const translations = {
         open_pdf_directly: "Ouvrir le PDF directement"
       },
       chat: {
-        title: "Votre discussion avec IA",
+        title: cbtGuideNames.fr,
         subtitle: "Un espace sûr pour parler",
         thinking: "Réflexion en cours...",
         wait: { preparing: "Préparation de votre réponse…", checking_context: "Vérification du contexte de la conversation…", still_working: "Toujours en cours — inutile de renvoyer le message." },
@@ -5645,7 +5646,7 @@ export const translations = {
           open_conversations: "Ouvrir la barre latérale des conversations",
           close_conversations: "Fermer la barre latérale des conversations"
         },
-        therapist_title: "Votre Thérapeute",
+        therapist_title: cbtGuideNames.fr,
         therapist_subtitle: "Un espace sûr pour parler",
         welcome: {
           title: "Bienvenue en Thérapie",
@@ -6391,7 +6392,7 @@ export const translations = {
         subtitle: "Protocole d'escalade basé sur des preuves pour les déclencheurs de sécurité",
         filters_label: "Filtres :",
         all_surfaces: "Toutes les Surfaces",
-        therapist_chat: "Chat Thérapeute",
+        therapist_chat: cbtGuideNames.fr,
         ai_companion: "Compagnon IA",
         coach_chat: "Chat Coach",
         all_reasons: "Toutes les Raisons",
@@ -7121,7 +7122,7 @@ export const translations = {
       ...wave3Batch3Translations.de,
       sidebar: {
         home: { name: "Startseite", description: "Dashboard & Übersicht" },
-        chat: { name: "Chat", description: "KI-gestützter Chat" },
+        chat: { name: "Chat", description: `${cbtGuideNames.de} · KI` },
         coach: { name: "Coach", description: "KI-Wellness-Coach" },
         mood: { name: "Stimmung", description: "Verfolgen Sie Ihre Stimmung" },
         journal: { name: "Tagebuch", description: "Gedankenaufzeichnungen" },
@@ -7201,7 +7202,7 @@ export const translations = {
       quick_actions: {
         title: "Schnellaktionen",
         recommended: { title: "Für Sie Empfohlen", description: "KI-maßgeschneiderte Vorschläge" },
-        ai_therapist: { title: "KI-Therapeut", description: "Sprechen Sie mit Ihrem Therapeuten" },
+        ai_therapist: { title: cbtGuideNames.de, description: "Mit deinem KI-Guide chatten" },
         journal_thought: { title: "Gedanken Aufzeichnen", description: "Denken hinterfragen" },
         set_goal: { title: "Ziel Setzen", description: "Ziele definieren" },
         mind_games: { title: "Gedankenspiele", description: "Schnelle mentale Übungen" },
@@ -7337,7 +7338,7 @@ export const translations = {
         footer: {
           need_help: "Brauchen Sie Hilfe?",
           contact_support: "Support Kontaktieren",
-          version: "MindCare CBT Therapist · Version 1.0"
+          version: `MindCare ${cbtGuideNames.de} · Version 1.0`
         }
       },
       common: {
@@ -7360,7 +7361,7 @@ export const translations = {
         open_pdf_directly: "PDF direkt öffnen"
       },
       chat: {
-        title: "Ihr KI-Chat",
+        title: cbtGuideNames.de,
         subtitle: "Ein sicherer Raum zum Reden",
         thinking: "Nachdenken...",
         wait: { preparing: "Antwort wird vorbereitet…", checking_context: "Gesprächskontext wird geprüft…", still_working: "Noch in Arbeit — Sie müssen nichts erneut senden." },
@@ -7379,7 +7380,7 @@ export const translations = {
           open_conversations: "Konversationsseitenleiste öffnen",
           close_conversations: "Konversationsseitenleiste schließen"
         },
-        therapist_title: "Ihr Therapeut",
+        therapist_title: cbtGuideNames.de,
         therapist_subtitle: "Ein sicherer Raum zum Reden",
         welcome: {
           title: "Willkommen zur Therapie",
@@ -8125,7 +8126,7 @@ export const translations = {
         subtitle: "Evidenzbasiertes Eskalationsprotokoll für Sicherheitsauslöser",
         filters_label: "Filter:",
         all_surfaces: "Alle Oberflächen",
-        therapist_chat: "Therapeuten-Chat",
+        therapist_chat: cbtGuideNames.de,
         ai_companion: "KI-Begleiter",
         coach_chat: "Coach-Chat",
         all_reasons: "Alle Gründe",
@@ -8855,7 +8856,7 @@ export const translations = {
       ...wave3Batch3Translations.it,
       sidebar: {
         home: { name: "Home", description: "Dashboard e panoramica" },
-        chat: { name: "Chat", description: "Chat con IA" },
+        chat: { name: "Chat", description: `${cbtGuideNames.it} · IA` },
         coach: { name: "Coach", description: "Coach del Benessere IA" },
         mood: { name: "Umore", description: "Traccia il tuo umore" },
         journal: { name: "Diario", description: "Registri di pensieri" },
@@ -8935,7 +8936,7 @@ export const translations = {
       quick_actions: {
         title: "Azioni Rapide",
         recommended: { title: "Consigliato per Te", description: "Suggerimenti personalizzati dall'IA" },
-        ai_therapist: { title: "Terapeuta IA", description: "Parla con il tuo terapeuta" },
+        ai_therapist: { title: cbtGuideNames.it, description: "Parla con la tua guida IA" },
         journal_thought: { title: "Registra un Pensiero", description: "Sfida il pensiero" },
         set_goal: { title: "Imposta un Obiettivo", description: "Definisci obiettivi" },
         mind_games: { title: "Giochi Mentali", description: "Esercizi mentali rapidi" },
@@ -9071,7 +9072,7 @@ export const translations = {
         footer: {
           need_help: "Hai bisogno di aiuto?",
           contact_support: "Contatta il Supporto",
-          version: "MindCare CBT Therapist · Versione 1.0"
+          version: `MindCare ${cbtGuideNames.it} · Versione 1.0`
         }
       },
       common: {
@@ -9094,7 +9095,7 @@ export const translations = {
         open_pdf_directly: "Apri PDF direttamente"
       },
       chat: {
-        title: "La tua chat con IA",
+        title: cbtGuideNames.it,
         subtitle: "Uno spazio sicuro per parlare",
         thinking: "Pensando...",
         wait: { preparing: "Preparazione della risposta…", checking_context: "Verifica del contesto della conversazione…", still_working: "Sto ancora lavorando — non serve inviare di nuovo." },
@@ -9113,7 +9114,7 @@ export const translations = {
           open_conversations: "Apri barra laterale conversazioni",
           close_conversations: "Chiudi barra laterale conversazioni"
         },
-        therapist_title: "Il Tuo Terapeuta",
+        therapist_title: cbtGuideNames.it,
         therapist_subtitle: "Uno spazio sicuro per parlare",
         welcome: {
           title: "Benvenuto alla Terapia",
@@ -9859,7 +9860,7 @@ export const translations = {
         subtitle: "Protocollo di escalation basato su evidenze per i trigger di sicurezza",
         filters_label: "Filtri:",
         all_surfaces: "Tutte le Superfici",
-        therapist_chat: "Chat Terapeuta",
+        therapist_chat: cbtGuideNames.it,
         ai_companion: "Compagno IA",
         coach_chat: "Chat Coach",
         all_reasons: "Tutti i Motivi",
@@ -10589,7 +10590,7 @@ export const translations = {
       ...wave3Batch3Translations.pt,
       sidebar: {
         home: { name: "Início", description: "Painel e visão geral" },
-        chat: { name: "Chat", description: "Conversa com IA" },
+        chat: { name: "Chat", description: `${cbtGuideNames.pt} · IA` },
         coach: { name: "Coach", description: "Coach de Bem-estar IA" },
         mood: { name: "Humor", description: "Acompanhe seu humor" },
         journal: { name: "Diário", description: "Registros de pensamentos" },
@@ -10669,7 +10670,7 @@ export const translations = {
       quick_actions: {
         title: "Ações Rápidas",
         recommended: { title: "Recomendado para Você", description: "Sugestões personalizadas por IA" },
-        ai_therapist: { title: "Terapeuta IA", description: "Converse com seu terapeuta" },
+        ai_therapist: { title: cbtGuideNames.pt, description: "Converse com seu guia de IA" },
         journal_thought: { title: "Registrar um Pensamento", description: "Desafie o pensamento" },
         set_goal: { title: "Definir um Objetivo", description: "Defina objetivos" },
         mind_games: { title: "Jogos Mentais", description: "Exercícios mentais rápidos" },
@@ -10805,7 +10806,7 @@ export const translations = {
         footer: {
           need_help: "Precisa de ajuda?",
           contact_support: "Contatar Suporte",
-          version: "MindCare CBT Therapist · Versão 1.0"
+          version: `MindCare ${cbtGuideNames.pt} · Versão 1.0`
         }
       },
       common: {
@@ -10828,7 +10829,7 @@ export const translations = {
         open_pdf_directly: "Abrir PDF diretamente"
       },
       chat: {
-        title: "Sua conversa com IA",
+        title: cbtGuideNames.pt,
         subtitle: "Um espaço seguro para conversar",
         thinking: "Pensando...",
         wait: { preparing: "Preparando sua resposta…", checking_context: "Revisando o contexto da conversa…", still_working: "Ainda estou trabalhando — não é preciso reenviar." },
@@ -10847,7 +10848,7 @@ export const translations = {
           open_conversations: "Abrir barra lateral de conversas",
           close_conversations: "Fechar barra lateral de conversas"
         },
-        therapist_title: "Seu Terapeuta",
+        therapist_title: cbtGuideNames.pt,
         therapist_subtitle: "Um espaço seguro para conversar",
         welcome: {
           title: "Bem-vindo à Terapia",
@@ -11593,7 +11594,7 @@ export const translations = {
         subtitle: "Protocolo de escalada baseado em evidências para gatilhos de segurança",
         filters_label: "Filtros:",
         all_surfaces: "Todas as Superfícies",
-        therapist_chat: "Chat com Terapeuta",
+        therapist_chat: cbtGuideNames.pt,
         ai_companion: "Companheiro IA",
         coach_chat: "Chat com Coach",
         all_reasons: "Todos os Motivos",

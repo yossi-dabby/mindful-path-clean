@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,8 +13,8 @@ const tourSteps = [
     position: 'center'
   },
   {
-    title: 'AI Therapist Chat',
-    description: 'Talk to your AI therapist anytime. Share your thoughts, feelings, and challenges in a safe space.',
+    titleKey: 'chat.title',
+    descriptionKey: 'quick_actions.ai_therapist.description',
     target: 'chat',
     position: 'bottom'
   },
@@ -55,6 +56,7 @@ const tourSteps = [
 ];
 
 export default function OnboardingTour({ onComplete, onSkip }) {
+  const { t } = useTranslation();
   const [currentStep, setCurrentStep] = useState(0);
   const [isVisible, setIsVisible] = useState(true);
 
@@ -120,7 +122,7 @@ export default function OnboardingTour({ onComplete, onSkip }) {
                       <Sparkles className="w-5 h-5 text-white" />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-foreground">{step.title}</h3>
+                      <h3 className="font-semibold text-foreground">{step.titleKey ? t(step.titleKey) : step.title}</h3>
                       <p className="text-xs text-muted-foreground">
                         Step {currentStep + 1} of {tourSteps.length}
                       </p>
@@ -139,7 +141,7 @@ export default function OnboardingTour({ onComplete, onSkip }) {
 
                 {/* Content */}
                 <p className="text-muted-foreground mb-6 leading-relaxed">
-                  {step.description}
+                  {step.descriptionKey ? t(step.descriptionKey) : step.description}
                 </p>
 
                 {/* Progress Bar */}

@@ -414,3 +414,19 @@ test('Coach previews before a delayed read and waits for the new answer even wit
   await expect(page.getByText(prompt, { exact: true })).toHaveCount(1);
   expect(posts).toBe(1);
 });
+
+test('Coach with saved sessions keeps one mobile start button and access to human support', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await prepare(page, baseURL!, 'en', true);
+  const hub = page.getByTestId('coach-page');
+  await expect(hub.getByRole('button', { name: 'Open coaching session ' + title, exact: true })).toBeVisible();
+  const start = hub.getByRole('button', { name: /^start new session$/i });
+  await expect(start).toHaveCount(1);
+  await expect(hub.locator('header').getByRole('button', { name: /^start new session$/i })).toBeVisible();
+  await start.click();
+  await expect(page.getByTestId('coach-wizard')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('coach-wizard')).toBeHidden();
+  await page.getByTestId('persistent-human-support').click();
+  await expect(page.getByTestId('support-back')).toBeVisible();
+});

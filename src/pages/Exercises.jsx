@@ -2,7 +2,8 @@ import LibraryPageHeader from '@/components/ui/LibraryPageHeader';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { practiceExerciseId } from '@/components/forms/practiceReviewPack';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -51,6 +52,8 @@ export default function Exercises() {
   const { t, i18n } = useTranslation();
   const appLocale = getCurrentAppLocale(i18n);
   const navigate = useNavigate();
+  const location = useLocation();
+  const initialPracticeId = useRef(practiceExerciseId(location.state?.practiceTopic));
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -137,6 +140,14 @@ export default function Exercises() {
   );
 
   useEffect(() => {
+    if (initialPracticeId.current) {
+      const target = exercises.find((item) => item.id === initialPracticeId.current);
+      initialPracticeId.current = null;
+      if (target) {
+        setSelectedExercise(target);
+        return;
+      }
+    }
     setSelectedExercise((current) => current ? exercises.find((exercise) => exercise.id === current.id) || current : current);
   }, [exercises]);
 

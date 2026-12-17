@@ -153,14 +153,14 @@ export default function AiRuntimeCapabilitiesPanel({ user }) {
           <div className="space-y-0">
 
             {/* ── CBT Therapist ─────────────────────────────────────────── */}
-            <Section title="CBT Therapist — Active Wiring">
+            <Section title={`${t('chat.title')} — Active Wiring`}>
               <CapabilityRow label="Master gate"              value={snapshot.therapist_master_enabled} />
               <CapabilityRow label="Selected wiring"         value={snapshot.selected_therapist_wiring} mono />
               <CapabilityRow label="Stage"                   value={snapshot.selected_therapist_stage} />
               <CapabilityRow label="Phase"                   value={snapshot.selected_therapist_phase} />
             </Section>
 
-            <Section title="CBT Therapist — Frontend Flags">
+            <Section title={`${t('chat.title')} — Frontend Flags`}>
               <CapabilityRow label="Workflow engine"             value={snapshot.workflow_enabled} />
               <CapabilityRow label="Retrieval orchestration"     value={snapshot.retrieval_orchestration_enabled} />
               <CapabilityRow label="Live retrieval (allowlist)"  value={snapshot.live_retrieval_enabled} />
@@ -176,7 +176,7 @@ export default function AiRuntimeCapabilitiesPanel({ user }) {
               <CapabilityRow label="Action-first demotion (wiring)" value={snapshot.action_first_demotion_present} />
             </Section>
 
-            <Section title="CBT Therapist — Backend Flags">
+            <Section title={`${t('chat.title')} — Backend Flags`}>
               <CapabilityRow label="Memory backend"          value={snapshot.therapist_memory_backend_enabled} />
               <CapabilityRow label="Summarization backend"   value={snapshot.therapist_summarization_backend_enabled} />
               <CapabilityRow label="Longitudinal backend"    value={snapshot.therapist_longitudinal_backend_enabled} />

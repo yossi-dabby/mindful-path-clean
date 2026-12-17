@@ -217,3 +217,45 @@ describe('private attachment consumers', () => {
     }
   });
 });
+
+describe('Explicit image reading', () => {
+  function imageFixture(mime = 'image/jpeg', ref = REF) {
+    const f = fixture();
+    f.client.functions.invoke.mockImplementation(async name => name === 'accountAccess' ? accountAccessResult(USER)
+      : { data: { file_ref: ref, mime_type: mime, file_url: SIGNED_URL } });
+    return f;
+  }
+  const readImage = f => handleExtractPdfText(jsonRequest({
+    kind: 'image', file_ref: REF, file_url: 'https://ignored.example/fake.jpg',
+  }), f.deps);
+  it.each(['image/png', 'image/jpeg', 'image/jpg'])('reads owned %s text without accepting a supplied URL', async mime => {
+    const f = imageFixture(mime);
+    f.core.ExtractDataFromUploadedFile.mockResolvedValue({ status: 'success', output: { full_text: 'LK-9346\n10:15' } });
+    const result = await readImage(f);
+    expect(f.client.functions.invoke).toHaveBeenCalledWith('uploadAttachment', { action: 'resolve', file_ref: REF });
+    expect(f.core.ExtractDataFromUploadedFile).toHaveBeenCalledWith(expect.objectContaining({ file_url: SIGNED_URL }));
+    expect(result.headers.get('cache-control')).toContain('no-store');
+    expect(await result.json()).toEqual({ success: true, kind: 'image', text: 'LK-9346\n10:15', truncated: false });
+  });
+  it('rejects the wrong file kind, a mismatched reference, or an unknown request before extraction', async () => {
+    for (const f of [imageFixture('application/pdf'), imageFixture('audio/mpeg'), imageFixture('image/png', 'mp-private:b12345678901234567890123')]) {
+      expect((await readImage(f)).status).toBe(403);
+      expect(f.core.ExtractDataFromUploadedFile).not.toHaveBeenCalled();
+    }
+    const f = imageFixture();
+    expect((await handleExtractPdfText(jsonRequest({ file_ref: REF }), f.deps)).status).toBe(403);
+    expect((await handleExtractPdfText(jsonRequest({ file_ref: REF, kind: 'audio' }), f.deps)).status).toBe(400);
+    expect(f.core.ExtractDataFromUploadedFile).not.toHaveBeenCalled();
+  });
+  it('bounds text and refuses provider errors or non-text output', async () => {
+    const f = imageFixture();
+    for (const result of [{ status: 'error', output: { full_text: 'not valid' } }, { output: { full_text: {} } }, { output: { full_text: ' ' } }]) {
+      f.core.ExtractDataFromUploadedFile.mockResolvedValue(result);
+      expect(await (await readImage(f)).json()).toMatchObject({ success: false, kind: 'image' });
+    }
+    f.core.ExtractDataFromUploadedFile.mockResolvedValue({ output: { full_text: 'x'.repeat(9000) } });
+    const result = await (await readImage(f)).json();
+    expect(result.truncated).toBe(true);
+    expect(result.text).toHaveLength(8000);
+  });
+});

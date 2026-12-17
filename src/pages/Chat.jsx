@@ -10,6 +10,7 @@ import { createSendTiming, createReplyPollScheduler } from '@/lib/chatSendPerfor
 import { ChatAttachmentPreview, findTurnRows, useChatSendFeedback } from '@/hooks/useChatSendFeedback';
 import { useChatDraft } from '@/hooks/useChatDraft';
 import { runRetentionCleanup } from '@/lib/retentionCleanup';
+import { readChatImageText } from '@/lib/chatImageText';
 import { uploadPrivateAttachment } from '@/lib/privateAttachments';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -4461,6 +4462,7 @@ export default function Chat() {
       let attachmentMeta = undefined;
       let attachmentDeliveryUrl;
       let pdfAttachmentMetadata = {};
+      let imageContext = '';
       let usedAudioDraftAttachment = false;
       if (attachmentToUpload) {
         if (currentConversationIdRef.current !== convId || unavailableSessions.current.has(convId) ||
@@ -4488,7 +4490,14 @@ export default function Chat() {
           attachmentMeta = { type, url: file_ref, name: attachmentToUpload.name };
           usedAudioDraftAttachment = attachmentToUpload === audioDraftFile;
 
-          if (type === 'pdf' && reuse && cached.pdf) {
+          if (type === 'image') {
+            setPhase('reading');
+            try {
+              imageContext = await readChatImageText(base44, file_ref, attachmentToUpload.type);
+            } finally {
+              setPhase('');
+            }
+          } else if (type === 'pdf' && reuse && cached.pdf) {
             pdfAttachmentMetadata = cached.pdf;
           } else if (type === 'pdf') {
             setPhase('reading');
@@ -4561,6 +4570,7 @@ export default function Chat() {
         '[ATTACHMENT_CONTEXT]',
         `type: ${attachmentMeta.type}`,
         `url: ${attachmentDeliveryUrl}`, attachmentGrounding];
+        if (imageContext) lines.push(imageContext);
         if (attachmentMeta.name) lines.push(`name: ${attachmentMeta.name.replace(/[\r\n[\]]/g, ' ')}`);
         if (typeof pdfAttachmentMetadata.pdf_page_count === 'number') {
           lines.push(`pdf_page_count: ${pdfAttachmentMetadata.pdf_page_count}`);

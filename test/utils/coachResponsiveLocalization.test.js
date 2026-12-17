@@ -85,7 +85,8 @@ describe('Coach production UX safeguards', () => {
     const chat = read('src/components/coaching/CoachingChat.jsx');
 
     expect(page).toContain('sm:inline-grid sm:w-auto');
-    expect(page).toContain('fixed end-4');
+    expect(page).not.toContain('fixed end-4');
+    expect(page).toContain("aria-label={t('coach.new_session_aria')}");
     expect(list).toContain('role="button"');
     expect(list).toContain('tabIndex={0}');
     expect(wizard).toContain('aria-pressed={formData.focus_area === area.value}');

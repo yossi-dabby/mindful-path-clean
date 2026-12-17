@@ -1,5 +1,6 @@
 import { useAccountAccess } from '@/lib/accountAccess';
 import { useAuth } from '@/lib/AuthContext';
+import PracticeReview from '@/components/forms/PracticeReview';
 import HebrewFormsPilot from '@/components/forms/HebrewFormsPilot';
 import FormsUsageNotice from '@/components/forms/FormsUsageNotice';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
@@ -843,6 +844,9 @@ function TherapeuticFormsUnavailable() {
         <FormsUsageNotice />
       </div>
 
+      {canReviewForms && user?.id && (
+        <PracticeReview key={user.id} userId={user.id} locale={i18n.resolvedLanguage || i18n.language} />
+      )}
       <HebrewFormsPilot />
 
       {!hasReviewPilot && <p role="status" data-testid="forms-empty-state" className="my-6 text-muted-foreground">

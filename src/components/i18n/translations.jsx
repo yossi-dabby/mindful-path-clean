@@ -9,6 +9,15 @@ export const translations = {
   en: {
     translation: {
       file_deletion: fileDeletionTranslations.en,
+      practice_review: {
+        title: "Self-guided practice · Private review",
+        hint: "Select the Mindful Path review file on your device. It opens read-only and stays on this device.",
+        choose: "Choose review file",
+        error: "Unable to open the file. Check the file version and review access.",
+        close: "Close review",
+        ending: "Suggested video ending",
+        no_sharing: "Opening a conversation does not send the worksheet or your answers.",
+      },
       ai_report: readinessTranslations.en.ai_report,
       retention_cleanup: readinessTranslations.en.retention_cleanup,
       account_access: {
@@ -1790,6 +1799,15 @@ export const translations = {
   he: {
     translation: {
       file_deletion: fileDeletionTranslations.he,
+      practice_review: {
+        title: "תרגול עצמי · סקירה פרטית",
+        hint: "בחרו את קובץ הסקירה של Mindful Path במכשיר. הוא נפתח לקריאה בלבד ונשאר במכשיר.",
+        choose: "בחירת קובץ סקירה",
+        error: "לא ניתן לפתוח את הקובץ. בדקו את גרסת הקובץ ואת הרשאת הסקירה.",
+        close: "סגירת הסקירה",
+        ending: "סיום מוצע לסרטון",
+        no_sharing: "פתיחת שיחה אינה שולחת את הדף או את התשובות.",
+      },
       ai_report: readinessTranslations.he.ai_report,
       retention_cleanup: readinessTranslations.he.retention_cleanup,
       account_access: {
@@ -3571,6 +3589,15 @@ export const translations = {
   es: {
     translation: {
       file_deletion: fileDeletionTranslations.es,
+      practice_review: {
+        title: "Práctica autónoma · Revisión privada",
+        hint: "Elige el archivo de revisión de Mindful Path. Se abre en modo de solo lectura y permanece en este dispositivo.",
+        choose: "Elegir archivo de revisión",
+        error: "No se pudo abrir el archivo. Comprueba la versión y los permisos de revisión.",
+        close: "Cerrar revisión",
+        ending: "Cierre propuesto para el vídeo",
+        no_sharing: "Abrir una conversación no envía la ficha ni tus respuestas.",
+      },
       ai_report: readinessTranslations.es.ai_report,
       retention_cleanup: readinessTranslations.es.retention_cleanup,
       account_access: {
@@ -5306,6 +5333,15 @@ export const translations = {
   fr: {
     translation: {
       file_deletion: fileDeletionTranslations.fr,
+      practice_review: {
+        title: "Exercices en autonomie · Relecture privée",
+        hint: "Choisissez le fichier de relecture Mindful Path. Il s’ouvre en lecture seule et reste sur cet appareil.",
+        choose: "Choisir le fichier de relecture",
+        error: "Ouverture impossible. Vérifiez la version du fichier et les droits de relecture.",
+        close: "Fermer la relecture",
+        ending: "Fin proposée pour la vidéo",
+        no_sharing: "Ouvrir une conversation ne transmet ni la fiche ni vos réponses.",
+      },
       ai_report: readinessTranslations.fr.ai_report,
       retention_cleanup: readinessTranslations.fr.retention_cleanup,
       account_access: {
@@ -7040,6 +7076,15 @@ export const translations = {
   de: {
     translation: {
       file_deletion: fileDeletionTranslations.de,
+      practice_review: {
+        title: "Selbstständig üben · Interne Prüfung",
+        hint: "Wählen Sie die Prüfdatei von Mindful Path. Sie wird schreibgeschützt geöffnet und bleibt auf diesem Gerät.",
+        choose: "Prüfdatei auswählen",
+        error: "Öffnen nicht möglich. Prüfen Sie die Dateiversion und die Zugriffsrechte.",
+        close: "Prüfung schließen",
+        ending: "Vorgeschlagener Videoabschluss",
+        no_sharing: "Beim Öffnen eines Chats werden weder das Blatt noch Ihre Antworten gesendet.",
+      },
       ai_report: readinessTranslations.de.ai_report,
       retention_cleanup: readinessTranslations.de.retention_cleanup,
       account_access: {
@@ -8774,6 +8819,15 @@ export const translations = {
   it: {
     translation: {
       file_deletion: fileDeletionTranslations.it,
+      practice_review: {
+        title: "Pratica autonoma · Revisione privata",
+        hint: "Scegli il file di revisione di Mindful Path. Si apre in sola lettura e rimane sul dispositivo.",
+        choose: "Scegli il file di revisione",
+        error: "Impossibile aprire il file. Controlla la versione e i permessi di revisione.",
+        close: "Chiudi revisione",
+        ending: "Chiusura proposta per il video",
+        no_sharing: "Aprire una conversazione non invia la scheda o le risposte.",
+      },
       ai_report: readinessTranslations.it.ai_report,
       retention_cleanup: readinessTranslations.it.retention_cleanup,
       account_access: {
@@ -10508,6 +10562,15 @@ export const translations = {
   pt: {
     translation: {
       file_deletion: fileDeletionTranslations.pt,
+      practice_review: {
+        title: "Prática autônoma · Revisão privada",
+        hint: "Escolha o arquivo de revisão do Mindful Path. Ele é aberto apenas para leitura e permanece neste dispositivo.",
+        choose: "Escolher arquivo de revisão",
+        error: "Não foi possível abrir o arquivo. Confira a versão e a permissão para revisão.",
+        close: "Fechar revisão",
+        ending: "Encerramento sugerido para o vídeo",
+        no_sharing: "Abrir uma conversa não envia a ficha nem as suas respostas.",
+      },
       ai_report: readinessTranslations.pt.ai_report,
       retention_cleanup: readinessTranslations.pt.retention_cleanup,
       account_access: {

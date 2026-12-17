@@ -1,6 +1,7 @@
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getExercisePlanner } from './exercisePlanner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +18,7 @@ import { exportExercisePdf } from './exportExercisePdfUtils';
 
 export default function ExerciseDetail({ exercise, onClose, onComplete, onToggleFavorite, favoritePending = false, favoriteError = false }) {
   const { t, i18n } = useTranslation();
+  const planner = getExercisePlanner(exercise, i18n.resolvedLanguage || i18n.language);
   const [completed, setCompleted] = useState(false);
   const [completionPending, setCompletionPending] = useState(false);
   const [completionError, setCompletionError] = useState(false);
@@ -187,7 +189,11 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
     setIsExportingPdf(true);
     try {
       await exportExercisePdf({
-        exercise,
+        exercise: planner ? {
+          ...exercise,
+          title: planner.title,
+          detailed_description: [exercise.detailed_description, planner.description].filter(Boolean).join('\n\n')
+        } : exercise,
         language: i18n.language,
         labels: {
           subtitle: pdfText.subtitle,
@@ -220,7 +226,7 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
   return (
     <PremiumDialog
       onClose={onClose}
-      label={exercise.title || t('exercise_view.untitled')}
+      label={planner?.title || exercise.title || t('exercise_view.untitled')}
       className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 overflow-y-auto"
       style={{
         paddingTop: 'var(--sat,0px)',
@@ -240,7 +246,7 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 flex-1 basis-full sm:basis-0">
                 <div className="flex items-start gap-3 mb-2">
-                  <CardTitle className="min-w-0 flex-1 [overflow-wrap:anywhere] text-primary text-2xl font-semibold tracking-[-0.012em]">{exercise.title || t('exercise_view.untitled')}</CardTitle>
+                  <CardTitle className="min-w-0 flex-1 [overflow-wrap:anywhere] text-primary text-2xl font-semibold tracking-[-0.012em]">{planner?.title || exercise.title || t('exercise_view.untitled')}</CardTitle>
                   <button
                       type="button"
                       aria-pressed={!!exercise.favorite}
@@ -332,6 +338,7 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
                 <div>
                   <h3 className="text-lg font-semibold text-foreground mb-2">{t('exercise_view.about')}</h3>
                   <p className="text-muted-foreground leading-relaxed">{exercise.description || ''}</p>
+                  {planner && <p dir="auto" className="mt-3 rounded-xl bg-secondary/60 p-4 text-sm leading-relaxed text-foreground">{planner.description}</p>}
                   {exercise.detailed_description &&
                         <p className="text-muted-foreground leading-relaxed mt-3">{exercise.detailed_description}</p>
                         }
@@ -359,7 +366,7 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
                             src={exercise.video_url}
                             className="w-full h-full"
                             allowFullScreen
-                            title={exercise.title} />
+                            title={planner?.title || exercise.title} />
 
                     </div>
                   </div>

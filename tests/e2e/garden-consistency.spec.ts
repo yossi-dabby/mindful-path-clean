@@ -20,7 +20,7 @@ for (const language of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
     await prepare(page, language);
     await page.goto('/Tools');
     const cards = page.locator('.botanical-tool-card');
-    await expect(cards).toHaveCount(6);
+    await expect(cards).toHaveCount(8);
     for (const width of [360, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const boxes = await cards.evaluateAll(elements => elements.map(el => {
@@ -54,14 +54,49 @@ for (const language of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
       // one spacious row per choice on mobile.
       expect(boxes.filter(box => Math.abs(box.top - boxes[0].top) < 1)).toHaveLength(width >= 1101 ? 3 : width >= 768 ? 2 : 1);
     }
-    const destinations = ['Exercises', 'TherapeuticForms', 'Videos', 'ExperientialGames', 'Journeys', 'Resources'];
+    const destinations = ['Exercises', 'TherapeuticForms', 'Videos', 'ExperientialGames', 'Journeys', 'Resources', 'ThoughtCoach', 'GoalCoach'];
     for (const destination of destinations) {
       await expect(page.locator(`.botanical-tool-link[href="/${destination}"]`)).toHaveAccessibleName(/\S/);
+    }
+    for (const [route, flow] of [['ThoughtCoach', 'thoughtcoach'], ['GoalCoach', 'goalcoach']]) {
+      const link = page.locator(`.botanical-tool-link[href="/${route}"]`);
+      const title = await link.locator('h2').innerText();
+      expect(title).not.toMatch(/_coach|tools_hub/);
+      await link.click();
+      await expect(page.getByTestId(`${flow}-step-1`)).toBeVisible();
+      await expect(page.getByTestId(`${flow}-flow`).locator('h1')).toHaveText(title);
+      await page.getByTestId('coach-header-action').click();
+      await expect(page).toHaveURL(/\/Tools$/);
+      await expect(cards).toHaveCount(8);
     }
     await page.locator('.botanical-tool-link[href="/Exercises"]').click();
     await expect(page).toHaveURL(/\/Exercises$/);
   });
 }
+
+test('coach cards keep the Tools tab and return there on native Back', async ({ page }) => {
+  await prepare(page, 'he');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/Tools');
+  const lastCard = page.locator('.botanical-tool-link[href="/GoalCoach"]');
+  await expect(lastCard).toBeVisible();
+  await lastCard.evaluate(link => link.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const support = page.getByTestId('persistent-human-support');
+  await expect(support).toBeVisible();
+  await expect.poll(async () => {
+    const cardBox = await lastCard.boundingBox();
+    const helpBox = await support.boundingBox();
+    return Boolean(cardBox && helpBox && cardBox.y + cardBox.height <= helpBox.y);
+  }).toBe(true);
+
+  for (const route of ['GoalCoach', 'ThoughtCoach']) {
+    await page.locator(`.botanical-tool-link[href="/${route}"]`).click();
+    await expect(page.getByTestId('coach-header-action')).toBeVisible();
+    await expect(page.locator('[data-mobile-bottom-nav] [href="/Tools"]')).toHaveAttribute('aria-current', 'page');
+    await page.evaluate(() => window.dispatchEvent(new Event('mindfulpath:back-request', { cancelable: true })));
+    await expect(page).toHaveURL(/\/Tools$/);
+  }
+});
 
 test('shared surfaces do not inject hidden landscapes and navigation uses one palette', async ({ page }) => {
   await prepare(page);

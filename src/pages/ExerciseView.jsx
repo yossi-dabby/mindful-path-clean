@@ -14,6 +14,7 @@ import AudioPlayer from '../components/audio/AudioPlayer';
 import { motion } from 'framer-motion';
 import PremiumBadge from '../components/subscription/PremiumBadge';
 import ExerciseMediaBadge from '../components/exercises/ExerciseMediaBadge';
+import { getExercisePlanner } from '../components/exercises/exercisePlanner';
 
 export default function ExerciseViewPage() {
   const { t, i18n } = useTranslation();
@@ -119,6 +120,7 @@ export default function ExerciseViewPage() {
     );
   }
 
+  const planner = getExercisePlanner(exercise, i18n.resolvedLanguage || i18n.language);
   if (showBreathingVisual && exercise.category === 'breathing') {
     return (
       <BreathingVisual
@@ -140,7 +142,7 @@ export default function ExerciseViewPage() {
               <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
             </Button>
             <div className="order-3 min-w-0 basis-full lg:order-none lg:basis-auto lg:flex-1">
-              <div className="botanical-title-row"><h1 className="min-w-0 break-words text-lg sm:text-xl font-semibold text-foreground">{exercise.title || t('exercise_view.untitled')}</h1><BotanicalAccent variant="leaves" className="botanical-title-art hidden sm:block" /></div>
+              <div className="botanical-title-row"><h1 className="min-w-0 break-words text-lg sm:text-xl font-semibold text-foreground">{planner?.title || exercise.title || t('exercise_view.untitled')}</h1><BotanicalAccent variant="leaves" className="botanical-title-art hidden sm:block" /></div>
             </div>
             <button
               onClick={() => toggleFavoriteMutation.mutate(!exercise.favorite)}
@@ -220,6 +222,7 @@ export default function ExerciseViewPage() {
                   <CardContent className="p-6">
                     <h3 className="text-lg font-semibold text-foreground mb-2">{t('tools_stage5.about_exercise')}</h3>
                     <p className="text-muted-foreground leading-relaxed">{exercise.description || ''}</p>
+                  {planner && <p dir="auto" className="mt-3 rounded-xl bg-secondary/60 p-4 text-sm leading-relaxed text-foreground">{planner.description}</p>}
                     {exercise.detailed_description && (
                       <p className="text-muted-foreground leading-relaxed mt-3">{exercise.detailed_description}</p>
                     )}
@@ -249,7 +252,7 @@ export default function ExerciseViewPage() {
                           src={exercise.video_url}
                           className="w-full h-full"
                           allowFullScreen
-                          title={exercise.title}
+                          title={planner?.title || exercise.title}
                         />
                       </div>
                     </CardContent>

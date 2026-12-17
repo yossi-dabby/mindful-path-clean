@@ -1,3 +1,4 @@
+import { getCopingPlannerCopy } from '../../src/components/i18n/gradualCoping.js';
 import { getIntroductionCopy } from './copy.mjs';
 import { getTourCopy } from './tour-copy.mjs';
 import { renderTour, renderTourTeaser } from './tour.mjs';
@@ -101,8 +102,10 @@ function home(c,lang,dir,ui,copy,commerce,offer) {
     +renderFaqTeaser(c,lang,copy,ui,commerce,offer)+renderStartTeaser(c,lang)+'</main>';
 }
 function details(c,lang,commerce) {
+  const planner = getCopingPlannerCopy(lang);
+  const plannerInfo = '<h3>'+esc(planner.title)+'</h3>'+p(planner.description);
   return '<main id="main" tabindex="-1"><section class="detail-hero"><div class="wrap"><a class="inline-link" href="'+pathFor('/',lang)+'">'+esc(c.backHome)+'</a>'+label(c.toolKicker)+'<h1 id="intro-heading">'+esc(c.detailTitle)+'</h1><p class="lede">'+esc(c.detailLead)+'</p><p class="micro">'+esc(c.adult)+'</p><nav class="detail-index" aria-label="'+esc(c.allTools)+'">'+c.features.map(f=>'<a href="#'+f.id+'">'+esc(f.title)+'</a>').join('')+'</nav></div></section>'
-    +'<section class="section section-tight"><div class="wrap detail-stack">'+c.features.map(f=>{const v=visual(c,f.id,lang);return '<article class="detail-card" id="'+f.id+'" data-feature="'+f.id+'"><div><div class="feature-top">'+ico(f.icon)+'<h2>'+esc(f.title)+'</h2></div><p class="tag">'+esc(f.premium?c.premiumLabel:c.inApp)+'</p>'+p(f.summary)+p(f.detail)+'</div><aside class="example-box"><h3>'+esc(c.example)+'</h3>'+p(f.example)+v+(v?'<p class="illustration-caption">'+esc(c.sample)+'</p>':'')+'</aside></article>';}).join('')+'</div></section>'+closing(c,lang,commerce)+'</main>';
+    +'<section class="section section-tight"><div class="wrap detail-stack">'+c.features.map(f=>{const v=visual(c,f.id,lang);return '<article class="detail-card" id="'+f.id+'" data-feature="'+f.id+'"><div><div class="feature-top">'+ico(f.icon)+'<h2>'+esc(f.title)+'</h2></div><p class="tag">'+esc(f.premium?c.premiumLabel:c.inApp)+'</p>'+p(f.summary)+p(f.detail)+(f.id==='ai'?plannerInfo:'')+'</div><aside class="example-box"><h3>'+esc(c.example)+'</h3>'+p(f.example)+v+(v?'<p class="illustration-caption">'+esc(c.sample)+'</p>':'')+'</aside></article>';}).join('')+'</div></section>'+closing(c,lang,commerce)+'</main>';
 }
 export function renderIntroduction({ pathname, copy, ui, commerce, offer }) {
   const lang=copy.language, dir=copy.direction, c=getIntroductionCopy(lang);

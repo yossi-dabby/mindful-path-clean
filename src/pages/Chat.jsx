@@ -15,6 +15,7 @@ import { uploadPrivateAttachment } from '@/lib/privateAttachments';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getCopingPlannerCopy } from '../components/i18n/gradualCoping.js';
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -405,6 +406,7 @@ const MessageList = React.memo(ChatHistory);
 
 export default function Chat() {
   const { t, i18n } = useTranslation();
+  const plannerCopy = getCopingPlannerCopy(i18n.resolvedLanguage || i18n.language);
   const location = useLocation();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -5636,12 +5638,17 @@ export default function Chat() {
                   <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" aria-describedby="chat-planner-info"
+                className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
                 <DropdownMenuItem onSelect={() => requestRefresh()} disabled={offline || refreshBlocked || isRefreshingConversation}>
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   {t(currentConversationId ? 'chat.refresh.action' : 'chat.refresh.list_action')}
                 </DropdownMenuItem>
                 {refreshBlocked && <p className="max-w-64 px-2 py-1 text-xs text-muted-foreground">{t('chat.refresh.busy')}</p>}
+                <div id="chat-planner-info" dir={i18n.dir()} className="mt-1 w-80 max-w-[calc(100vw-3rem)] border-t border-border px-2 py-3 text-start text-sm leading-relaxed">
+                  <p className="font-semibold">{plannerCopy.title}</p>
+                  <p className="mt-1 text-muted-foreground">{plannerCopy.description}</p>
+                </div>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

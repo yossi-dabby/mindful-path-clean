@@ -4,13 +4,15 @@ import { Badge } from '@/components/ui/badge';
 import { Clock, Play, Heart, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { getExercisePlanner } from './exercisePlanner';
 import ExerciseMediaBadge from './ExerciseMediaBadge';
 
 function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExercise, onToggleFavorite }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-7">
       {exercises.map((exercise, index) => {
+        const planner = getExercisePlanner(exercise, i18n.resolvedLanguage || i18n.language);
         const Icon = categoryIcons[exercise.category] || Play;
         const colorClass = categoryColors[exercise.category] || 'bg-gray-100 text-muted-foreground';
 
@@ -47,7 +49,7 @@ function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExe
               <div className="h-40 overflow-hidden relative">
                   <img
                   src={exercise.image_url}
-                  alt={exercise.title}
+                  alt={planner?.title || exercise.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
 
                   {exercise.video_url &&
@@ -73,8 +75,8 @@ function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExe
                 </div>
 
                 <div className="mb-2">
-                  <h3 className="font-semibold text-foreground text-lg leading-snug group-hover:text-foreground transition-colors line-clamp-2 break-words">
-                    {exercise.title || t('exercises.detail.untitled_exercise')}
+                  <h3 className={`font-semibold text-foreground text-lg leading-snug group-hover:text-foreground transition-colors break-words ${planner ? '' : 'line-clamp-2'}`}>
+                    {planner?.title || exercise.title || t('exercises.detail.untitled_exercise')}
                   </h3>
                 </div>
                 <div className="flex items-center justify-between gap-2 mb-2">

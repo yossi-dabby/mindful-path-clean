@@ -19,6 +19,7 @@ import InteractiveBreathingTool from '../components/exercises/InteractiveBreathi
 import PullToRefresh from '../components/utils/PullToRefresh';
 import { mergeExercises, validateExercisesTaxonomy } from '../components/exercises/exercisesData';
 import { localizeExerciseCollection } from '../components/exercises/exerciseLocalization';
+import { getExercisePlanner } from '../components/exercises/exercisePlanner';
 import { getCurrentAppLocale } from '../components/i18n/appLocale';
 import { mergeExerciseProgress } from '../lib/exerciseProgress';
 
@@ -226,6 +227,7 @@ export default function Exercises() {
     if (exercise.category === 'breathing') return false;
     const matchesCategory = selectedCategory === 'all' || exercise.category === selectedCategory;
     const matchesSearch = !searchQuery ||
+    getExercisePlanner(exercise, appLocale)?.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     exercise.title && exercise.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     exercise.description && exercise.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
     exercise.tags && exercise.tags.some((tag) => tag && typeof tag === 'string' && tag.toLowerCase().includes(searchQuery.toLowerCase()));

@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Zap, Clock, Heart, Play, Headphones, Eye, Wind, Anchor, Brain, Sparkles, Moon, Users, Activity } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { getExercisePlanner } from './exercisePlanner';
 
 const categoryIcons = {
   breathing: Wind,
@@ -37,7 +38,7 @@ const mediaIcons = {
 };
 
 export default function QuickStartPanel({ exercises, onSelectExercise }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // Get frequently used and favorite exercises
   const frequentExercises = [...exercises].
   filter((e) => e.completed_count > 0).
@@ -116,8 +117,8 @@ export default function QuickStartPanel({ exercises, onSelectExercise }) {
                       }
                     </div>
                   </div>
-                  <h4 className="text-foreground mb-1 text-sm font-medium line-clamp-1">
-                    {exercise.title}
+                  <h4 className="text-foreground mb-1 text-sm font-medium line-clamp-1" title={getExercisePlanner(exercise, i18n.resolvedLanguage || i18n.language)?.title}>
+                    {getExercisePlanner(exercise, i18n.resolvedLanguage || i18n.language)?.title || exercise.title}
                   </h4>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Clock className="w-3 h-3" />

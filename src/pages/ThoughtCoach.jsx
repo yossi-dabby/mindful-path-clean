@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useCoachExit } from '@/components/coach/useCoachExit';
 import {
   AlertCircle, Brain, ChevronLeft, ChevronRight, Cloud, Flame, Frown,
   HeartCrack, HelpCircle, Sparkles, Target, Users, Zap
@@ -10,7 +10,6 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { createPageUrl } from '@/utils';
 import { PremiumCoachShell, PremiumStepHeading, premiumInputClass } from '@/components/coach/PremiumCoachShell';
 import { buildThoughtJournalPayload } from '@/components/coach/coachWizardUtils';
 
@@ -34,7 +33,7 @@ const emotionKeys = [
 
 export default function ThoughtCoachPage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const handleClose = useCoachExit();
   const queryClient = useQueryClient();
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
@@ -58,7 +57,7 @@ export default function ThoughtCoachPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['thoughtJournals'] });
-      navigate(createPageUrl('Home'));
+      handleClose();
     },
     onError: (error) => console.error('Journal creation error:', error)
   });
@@ -104,7 +103,7 @@ export default function ThoughtCoachPage() {
       icon={Brain} title={t('thought_coach.title')} step={step}
       stepLabel={t('thought_coach.step_label', { step })}
       onBack={() => setStep((current) => Math.max(1, current - 1))}
-      onClose={() => navigate(createPageUrl('Home'))}
+      onClose={handleClose}
       backAriaLabel={t('thought_coach.go_back_step_aria')}
       closeAriaLabel={t('thought_coach.go_back_nav_aria')}
       footer={footer} testId="thoughtcoach-flow"

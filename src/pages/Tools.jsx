@@ -2,7 +2,7 @@ import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { BookOpenCheck, ChevronRight, Dumbbell, Gamepad2, Library, PlaySquare, Route } from 'lucide-react';
+import { BookOpenCheck, Brain, ChevronRight, Dumbbell, Gamepad2, Library, PlaySquare, Route, Target } from 'lucide-react';
 import { createPageUrl } from '../utils';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -17,7 +17,9 @@ export default function Tools() {
   { key: 'videos', path: 'Videos', Icon: PlaySquare, art: 'leaves' },
   { key: 'games', path: 'ExperientialGames', Icon: Gamepad2, art: 'sprout' },
   { key: 'journeys', path: 'Journeys', Icon: Route, art: 'route' },
-  { key: 'resources', path: 'Resources', Icon: Library, art: 'leaves' }];
+  { key: 'resources', path: 'Resources', Icon: Library, art: 'leaves' },
+  { key: 'thought', path: 'ThoughtCoach', Icon: Brain, art: 'progress', titleKey: 'thought_coach.title', fromTools: true },
+  { key: 'goal', path: 'GoalCoach', Icon: Target, art: 'route', titleKey: 'goal_coach_wizard.title', fromTools: true }];
 
 
   return (
@@ -31,15 +33,15 @@ export default function Tools() {
         </div>
       </header>
       <section className="botanical-tools-grid mt-5" aria-label={t('tools_hub.title')}>
-        {items.map(({ key, path, Icon, art }) =>
-        <Link key={path} to={createPageUrl(path)} className="botanical-tool-link group" aria-labelledby={`tool-${key}`}>
+        {items.map(({ key, path, Icon, art, titleKey, fromTools }) =>
+        <Link key={path} to={createPageUrl(path)} state={fromTools ? { fromTools: true } : undefined} className="botanical-tool-link group" aria-labelledby={`tool-${key}`}>
             <Card className="botanical-tool-card" data-tool={key}>
               <span className="botanical-tool-art" aria-hidden="true">
                 <BotanicalAccent variant={art} />
               </span>
               <div className="botanical-tool-heading">
                 <span className="botanical-tool-icon" aria-hidden="true"><Icon strokeWidth={1.4} /></span>
-                <h2 id={`tool-${key}`} className="botanical-tool-title">{t(`tools_hub.${key}`)}</h2>
+                <h2 id={`tool-${key}`} className="botanical-tool-title">{t(titleKey || `tools_hub.${key}`)}</h2>
               </div>
               <p className="botanical-tool-description">{t(`tools_hub.descriptions.${key}`)}</p>
               <span className="botanical-open">{t('tools_hub.open')}<Arrow className="h-4 w-4" /></span>

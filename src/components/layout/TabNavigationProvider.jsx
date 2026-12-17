@@ -105,6 +105,10 @@ function tabReducer(state, action) {
 
 export function TabNavigationProvider({ children, currentPageName }) {
   const location = useLocation();
+  // Direct wizard links retain their original tab. Tools opens them in its own stack.
+  const currentTab = location.state?.fromTools && (currentPageName === 'ThoughtCoach' || currentPageName === 'GoalCoach')
+    ? 'Tools'
+    : getTabForPage(currentPageName);
   const navigate = useNavigate();
   const [{ activeTab, tabStacks }, dispatch] = useReducer(tabReducer, initialState);
 
@@ -126,11 +130,10 @@ export function TabNavigationProvider({ children, currentPageName }) {
 
   // ── Sync activeTab when location changes externally (deep-link, etc.) ──
   useEffect(() => {
-    const currentTab = getTabForPage(currentPageName);
     if (currentTab && currentTab !== activeTab) {
       dispatch({ type: 'SET_ACTIVE_TAB', tab: currentTab });
     }
-  }, [currentPageName, activeTab]);
+  }, [currentTab, activeTab]);
 
   // ── Track in-tab push/pop from user navigations ──────────────────────────
   useEffect(() => {
@@ -139,7 +142,6 @@ export function TabNavigationProvider({ children, currentPageName }) {
       return; // our own programmatic navigation — skip
     }
 
-    const currentTab = getTabForPage(currentPageName);
     if (!currentTab) return;
 
     const currentPath = location.pathname + location.search;
@@ -154,7 +156,7 @@ export function TabNavigationProvider({ children, currentPageName }) {
     } else {
       dispatch({ type: 'PUSH_PAGE', tab: currentTab, path: currentPath, pageName: currentPageName });
     }
-  }, [location.pathname, location.search, currentPageName]);
+  }, [location.pathname, location.search, currentPageName, currentTab]);
 
   // ── Switch tab ────────────────────────────────────────────────────────────
   const switchToTab = useCallback((tabName) => {
@@ -164,15 +166,14 @@ export function TabNavigationProvider({ children, currentPageName }) {
     // callback closure may otherwise compare against a stale path.
     const currentPath = window.location.pathname + window.location.search;
 
-    const sourceTab = getTabForPage(currentPageName);
-    const source = currentPageName === 'Coach' ? 'Coach' : sourceTab;
+    const source = currentPageName === 'Coach' ? 'Coach' : currentTab;
     if (source && source !== tabName) {
       const trail = tabTrail.current.filter(name => name !== source && name !== tabName);
       tabTrail.current = [...trail, source];
     }
 
     // Chat always enters CBT, even if another chat tool was previously open.
-    if (tabName === sourceTab || tabName === 'Chat') {
+    if (tabName === currentTab || tabName === 'Chat') {
       // Re-tapping the active tab: reset its stack to root and scroll to top.
       const rootPage = TAB_ROOTS[tabName];
       if (!rootPage) return;
@@ -203,14 +204,13 @@ export function TabNavigationProvider({ children, currentPageName }) {
       // The outgoing page saves its scroll before unmount; the incoming page
       // restores after its content mounts. Never reset their shared container here.
     }
-  }, [currentPageName, tabStacks, navigate]);
+  }, [currentPageName, currentTab, tabStacks, navigate]);
 
   // ── Back navigation ───────────────────────────────────────────────────────
   // Tab switches replace the current browser entry. After another tab pushes a
   // page, browser history can point into that other tab instead of this parent.
   // Use history only when its prior entry is the actual parent of this tab.
   const goBackInTab = useCallback(() => {
-    const currentTab = getTabForPage(currentPageName);
     const stack = currentTab && tabStacks[currentTab];
     const currentPath = window.location.pathname + window.location.search;
     if (!stack || stack.length < 2 || stack[stack.length - 1].path !== currentPath) return false;
@@ -223,7 +223,7 @@ export function TabNavigationProvider({ children, currentPageName }) {
       navigate(parentPath, { replace: true, state: { tabBack: true } });
     }
     return true;
-  }, [currentPageName, tabStacks, navigate]);
+  }, [currentTab, tabStacks, navigate]);
 
   useEffect(() => {
     const handleNativeBack = (event) => {
@@ -246,9 +246,9 @@ export function TabNavigationProvider({ children, currentPageName }) {
   }, [goBackInTab, currentPageName, navigate, tabStacks]);
 
   const canGoBack = useCallback(
-    () => getTabForPage(currentPageName) === activeTab &&
+    () => currentTab === activeTab &&
       !TAB_ROOTS[currentPageName] && (tabStacks[activeTab]?.length || 0) > 1,
-    [activeTab, currentPageName, tabStacks]
+    [activeTab, currentTab, currentPageName, tabStacks]
   );
 
   // ── Stable context value ──────────────────────────────────────────────────

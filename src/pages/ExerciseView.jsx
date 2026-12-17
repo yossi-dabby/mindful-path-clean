@@ -222,7 +222,7 @@ export default function ExerciseViewPage() {
                   <CardContent className="p-6">
                     <h3 className="text-lg font-semibold text-foreground mb-2">{t('tools_stage5.about_exercise')}</h3>
                     <p className="text-muted-foreground leading-relaxed">{exercise.description || ''}</p>
-                  {planner && <p dir="auto" className="mt-3 rounded-xl bg-secondary/60 p-4 text-sm leading-relaxed text-foreground">{planner.description}</p>}
+                    {planner && <p dir="auto" className="mt-3 rounded-xl bg-secondary/60 p-4 text-sm leading-relaxed text-foreground">{planner.description}</p>}
                     {exercise.detailed_description && (
                       <p className="text-muted-foreground leading-relaxed mt-3">{exercise.detailed_description}</p>
                     )}

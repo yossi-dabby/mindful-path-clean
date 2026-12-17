@@ -18,10 +18,11 @@ for (const [language, name] of Object.entries(guides)) {
     }, language);
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/Home', { waitUntil: 'domcontentloaded' });
-    const card = page.getByRole('link', { name, exact: true });
-    await expect(card).toHaveAttribute('href', '/Chat', { timeout: 15000 });
-    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-    await card.click();
+    const chatLink = page.getByRole('navigation').getByRole('link', {
+      name: language === 'he' ? 'צ׳אט' : 'Chat', exact: true,
+    });
+    await expect(chatLink).toHaveAttribute('href', '/Chat', { timeout: 15000 });
+    await chatLink.click();
     await expect(page).toHaveURL(/\/Chat$/);
     await expect(page.getByTestId('chat-root')).toHaveAttribute('data-page-ready', 'true', { timeout: 15000 });
     const mobile = page.locator('[data-mobile-header]').getByText(name, { exact: true });
@@ -34,6 +35,8 @@ for (const [language, name] of Object.entries(guides)) {
     const title = page.getByRole('heading', { name, level: 1, exact: true });
     await expect(title).toBeVisible();
     expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(chatLink).toContainText(name);
+    await expect(chatLink).toHaveAttribute('aria-current', 'page');
     await expect(input).toHaveValue(draft);
     await expect(page.getByTestId('therapist-chat-send')).toBeEnabled();
   });

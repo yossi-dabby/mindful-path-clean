@@ -91,7 +91,7 @@ export const translations = {
       ...wave3Batch3Translations.en,
       sidebar: {
         home: { name: "Home", description: "Dashboard & overview" },
-        chat: { name: "Chat", description: "AI-assisted chat" },
+        chat: { name: "Chat", description: `${cbtGuideNames.en} · AI` },
         coach: { name: "Coach", description: "AI Wellness Coach" },
         mood: { name: "Mood", description: "Track your mood" },
         journal: { name: "Journal", description: "Thought records" },
@@ -1872,7 +1872,7 @@ export const translations = {
       ...wave3Batch3Translations.he,
       sidebar: {
         home: { name: "בית", description: "לוח בקרה וסקירה" },
-        chat: { name: "צ'אט", description: "שיחה בסיוע בינה מלאכותית" },
+        chat: { name: "צ'אט", description: `${cbtGuideNames.he} · בינה מלאכותית` },
         coach: { name: "מאמן", description: "מאמן רווחה" },
         mood: { name: "מצב רוח", description: "עקבו אחר מצב הרוח" },
         journal: { name: "יומן", description: "רשומות מחשבה" },
@@ -3653,7 +3653,7 @@ export const translations = {
       ...wave3Batch3Translations.es,
       sidebar: {
         home: { name: "Inicio", description: "Panel y resumen" },
-        chat: { name: "Chat", description: "Chat con IA" },
+        chat: { name: "Chat", description: `${cbtGuideNames.es} · IA` },
         coach: { name: "Coach", description: "Coach de Bienestar IA" },
         mood: { name: "Estado de ánimo", description: "Rastrea tu estado de ánimo" },
         journal: { name: "Diario", description: "Registros de pensamientos" },
@@ -5388,7 +5388,7 @@ export const translations = {
       ...wave3Batch3Translations.fr,
       sidebar: {
         home: { name: "Accueil", description: "Tableau de bord et aperçu" },
-        chat: { name: "Chat", description: "Discussion avec IA" },
+        chat: { name: "Chat", description: `${cbtGuideNames.fr} · IA` },
         coach: { name: "Coach", description: "Coach de Bien-être IA" },
         mood: { name: "Humeur", description: "Suivez votre humeur" },
         journal: { name: "Journal", description: "Enregistrements de pensées" },
@@ -7122,7 +7122,7 @@ export const translations = {
       ...wave3Batch3Translations.de,
       sidebar: {
         home: { name: "Startseite", description: "Dashboard & Übersicht" },
-        chat: { name: "Chat", description: "KI-gestützter Chat" },
+        chat: { name: "Chat", description: `${cbtGuideNames.de} · KI` },
         coach: { name: "Coach", description: "KI-Wellness-Coach" },
         mood: { name: "Stimmung", description: "Verfolgen Sie Ihre Stimmung" },
         journal: { name: "Tagebuch", description: "Gedankenaufzeichnungen" },
@@ -8856,7 +8856,7 @@ export const translations = {
       ...wave3Batch3Translations.it,
       sidebar: {
         home: { name: "Home", description: "Dashboard e panoramica" },
-        chat: { name: "Chat", description: "Chat con IA" },
+        chat: { name: "Chat", description: `${cbtGuideNames.it} · IA` },
         coach: { name: "Coach", description: "Coach del Benessere IA" },
         mood: { name: "Umore", description: "Traccia il tuo umore" },
         journal: { name: "Diario", description: "Registri di pensieri" },
@@ -10590,7 +10590,7 @@ export const translations = {
       ...wave3Batch3Translations.pt,
       sidebar: {
         home: { name: "Início", description: "Painel e visão geral" },
-        chat: { name: "Chat", description: "Conversa com IA" },
+        chat: { name: "Chat", description: `${cbtGuideNames.pt} · IA` },
         coach: { name: "Coach", description: "Coach de Bem-estar IA" },
         mood: { name: "Humor", description: "Acompanhe seu humor" },
         journal: { name: "Diário", description: "Registros de pensamentos" },

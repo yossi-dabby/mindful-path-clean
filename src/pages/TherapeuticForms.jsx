@@ -1,6 +1,7 @@
 import { useAccountAccess } from '@/lib/accountAccess';
 import { useAuth } from '@/lib/AuthContext';
 import PracticeReview from '@/components/forms/PracticeReview';
+import { practiceEntry, practiceSearch } from '@/components/forms/selfPractice/practiceEntry';
 import { practiceLocale } from '@/components/forms/practiceReviewPack';
 import HebrewFormsPilot from '@/components/forms/HebrewFormsPilot';
 import FormsUsageNotice from '@/components/forms/FormsUsageNotice';
@@ -820,6 +821,7 @@ function TherapeuticFormsLibrary() {
   );
 }
 
+const PracticeLibrary = React.lazy(() => import('@/components/forms/selfPractice/PracticeLibrary'));
 const ProblemSolvingPilot = React.lazy(() => import('@/components/forms/problemSolving/ProblemSolvingPilot'));
 
 function TherapeuticFormsUnavailable() {
@@ -829,8 +831,22 @@ function TherapeuticFormsUnavailable() {
   const uiLabels = FORMS_PAGE_LABELS[lang] || FORMS_PAGE_LABELS.en;
   const { canReviewForms } = useAccountAccess();
   const hasReviewPilot = ['he', 'en'].includes(lang) && canReviewForms;
-  const canPractice = canReviewForms && !!user?.id && !!practiceLocale(i18n.resolvedLanguage || i18n.language);
+  const { search } = useLocation();
+  const practiceLanguage = practiceLocale(i18n.resolvedLanguage || i18n.language);
+  const canPractice = canReviewForms && !!user?.id && !!practiceLanguage;
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : lang === 'he';
+
+  const topic = new URLSearchParams(search).get('practice');
+  if (canPractice && topic) {
+    return (
+      <div className="mx-auto p-4 w-full md:p-8 max-w-7xl min-h-dvh safe-bottom" dir={isRtl ? 'rtl' : 'ltr'}
+        data-testid="therapeutic-forms-page">
+        <React.Suspense fallback={<p role="status">{t('account_access.loading')}</p>}>
+          <PracticeLibrary key={user.id} user={user} locale={practiceLanguage} topic={topic} backButton={<FormsPageBackButton />} />
+        </React.Suspense>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -848,6 +864,10 @@ function TherapeuticFormsUnavailable() {
         <FormsUsageNotice />
       </div>
 
+      {canPractice && (
+        <Link className="mb-5 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-primary-foreground font-semibold"
+          to={{ search: practiceSearch('library', search) }}>{practiceEntry[practiceLanguage].title}</Link>
+      )}
       {canPractice && (
         <React.Suspense fallback={<p role="status">{t('account_access.loading')}</p>}>
           <ProblemSolvingPilot key={user.id} user={user} locale={i18n.resolvedLanguage || i18n.language} />

@@ -2,17 +2,23 @@ import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { BookOpenCheck, Brain, ChevronRight, Dumbbell, Gamepad2, Library, PlaySquare, Route, Target } from 'lucide-react';
+import { BookOpenCheck, Brain, ChevronRight, Dumbbell, Gamepad2, Library, PlaySquare, Route, Sprout, Target } from 'lucide-react';
 import { createPageUrl } from '../utils';
 import { Card } from '@/components/ui/card';
+import { useAccountAccess } from '@/lib/accountAccess';
+import { practiceLocale } from '@/components/forms/practiceReviewPack';
+import { practiceEntry, practiceSearch } from '@/components/forms/selfPractice/practiceEntry';
 import { cn } from '@/lib/utils';
 
 export default function Tools() {
   const { t, i18n } = useTranslation();
+  const { canReviewForms } = useAccountAccess();
+  const entry = canReviewForms && practiceEntry[practiceLocale(i18n.resolvedLanguage || i18n.language)];
   const isRtl = i18n.dir() === 'rtl';
   const Arrow = isRtl ? ({ className }) => <ChevronRight className={cn(className, 'rotate-180')} /> : ChevronRight;
   const items = [
   { key: 'exercises', path: 'Exercises', Icon: Dumbbell, art: 'progress' },
+  ...(entry ? [{ key: 'practice', path: 'TherapeuticForms', search: practiceSearch(), Icon: Sprout, art: 'leaves', entry }] : []),
   { key: 'forms', path: 'TherapeuticForms', Icon: BookOpenCheck, art: 'sprout' },
   { key: 'videos', path: 'Videos', Icon: PlaySquare, art: 'leaves' },
   { key: 'games', path: 'ExperientialGames', Icon: Gamepad2, art: 'sprout' },
@@ -33,17 +39,17 @@ export default function Tools() {
         </div>
       </header>
       <section className="botanical-tools-grid mt-5" aria-label={t('tools_hub.title')}>
-        {items.map(({ key, path, Icon, art, titleKey, fromTools }) =>
-        <Link key={path} to={createPageUrl(path)} state={fromTools ? { fromTools: true } : undefined} className="botanical-tool-link group" aria-labelledby={`tool-${key}`}>
+        {items.map(({ key, path, Icon, art, titleKey, fromTools, search, entry: practice }) =>
+        <Link key={key} to={createPageUrl(path) + (search || '')} state={fromTools ? { fromTools: true } : undefined} className="botanical-tool-link group" aria-labelledby={`tool-${key}`}>
             <Card className="botanical-tool-card" data-tool={key}>
               <span className="botanical-tool-art" aria-hidden="true">
                 <BotanicalAccent variant={art} />
               </span>
               <div className="botanical-tool-heading">
                 <span className="botanical-tool-icon" aria-hidden="true"><Icon strokeWidth={1.4} /></span>
-                <h2 id={`tool-${key}`} className="botanical-tool-title">{t(titleKey || `tools_hub.${key}`)}</h2>
+                <h2 id={`tool-${key}`} className="botanical-tool-title">{practice?.title || t(titleKey || `tools_hub.${key}`)}</h2>
               </div>
-              <p className="botanical-tool-description">{t(`tools_hub.descriptions.${key}`)}</p>
+              <p className="botanical-tool-description">{practice?.intro || t(`tools_hub.descriptions.${key}`)}</p>
               <span className="botanical-open">{t('tools_hub.open')}<Arrow className="h-4 w-4" /></span>
             </Card>
           </Link>

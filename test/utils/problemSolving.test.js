@@ -7,6 +7,8 @@ import { practiceLocales } from '../../src/components/forms/practiceReviewPack';
 import { problemSolvingCopy as copies } from '../../src/components/forms/problemSolving/copy';
 import { answers, editAnswer, validateStep } from '../../src/components/forms/problemSolving/exercise';
 import { practiceSession } from '../../src/components/forms/problemSolving/practiceSave';
+import { libraryCopy } from '../../src/components/forms/selfPractice/libraryCopy';
+import { practiceEntry, practiceSearch } from '../../src/components/forms/selfPractice/practiceEntry';
 import ExerciseDialog from '../../src/components/forms/problemSolving/ExerciseDialog';
 
 vi.mock('../../src/components/ui/PremiumDialog', () => ({
@@ -26,7 +28,12 @@ function fixtures() {
   return { entities, session, checkAccess, refresh };
 }
 
-describe('problem-solving exercise', () => {
+function taskCopy(language) {
+  const library = libraryCopy[language];
+  return { ...copies[language], ...library.start, heading: library.cards[1].title };
+}
+
+describe('self-guided exercises', () => {
   let host, root, stub;
   const buttons = () => Array.from(host.querySelectorAll('button'));
   const press = async label => {
@@ -34,11 +41,11 @@ describe('problem-solving exercise', () => {
     expect(button, label).toBeTruthy();
     await act(async () => button.click());
   };
-  async function mount(language, example = true) {
+  async function mount(language, example = true, task = false) {
     await act(async () => root.render(React.createElement(MemoryRouter, {
       future: { v7_startTransition: true, v7_relativeSplatPath: true },
     }, React.createElement(ExerciseDialog, {
-      language, example, copy: copies[language], session: stub.session, onExit: vi.fn(),
+      language, example, task, copy: task ? taskCopy(language) : copies[language], session: stub.session, onExit: vi.fn(),
     }))));
   }
   async function fill(field, value) {
@@ -60,6 +67,124 @@ describe('problem-solving exercise', () => {
     await act(async () => root.unmount());
     host.remove();
     vi.unstubAllGlobals();
+  });
+
+  it.each(practiceLocales)('presents six topics and four complete read-only previews in %s', language => {
+    const library = libraryCopy[language];
+    expect(Object.values(practiceEntry[language]).every(text => text.trim())).toBe(true);
+    expect(library.cards.map(card => card.id)).toEqual(['solve', 'start', 'time', 'enjoy', 'listen', 'values']);
+    for (const card of library.cards) {
+      expect(card.title.trim()).toBeTruthy();
+      expect(card.goal.trim()).toBeTruthy();
+      if (['start', 'solve'].includes(card.id)) {
+        expect(card.questions).toBeUndefined();
+      } else {
+        expect(card.example.trim()).toBeTruthy();
+        expect(card.questions).toHaveLength(4);
+        expect(new Set(card.questions.map(q => q.trim()).filter(Boolean)).size).toBe(4);
+      }
+    }
+    expect(Object.keys(library.start)).toEqual(Object.keys(libraryCopy.he.start));
+    expect(Object.values(library.start).every(text => text.trim())).toBe(true);
+    expect(practiceSearch('start', '?language=' + language + '&practice=library'))
+      .toBe('?language=' + language + '&practice=start');
+  });
+
+  it.each(practiceLocales)('completes the task example and reviews drafts in %s', async language => {
+    const copy = taskCopy(language);
+    await mount(language, true, true);
+    expect(host.querySelector('[lang]').dir).toBe(language === 'he' ? 'rtl' : 'ltr');
+    for (const step of [1, 2, 3, 4]) {
+      expect(host.querySelector('progress').value).toBe(step);
+      expect(host.querySelector('h2').textContent).toBe(copy['q' + step]);
+      expect(host.querySelector('textarea').value).toBe(copy['example' + step]);
+      await press(step === 4 ? copy.finish : copy.next);
+    }
+    expect(host.textContent).toContain(copy.example5);
+    await press(copy.journal);
+    const draft = host.querySelector('textarea').value;
+    for (let i = 1; i <= 5; i++) expect(draft).toContain(copy['example' + i]);
+    await press(copy.cancel);
+    await press(copy.chat);
+    expect(host.querySelector('a').getAttribute('href')).toBe('/Coach');
+    expect(host.querySelector('textarea').value).toBe([copy.subtitle, copy.example2, copy.example4].join('\n'));
+    await press(copy.cancel);
+    await press(copy.goal);
+    expect(host.querySelector('textarea').value).toBe(copy.example2.replace(/\.$/, '') + ' · ' + copy.example4);
+    expect(stub.checkAccess).not.toHaveBeenCalled();
+    expect(stub.entities.ThoughtJournal.create).not.toHaveBeenCalled();
+    expect(stub.entities.Goal.create).not.toHaveBeenCalled();
+  });
+
+  it('requires a task, action and time, allows skipping prep and saves only confirmed edits', async () => {
+    const copy = taskCopy('en');
+    await mount('en', false, true);
+    for (const [field, value] of [['task', 'Private task'], ['action', 'Open my notes']]) {
+      await fill('textarea', '  ');
+      await press(copy.next);
+      expect(document.activeElement.name).toBe(field);
+      expect(host.querySelector('[role=alert]').textContent).toBe(copy.required);
+      await fill('textarea', value);
+      await press(copy.next);
+    }
+    await fill('textarea', 'Do not keep');
+    await press(copy.skip);
+    await press(copy.finish);
+    expect(document.activeElement.name).toBe('when');
+    await fill('[name=when]', 'This evening');
+    await press(copy.back);
+    expect(host.querySelector('[name=prep]').value).toBe('');
+    await press(copy.next);
+    await press(copy.finish);
+    await press(copy.edit);
+    expect(host.querySelector('[name=task]').value).toBe('Private task');
+    for (let i = 0; i < 3; i++) await press(copy.next);
+    await press(copy.finish);
+    await press(copy.journal);
+    const draft = host.querySelector('textarea').value;
+    expect(draft).toContain('Private task');
+    expect(draft).not.toContain('Do not keep');
+    expect(draft).not.toContain(copy.backup);
+    await fill('textarea', 'Only <my> choice');
+    await press(copy.save);
+    expect(stub.entities.ThoughtJournal.create).toHaveBeenCalledWith(expect.objectContaining({
+      entry_type: 'custom', situation: '<p>Only &lt;my&gt; choice</p>',
+    }));
+    await press(copy.goal);
+    expect(host.querySelector('textarea').value).toBe('Open my notes · This evening');
+    await fill('textarea', 'My edited plan');
+    await press(copy.save);
+    expect(stub.entities.Goal.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'My edited plan' }));
+    expect(stub.refresh.mock.calls).toEqual([['journal'], ['goal']]);
+    for (const label of [copy.savedGoal, copy.savedJournal]) {
+      expect(buttons().find(b => b.textContent === label).disabled).toBe(true);
+    }
+  });
+
+  it('keeps task edits across locales, drops stale examples and clears on access loss', async () => {
+    const copy = taskCopy('fr');
+    await mount('he', true, true);
+    await mount('en', true, true);
+    expect(host.querySelector('textarea').value).toBe(taskCopy('en').example1);
+    await fill('textarea', 'Personal task');
+    await mount('fr', true, true);
+    expect(host.querySelector('textarea').value).toBe('Personal task');
+    await press(copy.next);
+    expect(host.querySelector('textarea').value).toBe('');
+    await fill('textarea', 'Read one line');
+    await press(copy.next);
+    await press(copy.skip);
+    expect(host.querySelector('[name=when]').value).toBe('');
+    expect(host.querySelector('[name=backup]').value).toBe('');
+    await fill('[name=when]', 'Tomorrow');
+    await press(copy.finish);
+    await press(copy.goal);
+    stub.checkAccess.mockResolvedValueOnce({ user_id: 'one', forms_review_allowed: false });
+    await press(copy.save);
+    expect(host.querySelector('h2').textContent).toBe(copy.unavailable);
+    expect(host.textContent).not.toContain('Read one line');
+    expect(host.querySelector('textarea')).toBeNull();
+    expect(stub.entities.Goal.create).not.toHaveBeenCalled();
   });
 
   it.each(practiceLocales)('renders all steps and selects the second path in %s', async language => {

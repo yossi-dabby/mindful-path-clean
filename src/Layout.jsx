@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { base44 } from '@/api/base44Client';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { LifeBuoy } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import BottomNav from './components/layout/BottomNav';
 import Sidebar from './components/layout/Sidebar';
@@ -176,6 +178,28 @@ export default function Layout({ children, currentPageName }) {
     };
   }, []);
 
+  // Both the legacy exercise and the library live on TherapeuticForms.
+  // Keep support in the measured navigation area, clear of the practice controls.
+  const onFormsPage = currentPageName === 'TherapeuticForms';
+  const isMobile = useIsMobile();
+  const supportLabel = getHumanSupportCopy(i18n.resolvedLanguage || i18n.language).buttonLabel;
+  const supportLink = currentPageName !== 'Chat' && (
+    <Link
+      to="/contact"
+      data-testid="persistent-human-support"
+      className={cn(
+        'inline-flex items-center rounded-full border border-border bg-[hsl(var(--card)/0.97)] text-sm font-semibold text-primary backdrop-blur hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        onFormsPage
+          ? 'min-h-12 max-w-full justify-center gap-1.5 px-2 py-1 text-center leading-tight shadow-sm [overflow-wrap:anywhere]'
+          : 'fixed end-4 bottom-[calc(var(--mobile-bottom-nav-height,80px)+8px)] z-[36] max-w-[min(240px,calc(100vw-32px))] min-h-11 gap-2 px-4 py-2 shadow-lg md:bottom-6'
+      )}
+      aria-label={supportLabel}
+    >
+      <LifeBuoy className="h-5 w-5 shrink-0" aria-hidden="true" />
+      <span>{supportLabel}</span>
+    </Link>
+  );
+
   const themeBackgrounds = {
     default: 'bg-warm-gradient',
     ocean: 'bg-calm-gradient',
@@ -202,10 +226,10 @@ export default function Layout({ children, currentPageName }) {
 
 
       {/* Sidebar - Desktop only */}
-      <Sidebar currentPageName={currentPageName} />
+      <Sidebar currentPageName={currentPageName} supportAction={onFormsPage && !isMobile ? supportLink : null} />
 
       {/* Main Content - Single scroll container with page transitions */}
-      <AppContent currentPageName={currentPageName}>
+      <AppContent currentPageName={currentPageName} headerAction={onFormsPage && isMobile ? supportLink : null}>
         <AnimatePresence mode="wait" initial={false} custom={transitionDirection}>
           {/* min-h-full (not h-full): lets page content taller than the viewport
                  drive #app-scroll-container's scrollHeight. With h-full the wrapper
@@ -232,15 +256,7 @@ export default function Layout({ children, currentPageName }) {
             {children}
           </motion.div>
         </AnimatePresence>
-        {currentPageName !== 'Chat' && <Link
-          to="/contact"
-          data-testid="persistent-human-support"
-          className="fixed end-4 bottom-[calc(var(--mobile-bottom-nav-height,80px)+8px)] z-[36] inline-flex max-w-[min(240px,calc(100vw-32px))] min-h-11 items-center gap-2 rounded-full border border-border bg-[hsl(var(--card)/0.97)] px-4 py-2 text-sm font-semibold text-primary shadow-lg backdrop-blur hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:bottom-6"
-          aria-label={getHumanSupportCopy(i18n.resolvedLanguage || i18n.language).buttonLabel}
-        >
-          <LifeBuoy className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>{getHumanSupportCopy(i18n.resolvedLanguage || i18n.language).buttonLabel}</span>
-        </Link>}
+        {!onFormsPage && supportLink}
       </AppContent>
 
 

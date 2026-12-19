@@ -9,7 +9,7 @@ import { AppWordmark, GrowingShieldMark } from '@/components/brand/AppBrand';
 
 export const SIDEBAR_WIDTH = 288; // 72 * 4 = 288px (w-72)
 
-export default function Sidebar({ currentPageName }) {
+export default function Sidebar({ currentPageName, supportAction = null }) {
   const { t } = useTranslation();
   const isCompactChat = currentPageName === 'Chat';
   const visibilityClass = 'hidden md:flex';
@@ -124,6 +124,7 @@ export default function Sidebar({ currentPageName }) {
           </div>
         </div>
       </div>
+      {supportAction && <div className="mt-3 flex shrink-0 justify-center px-3">{supportAction}</div>}
     </nav>);
 
 }

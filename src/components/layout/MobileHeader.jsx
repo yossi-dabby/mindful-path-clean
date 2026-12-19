@@ -12,7 +12,7 @@ import { AppWordmark, GrowingShieldMark } from '@/components/brand/AppBrand';
 
 export const MOBILE_HEADER_HEIGHT = 60; // Height of mobile header nav area in px (excluding safe area)
 
-export default function MobileHeader({ currentPageName: currentPageNameProp }) {
+export default function MobileHeader({ currentPageName: currentPageNameProp, headerAction = null }) {
   const headerRef = useChromeSize('--mobile-header-height');
   const navigate = useNavigate();
   const location = useLocation();
@@ -106,11 +106,11 @@ export default function MobileHeader({ currentPageName: currentPageNameProp }) {
           }
         </div>
 
-        {/* Center: Page title */}
+        {/* Center: Page title or a page-specific action */}
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere] overflow-visible text-center text-primary font-semibold">
-          {currentPageName === 'Home'
+          {headerAction ?? (currentPageName === 'Home'
             ? <AppWordmark name={getPageTitle()} compact className="max-w-full" />
-            : getPageTitle()}
+            : getPageTitle())}
         </div>
 
         {/* End: Notification bell + Menu button */}

@@ -4,6 +4,7 @@ import { mockAccountAccess } from '../helpers/accountAccess';
 import { practiceEntry } from '../../src/components/forms/selfPractice/practiceEntry';
 import { libraryCopy } from '../../src/components/forms/selfPractice/libraryCopy';
 import { problemSolvingCopy } from '../../src/components/forms/problemSolving/copy';
+import { getHumanSupportCopy } from '../../src/lib/humanSupportDirectory';
 
 async function setup(page: Page, language: string, reviewer: boolean, theme = 'light') {
   await page.addInitScript(({ language, theme }) => {
@@ -16,6 +17,41 @@ async function setup(page: Page, language: string, reviewer: boolean, theme = 'l
   }, { language, theme });
   await mockApi(page);
   await mockAccountAccess(page, 'test-user-123', reviewer);
+}
+
+// Check the usable scroll area, even when part of the exercise is off screen.
+// A floating link can cover help text without preventing a button's centre click.
+async function expectClearSupport(page: Page, language: string) {
+  const support = page.getByTestId('persistent-human-support');
+  await expect(support).toHaveCount(1);
+  await expect(support).toHaveAccessibleName(getHumanSupportCopy(language).buttonLabel);
+  await expect(support).toHaveAttribute('href', '/contact');
+  await expect(support).toBeVisible();
+  await expect.poll(() => support.evaluate(link => {
+    const rect = link.getBoundingClientRect();
+    const area = document.getElementById('app-scroll-container')!;
+    const box = area.getBoundingClientRect();
+    const padding = getComputedStyle(area);
+    const mobile = window.matchMedia('(max-width: 767px)').matches;
+    const outside = mobile
+      ? rect.bottom <= box.top + parseFloat(padding.paddingTop) + 1
+      : rect.right <= box.left + parseFloat(padding.paddingLeft) + 1 ||
+        rect.left >= box.right - parseFloat(padding.paddingRight) - 1;
+    // The desktop list scrolls independently. Measure its visible box, since
+    // off-screen links can have coordinates beyond the bottom of that box.
+    const neighbors = document.querySelectorAll(mobile
+      ? '[data-mobile-header] button'
+      : '[data-sidebar-links], [data-sidebar-brand]');
+    const clearOfNavigation = Array.from(neighbors).every(el => {
+      const other = el.getBoundingClientRect();
+      return rect.right <= other.left || rect.left >= other.right ||
+        rect.bottom <= other.top || rect.top >= other.bottom;
+    });
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return outside && clearOfNavigation && link.contains(hit) && rect.width >= 44 && rect.height >= 44 &&
+      rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight &&
+      link.scrollWidth <= link.clientWidth + 1;
+  })).toBe(true);
 }
 
 for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
@@ -37,6 +73,7 @@ for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
     await expect(library).toHaveAttribute('dir', lang === 'he' ? 'rtl' : 'ltr');
     const cards = library.locator('article[data-topic]');
     await expect(cards).toHaveCount(6);
+    await expectClearSupport(page, lang);
     await expect(cards.getByRole('heading')).toHaveText(copy.cards.map(card => card.title));
     await expect.poll(() => cards.locator('img').evaluateAll(images =>
       images.filter(el => (el as HTMLImageElement).naturalWidth > 0).length)).toBe(6);
@@ -44,7 +81,11 @@ for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
     await library.locator('[data-topic="start"] a').click();
     const cover = page.getByTestId('start-task-pilot');
     await expect(cover.getByRole('heading')).toHaveText(copy.cards[1].title);
-    await cover.getByRole('button', { name: common.demo, exact: true }).click();
+    await expectClearSupport(page, lang);
+    const demo = cover.getByRole('button', { name: common.demo, exact: true });
+    await demo.scrollIntoViewIfNeeded();
+    await expectClearSupport(page, lang);
+    await demo.click();
     const dialog = page.getByRole('dialog');
     const button = (name: string) => dialog.getByRole('button', { name, exact: true });
     await expect(dialog.locator('[name=task]')).toHaveValue(copy.start.example1);
@@ -71,6 +112,29 @@ for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
   });
 }
 
+test('support stays clear at narrow widths, enlarged text and rotation, and opens by keyboard', async ({ page }) => {
+  await setup(page, 'de', true);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await spaNavigate(page, '/TherapeuticForms?practice=solve');
+  const cover = page.getByTestId('problem-solving-pilot');
+  await expect(cover.getByRole('heading')).toHaveText(libraryCopy.de.cards[0].title);
+  await expectClearSupport(page, 'de');
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.addStyleTag({ content: 'html { font-size: 125% !important; }' });
+  await expectClearSupport(page, 'de');
+  await cover.getByRole('button', { name: problemSolvingCopy.de.demo }).scrollIntoViewIfNeeded();
+  await expectClearSupport(page, 'de');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expectClearSupport(page, 'de');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectClearSupport(page, 'de');
+  const support = page.getByTestId('persistent-human-support');
+  await support.focus();
+  await expect(support).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/contact$/);
+});
+
 test('each preview opens four questions, returns to the grid and keeps the original exercise working', async ({ page }) => {
   test.setTimeout(60000);
   await setup(page, 'en', true);
@@ -80,6 +144,7 @@ test('each preview opens four questions, returns to the grid and keeps the origi
     await library.locator('[data-topic="' + card.id + '"] a').click();
     const preview = library.getByTestId('practice-preview');
     await expect(preview.getByText(card.example!, { exact: true })).toBeVisible();
+    await expectClearSupport(page, 'en');
     await preview.locator('summary').click();
     await expect(preview.getByRole('listitem')).toHaveText(card.questions!);
     await expect(preview.getByRole('textbox')).toHaveCount(0);

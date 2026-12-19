@@ -276,3 +276,32 @@ test('late catalog parts cannot display English after switching language', async
     expect(parts).toHaveLength(3);
   } finally { release(); }
 });
+
+test('an authorized reviewer can practice even where the PDF collection is unavailable', async ({ page }) => {
+  await session(page);
+  await page.goto(preview.replace('language=en', 'language=fr') + '#problem-solving');
+  const pilot = page.getByTestId('problem-solving-pilot');
+  await expect(pilot).toHaveAttribute('lang', 'fr');
+  await expect(page.getByTestId('forms-empty-state')).toContainText('PDF');
+  await expect(page.getByTestId('english-forms-pilot')).toHaveCount(0);
+  await expect(page.getByTestId('hebrew-forms-pilot')).toHaveCount(0);
+  await pilot.getByRole('button', { name: 'Essayer un exemple' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox').first()).not.toHaveValue('');
+  await dialog.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await expect(dialog.getByRole('textbox')).toHaveCount(2);
+  await dialog.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await expect(dialog.locator('button[aria-pressed]')).toHaveCount(2);
+  await dialog.locator('button[aria-pressed="false"]').click();
+  await expect(dialog.locator('button[name="choice1"]')).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await expect(dialog.locator('textarea')).toHaveValue(/après le dîner/);
+});
+
+test('a lesson anchor cannot give an ordinary account practice access', async ({ page }) => {
+  await session(page, 'user');
+  await page.goto(preview + '#problem-solving');
+  await expect(page.getByTestId('forms-empty-state')).toBeVisible();
+  await expect(page.getByTestId('problem-solving-pilot')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try an example' })).toHaveCount(0);
+});

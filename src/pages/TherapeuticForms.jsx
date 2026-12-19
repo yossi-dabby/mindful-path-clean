@@ -1,6 +1,7 @@
 import { useAccountAccess } from '@/lib/accountAccess';
 import { useAuth } from '@/lib/AuthContext';
 import PracticeReview from '@/components/forms/PracticeReview';
+import { practiceLocale } from '@/components/forms/practiceReviewPack';
 import HebrewFormsPilot from '@/components/forms/HebrewFormsPilot';
 import FormsUsageNotice from '@/components/forms/FormsUsageNotice';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
@@ -819,6 +820,8 @@ function TherapeuticFormsLibrary() {
   );
 }
 
+const ProblemSolvingPilot = React.lazy(() => import('@/components/forms/problemSolving/ProblemSolvingPilot'));
+
 function TherapeuticFormsUnavailable() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
@@ -826,6 +829,7 @@ function TherapeuticFormsUnavailable() {
   const uiLabels = FORMS_PAGE_LABELS[lang] || FORMS_PAGE_LABELS.en;
   const { canReviewForms } = useAccountAccess();
   const hasReviewPilot = ['he', 'en'].includes(lang) && canReviewForms;
+  const canPractice = canReviewForms && !!user?.id && !!practiceLocale(i18n.resolvedLanguage || i18n.language);
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : lang === 'he';
 
   return (
@@ -844,12 +848,18 @@ function TherapeuticFormsUnavailable() {
         <FormsUsageNotice />
       </div>
 
+      {canPractice && (
+        <React.Suspense fallback={<p role="status">{t('account_access.loading')}</p>}>
+          <ProblemSolvingPilot key={user.id} user={user} locale={i18n.resolvedLanguage || i18n.language} />
+        </React.Suspense>
+      )}
       {canReviewForms && user?.id && (
         <PracticeReview key={user.id} userId={user.id} locale={i18n.resolvedLanguage || i18n.language} />
       )}
       <HebrewFormsPilot />
 
       {!hasReviewPilot && <p role="status" data-testid="forms-empty-state" className="my-6 text-muted-foreground">
+        {canPractice && <strong>PDF · </strong>}
         {t(user?.role === 'admin' ? 'therapeutic_forms.pilot_ui.not_available' : 'therapeutic_forms.empty_state.title')}
       </p>}
 

@@ -94,6 +94,12 @@ export async function journalDialogFits(page: Page) {
   await expect(dialog).toHaveCount(1);
   await expect.poll(() => dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
   const card = dialog.locator('[data-ui="card"]').first();
+  // The AI panels receive focus while their parent is still sliding up by
+  // 24px. Measure the settled card and retain the same viewport tolerances.
+  await expect.poll(() => card.evaluate(el => {
+    const transform = getComputedStyle(el.parentElement!).transform;
+    return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+  })).toBe(0);
   const bounds = await card.boundingBox(), viewport = page.viewportSize()!;
   expect(bounds).not.toBeNull();
   expect(bounds!.x).toBeGreaterThanOrEqual(0); expect(bounds!.y).toBeGreaterThanOrEqual(0);

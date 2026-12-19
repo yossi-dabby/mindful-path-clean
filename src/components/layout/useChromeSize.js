@@ -2,7 +2,9 @@ import { useLayoutEffect, useRef } from 'react';
 
 // Text resizing can grow the fixed mobile bars. Keep content and support-link
 // offsets synchronized with their rendered size, including safe-area padding.
-export function useChromeSize(property) {
+// When a header slot changes, reserve the new height before the next paint.
+// A ResizeObserver callback can arrive after the page has aligned its first control.
+export function useChromeSize(property, layoutKey = null) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -24,6 +26,6 @@ export function useChromeSize(property) {
       document.documentElement.style.removeProperty(property);
       if (property === '--mobile-header-height') document.documentElement.removeAttribute('data-expanded-mobile-chrome');
     };
-  }, [property]);
+  }, [property, layoutKey]);
   return ref;
 }

@@ -13,7 +13,7 @@ import { AppWordmark, GrowingShieldMark } from '@/components/brand/AppBrand';
 export const MOBILE_HEADER_HEIGHT = 60; // Height of mobile header nav area in px (excluding safe area)
 
 export default function MobileHeader({ currentPageName: currentPageNameProp, headerAction = null }) {
-  const headerRef = useChromeSize('--mobile-header-height');
+  const headerRef = useChromeSize('--mobile-header-height', Boolean(headerAction));
   const navigate = useNavigate();
   const location = useLocation();
   const tabNav = useTabNavigation();

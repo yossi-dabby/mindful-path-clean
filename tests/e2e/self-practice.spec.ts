@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockApi, spaNavigate } from '../helpers/ui';
 import { mockAccountAccess } from '../helpers/accountAccess';
+import { guideIds } from '../../src/components/forms/selfPractice/guides/index';
+import { groupLabels, groups } from '../../src/components/forms/selfPractice/topicGroups';
 import { practiceEntry } from '../../src/components/forms/selfPractice/practiceEntry';
 import { libraryCopy } from '../../src/components/forms/selfPractice/libraryCopy';
 import { problemSolvingCopy } from '../../src/components/forms/problemSolving/copy';
@@ -72,11 +74,11 @@ for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
     await expect(library).toHaveAttribute('lang', lang);
     await expect(library).toHaveAttribute('dir', lang === 'he' ? 'rtl' : 'ltr');
     const cards = library.locator('article[data-topic]');
-    await expect(cards).toHaveCount(6);
+    await expect(cards).toHaveCount(14);
     await expectClearSupport(page, lang);
     await expect(cards.getByRole('heading')).toHaveText(copy.cards.map(card => card.title));
     await expect.poll(() => cards.locator('img').evaluateAll(images =>
-      images.filter(el => (el as HTMLImageElement).naturalWidth > 0).length)).toBe(6);
+      images.filter(el => (el as HTMLImageElement).naturalWidth > 0).length)).toBe(14);
     expect(await library.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await library.locator('[data-topic="start"] a').click();
     const cover = page.getByTestId('start-task-pilot');
@@ -112,12 +114,61 @@ for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
   });
 }
 
+for (const [index, id] of guideIds.entries()) {
+  const lang = (['he', 'en', 'es', 'fr', 'de', 'it', 'pt', 'he'] as const)[index];
+  test('filter and complete ' + id + ' in ' + lang + ' with an editable example', async ({ page }) => {
+    test.setTimeout(60000);
+    await setup(page, lang, true, index % 2 ? 'light' : 'dark');
+    await spaNavigate(page, '/TherapeuticForms?practice=library');
+    const library = page.getByTestId('self-practice-library');
+    const group = index < 3 ? 'planning' : index < 5 ? 'personal' : 'digital';
+    const filter = library.getByRole('button', { name: groupLabels[lang][group], exact: false });
+    await filter.click();
+    await expect(filter).toHaveAttribute('aria-pressed', 'true');
+    await expect(library.locator('article[data-topic]')).toHaveCount(groups[group].length);
+    const card = libraryCopy[lang].cards.find(item => item.id === id)!;
+    const common = problemSolvingCopy[lang];
+    await library.locator('[data-topic="' + id + '"] a').click();
+    const intro = page.getByTestId(id + '-pilot');
+    await expect(intro.getByRole('heading')).toHaveText(card.title);
+    await expectClearSupport(page, lang);
+    await intro.getByRole('button', { name: common.demo, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    const press = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+    for (const [i, [question, example]] of card.steps.entries()) {
+      await expect(dialog.getByRole('heading', { name: question, exact: true })).toBeVisible();
+      await expect(dialog.getByRole('textbox')).toHaveValue(example);
+      if (i === 3) await dialog.getByRole('textbox').fill('QA edited action');
+      await press(i === 3 ? common.finish : common.next);
+    }
+    await press(common.goal);
+    await expect(dialog.getByRole('textbox')).toHaveValue('QA edited action');
+    await press(common.cancel);
+    await press(common.journal);
+    await expect(dialog.getByRole('textbox')).toHaveValue(/QA edited action/);
+    await press(common.cancel);
+    await press(common.stop);
+    await press(common.stop);
+    await expect(dialog).toHaveCount(0);
+    await library.getByRole('button', { name: libraryCopy[lang].back, exact: true }).click();
+    await expect(filter).toHaveAttribute('aria-pressed', 'true');
+    await library.getByRole('button', { name: groupLabels[lang].all, exact: false }).click();
+    await expect(library.locator('article[data-topic]')).toHaveCount(14);
+    await expect(page).not.toHaveURL(/edited/);
+  });
+}
+
 test('support stays clear at narrow widths, enlarged text and rotation, and opens by keyboard', async ({ page }) => {
   await setup(page, 'de', true);
   await page.setViewportSize({ width: 320, height: 568 });
   await spaNavigate(page, '/TherapeuticForms?practice=solve');
   const cover = page.getByTestId('problem-solving-pilot');
   await expect(cover.getByRole('heading')).toHaveText(libraryCopy.de.cards[0].title);
+  const back = page.getByRole('button', { name: libraryCopy.de.back, exact: true });
+  await expect(back).toBeVisible();
+  await expect.poll(() => back.evaluate(el =>
+    el.getBoundingClientRect().top >= document.querySelector('[data-mobile-header]')!.getBoundingClientRect().bottom - 1
+  )).toBe(true);
   await expectClearSupport(page, 'de');
   await page.setViewportSize({ width: 360, height: 640 });
   await page.addStyleTag({ content: 'html { font-size: 125% !important; }' });
@@ -140,7 +191,7 @@ test('each preview opens four questions, returns to the grid and keeps the origi
   await setup(page, 'en', true);
   await spaNavigate(page, '/TherapeuticForms?practice=library');
   const library = page.getByTestId('self-practice-library');
-  for (const card of libraryCopy.en.cards.slice(2)) {
+  for (const card of libraryCopy.en.cards.slice(2, 6)) {
     await library.locator('[data-topic="' + card.id + '"] a').click();
     const preview = library.getByTestId('practice-preview');
     await expect(preview.getByText(card.example!, { exact: true })).toBeVisible();
@@ -149,7 +200,7 @@ test('each preview opens four questions, returns to the grid and keeps the origi
     await expect(preview.getByRole('listitem')).toHaveText(card.questions!);
     await expect(preview.getByRole('textbox')).toHaveCount(0);
     await library.getByRole('button', { name: libraryCopy.en.back, exact: true }).click();
-    await expect(library.locator('[data-topic]')).toHaveCount(6);
+    await expect(library.locator('[data-topic]')).toHaveCount(14);
   }
   await library.locator('[data-topic="solve"] a').click();
   await page.getByTestId('problem-solving-pilot').getByRole('button', { name: problemSolvingCopy.en.demo }).click();
@@ -165,4 +216,7 @@ test('an ordinary account cannot unlock practice from Tools or a direct link', a
   await expect(page.getByTestId('forms-empty-state')).toBeVisible();
   await expect(page.getByTestId('self-practice-library')).toHaveCount(0);
   await expect(page.getByTestId('start-task-pilot')).toHaveCount(0);
+  await spaNavigate(page, '/TherapeuticForms?practice=balance');
+  await expect(page.getByTestId('forms-empty-state')).toBeVisible();
+  await expect(page.getByTestId('balance-pilot')).toHaveCount(0);
 });

@@ -9,6 +9,8 @@ import { answers, editAnswer, validateStep } from '../../src/components/forms/pr
 import { practiceSession } from '../../src/components/forms/problemSolving/practiceSave';
 import { libraryCopy } from '../../src/components/forms/selfPractice/libraryCopy';
 import { practiceEntry, practiceSearch } from '../../src/components/forms/selfPractice/practiceEntry';
+import { guideCopy, guideIds } from '../../src/components/forms/selfPractice/guides/index.js';
+import { groups, groupLabels } from '../../src/components/forms/selfPractice/topicGroups';
 import ExerciseDialog from '../../src/components/forms/problemSolving/ExerciseDialog';
 
 vi.mock('../../src/components/ui/PremiumDialog', () => ({
@@ -41,11 +43,13 @@ describe('self-guided exercises', () => {
     expect(button, label).toBeTruthy();
     await act(async () => button.click());
   };
-  async function mount(language, example = true, task = false) {
+  async function mount(language, example = true, task = false, guide = null) {
+    const copy = guide ? { ...copies[language], ...guideCopy(guide, libraryCopy[language].start) }
+      : task ? taskCopy(language) : copies[language];
     await act(async () => root.render(React.createElement(MemoryRouter, {
       future: { v7_startTransition: true, v7_relativeSplatPath: true },
     }, React.createElement(ExerciseDialog, {
-      language, example, task, copy: task ? taskCopy(language) : copies[language], session: stub.session, onExit: vi.fn(),
+      language, example, task, copy, session: stub.session, onExit: vi.fn(),
     }))));
   }
   async function fill(field, value) {
@@ -69,15 +73,19 @@ describe('self-guided exercises', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(practiceLocales)('presents six topics and four complete read-only previews in %s', language => {
+  it.each(practiceLocales)('presents fourteen topics including four complete read-only previews in %s', language => {
     const library = libraryCopy[language];
     expect(Object.values(practiceEntry[language]).every(text => text.trim())).toBe(true);
-    expect(library.cards.map(card => card.id)).toEqual(['solve', 'start', 'time', 'enjoy', 'listen', 'values']);
+    expect(library.cards.map(card => card.id)).toEqual(['solve', 'start', 'time', 'enjoy', 'listen', 'values', ...guideIds]);
+    expect(library.cards).toHaveLength(14);
+    expect(new Set(library.cards.map(card => card.title)).size).toBe(14);
+    expect(Object.keys(groupLabels[language])).toEqual(Object.keys(groups));
+    expect(Object.values(groups).filter(Boolean).flat().sort()).toEqual(library.cards.map(card => card.id).sort());
     expect(library.cards[0].title).toBe([copies[language].one, copies[language].two].join(' '));
     for (const card of library.cards) {
       expect(card.title.trim()).toBeTruthy();
       expect(card.goal.trim()).toBeTruthy();
-      if (['start', 'solve'].includes(card.id)) {
+      if (['start', 'solve', ...guideIds].includes(card.id)) {
         expect(card.questions).toBeUndefined();
       } else {
         expect(card.example.trim()).toBeTruthy();
@@ -89,6 +97,77 @@ describe('self-guided exercises', () => {
     expect(Object.values(library.start).every(text => text.trim())).toBe(true);
     expect(practiceSearch('start', '?language=' + language + '&practice=library'))
       .toBe('?language=' + language + '&practice=start');
+  });
+
+  const cases = practiceLocales.flatMap(lang => guideIds.map(id => [lang, id]));
+  it.each(cases)('runs the four editable steps and reviews all three drafts in %s for %s', async (lang, id) => {
+    const { start, cards } = libraryCopy[lang];
+    const card = cards.find(entry => entry.id === id);
+    const copy = { ...copies[lang], ...guideCopy(card, start) };
+    expect(card.steps).toHaveLength(4);
+    expect(new Set(card.steps.map(([question]) => question)).size).toBe(4);
+    await mount(lang, true, true, card);
+    for (const [i, [question, example]] of card.steps.entries()) {
+      expect(question.trim()).toBeTruthy();
+      expect(example.trim()).toBeTruthy();
+      expect(example.length).toBeLessThanOrEqual(200);
+      expect(host.querySelector('h2').textContent).toBe(question);
+      expect(host.querySelector('progress').value).toBe(i + 1);
+      expect(host.querySelector('textarea').value).toBe(example);
+      await press(i === 3 ? copy.finish : copy.next);
+    }
+    expect(host.querySelector('h2').textContent).toBe(copy.summary);
+    const action = card.steps[3][1];
+    await press(copy.chat);
+    expect(host.querySelector('textarea').value).toBe([copy.subtitle, action].join('\n'));
+    expect(host.querySelector('a').getAttribute('href')).toBe('/Coach');
+    await press(copy.cancel);
+    await press(copy.journal);
+    const draft = host.querySelector('textarea').value;
+    expect(draft).toContain(card.title);
+    for (const text of card.steps.flat()) expect(draft).toContain(text);
+    await press(copy.cancel);
+    await press(copy.goal);
+    expect(host.querySelector('textarea').value).toBe(action);
+    expect(stub.checkAccess).not.toHaveBeenCalled();
+    expect(stub.entities.ThoughtJournal.create).not.toHaveBeenCalled();
+    expect(stub.entities.Goal.create).not.toHaveBeenCalled();
+  });
+
+  it('clears dependent samples, validates blanks and only saves confirmed edits', async () => {
+    const { start, cards } = libraryCopy.he;
+    const card = cards.find(entry => entry.id === 'cue');
+    const copy = { ...copies.he, ...guideCopy(card, start) };
+    await mount('he', true, true, card);
+    await fill('textarea', 'QA focus');
+    await press(copy.next);
+    for (const value of ['QA context', 'QA resource', 'QA action']) {
+      expect(host.querySelector('textarea').value).toBe('');
+      await press(value === 'QA action' ? copy.finish : copy.next);
+      expect(host.querySelector('[role=alert]').textContent).toBe(copy.required);
+      expect(document.activeElement).toBe(host.querySelector('textarea'));
+      await fill('textarea', value);
+      await press(value === 'QA action' ? copy.finish : copy.next);
+    }
+    await press(copy.edit);
+    expect(host.querySelector('textarea').value).toBe('QA focus');
+    await fill('textarea', 'new focus');
+    for (let i = 0; i < 3; i++) await press(copy.next);
+    await press(copy.finish);
+    await press(copy.journal);
+    const draft = host.querySelector('textarea').value;
+    for (const value of ['new focus', 'QA context', 'QA resource', 'QA action']) expect(draft).toContain(value);
+    for (const [, sample] of card.steps) expect(draft).not.toContain(sample);
+    await fill('textarea', 'One <edited> note');
+    await press(copy.save);
+    await press(copy.goal);
+    await fill('textarea', 'One goal');
+    await press(copy.save);
+    expect(stub.entities.ThoughtJournal.create).toHaveBeenCalledWith(expect.objectContaining({
+      situation: '<p>One &lt;edited&gt; note</p>',
+    }));
+    expect(stub.entities.Goal.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'One goal' }));
+    expect(stub.refresh.mock.calls).toEqual([['journal'], ['goal']]);
   });
 
   it.each(practiceLocales)('completes the task example and reviews drafts in %s', async language => {

@@ -13,6 +13,33 @@
 }
 .header h1 svg { color: var(--accent); width: 1em; stroke-width: 1.3; }
 .header h1 svg:last-child { transform: scaleX(-1); }
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem;
+  margin-bottom: 1.5rem;
+}
+.filters button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 48px;
+  padding: .55rem .9rem;
+  border-radius: 2rem;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: .94rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.filters button[aria-pressed="true"] { color: var(--paper); background: var(--accent); }
+.filters bdi { font-variant-numeric: tabular-nums; font-size: .88em; }
+@media (max-width: 480px) {
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters button { padding-inline: .45rem; border-radius: 1rem; }
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -29,7 +56,18 @@
   overflow: hidden;
 }
 .card[data-topic="start"] { border-color: var(--accent); box-shadow: 0 8px 28px #137b6521; }
-.banner { position: relative; aspect-ratio: 1.95; max-height: 235px; }
+.banner {
+  position: relative;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem;
+  padding: .75rem;
+  aspect-ratio: 1.95;
+  max-height: 235px;
+}
 .banner > div {
   position: absolute;
   height: 100%;
@@ -38,8 +76,7 @@
 }
 .card .banner > div > div { mask-image: none; }
 .clock, .badge {
-  position: absolute;
-  top: .8rem;
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: .3rem;
@@ -49,8 +86,8 @@
   font-weight: 700;
   box-shadow: 0 3px 8px #103a3614;
 }
-.clock { inset-inline-end: .8rem; color: var(--ink); background: var(--paper); }
-.badge { inset-inline-start: .8rem; color: white; background: #05766a; }
+.clock { color: var(--ink); background: var(--paper); }
+.badge { color: white; background: #05766a; }
 .description { display: flex; flex: 1; flex-direction: column; gap: .6rem; padding: .45rem 1.15rem 1.15rem; }
 .description h2 { font-size: clamp(1.32rem, 2vw, 1.55rem); }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: auto; padding-top: .65rem; }

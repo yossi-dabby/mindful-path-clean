@@ -829,11 +829,11 @@ function TherapeuticFormsUnavailable() {
   const { user } = useAuth();
   const lang = normalizeLanguageCode(i18n.resolvedLanguage || i18n.language || 'en');
   const uiLabels = FORMS_PAGE_LABELS[lang] || FORMS_PAGE_LABELS.en;
-  const { canReviewForms } = useAccountAccess();
+  const { canReviewForms, canPractice: eligibleForPractice } = useAccountAccess();
   const hasReviewPilot = ['he', 'en'].includes(lang) && canReviewForms;
   const { search } = useLocation();
   const practiceLanguage = practiceLocale(i18n.resolvedLanguage || i18n.language);
-  const canPractice = canReviewForms && !!user?.id && !!practiceLanguage;
+  const canPractice = eligibleForPractice && !!user?.id && !!practiceLanguage;
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : lang === 'he';
 
   const topic = new URLSearchParams(search).get('practice');
@@ -868,7 +868,7 @@ function TherapeuticFormsUnavailable() {
         <Link className="mb-5 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-primary-foreground font-semibold"
           to={{ search: practiceSearch('library', search) }}>{practiceEntry[practiceLanguage].title}</Link>
       )}
-      {canPractice && (
+      {canReviewForms && canPractice && (
         <React.Suspense fallback={<p role="status">{t('account_access.loading')}</p>}>
           <ProblemSolvingPilot key={user.id} user={user} locale={i18n.resolvedLanguage || i18n.language} />
         </React.Suspense>

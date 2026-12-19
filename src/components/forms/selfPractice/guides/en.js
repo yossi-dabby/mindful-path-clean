@@ -1,4 +1,52 @@
 export default {
+  time: {
+    title: "A plan with time to spare",
+    goal: "Make a plan that leaves room for change.",
+    summary: "My plan with room to spare",
+    success: "Afterwards, check whether the extra time was enough. You can adjust it for next time.",
+    steps: [
+      ["What needs to get done, and how much time do I have?", "I have half an hour to shop for dinner."],
+      ["What are the steps, and how long will I allow for each?", "Five minutes for my list and twenty for shopping."],
+      ["How much time will I set aside for a break or delay?", "I’ll leave five minutes for the checkout line."],
+      ["What will I do in the time I have, and what can wait if there’s a delay?", "I’ll buy what I need for dinner today. If the line is long, I’ll leave the rest until tomorrow."],
+    ],
+  },
+  enjoy: {
+    title: "A little time for something I enjoy",
+    goal: "Make space for a favourite activity in an ordinary day.",
+    summary: "A moment for myself",
+    success: "Afterwards, notice what you enjoyed and what you’d change next time.",
+    steps: [
+      ["What would I like to bring back into my day?", "I’d like to read for pleasure again."],
+      ["What is the smallest version I would still enjoy?", "Even one page of a book I like."],
+      ["Where and when could I fit it into my routine?", "After dinner in the armchair by the window."],
+      ["What will I try today, and what would be enough if I have less time?", "After dinner I’ll read one page in my armchair. If I’m short on time, I’ll read one paragraph."],
+    ],
+  },
+  listen: {
+    title: "Did I understand that correctly?",
+    goal: "Separate what I heard from what I thought it meant.",
+    summary: "A question I could ask",
+    success: "You can leave the question here. You decide whether and when to ask it.",
+    steps: [
+      ["In a calm or imaginary conversation, what was actually said?", "A friend wrote, “Let’s talk later.”"],
+      ["What meaning did I add to those words?", "I thought they were upset with me."],
+      ["What is another possible interpretation?", "Maybe they’re busy and want to talk when they have more time."],
+      ["If it feels safe and comfortable, what could I ask? I can also choose to wait.", "If it feels right, I’ll ask, “When would be a good time to talk?”"],
+    ],
+  },
+  values: {
+    title: "What matters to me today?",
+    goal: "Choose a small action that reflects a personal value.",
+    summary: "Putting my value into practice",
+    success: "At the end of the day, consider how this step reflected what matters to you.",
+    steps: [
+      ["Which value matters to me today, such as curiosity, kindness or creativity?", "Curiosity."],
+      ["What could I do today to express it?", "Learn something about the plant I saw on my way to work."],
+      ["What fits my time and energy, and what would be a smaller alternative?", "I have ten minutes on my break. If time is short, I can jot down one question."],
+      ["What will I do today and when?", "During my lunch break I’ll look up the name of the plant I saw this morning."],
+    ],
+  },
   cue: {
     title: "A reminder in the right place",
     goal: "Put a small cue where you’ll need it.",

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlarmClock, BookOpen, Clock, Compass, Footprints, LayoutGrid, Leaf, ListOrdered, Pencil, RefreshCw, Route, Smartphone, Sprout, TreeDeciduous, Waypoints } from 'lucide-react';
+import { AlarmClock, Clock, Clock3, Compass, Footprints, Heart, LayoutGrid, Leaf, ListOrdered, MessageCircleQuestion, Pencil, RefreshCw, Route, Smartphone, Sprout, Star, TreeDeciduous, Waypoints } from 'lucide-react';
 import { practiceLocale } from '../practiceReviewPack';
 import PracticePilot from '../problemSolving/ProblemSolvingPilot';
 import { Landscape } from '../problemSolving/ExerciseDialog';
@@ -19,10 +19,10 @@ import shelf from './library.module.css';
 const artwork = {
   solve: { scene: 'fork', duration: '3–5', Icon: Route },
   start: { scene: 'fork', image: garden, duration: '2–4', Icon: Footprints },
-  time: { scene: 'fork', image: collection, duration: '3–5', Icon: BookOpen },
-  enjoy: { scene: 'end', image: collection, duration: '2–3', Icon: BookOpen },
-  listen: { scene: 'day', image: collection, duration: '3–5', Icon: BookOpen },
-  values: { scene: 'eve', image: collection, duration: '2–4', Icon: BookOpen },
+  time: { scene: 'fork', image: collection, duration: '3–5', Icon: Clock3 },
+  enjoy: { scene: 'end', image: collection, duration: '2–3', Icon: Heart },
+  listen: { scene: 'day', image: collection, duration: '3–5', Icon: MessageCircleQuestion },
+  values: { scene: 'eve', image: collection, duration: '2–4', Icon: Star },
   cue: { scene: 'fork', image: routines, duration: '2–3', Icon: AlarmClock },
   adjust: { scene: 'end', image: routines, duration: '3–4', Icon: Waypoints },
   routine: { scene: 'day', image: routines, duration: '2–4', Icon: Sprout },
@@ -36,13 +36,13 @@ const artwork = {
 function Card({ card, copy, common, search }) {
   const { image, scene, duration, Icon } = artwork[card.id];
   const featured = card.id === 'start';
-  const label = featured ? common.start : card.questions ? copy.preview : copy.open;
+  const label = featured ? common.start : copy.open;
   return (
     <article className={shelf.card} data-topic={card.id}>
       <div className={shelf.banner}>
         <Landscape scene={scene} image={image} />
         <span className={shelf.clock}><Clock aria-hidden="true" /><bdi dir="ltr">{duration}</bdi> {copy.minutes}</span>
-        {card.steps && <span className={shelf.badge}>{copy.badge}</span>}
+        {card.summary && <span className={shelf.badge}>{copy.badge}</span>}
       </div>
       <div className={shelf.description}>
         <h2>{card.title}</h2>
@@ -55,25 +55,6 @@ function Card({ card, copy, common, search }) {
           </Link>
           <small><ListOrdered aria-hidden="true" />{common.total}</small>
         </div>
-      </div>
-    </article>
-  );
-}
-
-function Preview({ card, copy }) {
-  const { image, scene } = artwork[card.id];
-  return (
-    <article className={ui.cover} data-testid="practice-preview">
-      <Landscape scene={scene} image={image} />
-      <div className={ui.intro}>
-        <div className={ui.kicker}><BookOpen aria-hidden="true" />{copy.preview}</div>
-        <h2>{card.title}</h2>
-        <p>{card.goal}</p>
-        <div className={ui.plan}><strong>{copy.example}</strong><p>{card.example}</p></div>
-        <details>
-          <summary>{copy.steps}</summary>
-          <ol className={shelf.questions}>{card.questions.map(q => <li key={q}>{q}</li>)}</ol>
-        </details>
       </div>
     </article>
   );
@@ -128,11 +109,9 @@ export default function PracticeLibrary({ user, locale, topic, backButton }) {
             ? navigate(-1) : navigate({ search: practiceSearch('library', search) }, { replace: true })}>
             <LayoutGrid aria-hidden="true" />{copy.back}
           </button>
-          {selected.questions ? <Preview key={selected.id} card={selected} copy={copy} /> : (
-            <PracticePilot key={selected.id + language} user={user} locale={language}
-              task={promptSet ? { ...promptSet, duration: art.duration, minutes: copy.minutes, scene: art.scene } : undefined}
-              image={art.image} />
-          )}
+          <PracticePilot key={selected.id + language} user={user} locale={language}
+            task={promptSet ? { ...promptSet, duration: art.duration, minutes: copy.minutes, scene: art.scene } : undefined}
+            image={art.image} />
         </>
       )}
     </section>

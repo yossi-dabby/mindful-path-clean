@@ -12,8 +12,8 @@ import { cn } from '@/lib/utils';
 
 export default function Tools() {
   const { t, i18n } = useTranslation();
-  const { canReviewForms } = useAccountAccess();
-  const entry = canReviewForms && practiceEntry[practiceLocale(i18n.resolvedLanguage || i18n.language)];
+  const { canPractice } = useAccountAccess();
+  const entry = canPractice && practiceEntry[practiceLocale(i18n.resolvedLanguage || i18n.language)];
   const isRtl = i18n.dir() === 'rtl';
   const Arrow = isRtl ? ({ className }) => <ChevronRight className={cn(className, 'rotate-180')} /> : ChevronRight;
   const items = [

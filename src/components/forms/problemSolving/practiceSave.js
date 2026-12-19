@@ -1,3 +1,4 @@
+import { isPracticeEligible } from '../../../lib/selfPracticeAccess';
 import { newJournalWrite, saveJournalEntry } from '../../../lib/journalWrite';
 import { sanitizeJournalRichText } from '../../journal/journalRichText';
 
@@ -19,7 +20,7 @@ export function practiceSession({ userId, email, checkAccess, entities, refresh 
     if (!active || !userId) return false;
     try {
       const status = await checkAccess({ action: 'status' }, userId);
-      return active && status.user_id === userId && status.forms_review_allowed === true;
+      return active && isPracticeEligible(status, userId);
     } catch {
       return false;
     }

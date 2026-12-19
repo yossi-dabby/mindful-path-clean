@@ -1,4 +1,52 @@
 export default {
+  time: {
+    title: "Un plan con margen",
+    goal: "Organiza el tiempo y deja espacio para los cambios.",
+    summary: "Mi plan con margen",
+    success: "Al terminar, comprueba si el margen fue suficiente y ajústalo para la próxima vez.",
+    steps: [
+      ["¿Qué necesito terminar y cuánto tiempo tengo?", "Tengo media hora para comprar lo necesario para la cena."],
+      ["¿Cuáles son los pasos y cuánto tiempo dedicaré a cada uno?", "Cinco minutos para la lista y veinte para hacer la compra."],
+      ["¿Qué margen dejaré para descansar o para imprevistos?", "Dejaré cinco minutos para la cola de la caja."],
+      ["¿Qué haré en el tiempo disponible y qué puede esperar si hay un imprevisto?", "Hoy compraré lo necesario para la cena. Si hay mucha cola, dejaré el resto para mañana."],
+    ],
+  },
+  enjoy: {
+    title: "Un rato para algo que disfruto",
+    goal: "Busca un hueco en tu día para una actividad que te guste.",
+    summary: "Un momento para mí",
+    success: "Después, fíjate en lo que disfrutaste y en lo que te gustaría cambiar la próxima vez.",
+    steps: [
+      ["¿Qué actividad me gustaría recuperar?", "Me gustaría volver a leer por placer."],
+      ["¿Cuál es la versión más breve que aún disfrutaría?", "Incluso una página de un libro que me gusta."],
+      ["¿Dónde y cuándo podría incorporarla a mi rutina?", "Después de cenar, en el sillón junto a la ventana."],
+      ["¿Qué probaré hoy y qué me bastaría si tuviera menos tiempo?", "Después de cenar leeré una página en el sillón. Si tengo poco tiempo, leeré un párrafo."],
+    ],
+  },
+  listen: {
+    title: "¿Lo he entendido bien?",
+    goal: "Distingue lo que has oído de tu interpretación.",
+    summary: "Una pregunta que podría hacer",
+    success: "Puedes dejar la pregunta aquí. Tú decides si quieres hacerla y cuándo.",
+    steps: [
+      ["En una conversación tranquila o imaginaria, ¿qué se dijo exactamente?", "Un amigo escribió «Hablamos luego»."],
+      ["¿Qué significado añadí a esas palabras?", "Pensé que estaba molesto conmigo."],
+      ["¿Qué otra explicación podría haber?", "Quizá está ocupado y prefiere hablar cuando tenga más tiempo."],
+      ["Si me siento a gusto y a salvo, ¿qué podría preguntar? También puedo esperar.", "Si me parece bien, preguntaré «¿Cuándo te viene bien hablar?»."],
+    ],
+  },
+  values: {
+    title: "¿Qué me importa hoy?",
+    goal: "Elige una acción pequeña que refleje un valor personal.",
+    summary: "Mi valor en la práctica",
+    success: "Al final del día, piensa en cómo este paso reflejó lo que te importa.",
+    steps: [
+      ["¿Qué valor me importa hoy, por ejemplo, la curiosidad, la generosidad o la creatividad?", "La curiosidad."],
+      ["¿Cómo podría expresarlo hoy con una acción?", "Aprender algo sobre la planta que vi de camino al trabajo."],
+      ["¿Qué se ajusta a mi tiempo y energía? ¿Qué alternativa más pequeña tengo?", "Tengo diez minutos de descanso. Si tengo poco tiempo, puedo anotar una pregunta."],
+      ["¿Qué haré hoy y en qué momento?", "En la pausa para comer buscaré el nombre de la planta que vi esta mañana."],
+    ],
+  },
   cue: {
     title: "Un recordatorio en el lugar justo",
     goal: "Coloca una pequeña señal donde la vayas a necesitar.",

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { isPracticeEligible } from './selfPracticeAccess';
 import { useAuth } from '@/lib/AuthContext';
 
 export const AGE_POLICY_VERSION = '2026-11-11';
@@ -28,5 +29,6 @@ export function useAccountAccess() {
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
   });
-  return { ...query, canReviewForms: !query.isError && query.data?.user_id === user?.id && query.data?.forms_review_allowed === true };
+  const canPractice = !!isAuthenticated && !query.isError && isPracticeEligible(query.data, user?.id);
+  return { ...query, canPractice, canReviewForms: canPractice && query.data?.forms_review_allowed === true };
 }

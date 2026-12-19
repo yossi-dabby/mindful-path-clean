@@ -1,3 +1,4 @@
+import { guideCards } from './guides/index.js';
 import { problemSolvingCopy } from '../problemSolving/copy.js';
 
 function problemTitle(locale) {
@@ -72,7 +73,8 @@ export const libraryCopy = {
           "מה מתאים לזמן ולכוחות שיש לי, ומה החלופה הקטנה יותר?",
           "בסיום, באיזה אופן הפעולה ביטאה את מה שחשוב לי?"
         ]
-      }
+      },
+      ...guideCards('he'),
     ],
     "start": {
       "sub": "כבר יש משימה בראש? נבחר פעולה שאפשר לעשות בשתי דקות, ונחליט מה יעזור להתחיל.",
@@ -170,7 +172,8 @@ export const libraryCopy = {
           "What fits my time and energy, and what would be a smaller alternative?",
           "Afterwards, how did my action reflect what matters to me?"
         ]
-      }
+      },
+      ...guideCards('en'),
     ],
     "start": {
       "sub": "Have a task in mind? Pick something you can do in two minutes and decide what would make it easier to start.",
@@ -268,7 +271,8 @@ export const libraryCopy = {
           "¿Qué se ajusta a mi tiempo y energía? ¿Qué alternativa más pequeña tengo?",
           "Al terminar, ¿cómo reflejó mi acción lo que me importa?"
         ]
-      }
+      },
+      ...guideCards('es'),
     ],
     "start": {
       "sub": "Piensa en una tarea. Elige algo que puedas hacer en dos minutos y decide qué te ayudaría a empezar.",
@@ -366,7 +370,8 @@ export const libraryCopy = {
           "Que puis-je faire avec le temps et l’énergie dont je dispose ? Quelle version plus simple envisager ?",
           "Après coup, comment cette action a-t-elle reflété ce qui compte pour moi ?"
         ]
-      }
+      },
+      ...guideCards('fr'),
     ],
     "start": {
       "sub": "Une tâche en tête ? Choisissez un geste de deux minutes et voyez ce qui faciliterait le début.",
@@ -464,7 +469,8 @@ export const libraryCopy = {
           "Was passt zu meiner Zeit und Kraft? Welche kleinere Alternative gibt es?",
           "Wie hat meine Handlung gezeigt, was mir wichtig ist?"
         ]
-      }
+      },
+      ...guideCards('de'),
     ],
     "start": {
       "sub": "Welche Aufgabe steht an? Wählen Sie einen Schritt von zwei Minuten und überlegen Sie, was den Einstieg erleichtert.",
@@ -562,7 +568,8 @@ export const libraryCopy = {
           "Che cosa posso fare con il tempo e le energie disponibili? Qual è l’alternativa più semplice?",
           "In che modo la mia azione ha rispecchiato ciò che conta per me?"
         ]
-      }
+      },
+      ...guideCards('it'),
     ],
     "start": {
       "sub": "Hai in mente un compito? Scegli un’azione da due minuti e decidi cosa può aiutarti a iniziare.",
@@ -660,7 +667,8 @@ export const libraryCopy = {
           "O que cabe no meu tempo e na minha energia? Qual seria uma alternativa menor?",
           "Ao terminar, como a ação refletiu o que importa para mim?"
         ]
-      }
+      },
+      ...guideCards('pt'),
     ],
     "start": {
       "sub": "Pensou em uma tarefa? Escolha uma ação de dois minutos e veja o que pode facilitar o começo.",

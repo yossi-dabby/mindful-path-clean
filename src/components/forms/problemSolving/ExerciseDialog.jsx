@@ -5,6 +5,7 @@ import PremiumDialog from '../../ui/PremiumDialog';
 import { practiceLinks } from '../practiceReviewPack';
 import { createPageUrl } from '../../../utils';
 import * as problemSolving from './exercise';
+import * as guideExercise from '../selfPractice/guides/guideExercise';
 import * as taskStart from '../selfPractice/taskStart';
 import paths from './paths.webp';
 import ui from './practice.module.css';
@@ -98,6 +99,19 @@ function TaskFields({ step, form, copy }) {
   );
 }
 
+function GuideField({ step, form, copy, exampleMode }) {
+  const [question, example] = copy.prompts[step - 1];
+  return (
+    <>
+      {exampleMode
+        ? step === 1 && <p>{copy.example12}</p>
+        : <p>{copy.hint} · {example}</p>}
+      <Field name={guideExercise.fields[step - 1]} label={question} form={form}
+        required hideLabel wide limit={200} />
+    </>
+  );
+}
+
 function Review({ rows }) {
   return (
     <dl className={ui.recap}>
@@ -109,7 +123,9 @@ function Review({ rows }) {
 }
 
 export default function ExerciseDialog({ language, copy, example, session, onExit, task = false, image }) {
-  const { answers, draftFor, editAnswer, recap, validateStep } = task ? taskStart : problemSolving;
+  const guided = !!copy.guideId;
+  const exercise = guided ? guideExercise : task ? taskStart : problemSolving;
+  const { answers, draftFor, editAnswer, recap, validateStep } = exercise;
   const [step, setStep] = useState(1);
   const [edits, setEdits] = useState({});
   const [choice, setChoice] = useState(example ? 0 : -1);
@@ -128,7 +144,8 @@ export default function ExerciseDialog({ language, copy, example, session, onExi
   const comparison = !task && step === 3;
   const summary = step === 5;
   const rows = summary ? recap(copy, data, choice) : [];
-  const title = panel ? copy[panel] : summary ? copy.summary : copy['q' + step];
+  const title = panel ? copy[panel] : summary ? copy.summary
+    : guided ? copy.prompts[step - 1][0] : copy['q' + step];
 
   useEffect(() => {
     mounted.current = true;
@@ -216,7 +233,7 @@ export default function ExerciseDialog({ language, copy, example, session, onExi
       onClose={panel === 'unavailable' ? onExit : close} localEscape>
       <div className={ui.root} lang={language} dir={language === 'he' ? 'rtl' : 'ltr'}>
         <article className={panel || comparison ? ui.single : ui.frame}>
-          {!panel && !comparison && <Landscape scene={scene} image={image} />}
+          {!panel && !comparison && <Landscape scene={guided ? copy.scene : scene} image={image} />}
           <div className={ui.content}>
             {!panel && (
               <>
@@ -228,13 +245,17 @@ export default function ExerciseDialog({ language, copy, example, session, onExi
               </>
             )}
             {task && !panel && !summary && step > 1 && (
-              <div className={ui.plan}><small>{copy.task}</small><p dir="auto">{data.task}</p></div>
+              <div className={ui.plan}>
+                <small>{guided ? copy.prompts[step - 2][0] : copy.task}</small>
+                <p dir="auto">{guided ? data[guideExercise.fields[step - 2]] : data.task}</p>
+              </div>
             )}
             <h2 ref={heading} tabIndex={-1}>{summary && !panel && <Check aria-hidden="true" />}{title}</h2>
             {!panel && !summary && (
               <>
-                <p>{copy['help' + step]}{example && step === 1 ? ' ' + copy.example12 : ''}</p>
-                {task ? <TaskFields step={step} form={form} copy={copy} /> : (
+                {!guided && <p>{copy['help' + step]}{example && step === 1 ? ' ' + copy.example12 : ''}</p>}
+                {guided ? <GuideField step={step} form={form} copy={copy} exampleMode={example} />
+                  : task ? <TaskFields step={step} form={form} copy={copy} /> : (
                   <ProblemFields step={step} form={form} copy={copy} action={action}
                     choose={i => { setChoice(i); setError(null); }} />
                 )}
@@ -242,7 +263,7 @@ export default function ExerciseDialog({ language, copy, example, session, onExi
                 {error && <p id="practice-error" role="alert" className={ui.error}>{copy[error[1]]}</p>}
                 <div className={ui.row}>
                   <button type="button" className={ui.link} onClick={() => step === 1 ? close() : go(step - 1)}>{copy.back}</button>
-                  {task && step === 3 && (
+                  {task && !guided && step === 3 && (
                     <button type="button" className={ui.link} onClick={() => { change('prep', ''); go(4); }}>{copy.skip}</button>
                   )}
                   <button type="button" className={ui.primary} onClick={forward}>{step === 4 ? copy.finish : copy.next}</button>
@@ -255,8 +276,8 @@ export default function ExerciseDialog({ language, copy, example, session, onExi
                 <p>{copy.success}</p>
                 <div className={ui.plan}>
                   <strong dir="auto">{data[action]}</strong>
-                  {task && <p dir="auto">{data.when}</p>}
-                  {task && data.backup.trim() && <p>{copy.backup} · <bdi>{data.backup}</bdi></p>}
+                  {task && !guided && <p dir="auto">{data.when}</p>}
+                  {task && !guided && data.backup.trim() && <p>{copy.backup} · <bdi>{data.backup}</bdi></p>}
                   {data.check && <p dir="auto">{data.check}</p>}
                 </div>
                 <details><summary>{copy.recap}</summary><Review rows={rows} /></details>

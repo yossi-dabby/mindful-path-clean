@@ -15,7 +15,7 @@ import ui from './practice.module.css';
 export default function PracticePilot({ user, locale, task, image }) {
   const language = practiceLocale(locale);
   const copy = task ? { ...problemSolvingCopy[language], ...task } : problemSolvingCopy[language];
-  const id = task ? 'start-task' : 'problem-solving';
+  const id = task?.guideId || (task ? 'start-task' : 'problem-solving');
   const { hash } = useLocation();
   const query = useQueryClient();
   const current = useRef(null);
@@ -84,7 +84,7 @@ export default function PracticePilot({ user, locale, task, image }) {
     <section className={ui.root} id={id} ref={cover} tabIndex={-1}
       lang={language} dir={dir} aria-label={copy.heading} data-testid={id + '-pilot'}>
       <div className={ui.cover}>
-        <Landscape scene="fork" image={image} />
+        <Landscape scene={task?.scene || 'fork'} image={image} />
         <div className={ui.intro}>
           <div className={ui.kicker}><Leaf aria-hidden="true" />{copy.app}{!task && ' · ' + copy.heading}</div>
           <h2>{copy.one}{copy.two && <> <span>{copy.two}</span></>}</h2>

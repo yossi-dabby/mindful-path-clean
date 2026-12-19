@@ -1,12 +1,16 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, Clock, Footprints, LayoutGrid, Leaf, ListOrdered, Route } from 'lucide-react';
+import { AlarmClock, BookOpen, Clock, Compass, Footprints, LayoutGrid, Leaf, ListOrdered, Pencil, RefreshCw, Route, Smartphone, Sprout, TreeDeciduous, Waypoints } from 'lucide-react';
 import { practiceLocale } from '../practiceReviewPack';
 import PracticePilot from '../problemSolving/ProblemSolvingPilot';
 import { Landscape } from '../problemSolving/ExerciseDialog';
 import { problemSolvingCopy } from '../problemSolving/copy';
 import { practiceEntry, practiceSearch } from './practiceEntry';
 import { libraryCopy } from './libraryCopy';
+import { groups, groupLabels } from './topicGroups';
+import { guideCopy } from './guides';
+import routines from './routines.webp';
+import balance from './balance.webp';
 import garden from './garden.webp';
 import collection from './collection.webp';
 import ui from '../problemSolving/practice.module.css';
@@ -19,6 +23,14 @@ const artwork = {
   enjoy: { scene: 'end', image: collection, duration: '2–3', Icon: BookOpen },
   listen: { scene: 'day', image: collection, duration: '3–5', Icon: BookOpen },
   values: { scene: 'eve', image: collection, duration: '2–4', Icon: BookOpen },
+  cue: { scene: 'fork', image: routines, duration: '2–3', Icon: AlarmClock },
+  adjust: { scene: 'end', image: routines, duration: '3–4', Icon: Waypoints },
+  routine: { scene: 'day', image: routines, duration: '2–4', Icon: Sprout },
+  direction: { scene: 'eve', image: routines, duration: '3–4', Icon: Compass },
+  strengths: { scene: 'fork', image: balance, duration: '3–5', Icon: TreeDeciduous },
+  screen: { scene: 'end', image: balance, duration: '2–4', Icon: Smartphone },
+  alternatives: { scene: 'day', image: balance, duration: '2–4', Icon: Pencil },
+  balance: { scene: 'eve', image: balance, duration: '3–4', Icon: RefreshCw },
 };
 
 function Card({ card, copy, common, search }) {
@@ -30,7 +42,7 @@ function Card({ card, copy, common, search }) {
       <div className={shelf.banner}>
         <Landscape scene={scene} image={image} />
         <span className={shelf.clock}><Clock aria-hidden="true" /><bdi dir="ltr">{duration}</bdi> {copy.minutes}</span>
-        {featured && <span className={shelf.badge}>{copy.badge}</span>}
+        {card.steps && <span className={shelf.badge}>{copy.badge}</span>}
       </div>
       <div className={shelf.description}>
         <h2>{card.title}</h2>
@@ -76,6 +88,7 @@ export default function PracticeLibrary({ user, locale, topic, backButton }) {
   const entry = practiceEntry[language];
   const common = problemSolvingCopy[language];
   const selected = copy?.cards.find(card => topic === card.id);
+  const [group, setGroup] = useState('all');
   const root = useRef(null);
   useEffect(() => {
     root.current?.focus({ preventScroll: true });
@@ -83,7 +96,11 @@ export default function PracticeLibrary({ user, locale, topic, backButton }) {
   }, [topic]);
 
   if (!copy || !user?.id) return null;
-  const isTask = selected?.id === 'start';
+  const visible = copy.cards.filter(card => !groups[group] || groups[group].includes(card.id));
+  const art = selected && artwork[selected.id];
+  const promptSet = selected?.steps ? guideCopy(selected, copy.start)
+    : selected?.id === 'start' ? { ...copy.start, heading: selected.title, one: selected.title, two: '' }
+    : null;
   return (
     <section ref={root} className={ui.root + ' ' + shelf.library} tabIndex={-1} lang={language} dir={language === 'he' ? 'rtl' : 'ltr'}
       aria-label={entry.title} data-testid="self-practice-library">
@@ -94,8 +111,15 @@ export default function PracticeLibrary({ user, locale, topic, backButton }) {
             <h1><Leaf aria-hidden="true" />{entry.title}<Leaf aria-hidden="true" /></h1>
             <p>{entry.intro}</p>
           </header>
+          <div className={shelf.filters} role="group" aria-label={entry.title}>
+            {Object.keys(groups).map(key => (
+              <button type="button" key={key} aria-pressed={key === group} onClick={() => setGroup(key)}>
+                {groupLabels[language][key]} <bdi>{groups[key]?.length ?? copy.cards.length}</bdi>
+              </button>
+            ))}
+          </div>
           <div className={shelf.grid}>
-            {copy.cards.map(card => <Card key={card.id} {...{ card, copy, common, search }} />)}
+            {visible.map(card => <Card key={card.id} {...{ card, copy, common, search }} />)}
           </div>
         </>
       ) : (
@@ -105,10 +129,9 @@ export default function PracticeLibrary({ user, locale, topic, backButton }) {
             <LayoutGrid aria-hidden="true" />{copy.back}
           </button>
           {selected.questions ? <Preview key={selected.id} card={selected} copy={copy} /> : (
-            <PracticePilot key={selected.id} user={user} locale={language}
-              task={isTask ? { ...copy.start, heading: selected.title, one: selected.title, two: '',
-                duration: artwork.start.duration, minutes: copy.minutes } : undefined}
-              image={isTask ? garden : undefined} />
+            <PracticePilot key={selected.id + language} user={user} locale={language}
+              task={promptSet ? { ...promptSet, duration: art.duration, minutes: copy.minutes, scene: art.scene } : undefined}
+              image={art.image} />
           )}
         </>
       )}

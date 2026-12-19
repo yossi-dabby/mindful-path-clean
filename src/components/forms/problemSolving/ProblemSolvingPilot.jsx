@@ -12,9 +12,10 @@ import ExerciseDialog, { Landscape } from './ExerciseDialog';
 import ui from './practice.module.css';
 
 // The parent checks canReviewForms and remounts this boundary on account changes.
-export default function ProblemSolvingPilot({ user, locale }) {
+export default function PracticePilot({ user, locale, task, image }) {
   const language = practiceLocale(locale);
-  const copy = problemSolvingCopy[language];
+  const copy = task ? { ...problemSolvingCopy[language], ...task } : problemSolvingCopy[language];
+  const id = task ? 'start-task' : 'problem-solving';
   const { hash } = useLocation();
   const query = useQueryClient();
   const current = useRef(null);
@@ -80,16 +81,19 @@ export default function ProblemSolvingPilot({ user, locale }) {
   const busy = state === 'busy';
   const dir = language === 'he' ? 'rtl' : 'ltr';
   return (
-    <section className={ui.root} id="problem-solving" ref={cover} tabIndex={-1}
-      lang={language} dir={dir} aria-label={copy.heading} data-testid="problem-solving-pilot">
+    <section className={ui.root} id={id} ref={cover} tabIndex={-1}
+      lang={language} dir={dir} aria-label={copy.heading} data-testid={id + '-pilot'}>
       <div className={ui.cover}>
-        <Landscape scene="fork" />
+        <Landscape scene="fork" image={image} />
         <div className={ui.intro}>
-          <div className={ui.kicker}><Leaf aria-hidden="true" />{copy.app} · {copy.heading}</div>
-          <h2>{copy.one} <span>{copy.two}</span></h2>
+          <div className={ui.kicker}><Leaf aria-hidden="true" />{copy.app}{!task && ' · ' + copy.heading}</div>
+          <h2>{copy.one}{copy.two && <> <span>{copy.two}</span></>}</h2>
           <p>{copy.sub}</p>
           <div className={ui.meta}>
-            <span><Clock aria-hidden="true" /><bdi>{copy.time}</bdi></span>
+            <span>
+              <Clock aria-hidden="true" />
+              {task ? <bdi><bdi dir="ltr">{task.duration}</bdi> {task.minutes}</bdi> : <bdi>{copy.time}</bdi>}
+            </span>
             <span><ListOrdered aria-hidden="true" />{copy.total}</span>
           </div>
           <button type="button" className={ui.primary} disabled={busy} aria-busy={busy} onClick={() => start(false)}>
@@ -98,10 +102,11 @@ export default function ProblemSolvingPilot({ user, locale }) {
           <button type="button" className={ui.secondary} disabled={busy} onClick={() => start(true)}>
             <BookOpen aria-hidden="true" />{copy.demo}
           </button>
+          {task && <small>{copy.example12}</small>}
           {state === 'unavailable' && <p role="alert" className={ui.error}>{copy.unavailable}</p>}
         </div>
       </div>
-      {exercise && <ExerciseDialog {...exercise} language={language} copy={copy} onExit={clear} />}
+      {exercise && <ExerciseDialog {...exercise} task={!!task} image={image} language={language} copy={copy} onExit={clear} />}
     </section>
   );
 }

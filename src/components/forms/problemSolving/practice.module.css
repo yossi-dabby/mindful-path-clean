@@ -99,7 +99,8 @@
 .primary:hover { background: #005f57; }
 .secondary:hover, .action:hover, .link:hover { background: var(--wash); }
 .action { border: 1px solid var(--rule); justify-content: flex-start; text-align: start; }
-.row { justify-content: space-between; }
+.row { justify-content: space-between; flex-wrap: wrap; }
+.row .primary { flex-basis: max-content; }
 .link { flex-shrink: 0; padding-inline: .45rem; }
 .progress { width: 100%; accent-color: var(--accent); height: 7px; appearance: none; border: none; background: var(--rule); border-radius: 8px; overflow: hidden; }
 .progress::-webkit-progress-bar { background: var(--rule); }

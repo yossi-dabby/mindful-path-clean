@@ -17,11 +17,17 @@ import DOMPurify from 'dompurify';
 import { sanitizeJournalRichText } from './journalRichText';
 import { emitInvalidation } from '@/components/utils/crossTabSync';
 
-const stripHtml = (html) => {
+const journalPreviewText = (html) => {
   if (!html) return '';
   const temporary = document.createElement('div');
   temporary.innerHTML = sanitizeJournalRichText(html);
-  return temporary.textContent || temporary.innerText || '';
+  // textContent ignores line breaks. Separate blocks without splitting words
+  // that contain inline formatting, such as read<strong>ing</strong>.
+  temporary.querySelectorAll('p, div, br, li, blockquote, pre, hr, h1, h2, h3, h4, h5, h6, td, th').forEach(node => {
+    node.before(' ');
+    node.after(' ');
+  });
+  return temporary.textContent.replace(/\s+/g, ' ').trim();
 };
 const normalizeKey = (value = '') => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
@@ -77,7 +83,7 @@ function ThoughtRecordCard({ entry, onEdit }) {
                 queryClient.invalidateQueries({ queryKey: ['thoughtJournals'] });
               }} />
             ) : (
-              <p className="line-clamp-2 break-words font-semibold text-foreground" dir="auto">{stripHtml(entry.situation)}</p>
+              <p className="line-clamp-2 break-words font-semibold text-foreground" dir="auto">{journalPreviewText(entry.situation)}</p>
             )}
           </div>
           <div className="flex shrink-0 justify-end gap-1"><MoreActions deferActions>
@@ -135,8 +141,10 @@ function ThoughtRecordCard({ entry, onEdit }) {
         </div>
 
         {expanded && (
-          <div className="mt-4 space-y-4 border-t border-border pt-4">
-            <RichSection title={t('journal_ui.cards.automatic_thoughts')} html={entry.automatic_thoughts} />
+          <div className="mt-4 space-y-4 border-t border-border pt-4 empty:hidden">
+            {/[^\s\u200B]/.test(journalPreviewText(entry.automatic_thoughts)) && (
+              <RichSection title={t('journal_ui.cards.automatic_thoughts')} html={entry.automatic_thoughts} />
+            )}
             {(entry.cognitive_distortions || []).length > 0 && (
               <section>
                 <h3 className="mb-2 text-sm font-bold text-foreground">{t('journal_ui.cards.thinking_patterns')}</h3>

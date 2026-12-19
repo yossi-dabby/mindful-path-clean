@@ -12,7 +12,7 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
   min-width: 0;
-  scroll-margin-top: 6rem;
+  scroll-margin-top: max(6rem, var(--mobile-header-height, 0px));
 }
 :global(.dark) .root {
   --paper: #132e2a;

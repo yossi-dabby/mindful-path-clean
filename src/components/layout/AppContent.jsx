@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next';
  *   without the BFC side-effect, keeping vertical scrollHeight calculation correct.
  * - The outer Layout shell already uses overflow-x-clip for the same reason.
  */
-export default function AppContent({ children, currentPageName }) {
+export default function AppContent({ children, currentPageName, headerAction = null }) {
   const mainRef = React.useRef(null);
   const { t } = useTranslation();
   const desktopBreakpoint = 768;
@@ -38,7 +38,7 @@ export default function AppContent({ children, currentPageName }) {
 
         {t('shell.skip_to_main')}
       </a>
-      <MobileHeader currentPageName={currentPageName} />
+      <MobileHeader currentPageName={currentPageName} headerAction={headerAction} />
       <main
         id="app-scroll-container"
         ref={mainRef}

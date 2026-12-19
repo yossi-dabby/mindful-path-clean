@@ -1,3 +1,10 @@
+import { problemSolvingCopy } from '../problemSolving/copy.js';
+
+function problemTitle(locale) {
+  const { one, two } = problemSolvingCopy[locale];
+  return [one, two].join(' ');
+}
+
 export const libraryCopy = {
   "he": {
     "back": "לספרייה",
@@ -10,7 +17,7 @@ export const libraryCopy = {
     "cards": [
       {
         "id": "solve",
-        "title": "בעיה אחת, שתי אפשרויות",
+        "title": problemTitle('he'),
         "goal": "לבחון שתי דרכים לפתרון בעיה ולבחור מה לנסות קודם."
       },
       {
@@ -108,7 +115,7 @@ export const libraryCopy = {
     "cards": [
       {
         "id": "solve",
-        "title": "One problem, two options",
+        "title": problemTitle('en'),
         "goal": "Pick a practical way to tackle a small everyday problem."
       },
       {
@@ -206,7 +213,7 @@ export const libraryCopy = {
     "cards": [
       {
         "id": "solve",
-        "title": "Un problema, dos opciones",
+        "title": problemTitle('es'),
         "goal": "Elige una forma práctica de resolver un pequeño problema cotidiano."
       },
       {
@@ -304,7 +311,7 @@ export const libraryCopy = {
     "cards": [
       {
         "id": "solve",
-        "title": "Un problème, deux solutions",
+        "title": problemTitle('fr'),
         "goal": "Choisissez une façon concrète de résoudre un petit problème du quotidien."
       },
       {
@@ -402,7 +409,7 @@ export const libraryCopy = {
     "cards": [
       {
         "id": "solve",
-        "title": "Ein Problem, zwei Möglichkeiten",
+        "title": problemTitle('de'),
         "goal": "Wählen Sie einen praktischen Weg für ein kleines Alltagsproblem."
       },
       {
@@ -500,7 +507,7 @@ export const libraryCopy = {
     "cards": [
       {
         "id": "solve",
-        "title": "Un problema, due possibilità",
+        "title": problemTitle('it'),
         "goal": "Scegli un modo pratico per risolvere un piccolo problema quotidiano."
       },
       {
@@ -598,7 +605,7 @@ export const libraryCopy = {
     "cards": [
       {
         "id": "solve",
-        "title": "Um problema, duas opções",
+        "title": problemTitle('pt'),
         "goal": "Escolha uma forma prática de resolver um pequeno problema do dia a dia."
       },
       {

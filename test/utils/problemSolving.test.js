@@ -73,6 +73,7 @@ describe('self-guided exercises', () => {
     const library = libraryCopy[language];
     expect(Object.values(practiceEntry[language]).every(text => text.trim())).toBe(true);
     expect(library.cards.map(card => card.id)).toEqual(['solve', 'start', 'time', 'enjoy', 'listen', 'values']);
+    expect(library.cards[0].title).toBe([copies[language].one, copies[language].two].join(' '));
     for (const card of library.cards) {
       expect(card.title.trim()).toBeTruthy();
       expect(card.goal.trim()).toBeTruthy();

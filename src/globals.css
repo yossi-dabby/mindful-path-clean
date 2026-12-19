@@ -917,7 +917,7 @@ html:lang(pt) .journal-rich-text { --format-bold: "Negrito"; --format-italic: "I
 }
 @media (max-width: 767px) {
   /* Enlarged support text belongs in the scroll flow, clear of page actions. */
-  html[data-expanded-mobile-chrome] [data-testid="persistent-human-support"] {
+  html[data-expanded-mobile-chrome] #app-scroll-container > [data-testid="persistent-human-support"] {
     position: static;
     display: flex;
     justify-content: center;

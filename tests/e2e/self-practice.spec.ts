@@ -201,7 +201,11 @@ test('an ordinary adult can use practice but cannot see the review tools or prof
   await setup(page, 'en', false);
   const reviewCalls: string[] = [];
   page.on('request', req => {
-    if (req.url().includes('/functions/getHebrewFormsPilot')) reviewCalls.push(req.url());
+    // Vite also imports the client-side catalog validators from
+    // getHebrewFormsPilot/releases.js. Track both real data transports.
+    const { pathname } = new URL(req.url());
+    if (/\/functions\/getHebrewFormsPilot\/?$/.test(pathname) ||
+        pathname.startsWith('/api/hebrew-forms-pilot/')) reviewCalls.push(pathname);
   });
   await spaNavigate(page, '/TherapeuticForms');
   await expect(page.getByTestId('forms-empty-state')).toBeVisible();

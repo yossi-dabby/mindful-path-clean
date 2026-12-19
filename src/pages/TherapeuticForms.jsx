@@ -1,6 +1,7 @@
 import { useAccountAccess } from '@/lib/accountAccess';
 import { useAuth } from '@/lib/AuthContext';
 import PracticeReview from '@/components/forms/PracticeReview';
+import { practiceLocale } from '@/components/forms/practiceReviewPack';
 import HebrewFormsPilot from '@/components/forms/HebrewFormsPilot';
 import FormsUsageNotice from '@/components/forms/FormsUsageNotice';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
@@ -819,13 +820,15 @@ function TherapeuticFormsLibrary() {
   );
 }
 
+const ProblemSolvingPilot = React.lazy(() => import('@/components/forms/problemSolving/ProblemSolvingPilot'));
+
 function TherapeuticFormsUnavailable() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const lang = normalizeLanguageCode(i18n.resolvedLanguage || i18n.language || 'en');
   const uiLabels = FORMS_PAGE_LABELS[lang] || FORMS_PAGE_LABELS.en;
   const { canReviewForms } = useAccountAccess();
-  const hasReviewPilot = ['he', 'en'].includes(lang) && canReviewForms;
+  const hasReviewPilot = canReviewForms && !!user?.id && !!practiceLocale(i18n.resolvedLanguage || i18n.language);
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : lang === 'he';
 
   return (
@@ -844,6 +847,11 @@ function TherapeuticFormsUnavailable() {
         <FormsUsageNotice />
       </div>
 
+      {hasReviewPilot && (
+        <React.Suspense fallback={<p role="status">{t('account_access.loading')}</p>}>
+          <ProblemSolvingPilot key={user.id} user={user} locale={i18n.resolvedLanguage || i18n.language} />
+        </React.Suspense>
+      )}
       {canReviewForms && user?.id && (
         <PracticeReview key={user.id} userId={user.id} locale={i18n.resolvedLanguage || i18n.language} />
       )}

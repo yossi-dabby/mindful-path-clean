@@ -32,7 +32,7 @@ export const FILM_CSS = `
 .intro-film h2{margin:0 0 16px}
 .intro-film p:not(.eyebrow){color:var(--muted);margin:0 0 12px}
 .intro-film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--deep);border-radius:clamp(12px,2vw,26px);box-shadow:0 8px 32px #223d3920}
-.intro-film video:focus-visible{outline:3px solid #2f7968;outline-offset:4px}
+.intro-film video:focus,.intro-film video:focus-within{outline:3px solid #2f7968;outline-offset:4px}
 .intro-film summary{cursor:pointer;font-weight:650;color:#285e4f;padding:10px 0}
 .intro-film details[open] summary{margin-bottom:6px}
 .intro-film:has(details[open]){align-items:start}

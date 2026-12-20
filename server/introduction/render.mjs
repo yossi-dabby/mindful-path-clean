@@ -1,3 +1,6 @@
+import { practiceIntro, practiceCatalogue, PRACTICE_CSS } from './practice.mjs';
+import { practiceCopy } from './practice-copy.mjs';
+import { cbtGuideNames } from '../../src/components/i18n/cbtGuideNames.js';
 import { getCopingPlannerCopy } from '../../src/components/i18n/gradualCoping.js';
 import { getIntroductionCopy } from './copy.mjs';
 import { getTourCopy } from './tour-copy.mjs';
@@ -91,6 +94,7 @@ function home(c,lang,dir,ui,copy,commerce,offer) {
     +'<h1 id="intro-heading">'+esc(c.heroA)+'<br><span class="accent">'+esc(c.heroB)+'</span></h1><p class="lede">'+esc(c.heroLead)+'</p><div class="hero-buttons">'+button(c.allTools,'#tools')+button(c.pathNav,'#path','secondary',false)+'</div><p class="micro"><span class="dot" aria-hidden="true"></span>'+esc(c.adult)+'</p></div>'+phone(c,dir)+'</div></section>'
     +'<section class="band" aria-label="'+esc(commerce.howTitle)+'"><div class="wrap band-inner"><div class="band-intro"><strong>'+esc(c.startHere)+'</strong>'+esc(c.threeSteps)+'</div>'
     +[['heart',c.reflect,c.reflectSub],['sprout',c.practise,c.practiseSub],['chart',c.track,c.trackSub]].map(([name,title,sub])=>'<div class="pill">'+ico(name)+'<div><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div></div>').join('')+'</div></section>'
+    +practiceIntro(lang)
     +'<section class="section"><div class="wrap">'+sectionHeading(c.purposeKicker,c.purposeTitle,ui.about_intro)+'<div class="purpose-grid"><article class="purpose-card"><img class="leaf-art" src="/art/botanical/leaves.svg" alt="" width="170" height="142" loading="lazy"><div><p>'+esc(c.purposeLead)+'</p></div></article><article class="purpose-card"><h3>'+esc(c.cbtTitle)+'</h3>'+p(c.cbtText)+'</article></div></div></section>'
     +'<section id="tools" class="section section-tight"><div class="wrap">'+sectionHeading(commerce.toolsTitle,c.toolTitle,c.toolLead)+'<div class="grid">'+c.features.slice(0,4).map(f=>featureCard(c,f,lang,false)).join('')+'</div><div class="grid compact-grid">'+c.features.slice(4).map(f=>featureCard(c,f,lang,true)).join('')+'</div></div></section>'
     +renderTourTeaser(c,lang)
@@ -103,13 +107,17 @@ function home(c,lang,dir,ui,copy,commerce,offer) {
 }
 function details(c,lang,commerce) {
   const planner = getCopingPlannerCopy(lang);
+  const t = practiceCopy[lang];
+  const coach = (title, text) => '<h3>' + esc(title) + '</h3>' + p(text);
+  const additional = { journal: coach(t.thought,t.thoughtText), goals: coach(t.goal,t.goalText), ai: coach(cbtGuideNames[lang],t.chat) };
   const plannerInfo = '<h3>'+esc(planner.title)+'</h3>'+p(planner.description);
   return '<main id="main" tabindex="-1"><section class="detail-hero"><div class="wrap"><a class="inline-link" href="'+pathFor('/',lang)+'">'+esc(c.backHome)+'</a>'+label(c.toolKicker)+'<h1 id="intro-heading">'+esc(c.detailTitle)+'</h1><p class="lede">'+esc(c.detailLead)+'</p><p class="micro">'+esc(c.adult)+'</p><nav class="detail-index" aria-label="'+esc(c.allTools)+'">'+c.features.map(f=>'<a href="#'+f.id+'">'+esc(f.title)+'</a>').join('')+'</nav></div></section>'
-    +'<section class="section section-tight"><div class="wrap detail-stack">'+c.features.map(f=>{const v=visual(c,f.id,lang);return '<article class="detail-card" id="'+f.id+'" data-feature="'+f.id+'"><div><div class="feature-top">'+ico(f.icon)+'<h2>'+esc(f.title)+'</h2></div><p class="tag">'+esc(f.premium?c.premiumLabel:c.inApp)+'</p>'+p(f.summary)+p(f.detail)+(f.id==='ai'?plannerInfo:'')+'</div><aside class="example-box"><h3>'+esc(c.example)+'</h3>'+p(f.example)+v+(v?'<p class="illustration-caption">'+esc(c.sample)+'</p>':'')+'</aside></article>';}).join('')+'</div></section>'+closing(c,lang,commerce)+'</main>';
+    +practiceCatalogue(lang)
+    +'<section class="section section-tight"><div class="wrap detail-stack">'+c.features.map(f=>{const v=visual(c,f.id,lang);return '<article class="detail-card" id="'+f.id+'" data-feature="'+f.id+'"><div><div class="feature-top">'+ico(f.icon)+'<h2>'+esc(f.title)+'</h2></div><p class="tag">'+esc(f.premium?c.premiumLabel:c.inApp)+'</p>'+p(f.summary)+p(f.detail)+(additional[f.id] || '')+(f.id==='ai'?plannerInfo:'')+'</div><aside class="example-box"><h3>'+esc(c.example)+'</h3>'+p(f.example)+v+(v?'<p class="illustration-caption">'+esc(c.sample)+'</p>':'')+'</aside></article>';}).join('')+'</div></section>'+closing(c,lang,commerce)+'</main>';
 }
 export function renderIntroduction({ pathname, copy, ui, commerce, offer }) {
   const lang=copy.language, dir=copy.direction, c=getIntroductionCopy(lang);
   const title=isTrustPath(pathname)?getTrustMeta(pathname,lang).title:isKnowledgePath(pathname)?getKnowledgeMeta(pathname,lang).title:pathname==='/tour'?getTourCopy(lang).title:pathname==='/features'?c.detailTitle:'Mindful Path';
   const body=pathname==='/faq'?renderFaq(c,lang,copy,ui,commerce,offer):pathname==='/start'?renderStart(c,lang,copy,ui,commerce):isKnowledgePath(pathname)?renderKnowledge(c,lang,pathname):pathname==='/tour'?renderTour(c,lang):pathname==='/features'?details(c,lang,commerce):home(c,lang,dir,ui,copy,commerce,offer);
-  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+POLICY_NAV_CSS+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname,copy,commerce)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
+  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+PRACTICE_CSS+POLICY_NAV_CSS+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname,copy,commerce)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
 }

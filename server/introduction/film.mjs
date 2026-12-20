@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { filmCopy } from './film-copy.mjs';
+
 // Only these release-owned assets are served from server/public-media.
 // Keeping the films outside dist also keeps them out of native builds.
-export const hasIntroFilm = (path, lang) => path === '/' && lang === 'en';
+export const hasIntroFilm = (path, lang) => path === '/' && Object.hasOwn(filmCopy, lang);
 
 // v2 plays at 1.25 times the original pace at normal player speed.
 // New filenames keep cached audio, frames and captions from different releases apart.
@@ -59,37 +62,70 @@ const example = {
   ],
 };
 
-export const FILM_ASSETS = Object.freeze(
-  [overview, tour, example].flatMap(({ base }) => ['.mp4', '.webp', '.vtt'].map(ext => base + ext))
-);
+const films = [overview, tour, example];
+const subtitlePath = (base, lang) => base.replace('-en-v2', '-' + lang + '-v2') + '.vtt';
+const subtitleLanguages = Object.keys(filmCopy).filter(lang => lang !== 'en');
 
-// All text is static editorial copy. The English home page works without scripts.
-function renderFilm({ id, base, label, title, summary, transcript }, nested = false) {
+export const FILM_ASSETS = Object.freeze(films.flatMap(({ base }) => [
+  base + '.mp4', base + '.webp', base + '.vtt',
+  ...subtitleLanguages.map(lang => subtitlePath(base, lang)),
+]));
+
+// The first number of a translated cue ID is the transcript paragraph.
+// Read the release-owned WebVTT files once, so the accessible transcript
+// and the subtitles stay in sync without client scripts or request-time I/O.
+function readTranscript(path) {
+  const source = readFileSync(new URL('../public-media' + path, import.meta.url), 'utf8');
+  const paragraphs = [];
+  for (const block of source.trim().split(/\r?\n\r?\n/).slice(1)) {
+    const [id, , ...lines] = block.split(/\r?\n/);
+    const index = Number(id.split('.')[0]) - 1;
+    (paragraphs[index] ??= []).push(lines.join(' '));
+  }
+  return paragraphs.map(lines => lines.join(' '));
+}
+
+const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+function renderFilm({ id, base, label, title, summary, transcript }, index, lang) {
+  const nested = index === 1;
   const heading = nested ? 'h3' : 'h2';
+  const copy = filmCopy[lang];
+  let localTrack = '';
+  if (lang !== 'en') {
+    [label, title, summary] = copy.films[index];
+    const path = subtitlePath(base, lang);
+    transcript = readTranscript(path);
+    localTrack = `<track kind="subtitles" src="${path}" srclang="${lang}" label="${copy.language}" default>`;
+  }
+  const accessibleLabel = lang === 'en' ? copy.read + ' for ' + title : copy.read + ' · ' + title;
   return `
 <section id="${id}" class="${nested ? '' : 'wrap '}intro-film" aria-labelledby="${id}-title">
   <div>
     <p class="eyebrow">${label}</p>
     <${heading} id="${id}-title">${title}</${heading}>
     <p>${summary}</p>
+    ${copy.audio ? '<p class="film-language">' + copy.audio + '</p>' : ''}
   </div>
   <div class="film-player">
     <video controls playsinline preload="none" width="1920" height="1080" poster="${base}.webp" aria-labelledby="${id}-title">
       <source src="${base}.mp4" type="video/mp4">
+      ${localTrack}
       <track kind="captions" src="${base}.vtt" srclang="en" label="English">
-      Read the transcript for the full video text.
+      ${copy.fallback}
     </video>
     <details>
-      <summary aria-label="Read the transcript for ${title}">Read the transcript</summary>
-      ${transcript.map(line => '<p>' + line + '</p>').join('\n      ')}
+      <summary aria-label="${escapeText(accessibleLabel)}">${copy.read}</summary>
+      ${transcript.map(line => '<p>' + escapeText(line) + '</p>').join('\n      ')}
     </details>
   </div>
 </section>`;
 }
 
-export const OVERVIEW_FILM = renderFilm(overview);
-export const TOUR_FILM = renderFilm(tour, true);
-export const EXAMPLE_FILM = renderFilm(example);
+export const homeFilms = Object.fromEntries(Object.keys(filmCopy).map(lang => {
+  const [intro, appTour, short] = films.map((film, index) => renderFilm(film, index, lang));
+  return [lang, { intro, appTour, short, links: filmCopy[lang].links }];
+}));
 
 export const FILM_CSS = `
 .film-links{display:flex;gap:0 22px;flex-wrap:wrap;margin-top:10px}
@@ -100,6 +136,7 @@ export const FILM_CSS = `
 .intro-film h2,.intro-film h3{margin:0 0 16px}
 .intro-film h3{font:540 clamp(28px,2.8vw,40px)/1.13 Georgia,serif;letter-spacing:-.04em}
 .intro-film p:not(.eyebrow){color:var(--muted);margin:0 0 12px}
+.intro-film .film-language{font-size:14px;font-weight:600}
 .intro-film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--deep);border-radius:clamp(12px,2vw,26px);box-shadow:0 8px 32px #223d3920}
 .intro-film video:focus,.intro-film video:focus-within{outline:3px solid #2f7968;outline-offset:4px}
 .intro-film summary{cursor:pointer;font-weight:650;color:#285e4f;padding:10px 0;margin:6px 0 0;max-width:100%;width:fit-content}

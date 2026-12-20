@@ -14,6 +14,12 @@ const dir=process.env.INTRO_AUDIT_OUTPUT_DIR || '/tmp/mp-phase3-visual';
 await mkdir(dir,{recursive:true});
 const results=[];
 
+const films = [
+  { id:'what-is-mindful-path', seconds:88, cues:37, seek:40.5 },
+  { id:'app-tour', seconds:141, cues:64, seek:79.5 },
+  { id:'watch', seconds:43, cues:19, seek:19.5 },
+];
+
 // Use the runner's branded Chrome for H.264/AAC playback. The bundled
 // Chromium used by the script-free layout audit can lack proprietary codecs.
 async function auditFilmPlayback() {
@@ -28,28 +34,30 @@ async function auditFilmPlayback() {
       });
       try {
         await page.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
-        await page.goto(origin+'/?lang=en#watch');
-        const player = page.locator('#watch video');
-        await player.scrollIntoViewIfNeeded();
-        await player.evaluate(v => { v.textTracks[0].mode = 'hidden'; return v.play(); });
-        await page.waitForFunction(() => {
-          const v = document.querySelector('#watch video');
-          return v.currentTime > 0.3 && v.textTracks[0].cues?.length === 19;
-        }, null, {timeout:12000});
-        const info = await player.evaluate(v => {
-          v.pause();
-          const info = [v.videoWidth,v.videoHeight,Math.round(v.duration),v.error?.code||0];
-          v.currentTime = 19.5;
-          return info;
-        });
-        assert.deepEqual(info,[1920,1080,43,0]);
-        await page.waitForFunction(() => {
-          const v = document.querySelector('#watch video');
-          return !v.seeking && v.readyState >= 2 && v.currentTime >= 19 && v.textTracks[0].activeCues?.length === 1;
-        }, null, {timeout:10000});
-        await player.screenshot({path:dir+'/en-'+width+'-film-seek.jpg',type:'jpeg',quality:82});
-        await player.evaluate(v => { v.currentTime = v.duration-0.8; return v.play(); });
-        await page.waitForFunction(() => document.querySelector('#watch video').ended,null,{timeout:10000});
+        await page.goto(origin+'/?lang=en');
+        for (const {id, seconds, cues, seek} of films) {
+          const player = page.locator('#'+id+' video');
+          await player.scrollIntoViewIfNeeded();
+          await player.evaluate(v => { v.textTracks[0].mode = 'hidden'; return v.play(); });
+          await page.waitForFunction(({id,cues}) => {
+            const v = document.getElementById(id).querySelector('video');
+            return v.currentTime > 0.3 && v.textTracks[0].cues?.length === cues;
+          }, {id,cues}, {timeout:12000});
+          const info = await player.evaluate((v,seek) => {
+            v.pause();
+            const info = [v.videoWidth,v.videoHeight,Math.round(v.duration),v.error?.code||0];
+            v.currentTime = seek;
+            return info;
+          }, seek);
+          assert.deepEqual(info,[1920,1080,seconds,0]);
+          await page.waitForFunction(({id,seek}) => {
+            const v = document.getElementById(id).querySelector('video');
+            return !v.seeking && v.readyState >= 2 && Math.abs(v.currentTime-seek)<0.2 && v.textTracks[0].activeCues?.length === 1;
+          }, {id,seek}, {timeout:10000});
+          await player.screenshot({path:dir+'/en-'+width+'-'+id+'-seek.jpg',type:'jpeg',quality:82});
+          await player.evaluate(v => { v.currentTime = v.duration-0.8; return v.play(); });
+          await page.waitForFunction(id => document.getElementById(id).querySelector('video').ended,id,{timeout:10000});
+        }
       } finally { await page.close(); }
     }
   } finally { if (chrome !== browser) await chrome.close(); }
@@ -89,21 +97,27 @@ try {
      assert.deepEqual(geometry.bad,[],lang+' '+width+' '+path+' text/box overflow '+JSON.stringify(geometry.bad));
      assert.ok(geometry.img.every(i=>i.ok),lang+' '+width+' '+path+' image load '+JSON.stringify(geometry.img));
      if(path==='/'){
-       assert.equal(await page.locator('video').count(),lang==='en'?1:0);
+       assert.equal(await page.locator('video').count(),lang==='en'?films.length:0);
        assert.deepEqual(filmRequests,[], 'No video download before playback');
        if(lang==='en'){
-         await page.locator('a[href="#watch"]').click();
-         await page.waitForURL(origin+'/?lang=en#watch',{timeout:10000});
-         const player=page.locator('#watch video');
-         const box=await player.boundingBox();
-         assert.ok(box && box.x>=0 && box.x+box.width<=width+1 && Math.abs(box.height-box.width*9/16)<1);
-         assert.ok(await player.evaluate(v=>v.paused && v.controls && v.playsInline && !v.autoplay && v.preload==='none'));
-         await page.screenshot({path:dir+'/en-'+width+'-film.jpg',type:'jpeg',quality:78,animations:'disabled'});
-         const summary=page.locator('#watch summary');
-         await summary.click();
-         assert.ok(await page.locator('#watch details p').first().isVisible());
-         await summary.click();
-         assert.deepEqual(filmRequests,[]);
+         assert.equal(await page.locator('.hero + #what-is-mindful-path video').count(),1);
+         assert.equal(await page.locator('#tools #app-tour video').count(),1);
+         for (const {id} of films) {
+           await page.locator('a[href="#'+id+'"]').click();
+           await page.waitForURL(origin+'/?lang=en#'+id,{timeout:10000});
+           const section=page.locator('#'+id);
+           const player=section.locator('video');
+           const box=await player.boundingBox();
+           assert.ok(box && box.x>=0 && box.x+box.width<=width+1 && Math.abs(box.height-box.width*9/16)<1);
+           assert.ok(await player.evaluate(v=>v.paused && v.controls && v.playsInline && !v.autoplay && v.preload==='none'));
+           assert.equal(await player.getAttribute('aria-labelledby'),id+'-title');
+           await page.screenshot({path:dir+'/en-'+width+'-'+id+'.jpg',type:'jpeg',quality:78,animations:'disabled'});
+           const summary=section.locator('summary');
+           await summary.click();
+           assert.ok(await section.locator('details p').first().isVisible());
+           await summary.click();
+           assert.deepEqual(filmRequests,[]);
+         }
          await page.goto(origin+'/?lang=en',{waitUntil:'load'});
        }
        assert.equal(await page.locator('[data-day]').count(),7);

@@ -12,7 +12,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { SUPPORTED_LANGUAGES, ALL_FORMS, resolveFormWithLanguage } from '@/data/therapeuticForms/index.js';
+import { AUDIENCE_ORDER, getLanguageVisibleForms, hasReviewCatalog, normalizeLanguageCode } from '@/data/therapeuticForms/libraryVisibility.js';
 import { downloadPdfFile } from '@/components/chat/utils/downloadPdfFile';
 import { getFormDownloadUrl, PDF_VIEWER_ROUTE_PATH } from '@/components/chat/utils/formFileUrls';
 import { resolveWorksheetFileUrl } from '@/components/chat/utils/worksheetFileResolver';
@@ -26,7 +26,8 @@ import FormsNavigationControls from '@/components/forms/FormsNavigationControls'
 import FormsCombinedPdfCard from '@/components/forms/FormsCombinedPdfCard';
 import { THERAPEUTIC_FORMS_CONTENT_AVAILABLE } from '@/data/therapeuticForms/availability.js';
 
-const AUDIENCE_ORDER = ['children', 'adolescents', 'adults', 'older_adults'];
+export { getLanguageVisibleForms, hasValidPublicFormsUrl, normalizeLanguageCode, resolveLibraryFormWithLanguage } from '@/data/therapeuticForms/libraryVisibility.js';
+
 const COLLECTION_TYPE_ORDER = { core: 0, specialized: 1 };
 export const FORMS_VIEW_MODE_STORAGE_KEY = 'mindfulPath.formsLibrary.viewMode';
 export const DEFAULT_FORMS_VIEW_MODE = 'medium';
@@ -120,50 +121,6 @@ function getGridClassForViewMode(viewMode) {
   return gridByMode[viewMode] || gridByMode.medium;
 }
 
-export function normalizeLanguageCode(language) {
-  if (typeof language !== 'string' || !language.trim()) return 'en';
-  const base = language.trim().toLowerCase().split('-')[0];
-  return SUPPORTED_LANGUAGES.includes(base) ? base : 'en';
-}
-
-export function hasValidPublicFormsUrl(fileUrl) {
-  return typeof fileUrl === 'string' && fileUrl.trim().startsWith('/forms/');
-}
-
-export function resolveLibraryFormWithLanguage(form, lang) {
-  const resolved = resolveFormWithLanguage(form.id, lang);
-  if (!resolved) return null;
-  return resolved;
-}
-
-function warnLanguageMismatch(form, lang, reason) {
-  if (!import.meta.env?.DEV) return;
-  console.warn(`[TherapeuticForms] Excluding form "${form?.id || 'unknown'}" for lang "${lang}": ${reason}`);
-}
-
-function hasValidLanguageMatch(resolved, lang) {
-  if (!resolved?.form || !resolved?.languageData) return false;
-  const { form, language, languageData } = resolved;
-  if (language !== lang) {
-    warnLanguageMismatch(form, lang, `resolved language "${language}" does not match active language`);
-    return false;
-  }
-  if (form.language && form.language !== lang) {
-    warnLanguageMismatch(form, lang, `form.language "${form.language}" does not match active language`);
-    return false;
-  }
-  if (!form.languages?.[lang]) {
-    warnLanguageMismatch(form, lang, 'no exact language block found');
-    return false;
-  }
-  const fileUrl = String(languageData.file_url || '').trim();
-  if (!hasValidPublicFormsUrl(fileUrl)) {
-    warnLanguageMismatch(form, lang, `file_url "${fileUrl}" is not a public forms path`);
-    return false;
-  }
-  return true;
-}
-
 function toNumberOrNull(value) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
@@ -224,15 +181,6 @@ function getModuleLabel(lang, type, number = null) {
 function buildModuleFallbackTitle(module, lang) {
   const number = module.stageNumber ?? module.moduleNumber;
   return getModuleLabel(lang, number == null ? 'module' : 'stage', number);
-}
-
-export function getLanguageVisibleForms(lang) {
-  const normalizedLang = normalizeLanguageCode(lang);
-  return ALL_FORMS
-    .filter((form) => form.approved === true)
-    .filter((form) => form.languages?.[normalizedLang])
-    .map((form) => resolveLibraryFormWithLanguage(form, normalizedLang))
-    .filter((resolved) => hasValidLanguageMatch(resolved, normalizedLang));
 }
 
 export function buildCollectionsFromForms(resolvedForms) {
@@ -830,7 +778,7 @@ function TherapeuticFormsUnavailable() {
   const lang = normalizeLanguageCode(i18n.resolvedLanguage || i18n.language || 'en');
   const uiLabels = FORMS_PAGE_LABELS[lang] || FORMS_PAGE_LABELS.en;
   const { canReviewForms, canPractice: eligibleForPractice } = useAccountAccess();
-  const hasReviewPilot = ['he', 'en'].includes(lang) && canReviewForms;
+  const hasReviewPilot = hasReviewCatalog(lang, canReviewForms);
   const { search } = useLocation();
   const practiceLanguage = practiceLocale(i18n.resolvedLanguage || i18n.language);
   const canPractice = eligibleForPractice && !!user?.id && !!practiceLanguage;

@@ -20,7 +20,7 @@ for (const language of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
     await prepare(page, language);
     await page.goto('/Tools');
     const cards = page.locator('.botanical-tool-card');
-    await expect(cards).toHaveCount(9);
+    await expect(cards).toHaveCount(8);
     for (const width of [360, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const boxes = await cards.evaluateAll(elements => elements.map(el => {
@@ -54,7 +54,8 @@ for (const language of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
       // one spacious row per choice on mobile.
       expect(boxes.filter(box => Math.abs(box.top - boxes[0].top) < 1)).toHaveLength(width >= 1101 ? 3 : width >= 768 ? 2 : 1);
     }
-    const destinations = ['Exercises', 'TherapeuticForms?practice=library', 'TherapeuticForms', 'Videos', 'ExperientialGames', 'Journeys', 'Resources', 'ThoughtCoach', 'GoalCoach'];
+    await expect(page.locator('.botanical-tool-link[href="/TherapeuticForms"]')).toHaveCount(0);
+    const destinations = ['Exercises', 'TherapeuticForms?practice=library', 'Videos', 'ExperientialGames', 'Journeys', 'Resources', 'ThoughtCoach', 'GoalCoach'];
     for (const destination of destinations) {
       await expect(page.locator(`.botanical-tool-link[href="/${destination}"]`)).toHaveAccessibleName(/\S/);
     }
@@ -67,7 +68,7 @@ for (const language of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
       await expect(page.getByTestId(`${flow}-flow`).locator('h1')).toHaveText(title);
       await page.getByTestId('coach-header-action').click();
       await expect(page).toHaveURL(/\/Tools$/);
-      await expect(cards).toHaveCount(9);
+      await expect(cards).toHaveCount(8);
     }
     await page.locator('.botanical-tool-link[href="/Exercises"]').click();
     await expect(page).toHaveURL(/\/Exercises$/);

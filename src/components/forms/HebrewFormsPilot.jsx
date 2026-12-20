@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowRight, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
+import { hasReviewCatalog } from '@/data/therapeuticForms/libraryVisibility.js';
 import { useAccountAccess } from '@/lib/accountAccess';
 import { Button } from '@/components/ui/button';
 import PdfJsViewer from '@/components/forms/PdfJsViewer';
@@ -167,6 +168,6 @@ export default function HebrewFormsPilot() {
   const { user } = useAuth();
   const language = (i18n.resolvedLanguage || i18n.language || '').split('-')[0];
   const { canReviewForms } = useAccountAccess();
-  if (!canReviewForms || !['he', 'en'].includes(language)) return null;
+  if (!hasReviewCatalog(language, canReviewForms)) return null;
   return <PilotLibrary key={`${language}:${user.id}`} language={language} />;
 }

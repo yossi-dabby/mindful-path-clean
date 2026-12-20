@@ -1,5 +1,5 @@
 import { practiceIntro, practiceCatalogue, PRACTICE_CSS } from './practice.mjs';
-import { FILM_CSS, OVERVIEW_FILM, TOUR_FILM, EXAMPLE_FILM, hasIntroFilm } from './film.mjs';
+import { FILM_CSS, homeFilms, hasIntroFilm } from './film.mjs';
 import { practiceCopy } from './practice-copy.mjs';
 import { cbtGuideNames } from '../../src/components/i18n/cbtGuideNames.js';
 import { getCopingPlannerCopy } from '../../src/components/i18n/gradualCoping.js';
@@ -90,26 +90,26 @@ function closing(c,lang,commerce) {
   return '<section class="closing"><div class="wrap"><h2>'+esc(c.closing)+'</h2><p class="lede">'+esc(c.closingText)+'</p><div class="hero-buttons">'+button(getTrustCopy(lang).start,pathFor('/start',lang))+button(c.open,appUrl,'secondary',false)+button(commerce.pricing,pathFor('/pricing',lang),'secondary',false)+'</div></div></section>';
 }
 function home(c,lang,dir,ui,copy,commerce,offer) {
-  const film = hasIntroFilm('/', lang);
+  const film = homeFilms[lang];
   const filmLink = (id, text) => '<a class="inline-link film-link" href="#'+id+'">'+icon('play')+'<span>'+text+'</span></a>';
   const watch = film ? '<div class="film-links">'
-    + filmLink('what-is-mindful-path', 'Watch the introduction · 1:11')
-    + filmLink('app-tour', 'Tour the app · 1:53') + '</div>' : '';
-  const example = film ? filmLink('watch', 'Watch a 34-second example') : '';
+    + filmLink('what-is-mindful-path', film.links[0])
+    + filmLink('app-tour', film.links[1]) + '</div>' : '';
+  const example = film ? filmLink('watch', film.links[2]) : '';
   const price=new Intl.NumberFormat(lang,{minimumFractionDigits:2,maximumFractionDigits:2}).format(offer.monthlyUsd)+' USD';
   return '<main id="main" tabindex="-1"><section class="hero" aria-labelledby="intro-heading"><div class="wrap hero-grid"><div class="hero-copy">'+label(c.eyebrow)
     +'<h1 id="intro-heading">'+esc(c.heroA)+'<br><span class="accent">'+esc(c.heroB)+'</span></h1><p class="lede">'+esc(c.heroLead)+'</p><div class="hero-buttons">'+button(c.allTools,'#tools')+button(c.pathNav,'#path','secondary',false)+'</div>'+watch+'<p class="micro"><span class="dot" aria-hidden="true"></span>'+esc(c.adult)+'</p></div>'+phone(c,dir)+'</div></section>'
-    +(film ? OVERVIEW_FILM : '')
+    +(film ? film.intro : '')
     +'<section class="band" aria-label="'+esc(commerce.howTitle)+'"><div class="wrap band-inner"><div class="band-intro"><strong>'+esc(c.startHere)+'</strong>'+esc(c.threeSteps)+'</div>'
     +[['heart',c.reflect,c.reflectSub],['sprout',c.practise,c.practiseSub],['chart',c.track,c.trackSub]].map(([name,title,sub])=>'<div class="pill">'+ico(name)+'<div><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div></div>').join('')+'</div></section>'
     +practiceIntro(lang)
     +'<section class="section"><div class="wrap">'+sectionHeading(c.purposeKicker,c.purposeTitle,ui.about_intro)+'<div class="purpose-grid"><article class="purpose-card"><img class="leaf-art" src="/art/botanical/leaves.svg" alt="" width="170" height="142" loading="lazy"><div><p>'+esc(c.purposeLead)+'</p>'+example+'</div></article><article class="purpose-card"><h3>'+esc(c.cbtTitle)+'</h3>'+p(c.cbtText)+'</article></div></div></section>'
     +'<section id="tools" class="section section-tight"><div class="wrap">'+sectionHeading(commerce.toolsTitle,c.toolTitle,c.toolLead)
-    +(film ? TOUR_FILM : '')
+    +(film ? film.appTour : '')
     +'<div class="grid">'+c.features.slice(0,4).map(f=>featureCard(c,f,lang,false)).join('')+'</div><div class="grid compact-grid">'+c.features.slice(4).map(f=>featureCard(c,f,lang,true)).join('')+'</div></div></section>'
     +renderTourTeaser(c,lang)
     +'<section id="path" class="journey"><div class="wrap"><div class="journey-head">'+label(c.pathKicker)+'<h2>'+esc(c.pathTitle)+'</h2><p class="lede">'+esc(c.pathLead)+'</p></div><ol class="journey-grid">'+c.days.map((d,i)=>'<li class="day" data-day="'+(i+1)+'"><span class="day-n" aria-hidden="true">'+(i+1)+'</span><b>'+esc(d.title)+'</b><p>'+esc(d.description)+'</p></li>').join('')+'</ol></div></section>'
-    +(film ? EXAMPLE_FILM : '')
+    +(film ? film.short : '')
     +renderKnowledgeTeaser(c,lang)
     +'<section id="trust" class="section"><div class="wrap"><div class="trust"><div>'+label(c.trustKicker)+'<h2>'+esc(c.trustTitle)+'</h2><p class="lede">'+esc(c.trustLead)+'</p></div><div class="trust-list"><div class="trust-item">'+ico('shield')+'<div><b>'+esc(c.rightsTitle)+'</b>'+p(c.rightsText)+'<a class="inline-link" href="'+pathFor('/privacy',lang)+'">'+esc(copy.common.privacy)+'</a></div></div><div class="trust-item">'+ico('sprout')+'<div><b>'+esc(c.responsible)+'</b>'+p(ui.about_limits)+'</div></div><div class="trust-item">'+ico('globe')+'<div><b>'+esc(c.languagesTitle)+'</b>'+p(c.languagesText)+'</div></div></div></div></div></section>'
     +'<section class="section section-tight"><div class="wrap"><div class="purpose-card"><h2 class="compact-heading">'+esc(commerce.howTitle)+'</h2>'+p(commerce.how)+'</div></div></section>'

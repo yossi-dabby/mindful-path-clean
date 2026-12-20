@@ -15,9 +15,9 @@ await mkdir(dir,{recursive:true});
 const results=[];
 
 const films = [
-  { id:'what-is-mindful-path', seconds:70.624, cues:37, seek:32.4 },
-  { id:'app-tour', seconds:112.896, cues:64, seek:63.6 },
-  { id:'watch', seconds:34.358, cues:19, seek:15.6 },
+  { id:'what-is-mindful-path', seconds:70.624, cues:37, translated:20, seek:32.4 },
+  { id:'app-tour', seconds:112.896, cues:64, translated:35, seek:63.6 },
+  { id:'watch', seconds:34.358, cues:19, translated:11, seek:15.6 },
 ];
 
 // Use the runner's branded Chrome for H.264/AAC playback. The bundled
@@ -27,22 +27,37 @@ async function auditFilmPlayback() {
     ? await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']})
     : browser;
   try {
-    for (const width of [390,1440]) {
+    for (const lang of locales) for (const width of [390,1440]) {
       const mobile = width === 390;
       const page = await chrome.newPage({
         viewport:{width,height:mobile?844:1000},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce',
       });
       try {
         await page.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
-        await page.goto(origin+'/?lang=en');
-        for (const {id, seconds, cues, seek} of films) {
+        await page.goto(origin+'/?lang='+lang);
+        for (const {id, seconds, cues:english, translated, seek} of films) {
+          const cues = lang === 'en' ? english : translated;
           const player = page.locator('#'+id+' video');
           await player.scrollIntoViewIfNeeded();
-          await player.evaluate(v => { v.textTracks[0].mode = 'hidden'; return v.play(); });
+          await player.evaluate((v,lang) => {
+            if (lang === 'en') v.textTracks[0].mode = 'hidden';
+            return v.play();
+          },lang);
           await page.waitForFunction(({id,cues}) => {
             const v = document.getElementById(id).querySelector('video');
             return v.currentTime > 0.3 && v.textTracks[0].cues?.length === cues;
           }, {id,cues}, {timeout:12000});
+          const track = await player.evaluate(v => {
+            const t = v.textTracks[0];
+            const subtitles = Array.from(t.cues, c => c.text).join(' ').replace(/\s+/g, ' ');
+            const transcript = Array.from(v.parentElement.querySelectorAll('details p'), p => p.textContent).join(' ');
+            return { language:t.language, mode:t.mode, matches:subtitles === transcript };
+          });
+          assert.equal(track.language, lang);
+          if (lang !== 'en') {
+            assert.equal(track.mode, 'showing');
+            assert.equal(track.matches, true);
+          }
           const info = await player.evaluate((v,seek) => {
             v.pause();
             const info = { width:v.videoWidth, height:v.videoHeight, duration:v.duration, rate:v.playbackRate, error:v.error?.code||0 };
@@ -55,7 +70,7 @@ async function auditFilmPlayback() {
             const v = document.getElementById(id).querySelector('video');
             return !v.seeking && v.readyState >= 2 && Math.abs(v.currentTime-seek)<0.2 && v.textTracks[0].activeCues?.length === 1;
           }, {id,seek}, {timeout:10000});
-          await player.screenshot({path:dir+'/en-'+width+'-'+id+'-seek.jpg',type:'jpeg',quality:82});
+          await player.screenshot({path:dir+'/'+lang+'-'+width+'-'+id+'-seek.jpg',type:'jpeg',quality:82});
           await player.evaluate(v => { v.currentTime = v.duration-0.8; return v.play(); });
           await page.waitForFunction(id => document.getElementById(id).querySelector('video').ended,id,{timeout:10000});
         }
@@ -98,29 +113,27 @@ try {
      assert.deepEqual(geometry.bad,[],lang+' '+width+' '+path+' text/box overflow '+JSON.stringify(geometry.bad));
      assert.ok(geometry.img.every(i=>i.ok),lang+' '+width+' '+path+' image load '+JSON.stringify(geometry.img));
      if(path==='/'){
-       assert.equal(await page.locator('video').count(),lang==='en'?films.length:0);
+       assert.equal(await page.locator('video').count(),films.length);
        assert.deepEqual(filmRequests,[], 'No video download before playback');
-       if(lang==='en'){
-         assert.equal(await page.locator('.hero + #what-is-mindful-path video').count(),1);
-         assert.equal(await page.locator('#tools #app-tour video').count(),1);
-         for (const {id} of films) {
-           await page.locator('a[href="#'+id+'"]').click();
-           await page.waitForURL(origin+'/?lang=en#'+id,{timeout:10000});
-           const section=page.locator('#'+id);
-           const player=section.locator('video');
-           const box=await player.boundingBox();
-           assert.ok(box && box.x>=0 && box.x+box.width<=width+1 && Math.abs(box.height-box.width*9/16)<1);
-           assert.ok(await player.evaluate(v=>v.paused && v.controls && v.playsInline && !v.autoplay && v.preload==='none'));
-           assert.equal(await player.getAttribute('aria-labelledby'),id+'-title');
-           await page.screenshot({path:dir+'/en-'+width+'-'+id+'.jpg',type:'jpeg',quality:78,animations:'disabled'});
-           const summary=section.locator('summary');
-           await summary.click();
-           assert.ok(await section.locator('details p').first().isVisible());
-           await summary.click();
-           assert.deepEqual(filmRequests,[]);
-         }
-         await page.goto(origin+'/?lang=en',{waitUntil:'load'});
+       assert.equal(await page.locator('.hero + #what-is-mindful-path video').count(),1);
+       assert.equal(await page.locator('#tools #app-tour video').count(),1);
+       for (const {id} of films) {
+         await page.locator('a[href="#'+id+'"]').click();
+         await page.waitForURL(origin+'/?lang='+lang+'#'+id,{timeout:10000});
+         const section=page.locator('#'+id);
+         const player=section.locator('video');
+         const box=await player.boundingBox();
+         assert.ok(box && box.x>=0 && box.x+box.width<=width+1 && Math.abs(box.height-box.width*9/16)<1);
+         assert.ok(await player.evaluate(v=>v.paused && v.controls && v.playsInline && !v.autoplay && v.preload==='none'));
+         assert.equal(await player.getAttribute('aria-labelledby'),id+'-title');
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-'+id+'.jpg',type:'jpeg',quality:78,animations:'disabled'});
+         const summary=section.locator('summary');
+         await summary.click();
+         assert.ok(await section.locator('details p').first().isVisible());
+         await summary.click();
+         assert.deepEqual(filmRequests,[]);
        }
+       await page.goto(origin+'/?lang='+lang,{waitUntil:'load'});
        assert.equal(await page.locator('[data-day]').count(),7);
        assert.equal(await page.locator('#faq-preview [data-faq]').count(),4);
        assert.equal(await page.locator('#faq-preview a[href="/faq?lang='+lang+'"]').count(),1);

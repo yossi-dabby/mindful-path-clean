@@ -44,20 +44,48 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(html).toContain(`<html lang="${lang}" dir="${lang === 'he' ? 'rtl' : 'ltr'}">`);
     expect(html).toContain('<h1 id="intro-heading">');
     const policy = response.headers.get('content-security-policy');
-    if (lang === 'en') {
-      expect(html.match(/<video\b/g)).toHaveLength(3);
-      for (const id of ['what-is-mindful-path', 'app-tour', 'watch']) {
-        expect(html).toContain(`href="#${id}"`);
-        expect(html).toContain(`id="${id}"`);
-        expect(html).toContain(`id="${id}-title"`);
+    expect(html.match(/<video\b/g)).toHaveLength(3);
+    for (const id of ['what-is-mindful-path', 'app-tour', 'watch']) {
+      expect(html).toContain(`href="#${id}"`);
+      expect(html).toContain(`id="${id}"`);
+      expect(html).toContain(`id="${id}-title"`);
+    }
+    expect(html.match(/controls playsinline preload="none"/g)).toHaveLength(3);
+    expect(html.match(/kind="captions"/g)).toHaveLength(3);
+    expect(html).not.toContain('autoplay');
+    expect(policy).toContain("media-src 'self'");
+    const subtitles = [...html.matchAll(/<track kind="subtitles" src="([^"]+)" srclang="([^"]+)" label="([^"]+)" default>/g)];
+    expect(subtitles).toHaveLength(lang === 'en' ? 0 : 3);
+    expect(html.match(/<track kind="captions" [^>]+srclang="en" label="English">/g)).toHaveLength(3);
+    const movies = ['what-is-mindful-path', 'app-tour', 'a-moment-to-pause'];
+    for (const [index, [, path, language, label]] of subtitles.entries()) {
+      expect(language).toBe(lang);
+      expect(label).toBeTruthy();
+      expect(path).toBe(`/film/${movies[index]}-${lang}-v2.vtt`);
+      expect(html).toContain(`src="/film/${movies[index]}-en-v2.mp4"`);
+      const res = await informationRequest(path);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toContain('text/vtt');
+      expect(res.headers.get('set-cookie')).toBeNull();
+      const blocks = (await res.text()).trim().split(/\r?\n\r?\n/);
+      expect(blocks.shift()).toBe('WEBVTT');
+      expect(blocks).toHaveLength([20,35,11][index]);
+      let previous = 0;
+      const seconds = time => time.split(':').reduce((sum, n) => 60*sum + Number(n), 0);
+      for (const block of blocks) {
+        const [id, time, ...lines] = block.split(/\r?\n/);
+        expect(id).toMatch(/^\d+\.\d+$/);
+        const [start,end] = time.split(' line:')[0].split(' --> ').map(seconds);
+        expect(start).toBeGreaterThanOrEqual(previous);
+        expect(end).toBeGreaterThan(start);
+        expect(end).toBeLessThanOrEqual([70.624,112.896,34.358][index]);
+        expect(lines.length).toBeGreaterThan(0);
+        expect(lines.length).toBeLessThanOrEqual(2);
+        expect(lines.every(line => line.length <= 42 && line.trim())).toBe(true);
+        expect(lines.join(' ').length / (end - start)).toBeLessThanOrEqual(20);
+        expect(html).toContain(lines.join(' '));
+        previous = end;
       }
-      expect(html.match(/controls playsinline preload="none"/g)).toHaveLength(3);
-      expect(html.match(/kind="captions"/g)).toHaveLength(3);
-      expect(html).not.toContain('autoplay');
-      expect(policy).toContain("media-src 'self'");
-    } else {
-      expect(html).not.toMatch(/<video\b|#watch|#what-is-mindful-path|#app-tour|\/film\//);
-      expect(policy).not.toContain('media-src');
     }
     expect(html).toContain('<span>Mindful Path</span>');
     expect(html).toContain(getCommercialCopy(lang).toolsTitle);
@@ -94,8 +122,8 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(await (await informationRequest(base + '.vtt')).text()).toMatch(/^WEBVTT/);
     expect((await informationRequest(base + '.mp4', 'POST')).status).toBe(405);
   });
-  it('keeps English video embeds off the feature catalogue', async () => {
-    const features = await informationRequest('/features?lang=en');
+  it.each(INFORMATION_LANGUAGES)('keeps video embeds off the feature catalogue in %s', async (lang) => {
+    const features = await informationRequest('/features?lang=' + lang);
     expect(await features.text()).not.toContain('<video');
     expect(features.headers.get('content-security-policy')).not.toContain('media-src');
   });

@@ -59,6 +59,7 @@ export const PRACTICE_CSS = `
 .practice-note .hero-buttons,#self-practice .hero-buttons{justify-content:flex-start;margin-top:20px}
 .practice-note .btn,#self-practice .btn{white-space:normal;max-width:100%;text-align:center;height:auto;min-height:48px;line-height:1.4;padding-block:12px}
 .practice-pair,.practice-steps,.practice-topics>div{background:var(--white);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,2.1vw,30px)}
+.practice-topics>div:last-child:nth-child(odd){grid-column:1/-1}
 .practice-note h3,.practice-topics h3{font-size:20px;line-height:1.35}
 .practice-pair h3~h3,.practice-steps li+li{padding-block-start:14px;border-block-start:1px solid var(--line)}
 .practice-topics{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-block:24px}

@@ -2,10 +2,12 @@
 // Keeping the films outside dist also keeps them out of native builds.
 export const hasIntroFilm = (path, lang) => path === '/' && lang === 'en';
 
+// v2 plays at 1.25 times the original pace at normal player speed.
+// New filenames keep cached audio, frames and captions from different releases apart.
 const overview = {
   id: 'what-is-mindful-path',
-  base: '/film/what-is-mindful-path-en-v1',
-  label: 'Introduction · 1:28',
+  base: '/film/what-is-mindful-path-en-v2',
+  label: 'Introduction · 1:11',
   title: 'What is Mindful Path?',
   summary: 'How does a comment about one slide turn into “I’m terrible at this”? See how Mindful Path helps you separate what happened from what you thought it meant, then choose a next step.',
   transcript: [
@@ -22,8 +24,8 @@ const overview = {
 
 const tour = {
   id: 'app-tour',
-  base: '/film/app-tour-en-v1',
-  label: 'Video tour · 2:21',
+  base: '/film/app-tour-en-v2',
+  label: 'Video tour · 1:53',
   title: 'Take a tour of the app',
   summary: 'Follow someone preparing for a presentation. Try a mood check-in, see how the Thought Coach works and follow a guided exercise from the first question to a goal you can save.',
   transcript: [
@@ -44,8 +46,8 @@ const tour = {
 
 const example = {
   id: 'watch',
-  base: '/film/a-moment-to-pause-en-v1',
-  label: 'Everyday example · 0:43',
+  base: '/film/a-moment-to-pause-en-v2',
+  label: 'Everyday example · 0:34',
   title: 'A moment to pause',
   summary: 'A friend hasn’t replied. Did you say something wrong? See how a quick check-in and the Thought Journal can help you consider another possibility.',
   transcript: [

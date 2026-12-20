@@ -93,9 +93,9 @@ function home(c,lang,dir,ui,copy,commerce,offer) {
   const film = hasIntroFilm('/', lang);
   const filmLink = (id, text) => '<a class="inline-link film-link" href="#'+id+'">'+icon('play')+'<span>'+text+'</span></a>';
   const watch = film ? '<div class="film-links">'
-    + filmLink('what-is-mindful-path', 'Watch the introduction · 1:28')
-    + filmLink('app-tour', 'Tour the app · 2:21') + '</div>' : '';
-  const example = film ? filmLink('watch', 'Watch a 43-second example') : '';
+    + filmLink('what-is-mindful-path', 'Watch the introduction · 1:11')
+    + filmLink('app-tour', 'Tour the app · 1:53') + '</div>' : '';
+  const example = film ? filmLink('watch', 'Watch a 34-second example') : '';
   const price=new Intl.NumberFormat(lang,{minimumFractionDigits:2,maximumFractionDigits:2}).format(offer.monthlyUsd)+' USD';
   return '<main id="main" tabindex="-1"><section class="hero" aria-labelledby="intro-heading"><div class="wrap hero-grid"><div class="hero-copy">'+label(c.eyebrow)
     +'<h1 id="intro-heading">'+esc(c.heroA)+'<br><span class="accent">'+esc(c.heroB)+'</span></h1><p class="lede">'+esc(c.heroLead)+'</p><div class="hero-buttons">'+button(c.allTools,'#tools')+button(c.pathNav,'#path','secondary',false)+'</div>'+watch+'<p class="micro"><span class="dot" aria-hidden="true"></span>'+esc(c.adult)+'</p></div>'+phone(c,dir)+'</div></section>'

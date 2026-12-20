@@ -15,9 +15,9 @@ await mkdir(dir,{recursive:true});
 const results=[];
 
 const films = [
-  { id:'what-is-mindful-path', seconds:88, cues:37, seek:40.5 },
-  { id:'app-tour', seconds:141, cues:64, seek:79.5 },
-  { id:'watch', seconds:43, cues:19, seek:19.5 },
+  { id:'what-is-mindful-path', seconds:70.624, cues:37, seek:32.4 },
+  { id:'app-tour', seconds:112.896, cues:64, seek:63.6 },
+  { id:'watch', seconds:34.358, cues:19, seek:15.6 },
 ];
 
 // Use the runner's branded Chrome for H.264/AAC playback. The bundled
@@ -45,11 +45,12 @@ async function auditFilmPlayback() {
           }, {id,cues}, {timeout:12000});
           const info = await player.evaluate((v,seek) => {
             v.pause();
-            const info = [v.videoWidth,v.videoHeight,Math.round(v.duration),v.error?.code||0];
+            const info = { width:v.videoWidth, height:v.videoHeight, duration:v.duration, rate:v.playbackRate, error:v.error?.code||0 };
             v.currentTime = seek;
             return info;
           }, seek);
-          assert.deepEqual(info,[1920,1080,seconds,0]);
+          assert.deepEqual([info.width,info.height,info.rate,info.error],[1920,1080,1,0]);
+          assert.ok(Math.abs(info.duration-seconds)<0.05, id+' duration at normal speed: '+info.duration);
           await page.waitForFunction(({id,seek}) => {
             const v = document.getElementById(id).querySelector('video');
             return !v.seeking && v.readyState >= 2 && Math.abs(v.currentTime-seek)<0.2 && v.textTracks[0].activeCues?.length === 1;

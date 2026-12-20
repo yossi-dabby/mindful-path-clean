@@ -1,3 +1,4 @@
+import { practiceWalkthrough } from './practice.mjs';
 import { getTourCopy, TOUR_SCREENS } from './tour-copy.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -25,6 +26,7 @@ export function renderTour(c,lang) {
   const t={...getTourCopy(lang),day:c.day};
   return '<main id="main" tabindex="-1"><section class="detail-hero"><div class="wrap"><a class="inline-link" href="'+link('/',lang)+'">'+esc(c.backHome)+'</a><p class="eyebrow">'+esc(t.kicker)+'</p><h1>'+esc(t.title)+'</h1><p class="lede">'+esc(t.lead)+'</p><p class="micro">'+esc(c.adult)+'</p><div class="hero-buttons"><a class="btn btn-primary" href="#screens">'+esc(t.screens)+'</a><a class="btn btn-secondary" href="#examples">'+esc(t.demos)+'</a></div></div></section>'
     +'<section id="screens" class="section section-tight"><div class="wrap">'+heading(t.kicker,t.screens,t.screenNote)+'<div class="tour-screen-grid">'+TOUR_SCREENS.map(id=>screen(c,t,lang,id)).join('')+'</div></div></section>'
+    +practiceWalkthrough(lang)
     +'<section id="examples" class="section section-tight"><div class="wrap">'+heading(t.kicker,t.demos,t.demoNote)+'<div class="tour-examples">'
     +'<article class="tour-demo" id="journal-demo" data-demo="journal"><div><h3>'+esc(t.journalTitle)+'</h3>'+p(t.journalLead)+'</div><div class="demo-stack">'+disclosure('event',t.event,p(t.eventText),'journal-example')+disclosure('thought',c.firstThought,p(t.thoughtText),'journal-example')+disclosure('perspective',t.perspective,p(t.perspectiveText),'journal-example')+'</div></article>'
     +'<article class="tour-demo" id="mood-demo" data-demo="mood"><div><h3>'+esc(t.moodTitle)+'</h3>'+p(t.moodLead)+p(t.moodTakeaway)+'</div><div class="demo-stack">'+disclosure('week',t.week,chart(t,[3,4,3,2,4,5,3]),'mood-period')+disclosure('fortnight',t.fortnight,chart(t,[4,3,2,4,3,4,2,3,4,3,2,4,5,3]),'mood-period')+'</div></article>'

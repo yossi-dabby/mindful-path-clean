@@ -73,9 +73,9 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(verifyAdmin).not.toHaveBeenCalled();
   });
   it.each([
-    '/film/what-is-mindful-path-en-v1',
-    '/film/app-tour-en-v1',
-    '/film/a-moment-to-pause-en-v1',
+    '/film/what-is-mindful-path-en-v2',
+    '/film/app-tour-en-v2',
+    '/film/a-moment-to-pause-en-v2',
   ])('serves %s, captions and poster with seeking and no session', async (base) => {
     const html = renderPublicInformation('/', 'en');
     for (const [ext, type] of [['mp4','video/mp4'],['webp','image/webp'],['vtt','text/vtt']]) {

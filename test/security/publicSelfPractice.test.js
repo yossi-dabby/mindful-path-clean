@@ -22,8 +22,8 @@ describe('Public self-guided practice catalogue', () => {
     expect(detail).toContain('id="self-practice"');
     expect(detail).toContain('href="https://app.mindful-path.me/TherapeuticForms?practice=library"');
     const ids = [...detail.matchAll(/<li data-topic="([^"]+)">/g)].map(m => m[1]);
-    expect(ids).toEqual([...groups.planning, ...groups.personal, ...groups.digital, ...groups.thoughts, ...groups.communication]);
-    expect(new Set(ids).size).toBe(22);
+    expect(ids).toEqual([...groups.planning, ...groups.personal, ...groups.digital, ...groups.thoughts, ...groups.communication, ...groups.emotions]);
+    expect(new Set(ids).size).toBe(26);
     expect(c.browse).toContain(String(ids.length));
     expect(home).toContain(esc(c.browse));
     expect(detail).toContain(esc(c.intro));

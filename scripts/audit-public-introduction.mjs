@@ -13,10 +13,55 @@ const widths=[320,390,768,1440];
 const dir=process.env.INTRO_AUDIT_OUTPUT_DIR || '/tmp/mp-phase3-visual';
 await mkdir(dir,{recursive:true});
 const results=[];
+
+// Use the runner's branded Chrome for H.264/AAC playback. The bundled
+// Chromium used by the script-free layout audit can lack proprietary codecs.
+async function auditFilmPlayback() {
+  const chrome = process.env.GITHUB_ACTIONS
+    ? await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']})
+    : browser;
+  try {
+    for (const width of [390,1440]) {
+      const mobile = width === 390;
+      const page = await chrome.newPage({
+        viewport:{width,height:mobile?844:1000},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce',
+      });
+      try {
+        await page.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
+        await page.goto(origin+'/?lang=en#watch');
+        const player = page.locator('#watch video');
+        await player.scrollIntoViewIfNeeded();
+        await player.evaluate(v => { v.textTracks[0].mode = 'hidden'; return v.play(); });
+        await page.waitForFunction(() => {
+          const v = document.querySelector('#watch video');
+          return v.currentTime > 0.3 && v.textTracks[0].cues?.length === 19;
+        }, null, {timeout:12000});
+        const info = await player.evaluate(v => {
+          v.pause();
+          const info = [v.videoWidth,v.videoHeight,Math.round(v.duration),v.error?.code||0];
+          v.currentTime = 19.5;
+          return info;
+        });
+        assert.deepEqual(info,[1920,1080,43,0]);
+        await page.waitForFunction(() => {
+          const v = document.querySelector('#watch video');
+          return !v.seeking && v.readyState >= 2 && v.currentTime >= 19 && v.textTracks[0].activeCues?.length === 1;
+        }, null, {timeout:10000});
+        await player.screenshot({path:dir+'/en-'+width+'-film-seek.jpg',type:'jpeg',quality:82});
+        await player.evaluate(v => { v.currentTime = v.duration-0.8; return v.play(); });
+        await page.waitForFunction(() => document.querySelector('#watch video').ended,null,{timeout:10000});
+      } finally { await page.close(); }
+    }
+  } finally { if (chrome !== browser) await chrome.close(); }
+}
 try {
+ await auditFilmPlayback();
  for(const lang of locales) for(const width of widths) {
    const ctx=await browser.newContext({viewport:{width,height:width<700?844:1000},deviceScaleFactor:1,javaScriptEnabled:false,reducedMotion:'reduce'});
-   const external=[],nonReads=[],errors=[];
+   const external=[],nonReads=[],errors=[],filmRequests=[];
+   ctx.on('request', req => {
+     if (new URL(req.url()).pathname.endsWith('.mp4')) filmRequests.push(req.url());
+   });
    await ctx.route('**/*',route=>{
      const req=route.request();
      if(!req.url().startsWith(origin+'/')){external.push(req.url());return route.abort();}
@@ -44,6 +89,23 @@ try {
      assert.deepEqual(geometry.bad,[],lang+' '+width+' '+path+' text/box overflow '+JSON.stringify(geometry.bad));
      assert.ok(geometry.img.every(i=>i.ok),lang+' '+width+' '+path+' image load '+JSON.stringify(geometry.img));
      if(path==='/'){
+       assert.equal(await page.locator('video').count(),lang==='en'?1:0);
+       assert.deepEqual(filmRequests,[], 'No video download before playback');
+       if(lang==='en'){
+         await page.locator('a[href="#watch"]').click();
+         await page.waitForURL(origin+'/?lang=en#watch',{timeout:10000});
+         const player=page.locator('#watch video');
+         const box=await player.boundingBox();
+         assert.ok(box && box.x>=0 && box.x+box.width<=width+1 && Math.abs(box.height-box.width*9/16)<1);
+         assert.ok(await player.evaluate(v=>v.paused && v.controls && v.playsInline && !v.autoplay && v.preload==='none'));
+         await page.screenshot({path:dir+'/en-'+width+'-film.jpg',type:'jpeg',quality:78,animations:'disabled'});
+         const summary=page.locator('#watch summary');
+         await summary.click();
+         assert.ok(await page.locator('#watch details p').first().isVisible());
+         await summary.click();
+         assert.deepEqual(filmRequests,[]);
+         await page.goto(origin+'/?lang=en',{waitUntil:'load'});
+       }
        assert.equal(await page.locator('[data-day]').count(),7);
        assert.equal(await page.locator('#faq-preview [data-faq]').count(),4);
        assert.equal(await page.locator('#faq-preview a[href="/faq?lang='+lang+'"]').count(),1);

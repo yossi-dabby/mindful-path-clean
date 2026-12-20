@@ -45,15 +45,18 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(html).toContain('<h1 id="intro-heading">');
     const policy = response.headers.get('content-security-policy');
     if (lang === 'en') {
-      expect(html.match(/<video\b/g)).toHaveLength(1);
-      expect(html).toContain('href="#watch"');
-      expect(html).toContain('id="watch"');
-      expect(html).toContain('controls playsinline preload="none"');
-      expect(html).toContain('kind="captions"');
+      expect(html.match(/<video\b/g)).toHaveLength(3);
+      for (const id of ['what-is-mindful-path', 'app-tour', 'watch']) {
+        expect(html).toContain(`href="#${id}"`);
+        expect(html).toContain(`id="${id}"`);
+        expect(html).toContain(`id="${id}-title"`);
+      }
+      expect(html.match(/controls playsinline preload="none"/g)).toHaveLength(3);
+      expect(html.match(/kind="captions"/g)).toHaveLength(3);
       expect(html).not.toContain('autoplay');
       expect(policy).toContain("media-src 'self'");
     } else {
-      expect(html).not.toMatch(/<video\b|#watch|\/film\//);
+      expect(html).not.toMatch(/<video\b|#watch|#what-is-mindful-path|#app-tour|\/film\//);
       expect(policy).not.toContain('media-src');
     }
     expect(html).toContain('<span>Mindful Path</span>');
@@ -69,8 +72,11 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(html).not.toMatch(/<script|<form|buy\.paddle\.com|undefined/);
     expect(verifyAdmin).not.toHaveBeenCalled();
   });
-  it('serves the local film, captions and poster with seeking and no session', async () => {
-    const base = '/film/a-moment-to-pause-en-v1';
+  it.each([
+    '/film/what-is-mindful-path-en-v1',
+    '/film/app-tour-en-v1',
+    '/film/a-moment-to-pause-en-v1',
+  ])('serves %s, captions and poster with seeking and no session', async (base) => {
     const html = renderPublicInformation('/', 'en');
     for (const [ext, type] of [['mp4','video/mp4'],['webp','image/webp'],['vtt','text/vtt']]) {
       const path = base + '.' + ext;
@@ -87,6 +93,8 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect((await part.text()).slice(4,8)).toBe('ftyp');
     expect(await (await informationRequest(base + '.vtt')).text()).toMatch(/^WEBVTT/);
     expect((await informationRequest(base + '.mp4', 'POST')).status).toBe(405);
+  });
+  it('keeps English video embeds off the feature catalogue', async () => {
     const features = await informationRequest('/features?lang=en');
     expect(await features.text()).not.toContain('<video');
     expect(features.headers.get('content-security-policy')).not.toContain('media-src');

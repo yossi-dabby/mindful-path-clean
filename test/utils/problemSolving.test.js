@@ -75,12 +75,12 @@ describe('self-guided exercises', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(practiceLocales)('presents twenty-two interactive topics in %s', language => {
+  it.each(practiceLocales)('presents twenty-six interactive topics in %s', language => {
     const library = libraryCopy[language];
     expect(Object.values(practiceEntry[language]).every(text => text.trim())).toBe(true);
     expect(library.cards.map(card => card.id)).toEqual(['solve', 'start', ...guideIds]);
-    expect(library.cards).toHaveLength(22);
-    expect(new Set(library.cards.map(card => card.title)).size).toBe(22);
+    expect(library.cards).toHaveLength(26);
+    expect(new Set(library.cards.map(card => card.title)).size).toBe(26);
     expect(Object.keys(groupLabels[language])).toEqual(Object.keys(groups));
     expect(Object.values(groups).filter(Boolean).flat().sort()).toEqual(library.cards.map(card => card.id).sort());
     expect(library.cards[0].title).toBe([copies[language].one, copies[language].two].join(' '));
@@ -89,7 +89,7 @@ describe('self-guided exercises', () => {
       expect(card.goal.trim()).toBeTruthy();
       expect(card.questions).toBeUndefined();
       if (guideIds.includes(card.id)) expect(card.steps).toHaveLength(4);
-      if (['time', 'enjoy', 'listen', 'values', ...groups.thoughts, ...groups.communication].includes(card.id)) {
+      if (['time', 'enjoy', 'listen', 'values', ...groups.thoughts, ...groups.communication, ...groups.emotions].includes(card.id)) {
         expect(card.summary.trim()).toBeTruthy();
         expect(card.success.trim()).toBeTruthy();
       }
@@ -97,7 +97,9 @@ describe('self-guided exercises', () => {
     expect(library.reflection.trim()).toBeTruthy();
     expect(groups.thoughts).toEqual(['enough', 'kindness', 'control', 'repair']);
     expect(groups.communication).toEqual(['request', 'decline', 'pause', 'feedback']);
-    expect(library.cards.slice(18).map(card => card.id)).toEqual(groups.communication);
+    expect(library.cards.slice(18, 22).map(card => card.id)).toEqual(groups.communication);
+    expect(groups.emotions).toEqual(['feelings', 'overload', 'disappointment', 'winddown']);
+    expect(library.cards.slice(22).map(card => card.id)).toEqual(groups.emotions);
     for (const card of library.cards.slice(14)) {
       expect(card.exampleNote.trim()).toBeTruthy();
       expect(card.tip.trim()).toBeTruthy();
@@ -127,7 +129,7 @@ describe('self-guided exercises', () => {
       await press(i === 3 ? copy.finish : copy.next);
     }
     expect(host.querySelector('h2').textContent).toBe(copy.summary);
-    if (groups.thoughts.includes(id) || groups.communication.includes(id)) {
+    if ([...groups.thoughts, ...groups.communication, ...groups.emotions].includes(id)) {
       expect(host.textContent).toContain(card.exampleNote);
       expect(host.textContent).toContain(card.success);
     }

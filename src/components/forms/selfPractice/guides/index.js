@@ -7,7 +7,7 @@ import it from './it.js';
 import pt from './pt.js';
 
 const guides = { he, en, es, fr, de, it, pt };
-export const guideIds = ['time', 'enjoy', 'listen', 'values', 'cue', 'adjust', 'routine', 'direction', 'strengths', 'screen', 'alternatives', 'balance', 'enough', 'kindness', 'control', 'repair', 'request', 'decline', 'pause', 'feedback'];
+export const guideIds = ['time', 'enjoy', 'listen', 'values', 'cue', 'adjust', 'routine', 'direction', 'strengths', 'screen', 'alternatives', 'balance', 'enough', 'kindness', 'control', 'repair', 'request', 'decline', 'pause', 'feedback', 'feelings', 'overload', 'disappointment', 'winddown'];
 
 export function guideCards(language) {
   return guideIds.map(id => ({ id, ...guides[language][id] }));

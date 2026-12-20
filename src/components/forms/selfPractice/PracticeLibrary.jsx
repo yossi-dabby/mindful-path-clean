@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlarmClock, CheckCircle2, Clock, Clock3, Cloud, Compass, Footprints, Hand, Heart, HeartHandshake, LayoutGrid, Leaf, Lightbulb, ListOrdered, MessageCircle, MessageCircleQuestion, Pause, Pencil, RefreshCw, RotateCcw, Route, Smartphone, Sprout, Star, TreeDeciduous, Waypoints } from 'lucide-react';
+import { AlarmClock, CheckCircle2, Clock, Clock3, Cloud, Compass, Footprints, Hand, Heart, HeartHandshake, Layers, LayoutGrid, Leaf, Lightbulb, ListOrdered, MessageCircle, MessageCircleQuestion, Moon, Pause, Pencil, RefreshCw, RotateCcw, Route, Smartphone, Smile, Sprout, Star, TreeDeciduous, Umbrella, Waypoints } from 'lucide-react';
 import { practiceLocale } from '../practiceReviewPack';
 import PracticePilot from '../problemSolving/ProblemSolvingPilot';
 import { Landscape } from '../problemSolving/ExerciseDialog';
@@ -39,6 +39,10 @@ const artwork = {
   decline: { scene: 'fork', image: balance, duration: '3–5', Icon: Hand },
   pause: { scene: 'eve', duration: '3–5', Icon: Pause },
   feedback: { scene: 'day', image: collection, duration: '3–5', Icon: Lightbulb },
+  feelings: { scene: 'day', image: garden, duration: '3–5', Icon: Smile },
+  overload: { scene: 'end', image: routines, duration: '3–5', Icon: Layers },
+  disappointment: { scene: 'day', duration: '3–5', Icon: Umbrella },
+  winddown: { scene: 'eve', image: balance, duration: '3–5', Icon: Moon },
 };
 
 function Card({ card, copy, common, search }) {
@@ -50,7 +54,7 @@ function Card({ card, copy, common, search }) {
       <div className={shelf.banner}>
         <Landscape scene={scene} image={image} />
         <span className={shelf.clock}><Clock aria-hidden="true" /><bdi dir="ltr">{duration}</bdi> {copy.minutes}</span>
-        {groups.communication.includes(card.id) && <span className={shelf.badge}>{copy.badge}</span>}
+        {groups.emotions.includes(card.id) && <span className={shelf.badge}>{copy.badge}</span>}
       </div>
       <div className={shelf.description}>
         <h2>{card.title}</h2>

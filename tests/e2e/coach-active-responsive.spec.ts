@@ -152,6 +152,14 @@ for (const lang of ['en', 'he']) {
           const drawer = page.getByTestId('coach-action-drawer');
           await expect(drawer).toBeVisible();
           await expect(drawer).toBeInViewport();
+          // WebKit can report an intersecting drawer while it is still
+          // sliding into view. Exercise Escape on the fully open drawer.
+          await expect(drawer).toHaveAttribute('data-state', 'open');
+          await expect.poll(() => drawer.evaluate(el => {
+            const transform = getComputedStyle(el).transform;
+            const offset = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+            return Math.abs(offset) < 0.01 && !el.getAnimations().some(a => a.playState === 'running');
+          })).toBe(true);
           await page.keyboard.press('Escape');
         }
         await expect(plan).toBeHidden();

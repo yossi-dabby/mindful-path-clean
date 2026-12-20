@@ -24,7 +24,9 @@ function fixtures() {
       create: vi.fn(async () => ({ id: 'record1' })), filter: vi.fn(), update: vi.fn(),
     },
   };
-  const checkAccess = vi.fn(async () => ({ user_id: 'one', forms_review_allowed: true }));
+  const checkAccess = vi.fn(async () => ({
+    user_id: 'one', eligible: true, adult_status: 'confirmed', forms_review_allowed: false,
+  }));
   const refresh = vi.fn();
   const session = practiceSession({ userId: 'one', email: 'one@example.invalid', entities, checkAccess, refresh });
   return { entities, session, checkAccess, refresh };
@@ -73,10 +75,10 @@ describe('self-guided exercises', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each(practiceLocales)('presents fourteen topics including four complete read-only previews in %s', language => {
+  it.each(practiceLocales)('presents fourteen interactive topics in %s', language => {
     const library = libraryCopy[language];
     expect(Object.values(practiceEntry[language]).every(text => text.trim())).toBe(true);
-    expect(library.cards.map(card => card.id)).toEqual(['solve', 'start', 'time', 'enjoy', 'listen', 'values', ...guideIds]);
+    expect(library.cards.map(card => card.id)).toEqual(['solve', 'start', ...guideIds]);
     expect(library.cards).toHaveLength(14);
     expect(new Set(library.cards.map(card => card.title)).size).toBe(14);
     expect(Object.keys(groupLabels[language])).toEqual(Object.keys(groups));
@@ -85,12 +87,11 @@ describe('self-guided exercises', () => {
     for (const card of library.cards) {
       expect(card.title.trim()).toBeTruthy();
       expect(card.goal.trim()).toBeTruthy();
-      if (['start', 'solve', ...guideIds].includes(card.id)) {
-        expect(card.questions).toBeUndefined();
-      } else {
-        expect(card.example.trim()).toBeTruthy();
-        expect(card.questions).toHaveLength(4);
-        expect(new Set(card.questions.map(q => q.trim()).filter(Boolean)).size).toBe(4);
+      expect(card.questions).toBeUndefined();
+      if (guideIds.includes(card.id)) expect(card.steps).toHaveLength(4);
+      if (['time', 'enjoy', 'listen', 'values'].includes(card.id)) {
+        expect(card.summary.trim()).toBeTruthy();
+        expect(card.success.trim()).toBeTruthy();
       }
     }
     expect(Object.keys(library.start)).toEqual(Object.keys(libraryCopy.he.start));
@@ -259,7 +260,7 @@ describe('self-guided exercises', () => {
     await fill('[name=when]', 'Tomorrow');
     await press(copy.finish);
     await press(copy.goal);
-    stub.checkAccess.mockResolvedValueOnce({ user_id: 'one', forms_review_allowed: false });
+    stub.checkAccess.mockResolvedValueOnce({ user_id: 'one', eligible: false, adult_status: 'pending' });
     await press(copy.save);
     expect(host.querySelector('h2').textContent).toBe(copy.unavailable);
     expect(host.textContent).not.toContain('Read one line');
@@ -353,10 +354,38 @@ describe('self-guided exercises', () => {
     expect(answers(true, editAnswer({}, 'date', 'Today'), copies.he).action0).toBe('');
   });
 
+  it.each([false, true])('allows confirmed adults independently of forms review (%s)', async reviewer => {
+    const { session, checkAccess, entities } = stub;
+    checkAccess.mockResolvedValue({ user_id: 'one', eligible: true, adult_status: 'confirmed', forms_review_allowed: reviewer });
+    expect(await session.allowed()).toBe(true);
+    expect(entities.Goal.create).not.toHaveBeenCalled();
+    expect(await session.save('goal', 'My action')).toBe('saved');
+    expect(await session.save('journal', 'My notes')).toBe('saved');
+    expect(checkAccess).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    { adult_status: 'pending', eligible: false },
+    { adult_status: 'declined', eligible: false },
+    { adult_status: 'pending', eligible: true },
+    { adult_status: 'confirmed', eligible: false },
+    { adult_status: 'confirmed', eligible: true, deletion_pending: true },
+    { adult_status: 'confirmed', eligible: true, user_id: 'two' },
+    {},
+  ])('fails closed before starting or writing even with a reviewer flag, %j', async status => {
+    const { session, checkAccess, entities } = stub;
+    checkAccess.mockResolvedValue({ user_id: 'one', forms_review_allowed: true, ...status });
+    expect(await session.allowed()).toBe(false);
+    expect(await session.save('goal', 'X')).toBe('unavailable');
+    expect(await session.save('journal', 'Y')).toBe('unavailable');
+    expect(entities.Goal.create).not.toHaveBeenCalled();
+    expect(entities.ThoughtJournal.create).not.toHaveBeenCalled();
+  });
+
   it('blocks closed, revoked and wrong-user requests, including late authorization', async () => {
     const { session, checkAccess, entities } = stub;
-    checkAccess.mockResolvedValueOnce({ user_id: 'two', forms_review_allowed: true })
-      .mockResolvedValueOnce({ user_id: 'one', forms_review_allowed: false });
+    checkAccess.mockResolvedValueOnce({ user_id: 'two', eligible: true, adult_status: 'confirmed', forms_review_allowed: true })
+      .mockResolvedValueOnce({ user_id: 'one', eligible: false, adult_status: 'declined' });
     expect(await session.save('goal', 'X')).toBe('unavailable');
     expect(await session.save('journal', 'Y')).toBe('unavailable');
     const late = session.save('goal', 'X');

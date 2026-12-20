@@ -52,6 +52,20 @@ test('under-18 declaration blocks all protected tools on reload while support re
   expect(state.adult_status).toBe('declined');
 });
 
+for (const status of ['pending', 'declined', 'unavailable']) {
+  test('a practice deep link stays closed when account status is ' + status, async ({ page }) => {
+    const state = await setup(page);
+    state.available = status !== 'unavailable';
+    state.adult_status = state.available ? status : 'pending';
+    await page.goto('/TherapeuticForms?practice=time');
+    if (!state.available) await expect(page.getByRole('alert')).toContainText('could not check');
+    else if (status === 'pending') await expect(page.getByRole('dialog', { name: 'Confirm your age' })).toBeVisible();
+    else await expect(page.getByTestId('account-access-gate')).toContainText('under-18');
+    await expect(page.getByTestId('self-practice-library')).toHaveCount(0);
+    await expect(page.getByTestId('time-pilot')).toHaveCount(0);
+  });
+}
+
 test('initial access-service failure blocks protected UI and supports retry', async ({ page }) => {
   const state = await setup(page); state.available = false;
   await page.goto('/Chat');

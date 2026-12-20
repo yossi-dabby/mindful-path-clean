@@ -59,7 +59,7 @@ async function expectClearSupport(page: Page, language: string) {
 for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
   test('self practice through Tools, example and manual coach handoff in ' + lang, async ({ page }) => {
     test.setTimeout(60000);
-    await setup(page, lang, true, ['de', 'he', 'pt'].includes(lang) ? 'dark' : 'light');
+    await setup(page, lang, false, ['de', 'he', 'pt'].includes(lang) ? 'dark' : 'light');
     const writes: string[] = [];
     page.on('request', req => {
       if (req.method() === 'POST' && /\/entities\/(Goal|ThoughtJournal)|\/agents\//.test(req.url())) writes.push(req.url());
@@ -115,13 +115,13 @@ for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
 }
 
 for (const [index, id] of guideIds.entries()) {
-  const lang = (['he', 'en', 'es', 'fr', 'de', 'it', 'pt', 'he'] as const)[index];
+  const lang = (['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const)[index % 7];
   test('filter and complete ' + id + ' in ' + lang + ' with an editable example', async ({ page }) => {
     test.setTimeout(60000);
-    await setup(page, lang, true, index % 2 ? 'light' : 'dark');
+    await setup(page, lang, false, index % 2 ? 'light' : 'dark');
     await spaNavigate(page, '/TherapeuticForms?practice=library');
     const library = page.getByTestId('self-practice-library');
-    const group = index < 3 ? 'planning' : index < 5 ? 'personal' : 'digital';
+    const group = groups.planning.includes(id) ? 'planning' : groups.personal.includes(id) ? 'personal' : 'digital';
     const filter = library.getByRole('button', { name: groupLabels[lang][group], exact: false });
     await filter.click();
     await expect(filter).toHaveAttribute('aria-pressed', 'true');
@@ -141,6 +141,7 @@ for (const [index, id] of guideIds.entries()) {
       if (i === 3) await dialog.getByRole('textbox').fill('QA edited action');
       await press(i === 3 ? common.finish : common.next);
     }
+    await expect(dialog.getByRole('heading', { name: card.summary ?? common.summary, exact: true })).toBeVisible();
     await press(common.goal);
     await expect(dialog.getByRole('textbox')).toHaveValue('QA edited action');
     await press(common.cancel);
@@ -186,37 +187,36 @@ test('support stays clear at narrow widths, enlarged text and rotation, and open
   await expect(page).toHaveURL(/\/contact$/);
 });
 
-test('each preview opens four questions, returns to the grid and keeps the original exercise working', async ({ page }) => {
-  test.setTimeout(60000);
+test('reviewers can still open the original exercise from the full library', async ({ page }) => {
   await setup(page, 'en', true);
   await spaNavigate(page, '/TherapeuticForms?practice=library');
   const library = page.getByTestId('self-practice-library');
-  for (const card of libraryCopy.en.cards.slice(2, 6)) {
-    await library.locator('[data-topic="' + card.id + '"] a').click();
-    const preview = library.getByTestId('practice-preview');
-    await expect(preview.getByText(card.example!, { exact: true })).toBeVisible();
-    await expectClearSupport(page, 'en');
-    await preview.locator('summary').click();
-    await expect(preview.getByRole('listitem')).toHaveText(card.questions!);
-    await expect(preview.getByRole('textbox')).toHaveCount(0);
-    await library.getByRole('button', { name: libraryCopy.en.back, exact: true }).click();
-    await expect(library.locator('[data-topic]')).toHaveCount(14);
-  }
+  await expect(library.locator('article[data-topic]')).toHaveCount(14);
   await library.locator('[data-topic="solve"] a').click();
   await page.getByTestId('problem-solving-pilot').getByRole('button', { name: problemSolvingCopy.en.demo }).click();
   await expect(page.getByRole('dialog').locator('[name=problem]')).toHaveValue(problemSolvingCopy.en.example1);
 });
 
-test('an ordinary account cannot unlock practice from Tools or a direct link', async ({ page }) => {
+test('an ordinary adult can use practice but cannot see the review tools or professional PDFs', async ({ page }) => {
   await setup(page, 'en', false);
-  await spaNavigate(page, '/Tools');
-  await expect(page.locator('[data-tool="forms"]')).toBeVisible();
-  await expect(page.locator('[data-tool="practice"]')).toHaveCount(0);
-  await spaNavigate(page, '/TherapeuticForms?practice=start');
+  const reviewCalls: string[] = [];
+  page.on('request', req => {
+    // Vite also imports the client-side catalog validators from
+    // getHebrewFormsPilot/releases.js. Track both real data transports.
+    const { pathname } = new URL(req.url());
+    if (/\/functions\/getHebrewFormsPilot\/?$/.test(pathname) ||
+        pathname.startsWith('/api/hebrew-forms-pilot/')) reviewCalls.push(pathname);
+  });
+  await spaNavigate(page, '/TherapeuticForms');
   await expect(page.getByTestId('forms-empty-state')).toBeVisible();
-  await expect(page.getByTestId('self-practice-library')).toHaveCount(0);
-  await expect(page.getByTestId('start-task-pilot')).toHaveCount(0);
+  await expect(page.getByTestId('hebrew-forms-pilot')).toHaveCount(0);
+  await expect(page.getByTestId('english-forms-pilot')).toHaveCount(0);
+  await expect(page.getByTestId('problem-solving-pilot')).toHaveCount(0);
+  await expect(page.getByTestId('therapeutic-forms-page').locator('a[href$=".pdf" i],input[type=file]')).toHaveCount(0);
+  await page.getByRole('link', { name: practiceEntry.en.title, exact: true }).click();
+  await expect(page.getByTestId('self-practice-library').locator('article[data-topic]')).toHaveCount(14);
   await spaNavigate(page, '/TherapeuticForms?practice=balance');
-  await expect(page.getByTestId('forms-empty-state')).toBeVisible();
-  await expect(page.getByTestId('balance-pilot')).toHaveCount(0);
+  await page.getByTestId('balance-pilot').getByRole('button', { name: problemSolvingCopy.en.start, exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('');
+  expect(reviewCalls).toEqual([]);
 });

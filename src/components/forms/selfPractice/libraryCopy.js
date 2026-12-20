@@ -9,12 +9,9 @@ function problemTitle(locale) {
 export const libraryCopy = {
   "he": {
     "back": "לספרייה",
-    "preview": "הצצה לתרגול",
     "badge": "חדש",
     "open": "פתיחת התרגול",
     "minutes": "דקות",
-    "steps": "צעדי התרגול",
-    "example": "דוגמה מהיום־יום",
     "cards": [
       {
         "id": "solve",
@@ -25,54 +22,6 @@ export const libraryCopy = {
         "id": "start",
         "title": "איך מתחילים משימה?",
         "goal": "לפרק משימה גדולה לצעד ראשון של שתי דקות."
-      },
-      {
-        "id": "time",
-        "title": "זמן עם מרווח לנשימה",
-        "goal": "לתכנן את הזמן ולהשאיר מקום לשינויים.",
-        "example": "יש לי חצי שעה לקניות. אקדיש חמש דקות לרשימה, עשרים לקנייה וחמש לעיכובים. אם אתעכב, אקנה רק את הדרוש להיום.",
-        "questions": [
-          "מה חשוב לסיים, וכמה זמן עומד לרשותי?",
-          "מהם שלבי המשימה וכמה זמן אקצה לכל שלב?",
-          "כמה זמן אשאיר להפסקה או לעיכוב?",
-          "על מה אוכל לוותר הפעם אם התכנון ישתנה?"
-        ]
-      },
-      {
-        "id": "enjoy",
-        "title": "פעילות קטנה שעושה לי טוב",
-        "goal": "למצוא זמן למשהו שאוהבים, גם ביום עמוס.",
-        "example": "אני רוצה לחזור לקרוא. אחרי ארוחת הערב אקרא עמוד אחד בכורסה. אם הערב יהיה עמוס, אקרא פסקה אחת.",
-        "questions": [
-          "איזו פעילות הייתי רוצה להחזיר ליום שלי?",
-          "מהי הגרסה הקטנה ביותר שעדיין מהנה עבורי?",
-          "איפה ומתי אוכל לשלב אותה בשגרה?",
-          "אחרי הניסיון, מה ארצה לשמור או לשנות בפעם הבאה?"
-        ]
-      },
-      {
-        "id": "listen",
-        "title": "האם הבנתי נכון?",
-        "goal": "להפריד בין מה שנאמר לבין הפירוש שנתתי למילים.",
-        "example": "חבר כתב ״נדבר אחר כך״. חשבתי שהוא כועס, אבל ייתכן שהוא עסוק. אם מתאים לי לברר, אוכל לשאול ״מתי נוח לך לדבר?״",
-        "questions": [
-          "בשיחה רגועה או בדוגמה דמיונית, מה נאמר בפועל?",
-          "איזו משמעות הוספתי למילים האלה?",
-          "איזה פירוש נוסף ייתכן?",
-          "אם נוח ובטוח לברר, איזו שאלה אוכל לשאול כדי להבין טוב יותר?"
-        ]
-      },
-      {
-        "id": "values",
-        "title": "מה חשוב לי היום?",
-        "goal": "לבחור פעולה קטנה שמבטאת ערך שחשוב לי.",
-        "example": "סקרנות חשובה לי. בהפסקה אקרא על צמח שמעניין אותי. אם הזמן קצר, אכתוב שאלה שאוכל לחקור בהמשך.",
-        "questions": [
-          "איזה ערך חשוב לי היום, למשל סקרנות, נדיבות או יצירתיות?",
-          "איזו פעולה תוכל לבטא אותו היום?",
-          "מה מתאים לזמן ולכוחות שיש לי, ומה החלופה הקטנה יותר?",
-          "בסיום, באיזה אופן הפעולה ביטאה את מה שחשוב לי?"
-        ]
       },
       ...guideCards('he'),
     ],
@@ -108,12 +57,9 @@ export const libraryCopy = {
   },
   "en": {
     "back": "Library",
-    "preview": "Preview practice",
     "badge": "New",
     "open": "Open practice",
     "minutes": "min",
-    "steps": "Practice steps",
-    "example": "An everyday example",
     "cards": [
       {
         "id": "solve",
@@ -124,54 +70,6 @@ export const libraryCopy = {
         "id": "start",
         "title": "Getting started on a task",
         "goal": "Turn a big task into an easy first action."
-      },
-      {
-        "id": "time",
-        "title": "A plan with time to spare",
-        "goal": "Make a plan that leaves room for change.",
-        "example": "I have half an hour to shop. I’ll allow five minutes for my list, twenty for shopping and five for delays. If time runs short, I’ll buy only what I need today.",
-        "questions": [
-          "What needs to get done, and how much time do I have?",
-          "What are the steps, and how long will I allow for each?",
-          "How much time will I set aside for a break or delay?",
-          "If things change, what can wait until another day?"
-        ]
-      },
-      {
-        "id": "enjoy",
-        "title": "A little time for something I enjoy",
-        "goal": "Make space for a favourite activity in an ordinary day.",
-        "example": "I’d like to read again. After dinner, I’ll read one page in my armchair. On a busy evening, one paragraph will do.",
-        "questions": [
-          "What would I like to bring back into my day?",
-          "What is the smallest version I would still enjoy?",
-          "Where and when could I fit it into my routine?",
-          "After trying it, what would I keep or change next time?"
-        ]
-      },
-      {
-        "id": "listen",
-        "title": "Did I understand that correctly?",
-        "goal": "Separate what I heard from what I thought it meant.",
-        "example": "A friend wrote, “Let’s talk later.” I thought they were upset, but they might be busy. If I want to check, I could ask, “When would be a good time to talk?”",
-        "questions": [
-          "In a calm or imaginary conversation, what was actually said?",
-          "What meaning did I add to those words?",
-          "What is another possible interpretation?",
-          "If it feels safe and comfortable, what open question could I ask?"
-        ]
-      },
-      {
-        "id": "values",
-        "title": "What matters to me today?",
-        "goal": "Choose a small action that reflects a personal value.",
-        "example": "Curiosity matters to me. During my break, I’ll read about a plant I like. If time is short, I’ll jot down a question to explore later.",
-        "questions": [
-          "Which value matters to me today, such as curiosity, kindness or creativity?",
-          "What could I do today to express it?",
-          "What fits my time and energy, and what would be a smaller alternative?",
-          "Afterwards, how did my action reflect what matters to me?"
-        ]
       },
       ...guideCards('en'),
     ],
@@ -207,12 +105,9 @@ export const libraryCopy = {
   },
   "es": {
     "back": "Biblioteca",
-    "preview": "Vista previa",
     "badge": "Nuevo",
     "open": "Abrir práctica",
     "minutes": "min",
-    "steps": "Pasos de la práctica",
-    "example": "Un ejemplo cotidiano",
     "cards": [
       {
         "id": "solve",
@@ -223,54 +118,6 @@ export const libraryCopy = {
         "id": "start",
         "title": "Cómo empezar una tarea",
         "goal": "Convierte una tarea grande en una acción sencilla."
-      },
-      {
-        "id": "time",
-        "title": "Un plan con margen",
-        "goal": "Organiza el tiempo y deja espacio para los cambios.",
-        "example": "Tengo media hora para hacer la compra. Reservo cinco minutos para la lista, veinte para comprar y cinco para imprevistos. Si me retraso, compraré solo lo necesario para hoy.",
-        "questions": [
-          "¿Qué necesito terminar y cuánto tiempo tengo?",
-          "¿Cuáles son los pasos y cuánto tiempo dedicaré a cada uno?",
-          "¿Qué margen dejaré para descansar o para imprevistos?",
-          "Si el plan cambia, ¿qué puedo dejar para otro día?"
-        ]
-      },
-      {
-        "id": "enjoy",
-        "title": "Un rato para algo que disfruto",
-        "goal": "Busca un hueco en tu día para una actividad que te guste.",
-        "example": "Quiero volver a leer. Después de cenar, leeré una página en mi sillón. Si tengo poco tiempo, bastará con un párrafo.",
-        "questions": [
-          "¿Qué actividad me gustaría recuperar?",
-          "¿Cuál es la versión más breve que aún disfrutaría?",
-          "¿Dónde y cuándo podría incorporarla a mi rutina?",
-          "Después de probarla, ¿qué mantendría o cambiaría la próxima vez?"
-        ]
-      },
-      {
-        "id": "listen",
-        "title": "¿Lo he entendido bien?",
-        "goal": "Distingue lo que has oído de tu interpretación.",
-        "example": "Un amigo escribió «Hablamos luego». Pensé que estaba molesto, pero quizá está ocupado. Si quiero aclararlo, puedo preguntar «¿Cuándo te viene bien hablar?».",
-        "questions": [
-          "En una conversación tranquila o imaginaria, ¿qué se dijo exactamente?",
-          "¿Qué significado añadí a esas palabras?",
-          "¿Qué otra explicación podría haber?",
-          "Si me siento a gusto y a salvo, ¿qué pregunta abierta podría hacer?"
-        ]
-      },
-      {
-        "id": "values",
-        "title": "¿Qué me importa hoy?",
-        "goal": "Elige una acción pequeña que refleje un valor personal.",
-        "example": "Valoro la curiosidad. En el descanso leeré sobre una planta que me interesa. Si tengo poco tiempo, anotaré una pregunta para explorarla después.",
-        "questions": [
-          "¿Qué valor me importa hoy, por ejemplo, la curiosidad, la generosidad o la creatividad?",
-          "¿Cómo podría expresarlo hoy con una acción?",
-          "¿Qué se ajusta a mi tiempo y energía? ¿Qué alternativa más pequeña tengo?",
-          "Al terminar, ¿cómo reflejó mi acción lo que me importa?"
-        ]
       },
       ...guideCards('es'),
     ],
@@ -306,12 +153,9 @@ export const libraryCopy = {
   },
   "fr": {
     "back": "Bibliothèque",
-    "preview": "Aperçu",
     "badge": "Nouveau",
     "open": "Ouvrir l’exercice",
     "minutes": "min",
-    "steps": "Étapes de l’exercice",
-    "example": "Un exemple du quotidien",
     "cards": [
       {
         "id": "solve",
@@ -322,54 +166,6 @@ export const libraryCopy = {
         "id": "start",
         "title": "Commencer une tâche",
         "goal": "Transformez une tâche importante en une première action simple."
-      },
-      {
-        "id": "time",
-        "title": "Un planning avec de la marge",
-        "goal": "Organisez votre temps en prévoyant les imprévus.",
-        "example": "J’ai une demi-heure pour les courses. Je prévois cinq minutes pour la liste, vingt pour les achats et cinq de marge. En cas de retard, je me limiterai au nécessaire pour aujourd’hui.",
-        "questions": [
-          "Que dois-je terminer et de combien de temps est-ce que je dispose ?",
-          "Quelles sont les étapes et combien de temps prévoir pour chacune ?",
-          "Quelle marge garder pour une pause ou un retard ?",
-          "Si le programme change, que puis-je remettre à plus tard ?"
-        ]
-      },
-      {
-        "id": "enjoy",
-        "title": "Un moment pour ce qui me plaît",
-        "goal": "Faites une place à une activité que vous aimez.",
-        "example": "J’aimerais reprendre la lecture. Après le dîner, je lirai une page dans mon fauteuil. Si la soirée est chargée, un paragraphe suffira.",
-        "questions": [
-          "Quelle activité aimerais-je retrouver au quotidien ?",
-          "Quelle version courte me ferait encore plaisir ?",
-          "Où et quand puis-je l’intégrer à ma routine ?",
-          "Après cet essai, que garder ou changer la prochaine fois ?"
-        ]
-      },
-      {
-        "id": "listen",
-        "title": "Ai-je bien compris ?",
-        "goal": "Distinguez les mots entendus du sens que vous leur prêtez.",
-        "example": "Un ami a écrit « On se parle plus tard ». Je l’ai cru contrarié, mais il est peut-être occupé. Si je souhaite vérifier, je peux demander « Quand pourrais-tu en parler ? ».",
-        "questions": [
-          "Dans une conversation calme ou imaginaire, quels mots ont été prononcés ?",
-          "Quel sens ai-je donné à ces mots ?",
-          "Quelle autre interprétation est possible ?",
-          "Si je me sens à l’aise et en sécurité, quelle question ouverte pourrais-je poser ?"
-        ]
-      },
-      {
-        "id": "values",
-        "title": "Qu’est-ce qui compte pour moi aujourd’hui ?",
-        "goal": "Choisissez une petite action qui reflète une valeur personnelle.",
-        "example": "La curiosité compte pour moi. Pendant ma pause, je lirai un article sur une plante. Si je manque de temps, je noterai une question à explorer plus tard.",
-        "questions": [
-          "Quelle valeur compte pour moi aujourd’hui, par exemple la curiosité, la générosité ou la créativité ?",
-          "Comment puis-je l’exprimer aujourd’hui par une action ?",
-          "Que puis-je faire avec le temps et l’énergie dont je dispose ? Quelle version plus simple envisager ?",
-          "Après coup, comment cette action a-t-elle reflété ce qui compte pour moi ?"
-        ]
       },
       ...guideCards('fr'),
     ],
@@ -405,12 +201,9 @@ export const libraryCopy = {
   },
   "de": {
     "back": "Bibliothek",
-    "preview": "Vorschau",
     "badge": "Neu",
     "open": "Übung öffnen",
     "minutes": "Min.",
-    "steps": "Übungsschritte",
-    "example": "Beispiel aus dem Alltag",
     "cards": [
       {
         "id": "solve",
@@ -421,54 +214,6 @@ export const libraryCopy = {
         "id": "start",
         "title": "Mit einer Aufgabe anfangen",
         "goal": "Machen Sie aus einer großen Aufgabe einen einfachen ersten Schritt."
-      },
-      {
-        "id": "time",
-        "title": "Ein Plan mit Zeitpuffer",
-        "goal": "Planen Sie eine Aufgabe mit Spielraum für Änderungen.",
-        "example": "Ich habe eine halbe Stunde für den Einkauf. Fünf Minuten für die Liste, zwanzig für den Einkauf und fünf als Puffer. Wird es knapp, kaufe ich nur das Nötigste für heute.",
-        "questions": [
-          "Was muss fertig werden und wie viel Zeit habe ich?",
-          "Welche Schritte sind nötig und wie viel Zeit plane ich jeweils ein?",
-          "Wie viel Zeit lasse ich für eine Pause oder Verzögerung frei?",
-          "Was kann ich verschieben, wenn sich der Plan ändert?"
-        ]
-      },
-      {
-        "id": "enjoy",
-        "title": "Zeit für etwas, das mir Freude macht",
-        "goal": "Finden Sie Platz für eine Lieblingsbeschäftigung.",
-        "example": "Ich möchte wieder lesen. Nach dem Abendessen lese ich im Sessel eine Seite. Ist wenig Zeit, genügt ein Absatz.",
-        "questions": [
-          "Was möchte ich wieder in meinen Alltag aufnehmen?",
-          "Welche kurze Variante würde mir noch Freude machen?",
-          "Wo und wann passt sie in meinen Tagesablauf?",
-          "Was möchte ich nach dem Ausprobieren beibehalten oder ändern?"
-        ]
-      },
-      {
-        "id": "listen",
-        "title": "Habe ich das richtig verstanden?",
-        "goal": "Unterscheiden Sie den Wortlaut von Ihrer eigenen Deutung.",
-        "example": "Ein Freund schrieb, wir könnten später reden. Ich dachte, er sei verärgert. Vielleicht hat er gerade viel zu tun. Ich könnte fragen, wann es ihm passen würde.",
-        "questions": [
-          "Was wurde in einem ruhigen oder erfundenen Gespräch genau gesagt?",
-          "Welche Bedeutung habe ich den Worten gegeben?",
-          "Welche andere Deutung ist möglich?",
-          "Wenn ich mich sicher und wohl fühle, welche offene Frage könnte ich stellen?"
-        ]
-      },
-      {
-        "id": "values",
-        "title": "Was ist mir heute wichtig?",
-        "goal": "Wählen Sie eine kleine Handlung, die zu einem persönlichen Wert passt.",
-        "example": "Neugier ist mir wichtig. In der Pause lese ich über eine interessante Pflanze. Ist die Zeit knapp, notiere ich eine Frage für später.",
-        "questions": [
-          "Welcher Wert ist mir heute wichtig, etwa Neugier, Großzügigkeit oder Kreativität?",
-          "Mit welcher Handlung könnte ich ihn heute ausdrücken?",
-          "Was passt zu meiner Zeit und Kraft? Welche kleinere Alternative gibt es?",
-          "Wie hat meine Handlung gezeigt, was mir wichtig ist?"
-        ]
       },
       ...guideCards('de'),
     ],
@@ -504,12 +249,9 @@ export const libraryCopy = {
   },
   "it": {
     "back": "Biblioteca",
-    "preview": "Anteprima",
     "badge": "Novità",
     "open": "Apri esercizio",
     "minutes": "min",
-    "steps": "Passaggi dell’esercizio",
-    "example": "Un esempio quotidiano",
     "cards": [
       {
         "id": "solve",
@@ -520,54 +262,6 @@ export const libraryCopy = {
         "id": "start",
         "title": "Iniziare un compito",
         "goal": "Trasforma un compito impegnativo in un primo gesto semplice."
-      },
-      {
-        "id": "time",
-        "title": "Un piano con un po’ di margine",
-        "goal": "Organizza il tempo lasciando spazio agli imprevisti.",
-        "example": "Ho mezz’ora per fare la spesa. Dedico cinque minuti alla lista, venti agli acquisti e cinque agli imprevisti. Se faccio tardi, comprerò solo il necessario per oggi.",
-        "questions": [
-          "Che cosa devo finire e quanto tempo ho?",
-          "Quali sono i passaggi e quanto tempo dedicherò a ognuno?",
-          "Quanto tempo lascerò per una pausa o un ritardo?",
-          "Se il programma cambia, che cosa posso rimandare?"
-        ]
-      },
-      {
-        "id": "enjoy",
-        "title": "Tempo per qualcosa che mi piace",
-        "goal": "Trova un momento per un’attività che ti piace.",
-        "example": "Vorrei tornare a leggere. Dopo cena leggerò una pagina in poltrona. Se la serata è piena, basterà un paragrafo.",
-        "questions": [
-          "Quale attività vorrei riprendere?",
-          "Qual è la versione più breve che mi darebbe comunque piacere?",
-          "Dove e quando potrei inserirla nella mia giornata?",
-          "Dopo questa prova, che cosa terrei o cambierei la prossima volta?"
-        ]
-      },
-      {
-        "id": "listen",
-        "title": "Ho capito bene?",
-        "goal": "Distingui le parole che hai sentito dal significato che hai dato loro.",
-        "example": "Un amico ha scritto «Parliamo dopo». Ho pensato che fosse arrabbiato, ma forse è occupato. Se voglio chiarire, posso chiedere «Quando ti andrebbe di parlare?».",
-        "questions": [
-          "In una conversazione tranquilla o immaginaria, quali parole sono state dette?",
-          "Che significato ho dato a quelle parole?",
-          "Quale altra interpretazione è possibile?",
-          "Se mi sento a mio agio e al sicuro, quale domanda aperta potrei fare?"
-        ]
-      },
-      {
-        "id": "values",
-        "title": "Che cosa conta per me oggi?",
-        "goal": "Scegli una piccola azione che rispecchi un valore personale.",
-        "example": "Per me la curiosità è importante. Durante la pausa leggerò qualcosa su una pianta. Se ho poco tempo, annoterò una domanda da approfondire più tardi.",
-        "questions": [
-          "Quale valore conta per me oggi, ad esempio curiosità, generosità o creatività?",
-          "Con quale azione potrei esprimerlo oggi?",
-          "Che cosa posso fare con il tempo e le energie disponibili? Qual è l’alternativa più semplice?",
-          "In che modo la mia azione ha rispecchiato ciò che conta per me?"
-        ]
       },
       ...guideCards('it'),
     ],
@@ -603,12 +297,9 @@ export const libraryCopy = {
   },
   "pt": {
     "back": "Biblioteca",
-    "preview": "Ver prévia",
     "badge": "Novo",
     "open": "Abrir prática",
     "minutes": "min",
-    "steps": "Etapas da prática",
-    "example": "Um exemplo do dia a dia",
     "cards": [
       {
         "id": "solve",
@@ -619,54 +310,6 @@ export const libraryCopy = {
         "id": "start",
         "title": "Como começar uma tarefa",
         "goal": "Transforme uma tarefa grande em uma primeira ação simples."
-      },
-      {
-        "id": "time",
-        "title": "Um plano com tempo de sobra",
-        "goal": "Planeje uma tarefa deixando espaço para imprevistos.",
-        "example": "Tenho meia hora para fazer compras. Vou reservar cinco minutos para a lista, vinte para as compras e cinco para imprevistos. Se houver atraso, comprarei só o necessário para hoje.",
-        "questions": [
-          "O que preciso terminar e quanto tempo tenho?",
-          "Quais são as etapas e quanto tempo vou reservar para cada uma?",
-          "Quanto tempo vou deixar para uma pausa ou um atraso?",
-          "Se o plano mudar, o que posso deixar para outro dia?"
-        ]
-      },
-      {
-        "id": "enjoy",
-        "title": "Um tempo para algo que eu gosto de fazer",
-        "goal": "Encontre espaço no dia para uma atividade prazerosa.",
-        "example": "Quero voltar a ler. Depois do jantar, vou ler uma página na poltrona. Se a noite estiver corrida, um parágrafo já basta.",
-        "questions": [
-          "Que atividade gostaria de retomar?",
-          "Qual é a versão mais curta que ainda me daria prazer?",
-          "Onde e quando posso encaixá-la na rotina?",
-          "Depois de experimentar, o que quero manter ou mudar na próxima vez?"
-        ]
-      },
-      {
-        "id": "listen",
-        "title": "Será que entendi bem?",
-        "goal": "Separe o que ouviu da interpretação que fez.",
-        "example": "Um amigo escreveu “Falamos depois”. Pensei que ele estivesse chateado, mas talvez esteja ocupado. Se eu quiser esclarecer, posso perguntar “Qual é um bom horário para conversar?”.",
-        "questions": [
-          "Em uma conversa tranquila ou imaginária, o que foi dito de fato?",
-          "Que sentido dei a essas palavras?",
-          "Que outra interpretação seria possível?",
-          "Se eu sentir segurança e conforto, que pergunta aberta posso fazer?"
-        ]
-      },
-      {
-        "id": "values",
-        "title": "O que importa para mim hoje?",
-        "goal": "Escolha uma pequena ação que expresse um valor pessoal.",
-        "example": "A curiosidade é importante para mim. Na pausa, vou ler sobre uma planta que me interessa. Se faltar tempo, vou anotar uma pergunta para pesquisar depois.",
-        "questions": [
-          "Que valor é importante para mim hoje, como curiosidade, generosidade ou criatividade?",
-          "Que ação pode expressar esse valor hoje?",
-          "O que cabe no meu tempo e na minha energia? Qual seria uma alternativa menor?",
-          "Ao terminar, como a ação refletiu o que importa para mim?"
-        ]
       },
       ...guideCards('pt'),
     ],

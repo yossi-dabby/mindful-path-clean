@@ -1,4 +1,52 @@
 export default {
+  time: {
+    title: "Un planning avec de la marge",
+    goal: "Organisez votre temps en prévoyant les imprévus.",
+    summary: "Mon programme avec une marge",
+    success: "Une fois la tâche terminée, voyez si la marge a suffi et ajustez-la pour la prochaine fois.",
+    steps: [
+      ["Que dois-je terminer et de combien de temps est-ce que je dispose ?", "J’ai une demi-heure pour faire les courses du dîner."],
+      ["Quelles sont les étapes et combien de temps prévoir pour chacune ?", "Cinq minutes pour la liste et vingt pour les courses."],
+      ["Quelle marge garder pour une pause ou un retard ?", "Je garde cinq minutes pour l’attente à la caisse."],
+      ["Que vais-je faire dans le temps prévu et que pourrai-je reporter en cas de retard ?", "Aujourd’hui, j’achèterai de quoi dîner. Si la file est longue, le reste attendra demain."],
+    ],
+  },
+  enjoy: {
+    title: "Un moment pour ce qui me plaît",
+    goal: "Faites une place à une activité que vous aimez.",
+    summary: "Un moment pour moi",
+    success: "Après cet essai, notez ce qui vous a plu et ce que vous aimeriez changer la prochaine fois.",
+    steps: [
+      ["Quelle activité aimerais-je retrouver au quotidien ?", "J’aimerais retrouver le plaisir de lire."],
+      ["Quelle version courte me ferait encore plaisir ?", "Même une page d’un livre que j’aime."],
+      ["Où et quand puis-je l’intégrer à ma routine ?", "Après le dîner, dans le fauteuil près de la fenêtre."],
+      ["Que vais-je essayer aujourd’hui ? Si j’ai moins de temps, qu’est-ce qui me suffira ?", "Après le dîner, je lirai une page dans mon fauteuil. Si le temps manque, je lirai un paragraphe."],
+    ],
+  },
+  listen: {
+    title: "Ai-je bien compris ?",
+    goal: "Distinguez les mots entendus du sens que vous leur prêtez.",
+    summary: "Une question que je pourrais poser",
+    success: "Vous pouvez garder cette question pour vous. À vous de décider si vous souhaitez la poser et à quel moment.",
+    steps: [
+      ["Dans une conversation calme ou imaginaire, quels mots ont été prononcés ?", "Un ami m’a écrit « On se parle plus tard »."],
+      ["Quel sens ai-je donné à ces mots ?", "J’ai pensé qu’il m’en voulait."],
+      ["Quelle autre interprétation est possible ?", "Il est peut-être occupé et préfère en parler quand il aura plus de temps."],
+      ["Si je me sens à l’aise et en sécurité, que pourrais-je demander ? Je peux aussi attendre.", "Si je le souhaite, je demanderai « Quand est-ce que ça t’arrangerait de parler ? »."],
+    ],
+  },
+  values: {
+    title: "Qu’est-ce qui compte pour moi aujourd’hui ?",
+    goal: "Choisissez une petite action qui reflète une valeur personnelle.",
+    summary: "Ma valeur en pratique",
+    success: "En fin de journée, demandez-vous comment cette action a exprimé ce qui compte pour vous.",
+    steps: [
+      ["Quelle valeur compte pour moi aujourd’hui, par exemple la curiosité, la générosité ou la créativité ?", "La curiosité."],
+      ["Comment puis-je l’exprimer aujourd’hui par une action ?", "Découvrir quelque chose sur la plante que j’ai vue en allant au travail."],
+      ["Que puis-je faire avec le temps et l’énergie dont je dispose ? Quelle version plus simple envisager ?", "J’ai dix minutes de pause. Si j’ai peu de temps, je peux noter une question."],
+      ["Que vais-je faire aujourd’hui et à quel moment ?", "À la pause déjeuner, je chercherai le nom de la plante que j’ai vue ce matin."],
+    ],
+  },
   cue: {
     title: "Un rappel au bon endroit",
     goal: "Placez un petit repère là où vous en aurez besoin.",

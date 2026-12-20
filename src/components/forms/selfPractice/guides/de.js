@@ -1,4 +1,52 @@
 export default {
+  time: {
+    title: "Ein Plan mit Zeitpuffer",
+    goal: "Planen Sie eine Aufgabe mit Spielraum für Änderungen.",
+    summary: "Mein Plan mit Zeitpuffer",
+    success: "Prüfen Sie danach, ob der Puffer gereicht hat. Beim nächsten Mal können Sie ihn anpassen.",
+    steps: [
+      ["Was muss fertig werden und wie viel Zeit habe ich?", "Ich habe eine halbe Stunde für den Einkauf zum Abendessen."],
+      ["Welche Schritte sind nötig und wie viel Zeit plane ich jeweils ein?", "Fünf Minuten für die Liste und zwanzig Minuten zum Einkaufen."],
+      ["Wie viel Zeit lasse ich für eine Pause oder Verzögerung frei?", "Ich lasse fünf Minuten für die Warteschlange an der Kasse frei."],
+      ["Was erledige ich in der verfügbaren Zeit und was kann bei einer Verzögerung warten?", "Heute kaufe ich fürs Abendessen ein. Bei einer langen Schlange verschiebe ich den Rest auf morgen."],
+    ],
+  },
+  enjoy: {
+    title: "Zeit für etwas, das mir Freude macht",
+    goal: "Finden Sie Platz für eine Lieblingsbeschäftigung.",
+    summary: "Ein Moment für mich",
+    success: "Achten Sie danach darauf, was Ihnen Freude gemacht hat und was Sie beim nächsten Mal ändern möchten.",
+    steps: [
+      ["Was möchte ich wieder in meinen Alltag aufnehmen?", "Ich möchte wieder zum Vergnügen lesen."],
+      ["Welche kurze Variante würde mir noch Freude machen?", "Schon eine Seite aus einem Buch, das ich mag."],
+      ["Wo und wann passt sie in meinen Tagesablauf?", "Nach dem Abendessen im Sessel am Fenster."],
+      ["Was probiere ich heute aus und was reicht mir, wenn ich weniger Zeit habe?", "Nach dem Abendessen lese ich im Sessel eine Seite. Bei wenig Zeit lese ich einen Absatz."],
+    ],
+  },
+  listen: {
+    title: "Habe ich das richtig verstanden?",
+    goal: "Unterscheiden Sie den Wortlaut von Ihrer eigenen Deutung.",
+    summary: "Eine mögliche Frage",
+    success: "Sie können die Frage für sich behalten. Sie entscheiden, ob und wann Sie sie stellen.",
+    steps: [
+      ["Was wurde in einem ruhigen oder erfundenen Gespräch genau gesagt?", "Ein Freund schrieb mir „Wir reden später“."],
+      ["Welche Bedeutung habe ich den Worten gegeben?", "Ich dachte, er sei sauer auf mich."],
+      ["Welche andere Deutung ist möglich?", "Vielleicht hat er gerade viel zu tun und möchte später in Ruhe reden."],
+      ["Was könnte ich fragen, wenn ich mich damit sicher und wohl fühle? Ich kann auch abwarten.", "Wenn es für mich passt, frage ich „Wann hättest du Zeit zum Reden?“"],
+    ],
+  },
+  values: {
+    title: "Was ist mir heute wichtig?",
+    goal: "Wählen Sie eine kleine Handlung, die zu einem persönlichen Wert passt.",
+    summary: "Mein Wert im Alltag",
+    success: "Überlegen Sie am Abend, wie dieser Schritt gezeigt hat, was Ihnen wichtig ist.",
+    steps: [
+      ["Welcher Wert ist mir heute wichtig, etwa Neugier, Großzügigkeit oder Kreativität?", "Neugier."],
+      ["Mit welcher Handlung könnte ich ihn heute ausdrücken?", "Etwas über die Pflanze erfahren, die ich auf dem Weg zur Arbeit gesehen habe."],
+      ["Was passt zu meiner Zeit und Kraft? Welche kleinere Alternative gibt es?", "Ich habe zehn Minuten Pause. Bei wenig Zeit kann ich eine Frage aufschreiben."],
+      ["Was werde ich heute tun und wann?", "In der Mittagspause suche ich nach dem Namen der Pflanze, die ich heute Morgen gesehen habe."],
+    ],
+  },
   cue: {
     title: "Eine Erinnerung am richtigen Ort",
     goal: "Platzieren Sie eine kleine Gedächtnisstütze dort, wo Sie sie brauchen.",

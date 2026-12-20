@@ -11,7 +11,7 @@ import { practiceSession } from './practiceSave';
 import ExerciseDialog, { Landscape } from './ExerciseDialog';
 import ui from './practice.module.css';
 
-// The parent checks canReviewForms and remounts this boundary on account changes.
+// The parent checks adult eligibility and remounts this boundary on account changes.
 export default function PracticePilot({ user, locale, task, image }) {
   const language = practiceLocale(locale);
   const copy = task ? { ...problemSolvingCopy[language], ...task } : problemSolvingCopy[language];

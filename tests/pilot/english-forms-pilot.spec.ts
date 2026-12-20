@@ -298,7 +298,7 @@ test('an authorized reviewer can practice even where the PDF collection is unava
   await expect(dialog.locator('textarea')).toHaveValue(/après le dîner/);
 });
 
-test('a lesson anchor cannot give an ordinary account practice access', async ({ page }) => {
+test('the legacy lesson anchor does not expose the embedded review pilot to ordinary accounts', async ({ page }) => {
   await session(page, 'user');
   await page.goto(preview + '#problem-solving');
   await expect(page.getByTestId('forms-empty-state')).toBeVisible();

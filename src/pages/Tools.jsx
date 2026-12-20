@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BookOpenCheck, Brain, ChevronRight, Dumbbell, Gamepad2, Library, PlaySquare, Route, Sprout, Target } from 'lucide-react';
 import { createPageUrl } from '../utils';
 import { Card } from '@/components/ui/card';
+import { hasFormsForTools } from '@/data/therapeuticForms/libraryVisibility.js';
 import { useAccountAccess } from '@/lib/accountAccess';
 import { practiceLocale } from '@/components/forms/practiceReviewPack';
 import { practiceEntry, practiceSearch } from '@/components/forms/selfPractice/practiceEntry';
@@ -12,14 +13,16 @@ import { cn } from '@/lib/utils';
 
 export default function Tools() {
   const { t, i18n } = useTranslation();
-  const { canPractice } = useAccountAccess();
-  const entry = canPractice && practiceEntry[practiceLocale(i18n.resolvedLanguage || i18n.language)];
+  const { canPractice, canReviewForms } = useAccountAccess();
+  const language = i18n.resolvedLanguage || i18n.language;
+  const entry = canPractice && practiceEntry[practiceLocale(language)];
+  const showForms = hasFormsForTools(language, canReviewForms);
   const isRtl = i18n.dir() === 'rtl';
   const Arrow = isRtl ? ({ className }) => <ChevronRight className={cn(className, 'rotate-180')} /> : ChevronRight;
   const items = [
   { key: 'exercises', path: 'Exercises', Icon: Dumbbell, art: 'progress' },
   ...(entry ? [{ key: 'practice', path: 'TherapeuticForms', search: practiceSearch(), Icon: Sprout, art: 'leaves', entry }] : []),
-  { key: 'forms', path: 'TherapeuticForms', Icon: BookOpenCheck, art: 'sprout' },
+  ...(showForms ? [{ key: 'forms', path: 'TherapeuticForms', Icon: BookOpenCheck, art: 'sprout' }] : []),
   { key: 'videos', path: 'Videos', Icon: PlaySquare, art: 'leaves' },
   { key: 'games', path: 'ExperientialGames', Icon: Gamepad2, art: 'sprout' },
   { key: 'journeys', path: 'Journeys', Icon: Route, art: 'route' },

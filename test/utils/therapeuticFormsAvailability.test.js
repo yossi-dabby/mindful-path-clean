@@ -5,6 +5,7 @@ import {
   THERAPEUTIC_FORMS_CONTENT_STATUS,
   getTherapeuticFormsAvailabilityCopy,
 } from '../../src/data/therapeuticForms/availability.js';
+import { hasFormsForTools } from '../../src/data/therapeuticForms/libraryVisibility.js';
 import generatedFormsIndex from '../../src/generated/therapeutic-forms-index.json';
 import {
   ALL_FORMS,
@@ -14,6 +15,14 @@ import {
 import { resolveFormIntentRequest } from '../../src/utils/resolveFormIntent.js';
 
 describe('therapeutic forms under-revision mode', () => {
+  it('shows the PDF shortcut only for authorized reviewers with a matching pilot', () => {
+    for (const language of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
+      expect(hasFormsForTools(language, false)).toBe(false);
+      expect(hasFormsForTools(language, undefined)).toBe(false);
+      expect(hasFormsForTools(language, true)).toBe(['he', 'en'].includes(language));
+    }
+  });
+
   it('keeps localized status copy for every supported application language', () => {
     for (const language of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
       const copy = getTherapeuticFormsAvailabilityCopy(language);

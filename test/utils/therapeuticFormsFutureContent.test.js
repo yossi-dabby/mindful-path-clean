@@ -17,6 +17,7 @@ import {
   APPROVED_FORM_INTENT_MAP, resolveFormIntent, resolveSpecializedModuleIdByCode,
   resolveChildrenCBTSpecializedFormByContent, resolveAdolescentsCBTCoreEnglishFormByContent,
 } from '../../src/utils/resolveFormIntent.js';
+import { hasFormsForTools } from '../../src/data/therapeuticForms/libraryVisibility.js';
 import { getTherapeuticFormsPolicyPayload } from '../../src/lib/therapeuticFormsPolicy.js';
 import { getFormOpenUrl, getFormDownloadUrl } from '../../src/components/chat/utils/formFileUrls.js';
 
@@ -31,6 +32,7 @@ describe('future approved content uses the retained architecture', () => {
 
   for (const language of SYNTHETIC_FORM_LANGUAGES) {
     it(`lists and resolves exact ${language} content with intact file metadata`, () => {
+      expect(hasFormsForTools(language, false)).toBe(true);
       const forms = listFormsForAI({ language, allowEnglishFallback: false });
       expect(forms).toHaveLength(8);
       expect(getTherapeuticFormsForAI({ language })).toHaveLength(8);

@@ -187,6 +187,21 @@ test('support stays clear at narrow widths, enlarged text and rotation, and open
   await expect(page).toHaveURL(/\/contact$/);
 });
 
+for (const lang of ['he', 'en', 'es'] as const) {
+  test('Tools keeps practice and only links reviewers to supported PDF catalogs in ' + lang, async ({ page }) => {
+    await setup(page, lang, true);
+    await spaNavigate(page, '/Tools');
+    await expect(page.locator('[data-tool="practice"]')).toBeVisible();
+    const forms = page.locator('.botanical-tool-link[href="/TherapeuticForms"]');
+    if (lang === 'es') {
+      await expect(forms).toHaveCount(0);
+    } else {
+      await expect(forms).toBeVisible();
+      await expect(forms).toHaveAccessibleName(/\S/);
+    }
+  });
+}
+
 test('reviewers can still open the original exercise from the full library', async ({ page }) => {
   await setup(page, 'en', true);
   await spaNavigate(page, '/TherapeuticForms?practice=library');

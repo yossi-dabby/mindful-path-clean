@@ -16,7 +16,7 @@ for(const language of ['en','he'])for(const theme of ['light','dark'])test(`repo
   await page.screenshot({animations:'disabled',path:`test-results/chat-entry-${language}-${theme}-${width}.png`});
  }
  for(const width of [365,768,1024,1440]){
-  await page.setViewportSize({width,height:900});await page.goto('/Tools');const cards=page.locator('.botanical-tool-card');await expect(cards).toHaveCount(9);
+  await page.setViewportSize({width,height:900});await page.goto('/Tools');const cards=page.locator('.botanical-tool-card');await expect(cards).toHaveCount(8);
   const geometry=await cards.evaluateAll(elements=>elements.map(el=>{const r=el.getBoundingClientRect(),icon=el.querySelector('.botanical-tool-icon')!.getBoundingClientRect(),art=el.querySelector('.botanical-tool-art')!.getBoundingClientRect(),heading=el.querySelector('h2')!;const rect=(b:DOMRect)=>({left:b.left,right:b.right,top:b.top,bottom:b.bottom});return{card:rect(r),icon:rect(icon),art:rect(art),titleFits:heading.scrollWidth<=heading.clientWidth+1,iconCoversArt:icon.left<art.right&&icon.right>art.left&&icon.top<art.bottom&&icon.bottom>art.top};}));
   for(const g of geometry){expect(g.iconCoversArt).toBe(false);for(const item of [g.icon,g.art]){expect(item.left).toBeGreaterThanOrEqual(g.card.left);expect(item.right).toBeLessThanOrEqual(g.card.right);expect(item.top).toBeGreaterThanOrEqual(g.card.top);expect(item.bottom).toBeLessThanOrEqual(g.card.bottom);}expect(g.titleFits).toBe(true);}
   await page.screenshot({animations:'disabled',path:`test-results/tools-art-${language}-${theme}-${width}.png`});

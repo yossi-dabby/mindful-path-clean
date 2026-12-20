@@ -16,7 +16,10 @@ const results=[];
 try {
  for(const lang of locales) for(const width of widths) {
    const ctx=await browser.newContext({viewport:{width,height:width<700?844:1000},deviceScaleFactor:1,javaScriptEnabled:false,reducedMotion:'reduce'});
-   const external=[],nonReads=[],errors=[];
+   const external=[],nonReads=[],errors=[],filmRequests=[];
+   ctx.on('request', req => {
+     if (new URL(req.url()).pathname.endsWith('.mp4')) filmRequests.push(req.url());
+   });
    await ctx.route('**/*',route=>{
      const req=route.request();
      if(!req.url().startsWith(origin+'/')){external.push(req.url());return route.abort();}
@@ -44,6 +47,23 @@ try {
      assert.deepEqual(geometry.bad,[],lang+' '+width+' '+path+' text/box overflow '+JSON.stringify(geometry.bad));
      assert.ok(geometry.img.every(i=>i.ok),lang+' '+width+' '+path+' image load '+JSON.stringify(geometry.img));
      if(path==='/'){
+       assert.equal(await page.locator('video').count(),lang==='en'?1:0);
+       assert.deepEqual(filmRequests,[], 'No video download before playback');
+       if(lang==='en'){
+         await page.locator('a[href="#watch"]').click();
+         await page.waitForURL(origin+'/?lang=en#watch',{timeout:10000});
+         const player=page.locator('#watch video');
+         const box=await player.boundingBox();
+         assert.ok(box && box.x>=0 && box.x+box.width<=width+1 && Math.abs(box.height-box.width*9/16)<1);
+         assert.ok(await player.evaluate(v=>v.paused && v.controls && v.playsInline && !v.autoplay && v.preload==='none'));
+         await page.screenshot({path:dir+'/en-'+width+'-film.jpg',type:'jpeg',quality:78,animations:'disabled'});
+         const summary=page.locator('#watch summary');
+         await summary.click();
+         assert.ok(await page.locator('#watch details p').first().isVisible());
+         await summary.click();
+         assert.deepEqual(filmRequests,[]);
+         await page.goto(origin+'/?lang=en',{waitUntil:'load'});
+       }
        assert.equal(await page.locator('[data-day]').count(),7);
        assert.equal(await page.locator('#faq-preview [data-faq]').count(),4);
        assert.equal(await page.locator('#faq-preview a[href="/faq?lang='+lang+'"]').count(),1);

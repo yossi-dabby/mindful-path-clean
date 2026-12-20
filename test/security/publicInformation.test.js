@@ -11,10 +11,10 @@ import { getIntroductionCopy } from '../../server/introduction/copy.mjs';
 describe('public information HTTP access without a session or JavaScript', () => {
   let server, origin;
   const verifyAdmin = vi.fn(async () => ({ status: 401 }));
-  const informationRequest = (path, method = 'GET') => new Promise((resolve, reject) => {
+  const informationRequest = (path, method = 'GET', headers = {}) => new Promise((resolve, reject) => {
     // Node fetch rewrites Host to its connection target; exercise the real
     // virtual-host boundary with an HTTP request carrying the public hostname.
-    const request = httpRequest(`${origin}${path}`, { method, headers: { Host: 'info.mindful-path.me' } }, (response) => {
+    const request = httpRequest(`${origin}${path}`, { method, headers: { Host: 'info.mindful-path.me', ...headers } }, (response) => {
       const chunks = [];
       response.on('data', chunk => chunks.push(chunk));
       response.on('end', () => resolve({
@@ -43,6 +43,19 @@ describe('public information HTTP access without a session or JavaScript', () =>
     const html = await response.text();
     expect(html).toContain(`<html lang="${lang}" dir="${lang === 'he' ? 'rtl' : 'ltr'}">`);
     expect(html).toContain('<h1 id="intro-heading">');
+    const policy = response.headers.get('content-security-policy');
+    if (lang === 'en') {
+      expect(html.match(/<video\b/g)).toHaveLength(1);
+      expect(html).toContain('href="#watch"');
+      expect(html).toContain('id="watch"');
+      expect(html).toContain('controls playsinline preload="none"');
+      expect(html).toContain('kind="captions"');
+      expect(html).not.toContain('autoplay');
+      expect(policy).toContain("media-src 'self'");
+    } else {
+      expect(html).not.toMatch(/<video\b|#watch|\/film\//);
+      expect(policy).not.toContain('media-src');
+    }
     expect(html).toContain('<span>Mindful Path</span>');
     expect(html).toContain(getCommercialCopy(lang).toolsTitle);
     expect(html).toContain(getCommercialCopy(lang).includedTitle);
@@ -55,6 +68,28 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(html).toContain('href="https://app.mindful-path.me/login"');
     expect(html).not.toMatch(/<script|<form|buy\.paddle\.com|undefined/);
     expect(verifyAdmin).not.toHaveBeenCalled();
+  });
+  it('serves the local film, captions and poster with seeking and no session', async () => {
+    const base = '/film/a-moment-to-pause-en-v1';
+    const html = renderPublicInformation('/', 'en');
+    for (const [ext, type] of [['mp4','video/mp4'],['webp','image/webp'],['vtt','text/vtt']]) {
+      const path = base + '.' + ext;
+      expect(html).toContain('="' + path + '"');
+      const head = await informationRequest(path, 'HEAD');
+      expect(head.status).toBe(200);
+      expect(head.headers.get('content-type')).toContain(type);
+      expect(head.headers.get('set-cookie')).toBeNull();
+      expect(await head.text()).toBe('');
+    }
+    const part = await informationRequest(base + '.mp4', 'GET', { Range: 'bytes=0-31' });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toMatch(/^bytes 0-31\/\d+$/);
+    expect((await part.text()).slice(4,8)).toBe('ftyp');
+    expect(await (await informationRequest(base + '.vtt')).text()).toMatch(/^WEBVTT/);
+    expect((await informationRequest(base + '.mp4', 'POST')).status).toBe(405);
+    const features = await informationRequest('/features?lang=en');
+    expect(await features.text()).not.toContain('<video');
+    expect(features.headers.get('content-security-policy')).not.toContain('media-src');
   });
   it('supports homepage HEAD and refuses writes without opening protected routes', async () => {
     const head = await informationRequest('/', 'HEAD');

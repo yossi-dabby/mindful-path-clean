@@ -10,6 +10,7 @@ import { handlePublicSeo, isPublicDiscoveryAsset } from './public-seo.mjs';
 import { isPublicMigrationHost, isPublicArtworkHost } from './public-site-mode.mjs';
 import { handlePublicDomainMigration } from './public-domain-migration.mjs';
 import { SHARE_ASSETS } from './introduction/share-cards.mjs';
+import { FILM_ASSETS } from './introduction/film.mjs';
 import { createPrivateAttachmentHandler } from './private-attachments.mjs';
 
 // Only existing, explicitly versioned public art is eligible for a longer TTL.
@@ -29,6 +30,20 @@ export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
       if (handleAppleAppSiteAssociation(req, res)) return;
       if (handlePublicSeo(req, res)) return;
       if (handlePublicInformation(req, res)) return;
+      // Only these release-owned files are served outside dist. Keep them out of
+      // Capacitor builds and let serve-handler handle byte ranges for seeking.
+      const mediaPath = req.url.split('?')[0];
+      if (FILM_ASSETS.includes(mediaPath) && isPublicArtworkHost(req.headers.host)) {
+        if (!['GET', 'HEAD'].includes(req.method)) {
+          res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return;
+        }
+        res.setHeader('Cache-Control', 'public, max-age=86400, must-revalidate');
+        await serveHandler(req, res, {
+          public: fileURLToPath(new URL('./public-media/', import.meta.url)),
+          headers: securityHeaders, directoryListing: false, symlinks: false, cleanUrls: false,
+        });
+        return;
+      }
       // Managed public hosts never enter authenticated/private handlers.
       if (!migrationHost) {
         if (await handleAttachment(req, res)) return;

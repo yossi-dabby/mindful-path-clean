@@ -6,6 +6,7 @@ import { stage6UiCopy } from '../src/components/i18n/stage6UiTranslations.js';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { DISCOVERY_PATHS, PUBLIC_DISCOVERY_ORIGIN, isPublicInformationHost, publicSeoHead } from './public-seo.mjs';
 import { renderIntroduction } from './introduction/render.mjs';
+import { hasIntroFilm } from './introduction/film.mjs';
 import { getIntroductionCopy } from './introduction/copy.mjs';
 import { isTrustPath } from './introduction/trust-copy.mjs';
 import { isKnowledgePath, isArticlePath, articleLanguage } from './introduction/knowledge/catalog.mjs';
@@ -157,6 +158,7 @@ export function handlePublicInformation(req, res) {
   const requested = getLegalCopy(url.searchParams.get('lang') || 'en').language;
   // Never compress the app shell, private API responses, or other host routes.
   if (infoHost && DISCOVERY_PATHS.includes(pathname)) {
+    if (hasIntroFilm(pathname, requested)) headers['Content-Security-Policy'] += "; media-src 'self'";
     const encoding = publicContentEncoding(req.headers['accept-encoding']);
     const representationHeaders = { ...headers, Vary: 'Accept-Encoding' };
     if (!encoding) {

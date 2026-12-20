@@ -1,4 +1,5 @@
 import { practiceIntro, practiceCatalogue, PRACTICE_CSS } from './practice.mjs';
+import { FILM_CSS, INTRO_FILM, hasIntroFilm } from './film.mjs';
 import { practiceCopy } from './practice-copy.mjs';
 import { cbtGuideNames } from '../../src/components/i18n/cbtGuideNames.js';
 import { getCopingPlannerCopy } from '../../src/components/i18n/gradualCoping.js';
@@ -89,9 +90,12 @@ function closing(c,lang,commerce) {
   return '<section class="closing"><div class="wrap"><h2>'+esc(c.closing)+'</h2><p class="lede">'+esc(c.closingText)+'</p><div class="hero-buttons">'+button(getTrustCopy(lang).start,pathFor('/start',lang))+button(c.open,appUrl,'secondary',false)+button(commerce.pricing,pathFor('/pricing',lang),'secondary',false)+'</div></div></section>';
 }
 function home(c,lang,dir,ui,copy,commerce,offer) {
+  const film = hasIntroFilm('/', lang);
+  const watch = film ? '<a class="inline-link film-link" href="#watch">'+icon('play')+'Watch the 43-second video</a>' : '';
   const price=new Intl.NumberFormat(lang,{minimumFractionDigits:2,maximumFractionDigits:2}).format(offer.monthlyUsd)+' USD';
   return '<main id="main" tabindex="-1"><section class="hero" aria-labelledby="intro-heading"><div class="wrap hero-grid"><div class="hero-copy">'+label(c.eyebrow)
-    +'<h1 id="intro-heading">'+esc(c.heroA)+'<br><span class="accent">'+esc(c.heroB)+'</span></h1><p class="lede">'+esc(c.heroLead)+'</p><div class="hero-buttons">'+button(c.allTools,'#tools')+button(c.pathNav,'#path','secondary',false)+'</div><p class="micro"><span class="dot" aria-hidden="true"></span>'+esc(c.adult)+'</p></div>'+phone(c,dir)+'</div></section>'
+    +'<h1 id="intro-heading">'+esc(c.heroA)+'<br><span class="accent">'+esc(c.heroB)+'</span></h1><p class="lede">'+esc(c.heroLead)+'</p><div class="hero-buttons">'+button(c.allTools,'#tools')+button(c.pathNav,'#path','secondary',false)+'</div>'+watch+'<p class="micro"><span class="dot" aria-hidden="true"></span>'+esc(c.adult)+'</p></div>'+phone(c,dir)+'</div></section>'
+    +(film ? INTRO_FILM : '')
     +'<section class="band" aria-label="'+esc(commerce.howTitle)+'"><div class="wrap band-inner"><div class="band-intro"><strong>'+esc(c.startHere)+'</strong>'+esc(c.threeSteps)+'</div>'
     +[['heart',c.reflect,c.reflectSub],['sprout',c.practise,c.practiseSub],['chart',c.track,c.trackSub]].map(([name,title,sub])=>'<div class="pill">'+ico(name)+'<div><b>'+esc(title)+'</b><small>'+esc(sub)+'</small></div></div>').join('')+'</div></section>'
     +practiceIntro(lang)
@@ -119,5 +123,6 @@ export function renderIntroduction({ pathname, copy, ui, commerce, offer }) {
   const lang=copy.language, dir=copy.direction, c=getIntroductionCopy(lang);
   const title=isTrustPath(pathname)?getTrustMeta(pathname,lang).title:isKnowledgePath(pathname)?getKnowledgeMeta(pathname,lang).title:pathname==='/tour'?getTourCopy(lang).title:pathname==='/features'?c.detailTitle:'Mindful Path';
   const body=pathname==='/faq'?renderFaq(c,lang,copy,ui,commerce,offer):pathname==='/start'?renderStart(c,lang,copy,ui,commerce):isKnowledgePath(pathname)?renderKnowledge(c,lang,pathname):pathname==='/tour'?renderTour(c,lang):pathname==='/features'?details(c,lang,commerce):home(c,lang,dir,ui,copy,commerce,offer);
-  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+PRACTICE_CSS+POLICY_NAV_CSS+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname,copy,commerce)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
+  const filmStyles = hasIntroFilm(pathname, lang) ? FILM_CSS : '';
+  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+PRACTICE_CSS+POLICY_NAV_CSS+filmStyles+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname,copy,commerce)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
 }

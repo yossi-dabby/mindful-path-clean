@@ -2,6 +2,7 @@
 // Never derive a canonical URL from Host, forwarded headers or user input.
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { getIntroductionCopy } from './introduction/copy.mjs';
+import { FILM_ASSETS } from './introduction/film.mjs';
 import { SHARE_ASSETS, SHARE_WIDTH, SHARE_HEIGHT, shareImagePath } from './introduction/share-cards.mjs';
 import { getSearchCopy } from './introduction/seo-copy.mjs';
 import { getTourCopy, TOUR_ASSETS } from './introduction/tour-copy.mjs';
@@ -51,7 +52,7 @@ export function discoveryUrl(pathname, language = 'en') {
   return PUBLIC_DISCOVERY_ORIGIN + pathname + '?lang=' + (isArticlePath(pathname) ? articleLanguage(normalizeLocale(language)) : normalizeLocale(language));
 }
 export function isPublicDiscoveryAsset(pathname) {
-  return DISCOVERY_ASSETS.includes(pathname);
+  return DISCOVERY_ASSETS.includes(pathname) || FILM_ASSETS.includes(pathname);
 }
 
 export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerce }) {

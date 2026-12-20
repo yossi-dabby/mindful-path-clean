@@ -8,6 +8,7 @@ function problemTitle(locale) {
 
 export const libraryCopy = {
   "he": {
+    "reflection": "שאלה למחשבה בהמשך  •  לבחירה",
     "back": "לספרייה",
     "badge": "חדש",
     "open": "פתיחת התרגול",
@@ -56,6 +57,7 @@ export const libraryCopy = {
     }
   },
   "en": {
+    "reflection": "Optional reflection for later",
     "back": "Library",
     "badge": "New",
     "open": "Open practice",
@@ -104,6 +106,7 @@ export const libraryCopy = {
     }
   },
   "es": {
+    "reflection": "Pregunta opcional para más adelante",
     "back": "Biblioteca",
     "badge": "Nuevo",
     "open": "Abrir práctica",
@@ -152,6 +155,7 @@ export const libraryCopy = {
     }
   },
   "fr": {
+    "reflection": "Pour y réfléchir plus tard, si vous le souhaitez",
     "back": "Bibliothèque",
     "badge": "Nouveau",
     "open": "Ouvrir l’exercice",
@@ -200,6 +204,7 @@ export const libraryCopy = {
     }
   },
   "de": {
+    "reflection": "Zum Nachdenken für später, wenn Sie möchten",
     "back": "Bibliothek",
     "badge": "Neu",
     "open": "Übung öffnen",
@@ -248,6 +253,7 @@ export const libraryCopy = {
     }
   },
   "it": {
+    "reflection": "Una domanda facoltativa per dopo",
     "back": "Biblioteca",
     "badge": "Novità",
     "open": "Apri esercizio",
@@ -296,6 +302,7 @@ export const libraryCopy = {
     }
   },
   "pt": {
+    "reflection": "Pergunta opcional para refletir mais tarde",
     "back": "Biblioteca",
     "badge": "Novo",
     "open": "Abrir prática",

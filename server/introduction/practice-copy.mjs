@@ -1,9 +1,12 @@
+import { libraryCopy } from '../../src/components/forms/selfPractice/libraryCopy.js';
+
+const count = libraryCopy.en.cards.length;
 // Public editorial copy only. The exercise names and examples come from the app's static catalogue.
 export const practiceCopy = {
   en: {
     newTools: "New in Tools",
-    intro: "Pick one of 14 short practices. Start with an editable example or your own answers and turn four questions into a step you can try in 2–5 minutes.",
-    browse: "Explore all 14 practices",
+    intro: `Pick one of ${count} short practices. Start with an editable example or your own answers and turn four questions into a step you can try in 2–5 minutes.`,
+    browse: `Explore all ${count} practices`,
     example: "See a worked example",
     launch: "Open the library in the app",
     access: "Sign in, confirm you’re 18 or older and choose the self-guided practice library in Tools. It follows your app language.",
@@ -17,8 +20,8 @@ export const practiceCopy = {
   },
   he: {
     newTools: "חדש במסך הכלים",
-    intro: "בחרו אחד מ־14 תרגולים קצרים. התחילו מדוגמה שאפשר לערוך או מהתשובות שלכם. בתוך 2–5 דקות וארבעה שלבים תבחרו צעד מעשי.",
-    browse: "להכרת כל 14 התרגולים",
+    intro: `בחרו אחד מ־${count} תרגולים קצרים. התחילו מדוגמה שאפשר לערוך או מהתשובות שלכם. בתוך 2–5 דקות וארבעה שלבים תבחרו צעד מעשי.`,
+    browse: `להכרת כל ${count} התרגולים`,
     example: "לדוגמה מלאה",
     launch: "פתיחת הספרייה באפליקציה",
     access: "אחרי ההתחברות ואישור שמלאו לכם 18, פתחו את ספריית התרגול העצמי במסך הכלים. הספרייה מוצגת בשפת האפליקציה שבחרתם.",
@@ -32,8 +35,8 @@ export const practiceCopy = {
   },
   es: {
     newTools: "Novedades en Herramientas",
-    intro: "Elige una de las 14 prácticas breves. Empieza con un ejemplo editable o con tus propias respuestas. En cuatro pasos y de 2 a 5 minutos podrás elegir una acción concreta.",
-    browse: "Ver las 14 prácticas",
+    intro: `Elige una de las ${count} prácticas breves. Empieza con un ejemplo editable o con tus propias respuestas. En cuatro pasos y de 2 a 5 minutos podrás elegir una acción concreta.`,
+    browse: `Ver las ${count} prácticas`,
     example: "Ver un ejemplo completo",
     launch: "Abrir la biblioteca en la app",
     access: "Inicia sesión, confirma que tienes al menos 18 años y abre la Biblioteca de prácticas en Herramientas. Verás el contenido en el idioma de tu app.",
@@ -47,8 +50,8 @@ export const practiceCopy = {
   },
   fr: {
     newTools: "Du nouveau dans les outils",
-    intro: "Choisissez parmi 14 exercices courts. Partez d’un exemple modifiable ou de vos propres réponses. En quatre étapes et en 2 à 5 minutes, choisissez une action concrète.",
-    browse: "Découvrir les 14 exercices",
+    intro: `Choisissez parmi ${count} exercices courts. Partez d’un exemple modifiable ou de vos propres réponses. En quatre étapes et en 2 à 5 minutes, choisissez une action concrète.`,
+    browse: `Découvrir les ${count} exercices`,
     example: "Voir un exemple complet",
     launch: "Ouvrir la bibliothèque dans l’application",
     access: "Connectez-vous, confirmez que vous avez au moins 18 ans et ouvrez la bibliothèque d’exercices dans les outils. Elle suit la langue de l’application.",
@@ -62,8 +65,8 @@ export const practiceCopy = {
   },
   de: {
     newTools: "Neu unter Werkzeuge",
-    intro: "Wählen Sie eine von 14 kurzen Übungen. Beginnen Sie mit einem bearbeitbaren Beispiel oder eigenen Antworten. In vier Schritten und 2 bis 5 Minuten finden Sie eine konkrete Handlung für Ihren Alltag.",
-    browse: "Alle 14 Übungen ansehen",
+    intro: `Wählen Sie eine von ${count} kurzen Übungen. Beginnen Sie mit einem bearbeitbaren Beispiel oder eigenen Antworten. In vier Schritten und 2 bis 5 Minuten finden Sie eine konkrete Handlung für Ihren Alltag.`,
+    browse: `Alle ${count} Übungen ansehen`,
     example: "Vollständiges Beispiel ansehen",
     launch: "Übungsbibliothek in der App öffnen",
     access: "Melden Sie sich an und bestätigen Sie, dass Sie mindestens 18 Jahre alt sind. Öffnen Sie unter Werkzeuge die Übungsbibliothek. Die Inhalte erscheinen in der Sprache Ihrer App.",
@@ -77,8 +80,8 @@ export const practiceCopy = {
   },
   it: {
     newTools: "Novità negli strumenti",
-    intro: "Scegli tra 14 esercizi brevi. Inizia con un esempio modificabile o con le tue risposte. In quattro passaggi e in 2–5 minuti puoi scegliere un’azione concreta.",
-    browse: "Scopri tutti i 14 esercizi",
+    intro: `Scegli tra ${count} esercizi brevi. Inizia con un esempio modificabile o con le tue risposte. In quattro passaggi e in 2–5 minuti puoi scegliere un’azione concreta.`,
+    browse: `Scopri tutti i ${count} esercizi`,
     example: "Vedi un esempio completo",
     launch: "Apri la biblioteca nell’app",
     access: "Accedi, conferma di avere almeno 18 anni e apri la Biblioteca degli esercizi negli strumenti. I contenuti seguono la lingua dell’app.",
@@ -92,8 +95,8 @@ export const practiceCopy = {
   },
   pt: {
     newTools: "Novidades nas ferramentas",
-    intro: "Escolha uma das 14 práticas breves. Comece com um exemplo editável ou com as suas respostas. Em quatro passos e em 2 a 5 minutos, pode escolher uma ação concreta.",
-    browse: "Explorar as 14 práticas",
+    intro: `Escolha uma das ${count} práticas breves. Comece com um exemplo editável ou com as suas respostas. Em quatro passos e em 2 a 5 minutos, pode escolher uma ação concreta.`,
+    browse: `Explorar as ${count} práticas`,
     example: "Ver um exemplo completo",
     launch: "Abrir a biblioteca na aplicação",
     access: "Inicie sessão, confirme que tem pelo menos 18 anos e abra a Biblioteca de práticas nas ferramentas. O conteúdo acompanha o idioma da aplicação.",

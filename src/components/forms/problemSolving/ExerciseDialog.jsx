@@ -273,13 +273,15 @@ export default function ExerciseDialog({ language, copy, example, session, onExi
             )}
             {!panel && summary && (
               <>
-                <p>{copy.success}</p>
+                {example && copy.exampleNote && Object.keys(edits).length === 0 && <p>{copy.exampleNote}</p>}
+                {!copy.exampleNote && <p>{copy.success}</p>}
                 <div className={ui.plan}>
                   <strong dir="auto">{data[action]}</strong>
                   {task && !guided && <p dir="auto">{data.when}</p>}
                   {task && !guided && data.backup.trim() && <p>{copy.backup} · <bdi>{data.backup}</bdi></p>}
                   {data.check && <p dir="auto">{data.check}</p>}
                 </div>
+                {copy.exampleNote && <p><small>{copy.reflection}</small><br />{copy.success}</p>}
                 <details><summary>{copy.recap}</summary><Review rows={rows} /></details>
                 {actions.map(([kind, Icon, saved]) => (
                   <button key={kind} type="button" className={ui.action} disabled={!!outcome[kind]} onClick={() => show(kind)}>

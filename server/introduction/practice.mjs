@@ -25,8 +25,7 @@ export function practiceIntro(lang) {
 export function practiceCatalogue(lang) {
   const t = practiceCopy[lang];
   const cards = libraryCopy[lang].cards;
-  const columns = ['planning', 'personal', 'digital'].map(key => {
-    const ids = groups[key];
+  const columns = Object.entries(groups).filter(([, ids]) => ids).map(([key, ids]) => {
     const rows = ids.map(id => {
       const card = cards.find(item => item.id === id);
       return '<li data-topic="' + id + '">' + esc(card.title) + '</li>';
@@ -62,7 +61,7 @@ export const PRACTICE_CSS = `
 .practice-pair,.practice-steps,.practice-topics>div{background:var(--white);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,2.1vw,30px)}
 .practice-note h3,.practice-topics h3{font-size:20px;line-height:1.35}
 .practice-pair h3~h3,.practice-steps li+li{padding-block-start:14px;border-block-start:1px solid var(--line)}
-.practice-topics{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-block:24px}
+.practice-topics{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-block:24px}
 .practice-topics span{color:var(--muted);font-weight:500}
 .practice-topics ul,.practice-steps{margin:0;padding-inline-start:1.4em}
 .practice-topics li{margin-top:9px}

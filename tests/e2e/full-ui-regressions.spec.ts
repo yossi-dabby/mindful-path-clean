@@ -50,7 +50,7 @@ test('missing exercise id does not request an arbitrary exercise', async ({ page
   const requests: string[] = [];
   page.on('request', r => { if (r.url().includes('/entities/Exercise')) requests.push(r.url()); });
   await prepare(page, '/ExerciseView');
-  await expect(page.getByText('Exercise not found', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Exercise not found', exact: true, level: 1 })).toBeVisible();
   expect(requests).toEqual([]);
 });
 

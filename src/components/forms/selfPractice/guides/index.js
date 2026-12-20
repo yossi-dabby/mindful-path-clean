@@ -7,7 +7,7 @@ import it from './it.js';
 import pt from './pt.js';
 
 const guides = { he, en, es, fr, de, it, pt };
-export const guideIds = ['time', 'enjoy', 'listen', 'values', 'cue', 'adjust', 'routine', 'direction', 'strengths', 'screen', 'alternatives', 'balance'];
+export const guideIds = ['time', 'enjoy', 'listen', 'values', 'cue', 'adjust', 'routine', 'direction', 'strengths', 'screen', 'alternatives', 'balance', 'enough', 'kindness', 'control', 'repair'];
 
 export function guideCards(language) {
   return guideIds.map(id => ({ id, ...guides[language][id] }));
@@ -18,7 +18,8 @@ export function guideCards(language) {
 export function guideCopy(card, { required, chat, openChat, paste }) {
   return {
     required, chat, openChat, paste,
-    heading: card.title, one: card.title, two: '', sub: card.goal,
+    heading: card.title, one: card.title, two: '', sub: [card.goal, card.tip].filter(Boolean).join(' '),
+    exampleNote: card.exampleNote,
     guideId: card.id, prompts: card.steps,
     ...(card.summary ? { summary: card.summary, success: card.success } : {}),
   };

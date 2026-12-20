@@ -74,11 +74,11 @@ for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
     await expect(library).toHaveAttribute('lang', lang);
     await expect(library).toHaveAttribute('dir', lang === 'he' ? 'rtl' : 'ltr');
     const cards = library.locator('article[data-topic]');
-    await expect(cards).toHaveCount(14);
+    await expect(cards).toHaveCount(18);
     await expectClearSupport(page, lang);
     await expect(cards.getByRole('heading')).toHaveText(copy.cards.map(card => card.title));
     await expect.poll(() => cards.locator('img').evaluateAll(images =>
-      images.filter(el => (el as HTMLImageElement).naturalWidth > 0).length)).toBe(14);
+      images.filter(el => (el as HTMLImageElement).naturalWidth > 0).length)).toBe(18);
     expect(await library.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await library.locator('[data-topic="start"] a').click();
     const cover = page.getByTestId('start-task-pilot');
@@ -114,14 +114,17 @@ for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
   });
 }
 
-for (const [index, id] of guideIds.entries()) {
-  const lang = (['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const)[index % 7];
+const locales = ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const;
+const cases = guideIds.flatMap((id, index) =>
+  (groups.thoughts.includes(id) ? locales : [locales[index % locales.length]]).map(lang => ({ id, lang, index })));
+for (const { id, lang, index } of cases) {
   test('filter and complete ' + id + ' in ' + lang + ' with an editable example', async ({ page }) => {
     test.setTimeout(60000);
     await setup(page, lang, false, index % 2 ? 'light' : 'dark');
     await spaNavigate(page, '/TherapeuticForms?practice=library');
     const library = page.getByTestId('self-practice-library');
-    const group = groups.planning.includes(id) ? 'planning' : groups.personal.includes(id) ? 'personal' : 'digital';
+    const group = (['planning', 'personal', 'digital', 'thoughts'] as const).find(key => groups[key].includes(id))!;
+    expect(group).toBeDefined();
     const filter = library.getByRole('button', { name: groupLabels[lang][group], exact: false });
     await filter.click();
     await expect(filter).toHaveAttribute('aria-pressed', 'true');
@@ -142,6 +145,15 @@ for (const [index, id] of guideIds.entries()) {
       await press(i === 3 ? common.finish : common.next);
     }
     await expect(dialog.getByRole('heading', { name: card.summary ?? common.summary, exact: true })).toBeVisible();
+    if (groups.thoughts.includes(id)) {
+      await expect(dialog.getByText(card.exampleNote, { exact: true })).toHaveCount(0);
+      await expect(dialog.getByText(libraryCopy[lang].reflection, { exact: true })).toBeVisible();
+      await expect(dialog).toContainText(card.success);
+      await press(libraryCopy[lang].start.chat);
+      await expect(dialog.getByRole('textbox')).toHaveValue(common.subtitle + '\nQA edited action');
+      await expect(dialog.getByRole('link')).toHaveAttribute('href', '/Coach');
+      await press(common.cancel);
+    }
     await press(common.goal);
     await expect(dialog.getByRole('textbox')).toHaveValue('QA edited action');
     await press(common.cancel);
@@ -154,7 +166,7 @@ for (const [index, id] of guideIds.entries()) {
     await library.getByRole('button', { name: libraryCopy[lang].back, exact: true }).click();
     await expect(filter).toHaveAttribute('aria-pressed', 'true');
     await library.getByRole('button', { name: groupLabels[lang].all, exact: false }).click();
-    await expect(library.locator('article[data-topic]')).toHaveCount(14);
+    await expect(library.locator('article[data-topic]')).toHaveCount(18);
     await expect(page).not.toHaveURL(/edited/);
   });
 }
@@ -206,7 +218,7 @@ test('reviewers can still open the original exercise from the full library', asy
   await setup(page, 'en', true);
   await spaNavigate(page, '/TherapeuticForms?practice=library');
   const library = page.getByTestId('self-practice-library');
-  await expect(library.locator('article[data-topic]')).toHaveCount(14);
+  await expect(library.locator('article[data-topic]')).toHaveCount(18);
   await library.locator('[data-topic="solve"] a').click();
   await page.getByTestId('problem-solving-pilot').getByRole('button', { name: problemSolvingCopy.en.demo }).click();
   await expect(page.getByRole('dialog').locator('[name=problem]')).toHaveValue(problemSolvingCopy.en.example1);
@@ -229,7 +241,7 @@ test('an ordinary adult can use practice but cannot see the review tools or prof
   await expect(page.getByTestId('problem-solving-pilot')).toHaveCount(0);
   await expect(page.getByTestId('therapeutic-forms-page').locator('a[href$=".pdf" i],input[type=file]')).toHaveCount(0);
   await page.getByRole('link', { name: practiceEntry.en.title, exact: true }).click();
-  await expect(page.getByTestId('self-practice-library').locator('article[data-topic]')).toHaveCount(14);
+  await expect(page.getByTestId('self-practice-library').locator('article[data-topic]')).toHaveCount(18);
   await spaNavigate(page, '/TherapeuticForms?practice=balance');
   await page.getByTestId('balance-pilot').getByRole('button', { name: problemSolvingCopy.en.start, exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('');

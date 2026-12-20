@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlarmClock, Clock, Clock3, Compass, Footprints, Heart, LayoutGrid, Leaf, ListOrdered, MessageCircleQuestion, Pencil, RefreshCw, Route, Smartphone, Sprout, Star, TreeDeciduous, Waypoints } from 'lucide-react';
+import { AlarmClock, CheckCircle2, Clock, Clock3, Cloud, Compass, Footprints, Heart, HeartHandshake, LayoutGrid, Leaf, ListOrdered, MessageCircleQuestion, Pencil, RefreshCw, RotateCcw, Route, Smartphone, Sprout, Star, TreeDeciduous, Waypoints } from 'lucide-react';
 import { practiceLocale } from '../practiceReviewPack';
 import PracticePilot from '../problemSolving/ProblemSolvingPilot';
 import { Landscape } from '../problemSolving/ExerciseDialog';
@@ -31,6 +31,10 @@ const artwork = {
   screen: { scene: 'end', image: balance, duration: '2–4', Icon: Smartphone },
   alternatives: { scene: 'day', image: balance, duration: '2–4', Icon: Pencil },
   balance: { scene: 'eve', image: balance, duration: '3–4', Icon: RefreshCw },
+  enough: { scene: 'end', image: garden, duration: '3–5', Icon: CheckCircle2 },
+  kindness: { scene: 'day', image: garden, duration: '3–5', Icon: HeartHandshake },
+  control: { scene: 'day', duration: '3–5', Icon: Cloud },
+  repair: { scene: 'eve', image: garden, duration: '3–5', Icon: RotateCcw },
 };
 
 function Card({ card, copy, common, search }) {
@@ -42,7 +46,7 @@ function Card({ card, copy, common, search }) {
       <div className={shelf.banner}>
         <Landscape scene={scene} image={image} />
         <span className={shelf.clock}><Clock aria-hidden="true" /><bdi dir="ltr">{duration}</bdi> {copy.minutes}</span>
-        {card.summary && <span className={shelf.badge}>{copy.badge}</span>}
+        {groups.thoughts.includes(card.id) && <span className={shelf.badge}>{copy.badge}</span>}
       </div>
       <div className={shelf.description}>
         <h2>{card.title}</h2>
@@ -110,7 +114,7 @@ export default function PracticeLibrary({ user, locale, topic, backButton }) {
             <LayoutGrid aria-hidden="true" />{copy.back}
           </button>
           <PracticePilot key={selected.id + language} user={user} locale={language}
-            task={promptSet ? { ...promptSet, duration: art.duration, minutes: copy.minutes, scene: art.scene } : undefined}
+            task={promptSet ? { ...promptSet, reflection: copy.reflection, duration: art.duration, minutes: copy.minutes, scene: art.scene } : undefined}
             image={art.image} />
         </>
       )}

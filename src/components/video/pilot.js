@@ -27,7 +27,9 @@ async function openStream(signal, get, headers, video) {
   const locks = navigator.locks;
   if (!locks?.request) return false;
   return new Promise((resolve, reject) => {
+    let entered = false;
     locks.request(name, { mode: 'shared', signal }, async () => {
+      entered = true;
       const session = await get(server + '/session', { method: 'POST', headers, credentials: 'include' });
       if (!session.ok) throw Error('NO_ACCESS');
       const response = await get(video, { method: 'HEAD', credentials: 'include' });
@@ -36,12 +38,19 @@ async function openStream(signal, get, headers, video) {
       if (response.ok) {
         await new Promise(release => signal.addEventListener('abort', release, { once: true }));
       }
-    }).then(() => locks.request(name, { mode: 'exclusive', ifAvailable: true }, async lock => {
-      if (!lock) return;
-      await fetch(server + '/session', {
-        ...options, method: 'DELETE', credentials: 'include', keepalive: true, signal: AbortSignal.timeout(5000)
+    }).catch(reject).then(async () => {
+      // Report the original error first. Even an interrupted HEAD may have
+      // received a cookie, so check for other viewers on either exit path.
+      if (!entered) return;
+      await locks.request(name, { mode: 'exclusive', ifAvailable: true }, async lock => {
+        if (!lock) return;
+        await fetch(server + '/session', {
+          ...options, method: 'DELETE', credentials: 'include', keepalive: true, signal: AbortSignal.timeout(5000)
+        });
       });
-    })).catch(reject);
+    }).catch(() => {
+      // The short server-side expiry still applies if cleanup cannot reach the worker.
+    });
   });
 }
 

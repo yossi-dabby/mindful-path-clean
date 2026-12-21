@@ -62,3 +62,51 @@ it('uses direct authenticated requests without changing the shared cookie if loc
   tab.abort();
   expect(calls).toEqual(['GET', 'GET']);
 });
+
+it.each(['abort', 'network'])('revokes the last grant after a pending HEAD ends in %s', async cause => {
+  const calls = mockBrowser(lockManager());
+  const normal = fetch.getMockImplementation();
+  const tab = new AbortController();
+  const problem = new Error('HEAD failed');
+  let started;
+  const head = new Promise(resolve => { started = resolve; });
+  fetch.mockImplementation((url, init) => {
+    if (init.method !== 'HEAD') return normal(url, init);
+    started();
+    if (cause === 'network') throw problem;
+    return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
+  });
+  const opening = openPilot(tab.signal);
+  await head;
+  if (cause === 'abort') tab.abort();
+  await expect(opening).rejects.toBe(cause === 'abort' ? tab.signal.reason : problem);
+  await vi.waitFor(() => expect(calls).toEqual(['POST', 'DELETE']), { timeout: 500 });
+});
+
+it('keeps the original initialization error if cleanup also fails', async () => {
+  const calls = mockBrowser(lockManager());
+  const normal = fetch.getMockImplementation();
+  const problem = new Error('head failed');
+  fetch.mockImplementation((url, init) => {
+    if (init.method === 'HEAD') throw problem;
+    if (init.method === 'DELETE') throw new Error('revocation failed');
+    return normal(url, init);
+  });
+  await expect(openPilot(new AbortController().signal)).rejects.toBe(problem);
+  expect(calls).toEqual(['POST']);
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(media + '/session', expect.objectContaining({ method: 'DELETE' })), { timeout: 500 });
+});
+
+it('protects an existing viewer when another preview fails to initialize', async () => {
+  const calls = mockBrowser(lockManager());
+  const tab = new AbortController();
+  const viewer = await openPilot(tab.signal);
+  const normal = fetch.getMockImplementation();
+  fetch.mockImplementationOnce(normal).mockRejectedValueOnce(new Error('head failed'));
+  await expect(openPilot(new AbortController().signal)).rejects.toThrow('head failed');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(calls).not.toContain('DELETE');
+  expect((await fetch(viewer.track('he'), { credentials: 'include' })).status).toBe(200);
+  tab.abort();
+  await vi.waitFor(() => expect(calls.filter(x => x === 'DELETE')).toHaveLength(1));
+});

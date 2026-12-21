@@ -179,8 +179,9 @@ export default function Layout({ children, currentPageName }) {
   }, []);
 
   // Both the legacy exercise and the library live on TherapeuticForms.
-  // Keep support in the measured navigation area, clear of the practice controls.
-  const onFormsPage = currentPageName === 'TherapeuticForms';
+  // Keep support in navigation, clear of practice and pilot playback controls.
+  const dockSupport = currentPageName === 'TherapeuticForms' ||
+    (currentPageName === 'VideoPlayer' && new URLSearchParams(location.search).get('pilot') === 'mp01');
   const isMobile = useIsMobile();
   const supportLabel = getHumanSupportCopy(i18n.resolvedLanguage || i18n.language).buttonLabel;
   const supportLink = currentPageName !== 'Chat' && (
@@ -189,7 +190,7 @@ export default function Layout({ children, currentPageName }) {
       data-testid="persistent-human-support"
       className={cn(
         'inline-flex items-center rounded-full border border-border bg-[hsl(var(--card)/0.97)] text-sm font-semibold text-primary backdrop-blur hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        onFormsPage
+        dockSupport
           ? 'min-h-12 max-w-full justify-center gap-1.5 px-2 py-1 text-center leading-tight shadow-sm [overflow-wrap:anywhere]'
           : 'fixed end-4 bottom-[calc(var(--mobile-bottom-nav-height,80px)+8px)] z-[36] max-w-[min(240px,calc(100vw-32px))] min-h-11 gap-2 px-4 py-2 shadow-lg md:bottom-6'
       )}
@@ -226,10 +227,10 @@ export default function Layout({ children, currentPageName }) {
 
 
       {/* Sidebar - Desktop only */}
-      <Sidebar currentPageName={currentPageName} supportAction={onFormsPage && !isMobile ? supportLink : null} />
+      <Sidebar currentPageName={currentPageName} supportAction={dockSupport && !isMobile ? supportLink : null} />
 
       {/* Main Content - Single scroll container with page transitions */}
-      <AppContent currentPageName={currentPageName} headerAction={onFormsPage && isMobile ? supportLink : null}>
+      <AppContent currentPageName={currentPageName} headerAction={dockSupport && isMobile ? supportLink : null}>
         <AnimatePresence mode="wait" initial={false} custom={transitionDirection}>
           {/* min-h-full (not h-full): lets page content taller than the viewport
                  drive #app-scroll-container's scrollHeight. With h-full the wrapper
@@ -256,7 +257,7 @@ export default function Layout({ children, currentPageName }) {
             {children}
           </motion.div>
         </AnimatePresence>
-        {!onFormsPage && supportLink}
+        {!dockSupport && supportLink}
       </AppContent>
 
 

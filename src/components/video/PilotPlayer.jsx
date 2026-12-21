@@ -1,0 +1,104 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { pauseVideoOnBackground } from '../../lib/videoLifecycle';
+import { captions, openPilot, pilotLabels } from './pilot';
+
+export default function PilotPlayer({ locale, open = openPilot }) {
+  const ui = pilotLabels(locale);
+  const [language, setLanguage] = useState(ui.initial);
+  const [source, setSource] = useState(null);
+  const [cue, setCue] = useState('');
+  const [error, setError] = useState(false);
+  const [subError, setSubError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    open(controller.signal).then(result => {
+      if (!controller.signal.aborted) setSource(result);
+    }).catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, [attempt, open]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video) return pauseVideoOnBackground(video, window, document);
+  }, [source, error]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    setSubError(false);
+    setCue('');
+    if (!video || !language || !source) return;
+    let active = true;
+    const element = document.createElement('track');
+    element.kind = 'subtitles';
+    element.srclang = language;
+    element.label = captions[language];
+    // On small inline screens, keep text legible without covering the face.
+    const narrow = window.matchMedia('(max-width: 639px)');
+    let nativeFull = false;
+    const sync = () => {
+      if (!active) return;
+      const inline = narrow.matches && !nativeFull && !document.fullscreenElement && !video.webkitDisplayingFullscreen;
+      element.track.mode = inline ? 'hidden' : 'showing';
+      setCue(inline ? Array.from(element.track.activeCues || [], item => item.text).join(' ') : '');
+    };
+    const enter = () => { nativeFull = true; sync(); };
+    const leave = () => { nativeFull = false; sync(); };
+    video.addEventListener('webkitbeginfullscreen', enter);
+    video.addEventListener('webkitendfullscreen', leave);
+    narrow.addEventListener('change', sync);
+    document.addEventListener('fullscreenchange', sync);
+    element.track.oncuechange = () => {
+      if (active && element.track.mode === 'hidden') setCue(Array.from(element.track.activeCues || [], item => item.text).join(' '));
+    };
+    element.onload = sync;
+    element.onerror = () => { if (active) setSubError(true); };
+    Promise.resolve().then(() => source.track(language)).then(url => {
+      if (!active) return;
+      element.src = url;
+      video.appendChild(element);
+      sync();
+    }).catch(() => { if (active) setSubError(true); });
+    return () => {
+      active = false;
+      narrow.removeEventListener('change', sync);
+      document.removeEventListener('fullscreenchange', sync);
+      video.removeEventListener('webkitbeginfullscreen', enter);
+      video.removeEventListener('webkitendfullscreen', leave);
+      element.track.oncuechange = null;
+      element.track.mode = 'disabled';
+      element.remove();
+    };
+  }, [language, source, error]);
+
+  const retry = () => {
+    setSource(null);
+    setError(false);
+    setAttempt(value => value + 1);
+  };
+  if (error) return <div role="alert" className="p-5 text-center">{ui.error} <button className="min-h-11 px-3 underline" onClick={retry}>{ui.retry}</button></div>;
+  if (!source) return <p className="p-6 text-center" role="status">{ui.loading}</p>;
+  return (
+    <div className="mp-pilot overflow-hidden rounded-2xl bg-card text-foreground shadow-sm">
+      <video aria-label={ui.title} ref={videoRef} controls playsInline preload="metadata"
+        crossOrigin={source.stream ? 'use-credentials' : undefined} src={source.video}
+        onError={() => setError(true)} style={{ display: 'block', width: '100%', aspectRatio: '16/9', maxHeight: '70dvh', background: '#071c21' }} />
+      {language && <div dir={language === 'he' ? 'rtl' : 'ltr'} lang={language}
+        className="mp-caption bg-[#0c282c] px-3 py-2 text-center text-base leading-6 text-white sm:hidden"
+        style={{ minHeight: '5.5rem' }}>{cue}</div>}
+      <div className="mp-controls flex flex-wrap items-center justify-between gap-3 p-4">
+        <span className="text-sm">{ui.audio}</span>
+        <label className="flex max-w-full flex-wrap items-center gap-3">{ui.label}
+          <select value={language} onChange={e => setLanguage(e.target.value)}
+            className="min-h-11 rounded-xl border border-border bg-background px-3 text-base">
+            <option value="">{ui.off}</option>
+            {Object.entries(captions).map(([code, label]) => <option key={code} lang={code} value={code}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      {subError && <div className="p-4" role="alert">{ui.trackError} <button className="underline" onClick={retry}>{ui.retry}</button></div>}
+    </div>
+  );
+}

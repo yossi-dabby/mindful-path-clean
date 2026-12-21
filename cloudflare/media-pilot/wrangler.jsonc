@@ -1,0 +1,7 @@
+{
+  "name": "mindful-path-media-pilot",
+  "main": "worker.js",
+  "compatibility_date": "2026-03-01",
+  "routes": [{ "pattern": "media.mindful-path.me", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "PILOT", "bucket_name": "mindful-path-video-pilot" }]
+}

@@ -11,14 +11,29 @@ export default function PilotPlayer({ locale, open = openPilot }) {
   const [subError, setSubError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const videoRef = useRef(null);
+  const [buffered, setBuffered] = useState(false);
+  const [ready, setReady] = useState(null);
+  const started = useRef(performance.now());
 
   useEffect(() => {
     const controller = new AbortController();
-    open(controller.signal).then(result => {
+    const onFailure = () => {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      setReady(null);
+      setSource(null);
+      setBuffered(true);
+    };
+    open(controller.signal, { buffered, onFailure }).then(result => {
       if (!controller.signal.aborted) setSource(result);
-    }).catch(() => { if (!controller.signal.aborted) setError(true); });
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        controller.abort();
+        setError(true);
+      }
+    });
     return () => controller.abort();
-  }, [attempt, open]);
+  }, [attempt, open, buffered]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -74,6 +89,9 @@ export default function PilotPlayer({ locale, open = openPilot }) {
   }, [language, source, error]);
 
   const retry = () => {
+    started.current = performance.now();
+    setReady(null);
+    setBuffered(false);
     setSource(null);
     setError(false);
     setAttempt(value => value + 1);
@@ -82,14 +100,25 @@ export default function PilotPlayer({ locale, open = openPilot }) {
   if (!source) return <p className="p-6 text-center" role="status">{ui.loading}</p>;
   return (
     <div className="mp-pilot overflow-hidden rounded-2xl bg-card text-foreground shadow-sm">
-      <video aria-label={ui.title} ref={videoRef} controls playsInline preload="metadata"
+      <video aria-label={ui.title} ref={videoRef} controls playsInline preload={source.progressive || buffered ? 'auto' : 'metadata'}
+        onCanPlay={() => {
+          const seconds = ((performance.now() - started.current) / 1000).toFixed(1);
+          setReady(value => value ?? seconds);
+        }}
         crossOrigin={source.stream ? 'use-credentials' : undefined} src={source.video}
-        onError={() => setError(true)} style={{ display: 'block', width: '100%', aspectRatio: '16/9', maxHeight: '70dvh', background: '#071c21' }} />
+        onError={() => {
+          if (!source.progressive) return setError(true);
+          setReady(null);
+          setSource(null);
+          setBuffered(true);
+        }} style={{ display: 'block', width: '100%', aspectRatio: '16/9', maxHeight: '70dvh', background: '#071c21' }} />
       {language && <div dir={language === 'he' ? 'rtl' : 'ltr'} lang={language}
         className="mp-caption bg-[#0c282c] px-3 py-2 text-center text-base leading-6 text-white sm:hidden"
         style={{ minHeight: '5.5rem' }}>{cue}</div>}
       <div className="mp-controls flex flex-wrap items-center justify-between gap-3 p-4">
         <span className="text-sm">{ui.audio}</span>
+        {import.meta.env.VITE_MP01_DIAGNOSTICS === '1' && ready !== null &&
+          <output dir="ltr" className="text-xs tabular-nums">{source.progressive ? 'Stream' : 'Full'} · {ready} s</output>}
         <label className="flex max-w-full flex-wrap items-center gap-3">{ui.label}
           <select value={language} onChange={e => setLanguage(e.target.value)}
             className="min-h-11 rounded-xl border border-border bg-background px-3 text-base">

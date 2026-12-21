@@ -20,6 +20,31 @@ export function isPilotAdmin(auth) {
   return Boolean(auth.isAuthenticated && auth.user?.id && auth.user.role === 'admin' && !auth.user.mp_account_deletion_pending);
 }
 
+// A session cookie is shared by all preview tabs. Keep a shared Web Lock
+// while streaming. Only the last tab can get the exclusive lock to revoke it.
+async function openStream(signal, get, headers, video) {
+  const name = 'mindful-path-mp01';
+  const locks = navigator.locks;
+  if (!locks?.request) return false;
+  return new Promise((resolve, reject) => {
+    locks.request(name, { mode: 'shared', signal }, async () => {
+      const session = await get(server + '/session', { method: 'POST', headers, credentials: 'include' });
+      if (!session.ok) throw Error('NO_ACCESS');
+      const response = await get(video, { method: 'HEAD', credentials: 'include' });
+      signal.throwIfAborted();
+      resolve(response.ok);
+      if (response.ok) {
+        await new Promise(release => signal.addEventListener('abort', release, { once: true }));
+      }
+    }).then(() => locks.request(name, { mode: 'exclusive', ifAvailable: true }, async lock => {
+      if (!lock) return;
+      await fetch(server + '/session', {
+        ...options, method: 'DELETE', credentials: 'include', keepalive: true, signal: AbortSignal.timeout(5000)
+      });
+    })).catch(reject);
+  });
+}
+
 // Native WebViews and third-party cookie restrictions require a fetch fallback.
 // Playback URLs never contain the app token. Clean up all temporary URLs on exit.
 export async function openPilot(signal) {
@@ -30,15 +55,7 @@ export async function openPilot(signal) {
   const track = code => server + '/MP01-v1.' + code + '.vtt';
   const sameSite = ['https://app.mindful-path.me', 'https://mindful-path.me'].includes(location.origin);
   const get = (url, init) => fetch(url, { ...options, ...init, signal });
-  let stream = false;
-  if (sameSite) {
-    const session = await get(server + '/session', { method: 'POST', headers, credentials: 'include' });
-    if (!session.ok) throw Error('NO_ACCESS');
-    signal.addEventListener('abort', () => {
-      fetch(server + '/session', { ...options, method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {});
-    }, { once: true });
-    stream = (await get(video, { method: 'HEAD', credentials: 'include' })).ok;
-  }
+  const stream = sameSite && await openStream(signal, get, headers, video);
   if (stream) return { video, track, stream };
   const pending = new Map();
   async function local(url, type) {

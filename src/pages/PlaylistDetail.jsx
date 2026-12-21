@@ -1,3 +1,4 @@
+import VideoThumbnail from '@/components/video/VideoThumbnail';
 import LibraryPageHeader from '@/components/ui/LibraryPageHeader';
 import React from 'react';
 import { base44 } from '@/api/base44Client';
@@ -172,11 +173,7 @@ export default function PlaylistDetail() {
                   <CardContent className="p-0">
                     <Link to={`${createPageUrl('VideoPlayer')}?videoUrl=${encodeURIComponent(video.videoUrl)}&title=${encodeURIComponent(video.title)}&videoId=${video.id}`}>
                       <div className="relative aspect-square overflow-hidden">
-                        <img
-                          src={video.thumbnailUrl}
-                          alt={video.title}
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
+                        <VideoThumbnail video={video} />
                         <div className="absolute inset-0 bg-black/20 group-hover:bg-black/30 transition-colors flex items-center justify-center">
                           <div 
                             className="w-16 h-16 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform"

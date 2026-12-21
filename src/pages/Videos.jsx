@@ -1,3 +1,4 @@
+import VideoThumbnail from '@/components/video/VideoThumbnail';
 import LibraryPageHeader from '@/components/ui/LibraryPageHeader';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -105,10 +106,7 @@ export default function Videos() {
                     
                       {/* Thumbnail with Play Overlay */}
                       <div className="relative bg-secondary/40" style={{ aspectRatio: '16/10' }}>
-                        <img
-                        src={video.thumbnailUrl}
-                        alt={video.title}
-                        className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105" />
+                        <VideoThumbnail video={video} fit="object-contain" />
                       
                         <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent group-hover:from-black/40 transition-colors flex items-center justify-center">
                           <div

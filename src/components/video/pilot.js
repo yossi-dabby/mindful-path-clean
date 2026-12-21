@@ -56,7 +56,7 @@ async function openStream(signal, get, headers, video) {
 
 // Native WebViews and third-party cookie restrictions require a fetch fallback.
 // Playback URLs never contain the app token. Clean up all temporary URLs on exit.
-export async function openPilot(signal) {
+export async function openPilot(signal, { buffered = false, onFailure } = {}) {
   const token = window.localStorage.getItem('base44_access_token');
   if (!token) throw Error('SIGN_IN');
   const headers = { Authorization: 'Bearer ' + token };
@@ -67,17 +67,40 @@ export async function openPilot(signal) {
   const stream = sameSite && await openStream(signal, get, headers, video);
   if (stream) return { video, track, stream };
   const pending = new Map();
-  async function local(url, type) {
+  let usingMediaSource = false;
+  async function local(url, type, progressive = false) {
     const res = await get(url, { headers, credentials: 'omit' });
-    if (!res.ok || res.headers.get('content-type')?.split(';')[0] !== type) throw Error('UNAVAILABLE');
+    if (res.status !== 200 || res.headers.get('content-type')?.split(';')[0] !== type) {
+      await res.body?.cancel().catch(() => {});
+      throw Error('UNAVAILABLE');
+    }
+    if (progressive && res.body?.getReader) {
+      try {
+        const { progressiveSource } = await import('./mp01Progressive');
+        const src = progressiveSource(res, signal, onFailure);
+        usingMediaSource = true;
+        return src;
+      } catch (err) {
+        // Unsupported implementations can still use this authenticated response.
+        if (signal.aborted || res.body.locked) throw err;
+      }
+    }
     const blob = await res.blob();
     signal.throwIfAborted();
     const src = URL.createObjectURL(blob);
     signal.addEventListener('abort', () => URL.revokeObjectURL(src), { once: true });
     return src;
   }
+  // Only the native Android origin uses this path. Keep the same authorized
+  // request, including on fallback, without a cookie, query string or cache.
+  const mse = !buffered && location.origin === 'https://localhost' && !!onFailure &&
+    typeof MediaSource !== 'undefined' &&
+    MediaSource.isTypeSupported?.('video/mp4; codecs="avc1.640028"') &&
+    MediaSource.isTypeSupported('audio/mp4; codecs="mp4a.40.2"');
+  const src = await local(video, 'video/mp4', mse);
   return {
-    video: await local(video, 'video/mp4'),
+    video: src,
+    progressive: usingMediaSource,
     track(code) {
       if (!Object.hasOwn(captions, code)) throw Error('INVALID_LANGUAGE');
       if (!pending.has(code)) pending.set(code, local(track(code), 'text/vtt').catch(err => {

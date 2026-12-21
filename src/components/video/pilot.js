@@ -1,0 +1,65 @@
+const server = 'https://media.mindful-path.me';
+const options = { cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' };
+export const captions = { he: 'עברית', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
+const copy = {
+  en: ['Why did the shoes go back?', 'Admin preview', 'Subtitles', 'Off', 'English audio', 'Loading video…', 'Video unavailable', 'Retry', 'Subtitles unavailable'],
+  he: ['למה הנעליים חזרו לארון?', 'תצוגה למנהלים', 'כתוביות', 'ללא כתוביות', 'קריינות באנגלית', 'טוען את הסרטון…', 'הסרטון אינו זמין', 'ניסיון חוזר', 'הכתוביות אינן זמינות'],
+  es: ['¿Por qué guardó los zapatos?', 'Vista de administrador', 'Subtítulos', 'Desactivados', 'Audio en inglés', 'Cargando vídeo…', 'Vídeo no disponible', 'Reintentar', 'Subtítulos no disponibles'],
+  fr: ['Pourquoi a-t-il rangé ses chaussures ?', 'Aperçu admin', 'Sous-titres', 'Désactivés', 'Audio en anglais', 'Chargement…', 'Vidéo indisponible', 'Réessayer', 'Sous-titres indisponibles'],
+  de: ['Warum hat er die Schuhe zurückgestellt?', 'Admin-Vorschau', 'Untertitel', 'Aus', 'Englischer Ton', 'Video wird geladen…', 'Video nicht verfügbar', 'Erneut versuchen', 'Untertitel nicht verfügbar'],
+  it: ['Perché ha rimesso via le scarpe?', 'Anteprima amministratore', 'Sottotitoli', 'Disattivati', 'Audio in inglese', 'Caricamento…', 'Video non disponibile', 'Riprova', 'Sottotitoli non disponibili'],
+  pt: ['Por que guardou os sapatos?', 'Prévia do administrador', 'Legendas', 'Desativadas', 'Áudio em inglês', 'Carregando…', 'Vídeo indisponível', 'Tentar novamente', 'Legendas indisponíveis'],
+};
+export function pilotLabels(locale) {
+  const lang = (locale || 'en').split('-')[0];
+  const [title, preview, label, off, audio, loading, error, retry, trackError] = Object.hasOwn(copy, lang) ? copy[lang] : copy.en;
+  return { title, preview, label, off, audio, loading, error, retry, trackError, initial: Object.hasOwn(captions, lang) ? lang : '' };
+}
+
+export function isPilotAdmin(auth) {
+  return Boolean(auth.isAuthenticated && auth.user?.id && auth.user.role === 'admin' && !auth.user.mp_account_deletion_pending);
+}
+
+// Native WebViews and third-party cookie restrictions require a fetch fallback.
+// Playback URLs never contain the app token. Clean up all temporary URLs on exit.
+export async function openPilot(signal) {
+  const token = window.localStorage.getItem('base44_access_token');
+  if (!token) throw Error('SIGN_IN');
+  const headers = { Authorization: 'Bearer ' + token };
+  const video = server + '/MP01-v1.mp4';
+  const track = code => server + '/MP01-v1.' + code + '.vtt';
+  const sameSite = ['https://app.mindful-path.me', 'https://mindful-path.me'].includes(location.origin);
+  const get = (url, init) => fetch(url, { ...options, ...init, signal });
+  let stream = false;
+  if (sameSite) {
+    const session = await get(server + '/session', { method: 'POST', headers, credentials: 'include' });
+    if (!session.ok) throw Error('NO_ACCESS');
+    signal.addEventListener('abort', () => {
+      fetch(server + '/session', { ...options, method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {});
+    }, { once: true });
+    stream = (await get(video, { method: 'HEAD', credentials: 'include' })).ok;
+  }
+  if (stream) return { video, track, stream };
+  const pending = new Map();
+  async function local(url, type) {
+    const res = await get(url, { headers, credentials: 'omit' });
+    if (!res.ok || res.headers.get('content-type')?.split(';')[0] !== type) throw Error('UNAVAILABLE');
+    const blob = await res.blob();
+    signal.throwIfAborted();
+    const src = URL.createObjectURL(blob);
+    signal.addEventListener('abort', () => URL.revokeObjectURL(src), { once: true });
+    return src;
+  }
+  return {
+    video: await local(video, 'video/mp4'),
+    track(code) {
+      if (!Object.hasOwn(captions, code)) throw Error('INVALID_LANGUAGE');
+      if (!pending.has(code)) pending.set(code, local(track(code), 'text/vtt').catch(err => {
+        pending.delete(code);
+        throw err;
+      }));
+      return pending.get(code);
+    },
+    stream: false,
+  };
+}

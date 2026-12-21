@@ -13,8 +13,13 @@ import AddToPlaylistModal from '../components/playlists/AddToPlaylistModal';
 import { useTranslation } from 'react-i18next';
 import PullToRefresh from '../components/utils/PullToRefresh';
 
+import { useAuth } from '@/lib/AuthContext';
+import { isPilotAdmin, pilotLabels } from '@/components/video/pilot';
+
 export default function Videos() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const preview = isPilotAdmin(useAuth());
+  const pilot = pilotLabels(i18n.language);
   const [showCreatePlaylist, setShowCreatePlaylist] = useState(false);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
@@ -53,6 +58,14 @@ export default function Videos() {
           <Button asChild><Link to={createPageUrl('Playlists')}><List className="h-4 w-4" />{t('videos.my_playlists')}</Link></Button>
           <Button variant="outline" onClick={() => setShowCreatePlaylist(true)}><Plus className="h-4 w-4" />{t('videos.new_button')}</Button>
         </LibraryPageHeader>
+
+        {preview && category === 'all' && !search.trim() && (
+          <Link className="garden-surface mb-5 flex items-center gap-4 p-4" to={createPageUrl('VideoPlayer', 'pilot=mp01')}>
+            <Play className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+            <span><small className="block text-muted-foreground">{pilot.preview} · 01 · <bdi>03:00</bdi></small>
+              <strong>{pilot.title}</strong></span>
+          </Link>
+        )}
 
         <div className="mb-6 flex flex-col gap-3 sm:flex-row">
           <input type="search" value={search} onChange={event => setSearch(event.target.value)} aria-label={t('tools_stage5.search_videos')} placeholder={t('tools_stage5.search_videos')} className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-foreground" />

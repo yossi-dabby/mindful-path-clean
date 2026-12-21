@@ -12,7 +12,27 @@ import { Card, CardContent } from '@/components/ui/card';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 
+import PilotPlayer from '@/components/video/PilotPlayer';
+import { isPilotAdmin, pilotLabels } from '@/components/video/pilot';
+
 export default function VideoPlayer() {
+  const auth = useAuth();
+  const { i18n, t } = useTranslation();
+  const navigate = useNavigate();
+  if (new URLSearchParams(window.location.search).get('pilot') !== 'mp01') return <LibraryVideoPlayer />;
+  const back = () => navigate(createPageUrl('Videos'));
+  return (
+    <div className="page-container max-w-4xl safe-bottom">
+      <LibraryPageHeader title={pilotLabels(i18n.language).title} onBack={back} backLabel={t('video_player.back_to_library')} />
+      {isPilotAdmin(auth)
+        ? <PilotPlayer key={auth.user.id} locale={i18n.language} />
+        : <p role="alert">{t('video_player.no_video')}</p>}
+      <Button className="mt-6" onClick={back}>{t('video_player.back_to_library')}</Button>
+    </div>
+  );
+}
+
+function LibraryVideoPlayer() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();

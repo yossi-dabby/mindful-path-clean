@@ -7,16 +7,28 @@ export const stamp = seconds => two(Math.floor(seconds / 60)) + ':' + two(Math.f
 export const fold = text => String(text || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const identity = text => fold(text).replace(/[^a-z0-9]/g, '').replace(/mp4$/, '');
 
+// Index by permanent CB / MP number, never by the localized title.
+const topics = [1,1,3,2,2,2,2,2,2,1,3,1,3,3,3,1,3];
+const deeper = [1,7,5,2,8,16,10,4,6,14,13,5,9,15,3,17,11,16,11,12,16];
+const related = [1,4,15,8,12,9,2,5,13,7,17,20,11,10,14,21,16];
+
+export function playhead(item, record) {
+  const percent = record && !record.completed && Number.isFinite(record.progress)
+    ? Math.max(0, Math.min(100, record.progress)) : 0;
+  return { percent, fraction: percent / 100, elapsed: stamp(item.duration * percent / 100) };
+}
+
 export function libraryCatalog(language) {
   const locale = normalizeAppLocale(language, 'en');
   const ui = videoLibraryCopy[locale];
   const episodes = libraryMetadata.targets.map((action, i) => ({
     id: 'MP' + two(i + 1), number: i + 1, series: 1 + Math.floor(i / 7), duration: 180,
     title: ui.titles[i], english: videoLibraryCopy.en.titles[i], action, step: ui.steps[i],
-    story: ui.descriptions[i],
+    story: ui.descriptions[i], related: 'CB' + two(deeper[i]),
   }));
   const originals = libraryMetadata.originals.map(({ file, duration }, i) => ({
-    id: 'CB' + two(i + 1), file, duration, title: ui.older[i], english: videoLibraryCopy.en.older[i],
+    id: 'CB' + two(i + 1), file, duration, topic: topics[i], related: 'MP' + two(related[i]),
+    title: ui.older[i], english: videoLibraryCopy.en.older[i],
   }));
   const items = [...episodes, ...originals];
   return { ui, locale, episodes, originals, items, byId: new Map(items.map(item => [item.id, item])) };
@@ -37,7 +49,7 @@ export function originalFor(row, originals) {
 
 export function matches(item, term, ui) {
   const text = [item.title, item.english, item.file, item.id, item.number ? ui.episode + ' ' + two(item.number) : 'CBT',
-    ui.covers[item.series - 1], item.step, item.story].filter(Boolean).join(' ');
+    ui.covers[item.series - 1], ui.topics[item.topic - 1], item.step, item.story].filter(Boolean).join(' ');
   return fold(text).includes(fold(term));
 }
 

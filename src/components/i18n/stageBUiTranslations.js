@@ -1,6 +1,7 @@
 const languages = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 
 const rows = [
+  ['home.greeting.afternoon','Good afternoon','צהריים טובים','Buenas tardes','Bon après-midi','Guten Tag','Buon pomeriggio','Boa tarde'],
   ['playlist_detail.not_found','Playlist not found.','רשימת ההשמעה לא נמצאה.','Lista de reproducción no encontrada.','Liste de lecture introuvable.','Wiedergabeliste nicht gefunden.','Playlist non trovata.','Lista de reprodução não encontrada.'],
   ['pdf_ui.unavailable','PDF unavailable','ה־PDF אינו זמין','PDF no disponible','PDF indisponible','PDF nicht verfügbar','PDF non disponibile','PDF indisponível'],
   ['pdf_ui.no_file','No file was selected. Close this viewer and open a document from the app.','לא נבחר קובץ. סגרו את התצוגה ופתחו מסמך מתוך האפליקציה.','No se ha seleccionado un archivo. Cierra el visor y abre un documento desde la aplicación.','Aucun fichier sélectionné. Fermez cette visionneuse et ouvrez un document depuis l’application.','Keine Datei ausgewählt. Schließen Sie die Ansicht und öffnen Sie ein Dokument in der App.','Nessun file selezionato. Chiudi il visualizzatore e apri un documento dall’app.','Nenhum arquivo selecionado. Feche o visualizador e abra um documento no aplicativo.'],

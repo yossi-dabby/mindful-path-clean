@@ -107,3 +107,81 @@ test('only a requested film opens, rejects arbitrary IDs and keeps retry inside 
   expect(media).toEqual(['/library-v1/CB01.mp4','/library-v1/CB01.mp4','/library-v1/MP08.mp4']);
   await expect(page.locator('video')).toHaveCount(0);
 });
+
+test('the hero, card and list agree on MP21 and topics open in context', async ({ page }) => {
+  const { rows, media } = await member(page, 'he');
+  rows.VideoProgress.push({ id: 'last', video_id: 'MP21', progress: 4, created_by: 'test@example.com',
+    last_watched_at: '2026-12-01' });
+  await page.goto('/Videos');
+  await expect(page.getByText(/38 סרטונים/)).toBeVisible();
+  const hero = page.locator('section').filter({ has: page.locator('a[href$="film=MP21"]') });
+  await expect(hero).toContainText('00:07 / 03:00');
+  await expect(hero.locator('[style*="width: 4%"]')).toHaveCount(1);
+  await expect(page.locator('a[href$="series=3"]')).toContainText('00:07');
+  await expect(page.locator('a[href*="view=more&topic="]')).toHaveCount(3);
+  await page.locator('a[href$="series=3"]').click();
+  await expect(page.locator('[data-film=MP21]')).toContainText('00:07');
+  await page.goto('/Videos');
+  await page.locator('a[href$="topic=2"]').click();
+  await expect(page.locator('article[data-film]')).toHaveCount(6);
+  await expect(page.getByText('0', { exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-film=CB04] img')).toBeVisible();
+  expect(media).toEqual([]);
+  await page.locator('[data-film=CB04] a').click();
+  await expect(page.locator('a[href$="film=MP08"]')).toContainText('עובדה או פרשנות');
+  await expect(page.locator('a[href$="film=CB03"]')).toHaveCount(0);
+  await page.locator('a[href$="topic=2"]').click();
+  await expect(page.locator('article[data-film]')).toHaveCount(6);
+  rows.VideoProgress.push({ id: 'continue', video_id: 'CB04', progress: 50,
+    created_by: 'test@example.com', last_watched_at: '2026-12-02' });
+  await page.goto('/Videos');
+  await expect(page.locator('section').filter({ has: page.locator('a[href$="film=CB04"]') }))
+    .toContainText('01:02 / 02:05');
+});
+
+test('caption retry leaves the movie open and language or off survives a change of film', async ({ page }) => {
+  await member(page);
+  // The tiny WebM fixture exercises the buffered fallback. Do not feed it to the MP4 parser.
+  await page.addInitScript(() => Object.defineProperty(window, "MediaSource", { value: undefined }));
+  const movies: string[] = [];
+  const tracks: string[] = [];
+  let release: () => void;
+  const gate = new Promise<void>(done => { release = done; });
+  await page.route('https://media.mindful-path.me/**', async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ headers, status: 204 });
+    if (path.endsWith('.json')) return route.fulfill({ headers, json: {} });
+    if (path.endsWith('.vtt')) {
+      tracks.push(path);
+      if (tracks.length === 1) {
+        await gate;
+        return route.fulfill({ headers, status: 503 });
+      }
+      return route.fulfill({ headers, contentType: 'text/vtt', body: 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nTest\n' });
+    }
+    movies.push(path);
+    return route.fulfill({ headers, contentType: 'video/mp4', path: 'tests/fixtures/stage5/sample.webm' });
+  });
+  await page.goto('/VideoPlayer?film=MP08');
+  const menu = page.locator('.mp-controls select');
+  await menu.selectOption('de');
+  await expect(page.getByText('Loading subtitles…')).toBeVisible();
+  release!();
+  await page.getByRole('alert').getByRole('button', { name: 'Retry' }).click();
+  await expect(page.locator('video track[srclang=de]')).toHaveCount(1);
+  await expect(page.getByText('Loading subtitles…')).toHaveCount(0);
+  expect(movies).toHaveLength(1);
+  await page.locator('a[href$="film=CB04"]').click();
+  await expect(page.locator('video')).toBeVisible();
+  await expect(menu).toHaveCount(0);
+  await page.goto('/VideoPlayer?film=MP09');
+  await expect(menu).toHaveValue('de');
+  await expect(page.locator('video track[srclang=de]')).toHaveCount(1);
+  await menu.selectOption('');
+  await page.reload();
+  await expect(menu).toHaveValue('');
+  await expect(page.locator('video track')).toHaveCount(0);
+  expect(tracks).toEqual(['/library-v1/MP08.de.vtt', '/library-v1/MP08.de.vtt', '/library-v1/MP09.de.vtt']);
+});

@@ -1,11 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { pauseVideoOnBackground } from '../../lib/videoLifecycle';
-import { captions, openPilot, pilotLabels } from './pilot';
+import { LoaderCircle } from 'lucide-react';
+import { videoLibraryCopy } from '../i18n/videoLibraryCopy';
+import { captionPreference, captions, openPilot, pilotLabels, rememberCaption } from './pilot';
 
-export default function PilotPlayer({ locale, open = openPilot, item, poster, onTime, resume = 0 }) {
+function Loading({ children }) {
+  return <p className="flex items-center justify-center gap-2 p-3 text-sm" role="status">
+    <LoaderCircle aria-hidden="true" size={18} className="motion-safe:animate-spin" />{children}
+  </p>;
+}
+
+export default function PilotPlayer({ locale, viewerId, open = openPilot, item, poster, onTime, resume = 0 }) {
   const ui = pilotLabels(locale);
   const hasTracks = !item || !!item.series;
-  const [language, setLanguage] = useState(hasTracks ? ui.initial : '');
+  const [language, setLanguage] = useState(() => hasTracks ? captionPreference(viewerId, ui.initial) : '');
+  const [waiting, setWaiting] = useState(true);
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackAttempt, setTrackAttempt] = useState(0);
   const position = useRef(null);
   const [source, setSource] = useState(null);
   const [cue, setCue] = useState('');
@@ -20,6 +31,7 @@ export default function PilotPlayer({ locale, open = openPilot, item, poster, on
   const started = useRef(performance.now());
 
   useEffect(() => {
+    setWaiting(true);
     const controller = new AbortController();
     const onFailure = () => {
       if (controller.signal.aborted) return;
@@ -54,6 +66,7 @@ export default function PilotPlayer({ locale, open = openPilot, item, poster, on
     const video = videoRef.current;
     setSubError(false);
     setCue('');
+    setTrackLoading(Boolean(video && language && source));
     if (!video || !language || !source) return;
     let active = true;
     const element = document.createElement('track');
@@ -78,14 +91,19 @@ export default function PilotPlayer({ locale, open = openPilot, item, poster, on
     element.track.oncuechange = () => {
       if (active && element.track.mode === 'hidden') setCue(Array.from(element.track.activeCues || [], item => item.text).join(' '));
     };
-    element.onload = sync;
-    element.onerror = () => { if (active) setSubError(true); };
+    const fail = () => {
+      if (!active) return;
+      setTrackLoading(false);
+      setSubError(true);
+    };
+    element.onload = () => { if (active) { setTrackLoading(false); sync(); } };
+    element.onerror = fail;
     Promise.resolve().then(() => source.track(language)).then(url => {
       if (!active) return;
       element.src = url;
       video.appendChild(element);
       sync();
-    }).catch(() => { if (active) setSubError(true); });
+    }).catch(fail);
     return () => {
       active = false;
       narrow.removeEventListener('change', sync);
@@ -96,7 +114,7 @@ export default function PilotPlayer({ locale, open = openPilot, item, poster, on
       element.track.mode = 'disabled';
       element.remove();
     };
-  }, [language, source, error]);
+  }, [language, source, error, trackAttempt]);
 
   const retry = () => {
     started.current = performance.now();
@@ -107,12 +125,13 @@ export default function PilotPlayer({ locale, open = openPilot, item, poster, on
     setAttempt(value => value + 1);
   };
   if (error) return <div role="alert" className="p-5 text-center">{ui.error} <button className="min-h-11 px-3 underline" onClick={retry}>{ui.retry}</button></div>;
-  if (!source) return <p className="p-6 text-center" role="status">{ui.loading}</p>;
+  if (!source) return <Loading>{ui.loading}</Loading>;
   return (
     <div className="mp-pilot overflow-hidden rounded-2xl bg-card text-foreground shadow-sm">
       <video aria-label={item?.title || ui.title} poster={poster}
         onLoadedMetadata={event => {
           const video = event.currentTarget;
+          if (video.preload === 'metadata' && video.paused) setWaiting(false);
           const fraction = position.current ?? resume;
           if (fraction > 0 && fraction < 1 && Number.isFinite(video.duration)) video.currentTime = video.duration * fraction;
         }}
@@ -124,7 +143,12 @@ export default function PilotPlayer({ locale, open = openPilot, item, poster, on
         }}
         onPause={event => onTime?.(event.currentTarget, 'pause')}
         onEnded={event => onTime?.(event.currentTarget, 'end')} ref={videoRef} controls playsInline preload={source.progressive || buffered ? 'auto' : 'metadata'}
+        onWaiting={() => setWaiting(true)}
+        onPlaying={() => setWaiting(false)}
+        onLoadedData={() => setWaiting(false)}
+        onSeeked={() => setWaiting(false)}
         onCanPlay={() => {
+          setWaiting(false);
           const seconds = ((performance.now() - started.current) / 1000).toFixed(1);
           setReady(value => value ?? seconds);
         }}
@@ -135,6 +159,7 @@ export default function PilotPlayer({ locale, open = openPilot, item, poster, on
           setSource(null);
           setBuffered(true);
         }} style={{ display: 'block', width: '100%', objectFit: 'contain', aspectRatio: hasTracks ? '16/9' : '9/16', maxHeight: '70dvh', background: '#071c21' }} />
+      {waiting && <Loading>{ui.loading}</Loading>}
       {language && <div dir={language === 'he' ? 'rtl' : 'ltr'} lang={language}
         className="mp-caption bg-[#0c282c] px-3 py-2 text-center text-base leading-6 text-white sm:hidden"
         style={{ minHeight: '5.5rem' }}>{cue}</div>}
@@ -143,14 +168,18 @@ export default function PilotPlayer({ locale, open = openPilot, item, poster, on
         {import.meta.env.VITE_MP01_DIAGNOSTICS === '1' && ready !== null &&
           <output dir="ltr" className="text-xs tabular-nums">{source.progressive ? 'Stream' : 'Full'} · {ready} s</output>}
         {hasTracks && <label className="flex max-w-full flex-wrap items-center gap-3">{ui.label}
-          <select value={language} onChange={e => setLanguage(e.target.value)}
+          <select value={language} onChange={e => {
+            rememberCaption(viewerId, e.target.value);
+            setLanguage(e.target.value);
+          }}
             className="min-h-11 rounded-xl border border-border bg-background px-3 text-base">
             <option value="">{ui.off}</option>
             {Object.entries(captions).map(([code, label]) => <option key={code} lang={code} value={code}>{label}</option>)}
           </select>
         </label>}
       </div>
-      {subError && <div className="p-4" role="alert">{ui.trackError} <button className="underline" onClick={retry}>{ui.retry}</button></div>}
+      {trackLoading && <Loading>{(videoLibraryCopy[locale] || videoLibraryCopy.en).trackLoading}</Loading>}
+      {subError && <div className="p-4" role="alert">{ui.trackError} <button className="min-h-11 px-3 underline" onClick={() => setTrackAttempt(value => value + 1)}>{ui.retry}</button></div>}
     </div>
   );
 }

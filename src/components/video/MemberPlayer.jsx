@@ -11,7 +11,7 @@ import { createPageUrl } from '@/utils';
 import { getScrollContainer } from '@/lib/scrollContainer';
 import BotanicalAccent from '../brand/BotanicalAccent';
 import AddToPlaylistModal from '../playlists/AddToPlaylistModal';
-import { two } from './catalog';
+import { playhead, two } from './catalog';
 import { useBookmarks, useCatalog, useLibraryState, useCovers } from './useLibrary';
 import { Save, SavedError } from './LibraryControls';
 import PilotPlayer from './PilotPlayer';
@@ -87,15 +87,19 @@ export default function MemberPlayer({ id, user }) {
   const checkpoint = useCheckpoint(user, id);
   const open = useCallback((signal, options) => openLibrary(signal, id, options), [id]);
   const [add, setAdd] = useState(false);
-  const from = /^(series=[1-3]|view=(saved|more|episodes(?:&filter=[1-3])?))$/.test(navigation?.from) ? navigation.from : '';
+  const from = /^(series=[1-3]|view=(saved|more(?:&topic=[1-3])?|episodes(?:&filter=[1-3])?))$/.test(navigation?.from) ? navigation.from : '';
   const back = <Link className={css.link} to={createPageUrl('Videos', from)}>
     <ChevronRight className={css.back} />{t('video_player.back_to_library')}</Link>;
   useEffect(() => { getScrollContainer().scrollTop = 0; }, [id]);
   if (!item) return <div className={css.root}>{back}<p role="alert">{t('video_player.no_video')}</p></div>;
-  const index = catalog.items.indexOf(item);
+  const topic = Number(new URLSearchParams(from).get('topic'));
+  const queue = item.series ? catalog.episodes : topic === item.topic
+    ? catalog.originals.filter(film => film.topic === topic) : catalog.originals;
+  const index = queue.indexOf(item);
+  const related = byId.get(item.related);
   const adjacent = offset => {
-    const other = catalog.items[index + offset];
-    if (!other || Boolean(item.series) !== Boolean(other.series)) return <span />;
+    const other = queue[index + offset];
+    if (!other) return <span />;
     return <Link className={css.link} to={createPageUrl('VideoPlayer', 'film=' + other.id)} state={{ from }}>
       {offset < 0 && <ChevronRight className={css.back} />}{item.series ? offset < 0 ? ui.prev : ui.next : other.title}
       {offset > 0 && <ChevronRight className={css.arrow} />}</Link>;
@@ -107,8 +111,8 @@ export default function MemberPlayer({ id, user }) {
     <div className={item.series ? css.player : css.vertical}>
       <div>
         {history.isLoading ? <p role="status">{t('videos.loading')}</p> :
-          <PilotPlayer item={item} open={open} locale={locale} poster={item.series ? poster(item.number) : undefined}
-            resume={record && !record.completed ? record.progress / 100 : 0} onTime={checkpoint.onTime} />}
+          <PilotPlayer viewerId={user.id} item={item} open={open} locale={locale} poster={item.series ? poster(item.number) : undefined}
+            resume={playhead(item, record).fraction} onTime={checkpoint.onTime} />}
         <header className={css.movieTitle} data-testid="library-page-header">
           <div className={css.grow}>
             {item.series && <span className={css.kicker}>{ui.episode} {two(item.number)}</span>}
@@ -122,7 +126,16 @@ export default function MemberPlayer({ id, user }) {
           <button className={css.link} onClick={checkpoint.failed ? checkpoint.retry : () => history.refetch()}>
             {t('tools_stage5.retry')}</button></p>}
       </div>
-      {item.series && <PracticeAction item={item} ui={ui} locale={locale} />}
+      <div>
+        {item.series && <PracticeAction item={item} ui={ui} locale={locale} />}
+        <Link className={css.more} to={createPageUrl('VideoPlayer', 'film=' + related.id)} state={{ from }}>
+          <span className={css.grow}>
+            <span className={css.kicker}>{item.series ? ui.explore + ' · ' + ui.onlyEnglish : ui.related}</span>
+            <strong>{related.title}</strong>
+          </span>
+          <ChevronRight className={css.arrow} />
+        </Link>
+      </div>
     </div>
     <nav className={css.nav}>{adjacent(-1)}{adjacent(1)}</nav>
     <AddToPlaylistModal isOpen={add} onClose={() => setAdd(false)} video={item} />

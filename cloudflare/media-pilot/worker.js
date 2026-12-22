@@ -26,6 +26,7 @@ const originals = [
 function libraryKey(path) {
   const film = /^\/library-v1\/CB(0[1-9]|1[0-7])\.mp4$/.exec(path);
   if (film) return 'legacy-cbt/' + originals[Number(film[1]) - 1];
+  if (/^\/library-v1\/CB(?:0[1-9]|1[0-7])\.(?:he|es|fr|de|it|pt)\.vtt$/.test(path)) return path.slice(1);
   if (/^\/library-v1\/(?:MP(?:0[1-9]|1[0-9]|2[01])\.(?:mp4|(?:he|es|fr|de|it|pt)\.vtt)|covers[0-3]\.json)$/.test(path)) {
     return path.slice(1);
   }

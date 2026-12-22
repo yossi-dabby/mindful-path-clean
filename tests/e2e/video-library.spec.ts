@@ -175,7 +175,28 @@ test('caption retry leaves the movie open and language or off survives a change 
   expect(movies).toHaveLength(1);
   await page.locator('a[href$="film=CB04"]').click();
   await expect(page.locator('video')).toBeVisible();
-  await expect(menu).toHaveCount(0);
+  await expect(menu).toHaveValue('de');
+  await expect(page.locator('video')).toHaveCSS('aspect-ratio', '9 / 16');
+  await expect(page.locator('video track[srclang=de]')).toHaveCount(1);
+  const band = page.locator('.mp-caption');
+  await expect(band).toBeVisible();
+  await expect.poll(() => page.locator('video track').evaluate((t: HTMLTrackElement) => t.readyState)).toBe(2);
+  await expect.poll(() => page.locator('video track').evaluate((t: HTMLTrackElement) => t.track.mode)).toBe('hidden');
+  // Seek into the one-second fixture. A paused video at t=0 may not yet
+  // have fired cuechange, even when the track has already parsed.
+  await page.locator('video').evaluate((video: HTMLVideoElement) => { video.currentTime = 0.4; });
+  await expect(band).toContainText('Test');
+  for (const code of ['he', 'es', 'fr', 'it', 'pt', 'de']) {
+    await menu.selectOption(code);
+    await expect(band).toHaveAttribute('lang', code);
+    await expect(band).toHaveAttribute('dir', code === 'he' ? 'rtl' : 'ltr');
+    await expect(page.locator('video track')).toHaveCount(1);
+    await expect(band).toContainText('Test');
+  }
+  expect(movies).toEqual(['/library-v1/MP08.mp4', '/library-v1/CB04.mp4']);
+  await expect.poll(() => band.evaluate(el => el.getBoundingClientRect().top >=
+    el.parentElement!.querySelector('video')!.getBoundingClientRect().bottom)).toBe(true);
+  await expect(page.locator('body')).not.toContainText('English only');
   await page.goto('/VideoPlayer?film=MP09');
   await expect(menu).toHaveValue('de');
   await expect(page.locator('video track[srclang=de]')).toHaveCount(1);
@@ -183,5 +204,7 @@ test('caption retry leaves the movie open and language or off survives a change 
   await page.reload();
   await expect(menu).toHaveValue('');
   await expect(page.locator('video track')).toHaveCount(0);
-  expect(tracks).toEqual(['/library-v1/MP08.de.vtt', '/library-v1/MP08.de.vtt', '/library-v1/MP09.de.vtt']);
+  expect(tracks).toEqual(['/library-v1/MP08.de.vtt', '/library-v1/MP08.de.vtt',
+    ...['de', 'he', 'es', 'fr', 'it', 'pt'].map(code => '/library-v1/CB04.' + code + '.vtt'),
+    '/library-v1/MP09.de.vtt']);
 });

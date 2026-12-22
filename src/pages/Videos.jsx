@@ -40,7 +40,7 @@ function CollectionCard({ n, rows, ui, state, cover, topic = false }) {
     <span className={css.cardText}>
       <strong>{label}</strong>
       <span className={css.small}><Clapperboard size={15} />{topic
-        ? <>{ui.onlyEnglish} · <bdi>{stamp(rows.reduce((sum, v) => sum + v.duration, 0))}</bdi></> : ui.duration}</span>
+        ? <>{ui.subtitleLanguages} · <bdi>{stamp(rows.reduce((sum, v) => sum + v.duration, 0))}</bdi></> : ui.duration}</span>
       <span className={css.bottom}>
         <span className={css.grow}>{count === rows.length ? <Watched ui={ui} /> : percent > 0
           ? <>{topic ? ui.continue : ui.episode + ' ' + two(current.number)} · <bdi>{elapsed}</bdi></>
@@ -65,7 +65,7 @@ function Row({ item, ui, state, bookmarks, user, add, from }) {
       <span className={css.grow}>
         <span className={css.small}>{item.series
           ? ui.season + ' ' + two(item.series) + ' · ' + ui.episode + ' ' + two(item.number)
-          : ui.topics[item.topic - 1] + ' · ' + ui.onlyEnglish}</span>
+          : ui.topics[item.topic - 1] + ' · ' + ui.subtitleLanguages}</span>
         <strong>{item.title}</strong>
         {current?.completed ? <Watched ui={ui} /> : percent > 0 &&
           <><bdi>{elapsed}</bdi><Track progress={percent} /></>}
@@ -138,7 +138,7 @@ function VideoLibrary({ user, preview }) {
       {(home || (Boolean(series) && !term)) && <section className={css.hero}>
         <div className={css.art}>
           {active.topic ? <TopicArt film={active.id} /> : <img alt="" src={series ? cover('cover' + series) : active.number === 1 ? cover('hero0') : picture(active.number)} />}
-          <span className={css.badge}>{active.topic ? ui.onlyEnglish : ui.season + ' ' + two(active.series)}</span>
+          <span className={css.badge}>{active.topic ? ui.subtitleLanguages : ui.season + ' ' + two(active.series)}</span>
         </div>
         <div className={css.intro}>
           <div className={css.kicker}>{playing ? <Clock size={17} /> : <Sprout size={17} />}

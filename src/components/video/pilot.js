@@ -102,7 +102,7 @@ async function openMedia(signal, id, { buffered = false, onFailure } = {}) {
   const path = root + '/' + (id || 'MP01-v1');
   const video = path + '.mp4';
   const track = code => {
-    if (id?.startsWith('CB') || !Object.hasOwn(captions, code)) throw Error('INVALID_LANGUAGE');
+    if (typeof code !== 'string' || !Object.hasOwn(captions, code)) throw Error('INVALID_LANGUAGE');
     return path + '.' + code + '.vtt';
   };
   const sameSite = ['https://app.mindful-path.me', 'https://mindful-path.me'].includes(location.origin);

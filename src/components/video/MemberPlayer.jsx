@@ -130,7 +130,7 @@ export default function MemberPlayer({ id, user }) {
         {item.series && <PracticeAction item={item} ui={ui} locale={locale} />}
         <Link className={css.more} to={createPageUrl('VideoPlayer', 'film=' + related.id)} state={{ from }}>
           <span className={css.grow}>
-            <span className={css.kicker}>{item.series ? ui.explore + ' · ' + ui.onlyEnglish : ui.related}</span>
+            <span className={css.kicker}>{item.series ? ui.explore + ' · ' + ui.subtitleLanguages : ui.related}</span>
             <strong>{related.title}</strong>
           </span>
           <ChevronRight className={css.arrow} />

@@ -53,9 +53,11 @@ test('a complete RTL round saves once, keeps feedback, and can restart', async (
   await expect(dialog).toContainText('תשובות נכונות · 5 מתוך 5');
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({
-    game_id: 'thought_quiz', completed: true, difficulty_level: 'advanced',
+    game_id: 'thought_quiz', game_slug: 'thought-quiz', game_title: 'חידון מחשבות',
+    category: 'CBT', skill_focus: 'cognitive_restructuring', completed: true, difficulty_level: 'advanced',
     success_rate: 100, attempts: 5, duration_seconds: expect.any(Number),
   });
+  expect(writes[0]).not.toHaveProperty('rating');
   await dialog.getByRole('button', { name: 'לסבב נוסף' }).click();
   await expect(dialog).toContainText('שאלה 1 מתוך 5');
   await expect(dialog.getByRole('button', { name: 'מתחילים', exact: true })).toBeEnabled();

@@ -1,6 +1,22 @@
 const server = 'https://media.mindful-path.me';
 const options = { cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' };
 export const captions = { he: 'עברית', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
+const captionKey = viewerId => 'mp:caption-language:v1:' + viewerId;
+export function captionPreference(viewerId, fallback) {
+  if (!viewerId) return fallback;
+  try {
+    const value = window.localStorage.getItem(captionKey(viewerId));
+    if (value === '' || Object.hasOwn(captions, value)) return value;
+  } catch { /* Some webviews disallow durable preferences. */ }
+  return fallback;
+}
+
+export function rememberCaption(viewerId, code) {
+  if (!viewerId || (code !== '' && !Object.hasOwn(captions, code))) return;
+  try { window.localStorage.setItem(captionKey(viewerId), code); }
+  catch { /* The current selection still works in memory. */ }
+}
+
 const copy = {
   en: ['Why did the shoes go back?', 'Admin preview', 'Subtitles', 'Off', 'English audio', 'Loading video…', 'Video unavailable', 'Retry', 'Subtitles unavailable'],
   he: ['למה הנעליים חזרו לארון?', 'תצוגה למנהלים', 'כתוביות', 'ללא כתוביות', 'קריינות באנגלית', 'טוען את הסרטון…', 'הסרטון אינו זמין', 'ניסיון חוזר', 'הכתוביות אינן זמינות'],

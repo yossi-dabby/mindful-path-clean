@@ -14,6 +14,15 @@ function getNested(root, path) {
 applyStageBUiTranslations(translations);
 
 describe('Stage A multilingual completion', () => {
+  it('uses a natural Hebrew afternoon greeting and keeps all time periods translated', () => {
+    expect(translations.he.translation.home.greeting.afternoon).toBe('צהריים טובים');
+    for (const language of languages) {
+      for (const period of ['morning', 'afternoon', 'evening']) {
+        expect(translations[language].translation.home.greeting[period]?.trim()).toBeTruthy();
+      }
+    }
+  });
+
   it('provides privacy, terms, and AI consent in every supported language', () => {
     for (const language of languages) {
       const copy = getLegalCopy(language);

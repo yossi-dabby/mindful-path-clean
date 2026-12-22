@@ -151,7 +151,7 @@
   .intro p { margin: 3px 0 10px; font-size: .96rem; }
   .actions { margin-top: 10px; }
   .actions .primary { flex: 1; }
-  .top h1 > span,.saved span,.head small { display: none; }
+  .top h1 > span,.saved span { display: none; }
   .saved { width: 44px; padding: 0; }
   .top h1 { flex: 1 1 160px; }
   .top { margin-bottom: 10px; }
@@ -174,4 +174,23 @@
   .search:focus-within input,.search:has(input:not(:placeholder-shown)) input { position: static; opacity: 1; cursor: text; }
   .switcher svg { display: none; }
   .top h1 { font-size: 1.25rem; min-width: 135px; }
+}
+
+/* Keep one quadrant of the watercolor sheet visible in portraits and wide cards. */
+.paint { position: absolute; inset: 0; overflow: hidden; }
+.root .paint img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(2.02); mask-image: none; }
+.art .paint { mask-image: linear-gradient(to right, transparent, #000 24%); }
+.root[dir=rtl] .art .paint { mask-image: linear-gradient(to left, transparent, #000 24%); }
+.root[dir=rtl] .art .paint img { mask-image: none; }
+.head > .link { margin-inline-start: auto; }
+.small { flex-wrap: wrap; }
+.root select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@container (max-width: 760px) {
+  .hero .art .paint,.root[dir=rtl] .hero .art .paint { mask-image: linear-gradient(to top, transparent, #000 21%); }
+  .head small { display: block; flex-basis: 100%; order: 3; }
+  .lists .link,.filters a,.switcher a,.row .icon { min-height: 44px; }
+  .row .icon { width: 44px; }
+  .row .small { font-size: .77rem; }
+  .cardText { min-width: 0; }
+  .filters a { flex: 1 1 125px; justify-content: center; text-align: center; }
 }

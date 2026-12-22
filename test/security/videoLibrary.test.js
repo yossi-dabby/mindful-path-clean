@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { libraryCatalog, matches, originalFor, progressMap, suggested } from '../../src/components/video/catalog.js';
-import { loadCovers, openLibrary } from '../../src/components/video/pilot.js';
+import { libraryCatalog, matches, originalFor, playhead, progressMap, suggested } from '../../src/components/video/catalog.js';
+import { captionPreference, loadCovers, openLibrary, rememberCaption } from '../../src/components/video/pilot.js';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Member video catalog', () => {
@@ -16,8 +16,39 @@ describe('Member video catalog', () => {
     for (const n of [1,2,3]) expect(episodes.filter(item => item.series === n)).toHaveLength(7);
     expect(episodes.every(item => item.step && item.story && item.action.page && item.duration === 180)).toBe(true);
     expect(originals).toHaveLength(17);
+    expect(ui.total).toContain('38');
+    expect(ui.topics.map((name, i) => originals.filter(item => item.topic === i + 1 &&
+      matches(item, name, ui)).length)).toEqual([5, 6, 6]);
+    for (const item of items) {
+      expect(byId.has(item.related)).toBe(true);
+      expect(!!byId.get(item.related).series).not.toBe(!!item.series);
+    }
+    for (const key of ['onlyEnglish','seeAll','videos','explore','related','trackLoading']) expect(ui[key]?.trim()).toBeTruthy();
     expect(originals.every(item => matches(item, item.english, ui))).toBe(true);
   });
+  it('uses numeric elapsed time across both formats, without counting completed items as paused', () => {
+    const ep = catalog.byId.get('MP21');
+    expect(playhead(ep, { progress: 4 })).toEqual({ elapsed: '00:07', percent: 4, fraction: 0.04 });
+    expect(playhead(ep, { progress: true }).percent).toBe(0);
+    expect(playhead(ep, { progress: 100, completed: true }).percent).toBe(0);
+    expect(playhead(catalog.byId.get('CB04'), { progress: 50 }).elapsed).toBe('01:02');
+  });
+
+  it('remembers explicit off and isolates caption preferences across accounts and blocked storage', () => {
+    const store = new Map();
+    vi.stubGlobal('window', { localStorage: { getItem: key => store.get(key), setItem: (k,v) => store.set(k,v) } });
+    rememberCaption('a', 'de');
+    rememberCaption('b', '');
+    rememberCaption('a', 'invalid');
+    expect(captionPreference('a', 'he')).toBe('de');
+    expect(captionPreference('b', 'he')).toBe('');
+    expect(captionPreference('c', 'he')).toBe('he');
+    expect(captionPreference(null, 'fr')).toBe('fr');
+    vi.stubGlobal('window', { get localStorage() { throw Error('blocked'); } });
+    rememberCaption('a', 'it');
+    expect(captionPreference('a', 'fr')).toBe('fr');
+  });
+
   it('maps previous playlist files without ever reusing query credentials', () => {
     for (const film of catalog.originals) {
       const videoUrl = 'https://example.invalid/o/' + encodeURIComponent(film.file) + '?token=synthetic';

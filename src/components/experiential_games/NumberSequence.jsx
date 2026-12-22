@@ -1,3 +1,4 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -13,7 +14,7 @@ const SEQUENCES = [
   { sequence: [3, 6, 12, 24], answer: 48, rule_key: 'mind_games.number_sequence.sequences.4.rule' },
 ];
 
-export default function NumberSequence({ onClose }) {
+export default function NumberSequence({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [userAnswer, setUserAnswer] = useState('');
@@ -51,6 +52,8 @@ export default function NumberSequence({ onClose }) {
   };
 
   const isCorrect = parseInt(userAnswer) === current.answer;
+
+  useGameCompletion(isComplete || (currentIndex === SEQUENCES.length - 1 && showResult), onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

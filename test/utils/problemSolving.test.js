@@ -356,7 +356,7 @@ describe('self-guided exercises', () => {
     await press(en.save);
     expect(stub.entities.ThoughtJournal.create).toHaveBeenCalledWith({
       situation: '<p>Private &lt;strong&gt;literal&lt;/strong&gt;</p>',
-      entry_type: 'custom', client_request_id: expect.any(String),
+      entry_type: 'custom', template_id: 'mindful-path-self-practice', client_request_id: expect.any(String),
     });
     expect(stub.refresh.mock.calls).toEqual([['goal'], ['journal']]);
   });
@@ -432,7 +432,7 @@ describe('self-guided exercises', () => {
     journal.update.mockResolvedValueOnce({ id: 'r' });
     expect(await stub.session.save('journal', 'B')).toBe('saved');
     expect(journal.filter).toHaveBeenCalledWith({ created_by: 'one@example.invalid', client_request_id: requestId });
-    expect(journal.update).toHaveBeenCalledWith('r', { entry_type: 'custom', situation: '<p>B</p>' });
+    expect(journal.update).toHaveBeenCalledWith('r', { entry_type: 'custom', template_id: 'mindful-path-self-practice', situation: '<p>B</p>' });
     expect(journal.create).toHaveBeenCalledTimes(1);
     expect(await stub.session.save('journal', 'B')).toBe('blocked');
   });

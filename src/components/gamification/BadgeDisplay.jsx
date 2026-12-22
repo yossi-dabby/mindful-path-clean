@@ -1,6 +1,4 @@
 import React from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Award, Sparkles, Trophy } from 'lucide-react';
@@ -22,32 +20,12 @@ const rarityBgColors = {
   legendary: 'rgba(245, 158, 11, 0.15)'
 };
 
-export default function BadgeDisplay({ compact = false }) {
+export default function BadgeDisplay({ compact = false, badges }) {
   const { t } = useTranslation();
-  const { data: badges, isLoading } = useQuery({
-    queryKey: ['userBadges'],
-    queryFn: async () => {
-      const allBadges = await base44.entities.Badge.list('-earned_date');
-      // Deduplicate by badge_type (keep most recent)
-      const uniqueBadges = {};
-      allBadges.forEach((badge) => {
-        const key = badge.badge_type || badge.name;
-        if (!uniqueBadges[key] ||
-        new Date(badge.updated_date) > new Date(uniqueBadges[key].updated_date)) {
-          uniqueBadges[key] = badge;
-        }
-      });
-      return Object.values(uniqueBadges);
-    },
-    initialData: [],
-    staleTime: 1000 * 60 * 5, // 5 minutes
-    refetchOnWindowFocus: false
-  });
   const badgesArr = Array.isArray(badges) ? badges : [];
-  const earnedBadges = badgesArr.filter((b) => b.earned_date);
-  const inProgressBadges = badgesArr.filter((b) => !b.earned_date && b.progress > 0);
+  const earnedBadges = badgesArr.filter((b) => b.earned);
+  const inProgressBadges = badgesArr.filter((b) => !b.earned && b.progress > 0);
 
-  if (isLoading) return null;
 
   if (compact) {
     return (
@@ -56,7 +34,7 @@ export default function BadgeDisplay({ compact = false }) {
           <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-[18px] bg-primary/12 text-primary shadow-[var(--shadow-sm)]">
             <Award className="text-primary mx-auto lucide lucide-award w-8 h-8" strokeWidth={2} />
           </div>
-          <p className="text-primary mb-1 text-2xl font-bold">{earnedBadges.length}</p>
+          <p data-testid="home-badges" className="text-primary mb-1 text-2xl font-bold">{earnedBadges.length}</p>
           <p className="text-primary text-xs">{t('gamification.badges.badges')}</p>
           {inProgressBadges.length > 0 &&
           <p className="text-xs mt-1 text-muted-foreground">{t('gamification.badges.in_progress_count', { count: inProgressBadges.length })}</p>

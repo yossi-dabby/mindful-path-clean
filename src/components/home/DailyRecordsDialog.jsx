@@ -1,3 +1,4 @@
+import { emitInvalidation } from '@/components/utils/crossTabSync';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -37,6 +38,8 @@ export default function DailyRecordsDialog({ userKey, onClose, onEditCheckIn }) 
         queryClient.setQueryData(['todayFlow'], null);
       }
       for (const key of ['todayMood', 'todayFlow', 'todayExercise', 'moodEntries']) queryClient.invalidateQueries({ queryKey: [key] });
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
+      emitInvalidation([['memberActivity'], ['moodEntries']]);
       // Deletions shift list offsets. Start pagination again instead of skipping
       // records with an offset calculated before the removal.
       await queryClient.resetQueries({ queryKey, exact: true }).catch(() => {});

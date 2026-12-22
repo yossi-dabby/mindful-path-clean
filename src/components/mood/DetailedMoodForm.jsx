@@ -1,3 +1,4 @@
+import { emitInvalidation } from '@/components/utils/crossTabSync';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -130,6 +131,8 @@ export default function DetailedMoodForm({ entry, onClose }) {
       return { previousMoodEntries, previousRecentMood, previousTodayFlow };
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
+      emitInvalidation([['memberActivity'], ['moodEntries']]);
       isSavingRef.current = false;
       onClose();
     },

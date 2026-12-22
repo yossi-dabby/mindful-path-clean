@@ -1,9 +1,10 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from 'react-i18next';
 
-export default function TIPPSkills({ onClose }) {
+export default function TIPPSkills({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAction, setSelectedAction] = useState(null);
@@ -21,6 +22,8 @@ export default function TIPPSkills({ onClose }) {
     setCurrentIndex(randomIndex);
     setSelectedAction(null);
   };
+
+  useGameCompletion(selectedAction !== null, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

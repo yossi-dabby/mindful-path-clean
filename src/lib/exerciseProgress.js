@@ -102,3 +102,15 @@ export function installExerciseProgressAdapter(base44) {
     enumerable: false,
   });
 }
+
+// The breathing timer has no shared Exercise row. Keep the same private
+// aggregate as catalog exercises and never modify the catalog itself.
+export async function saveBreathingSession(entity, { exerciseId, minutes }) {
+  const [latest] = await entity.filter({ exercise_id: exerciseId }, '-updated_date', 1);
+  const patch = {
+    completed_count: boundedNumber(latest?.completed_count) + 1,
+    total_time_practiced: boundedNumber(latest?.total_time_practiced) + boundedNumber(minutes),
+    last_completed: new Date().toISOString(),
+  };
+  return latest ? entity.update(latest.id, patch) : entity.create({ exercise_id: exerciseId, ...patch });
+}

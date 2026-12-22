@@ -1,10 +1,11 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CheckCircle } from 'lucide-react';
 
-export default function CalmBingo({ onClose }) {
+export default function CalmBingo({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState([]);
 
@@ -14,11 +15,15 @@ export default function CalmBingo({ onClose }) {
     if (selected.includes(tile)) {
       setSelected(selected.filter(t => t !== tile));
     } else if (selected.length < 2) {
+      if (selected.length === 1) setFinished(true);
       setSelected([...selected, tile]);
     }
   };
 
   const isComplete = selected.length === 2;
+
+  const [finished, setFinished] = useState(false);
+  useGameCompletion(finished, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

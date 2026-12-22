@@ -1,3 +1,4 @@
+import { goalPatch, milestonePercent, refreshGoals } from '@/lib/goalProgress';
 import { isGoalDateOverdue } from './goalDatePresentation';
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
@@ -52,10 +53,10 @@ export default function GoalKanbanBoard({ goal }) {
 
   const updateMilestone = useMutation({
     mutationFn: async ({ milestones, progress }) => {
-      const result = await base44.entities.Goal.update(goal.id, { milestones, progress });
+      const result = await base44.entities.Goal.update(goal.id, goalPatch(goal, { milestones, progress }));
       return result;
     },
-    onMutate: async ({ milestones, progress }) => {
+    onMutate: async ({ milestones, progress, localBefore }) => {
       isMutatingRef.current = true;
       await queryClient.cancelQueries({ queryKey: ['allGoals'] });
       const previousGoals = queryClient.getQueryData(['allGoals']);
@@ -63,22 +64,23 @@ export default function GoalKanbanBoard({ goal }) {
         old.map((g) => g.id === goal.id ? { 
           ...g, 
           milestones: [...milestones], 
-          progress,
+          ...goalPatch(goal, { progress }),
           updated_date: new Date().toISOString()
         } : g)
       );
-      return { previousGoals };
+      return { previousGoals, localBefore };
     },
     onSuccess: () => {
       // Broadcast change to other components and tabs
       emitEntityChange('Goal', 'update');
-      // Mark mutation as complete after a brief delay
-      setTimeout(() => {
-        isMutatingRef.current = false;
-      }, 100);
+    },
+    onSettled: () => {
+      isMutatingRef.current = false;
+      refreshGoals(queryClient);
     },
     onError: (_err, _vars, context) => {
       isMutatingRef.current = false;
+      setLocalMilestones(context?.localBefore || []);
       if (context?.previousGoals) {
         queryClient.setQueryData(['allGoals'], context.previousGoals);
       }
@@ -86,6 +88,7 @@ export default function GoalKanbanBoard({ goal }) {
   });
 
   const handleDragEnd = (result) => {
+    if (isMutatingRef.current || updateMilestone.isPending) return;
     const { destination, source, draggableId } = result;
     
     if (!destination) return;
@@ -105,8 +108,7 @@ export default function GoalKanbanBoard({ goal }) {
       return m;
     });
     
-    const completedCount = updatedMilestones.filter(m => m.completed).length;
-    const newProgress = Math.round((completedCount / updatedMilestones.length) * 100);
+    const newProgress = milestonePercent(updatedMilestones);
     
     // Optimistic update
     setLocalMilestones(updatedMilestones);
@@ -114,10 +116,11 @@ export default function GoalKanbanBoard({ goal }) {
     // Save to backend
     const milestonesForDb = updatedMilestones.map(toBackendMilestone);
     
-    updateMilestone.mutate({ milestones: milestonesForDb, progress: newProgress });
+    updateMilestone.mutate({ milestones: milestonesForDb, progress: newProgress, localBefore: localMilestones });
   };
 
   const toggleMilestoneComplete = (milestoneId, checked) => {
+    if (isMutatingRef.current || updateMilestone.isPending) return;
     const updatedMilestones = localMilestones.map(m => {
       if (m.id === milestoneId) {
         return {
@@ -130,8 +133,7 @@ export default function GoalKanbanBoard({ goal }) {
       return m;
     });
     
-    const completedCount = updatedMilestones.filter(m => m.completed).length;
-    const newProgress = Math.round((completedCount / updatedMilestones.length) * 100);
+    const newProgress = milestonePercent(updatedMilestones);
     
     // Optimistic update
     setLocalMilestones(updatedMilestones);
@@ -139,7 +141,7 @@ export default function GoalKanbanBoard({ goal }) {
     // Save to backend
     const milestonesForDb = updatedMilestones.map(toBackendMilestone);
     
-    updateMilestone.mutate({ milestones: milestonesForDb, progress: newProgress });
+    updateMilestone.mutate({ milestones: milestonesForDb, progress: newProgress, localBefore: localMilestones });
   };
 
   const getMilestonesByStatus = (status) => {

@@ -1,9 +1,14 @@
+import { emitInvalidation } from '@/components/utils/crossTabSync';
+import { useTranslation } from 'react-i18next';
+import { useToast } from '@/components/ui/use-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { getMindGameMetadata } from './mindGameMetadata';
 
 export function useMindGameTracking() {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
+  const { toast } = useToast();
 
   const trackGamePlay = useMutation({
     mutationFn: async ({ 
@@ -32,8 +37,14 @@ export function useMindGameTracking() {
         attempts,
       });
     },
+    retry: false,
+    onError: (_error, { game }) => {
+      if (game.id !== 'thought_quiz') toast({ variant: 'destructive', title: t('progress_ui.activity.save_error') });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['mindGameActivities'] });
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
+      emitInvalidation([['memberActivity']]);
     },
   });
 

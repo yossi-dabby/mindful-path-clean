@@ -1,3 +1,6 @@
+import { emitInvalidation } from '@/components/utils/crossTabSync';
+import { useToast } from '@/components/ui/use-toast';
+import { saveBreathingSession } from '@/lib/exerciseProgress';
 import LibraryPageHeader from '@/components/ui/LibraryPageHeader';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -197,6 +200,8 @@ export default function Exercises() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['exercises'] });
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
+      emitInvalidation([['memberActivity']]);
     }
   });
 
@@ -276,6 +281,16 @@ export default function Exercises() {
       setShowBreathingTool(true);
     }
   }, []);
+
+  const { toast } = useToast();
+  const saveSession = useMutation({
+    mutationFn: session => saveBreathingSession(base44.entities.UserExerciseProgress, session),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
+      emitInvalidation([['memberActivity']]);
+    },
+    onError: () => toast({ variant: 'destructive', title: t('progress_ui.activity.save_error') })
+  });
 
   const closeBreathingTool = useCallback(() => {
     setShowBreathingTool(false);
@@ -442,6 +457,7 @@ export default function Exercises() {
         {showBreathingTool &&
           <InteractiveBreathingTool
             onClose={closeBreathingTool}
+            onSessionComplete={saveSession.mutate}
             onComplete={closeBreathingTool} />
 
           }

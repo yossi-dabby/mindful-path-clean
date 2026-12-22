@@ -1,3 +1,5 @@
+import { readMemberRows } from '@/lib/memberActivity';
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -58,8 +60,10 @@ export default function JournalDashboard() {
   const userEmail = userQuery.data?.email;
 
   const journalsQuery = useQuery({
-    queryKey: ['thoughtJournals', userEmail],
-    queryFn: () => base44.entities.ThoughtJournal.filter({ created_by: userEmail }, '-created_date', 300),
+    queryKey: ['journalDashboard', userEmail],
+    queryFn: ({ signal }) => readMemberRows(base44.entities.ThoughtJournal, userEmail,
+      ['emotion_intensity', 'outcome_emotion_intensity', 'emotions', 'cognitive_distortions'], signal),
+    refetchOnMount: 'always',
     enabled: Boolean(userEmail),
   });
 
@@ -85,7 +89,7 @@ export default function JournalDashboard() {
     filteredJournals.forEach((entry) => {
       const before = numberOrNull(entry.emotion_intensity);
       if (before === null || !entry.created_date) return;
-      const dayKey = new Date(entry.created_date).toISOString().slice(0, 10);
+      const dayKey = localCalendarDate(new Date(entry.created_date));
       const bucket = buckets.get(dayKey) || { date: dateLabel(entry.created_date), timestamp: new Date(entry.created_date).getTime(), before: [], after: [] };
       bucket.before.push(before);
       const after = numberOrNull(entry.outcome_emotion_intensity);

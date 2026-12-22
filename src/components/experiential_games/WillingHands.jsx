@@ -1,9 +1,10 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-export default function WillingHands({ onClose }) {
+export default function WillingHands({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [step, setStep] = useState(0);
   const [practiced, setPracticed] = useState(false);
@@ -17,6 +18,8 @@ export default function WillingHands({ onClose }) {
       setPracticed(true);
     }
   };
+
+  useGameCompletion(practiced, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

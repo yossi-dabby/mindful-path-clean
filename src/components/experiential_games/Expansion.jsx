@@ -1,9 +1,10 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-export default function Expansion({ onClose }) {
+export default function Expansion({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [emotion, setEmotion] = useState('');
   const [step, setStep] = useState(0);
@@ -17,6 +18,8 @@ export default function Expansion({ onClose }) {
   const handleNext = () => {
     if (step <= steps.length) setStep(step + 1);
   };
+
+  useGameCompletion(step > steps.length, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

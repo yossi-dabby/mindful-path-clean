@@ -1,3 +1,4 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -17,7 +18,7 @@ const CARD_PAIRS = [
   { id: 8, icon: 'sparkle' },
 ];
 
-export default function MemoryMatch({ onClose }) {
+export default function MemoryMatch({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [cards, setCards] = useState([]);
   const [flippedIndices, setFlippedIndices] = useState([]);
@@ -74,6 +75,8 @@ export default function MemoryMatch({ onClose }) {
 
   const isFlipped = (index) => 
     flippedIndices.includes(index) || matchedPairs.includes(cards[index].id);
+
+  useGameCompletion(isComplete, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

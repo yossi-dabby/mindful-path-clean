@@ -1,6 +1,5 @@
+import { isGoalDateOverdue } from './goalDatePresentation';
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
@@ -12,25 +11,17 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import VideoModal from '../home/VideoModal';
 
-export default function GoalsDashboardWidget() {
+export default function GoalsDashboardWidget({ goals, isLoading }) {
   const { t } = useTranslation();
   const [showVideo, setShowVideo] = useState(false);
-  const { data, isLoading } = useQuery({
-    queryKey: ['allGoals'],
-    queryFn: () => base44.entities.Goal.list(),
-    staleTime: 1000 * 60 * 5, // 5 minutes
-    refetchOnWindowFocus: false
-  });
-  const goals = Array.isArray(data) ? data : [];
-
-  const activeGoals = goals.filter((g) => g.status !== 'completed');
+  const activeGoals = goals.filter((g) => g.status === 'active');
   const completedGoals = goals.filter((g) => g.status === 'completed');
 
   // Calculate overdue goals
   const overdueGoals = activeGoals.filter((g) => {
     if (!g.target_date) return false;
     try {
-      return isBefore(new Date(g.target_date), new Date());
+      return isGoalDateOverdue(g.target_date);
     } catch {
       return false;
     }
@@ -115,10 +106,10 @@ export default function GoalsDashboardWidget() {
         {/* Overall Progress */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-primary text-sm font-medium">{t('goals_dashboard_widget.overall_progress')}</span>
-            <span className="text-primary text-sm font-bold">{totalProgress}%</span>
+            <span className="text-primary text-sm font-medium">{t('progress_ui.goals.active_average')}</span>
+            <span className="text-primary text-sm font-bold">{activeGoals.length ? `${totalProgress}%` : '—'}</span>
           </div>
-          <Progress value={totalProgress} className="h-2" />
+          {activeGoals.length > 0 && <Progress value={totalProgress} className="h-2" aria-label={t('progress_ui.goals.active_average')} />}
           <div className="text-primary mt-2 text-xs flex items-center justify-between">
             <span>{t('goals_dashboard_widget.active', { count: activeGoals.length })}</span>
             <span>{t('goals_dashboard_widget.tasks_done', { completed: completedMilestones.length, total: allMilestones.length })}</span>
@@ -130,10 +121,10 @@ export default function GoalsDashboardWidget() {
         <div className="rounded-2xl p-3 border border-emerald-200 bg-[linear-gradient(180deg,rgba(237,250,246,0.95)_0%,rgba(247,252,250,0.98)_100%)] shadow-[var(--shadow-sm)]">
             <div className="flex items-center gap-2 mb-1">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span className="text-primary text-xs">{t('goals_dashboard_widget.completed')}</span>
+              <span className="text-primary text-xs">{t('progress.dashboard.goals_achieved')}</span>
             </div>
-            <p className="text-xl md:text-2xl font-bold text-emerald-700 truncate">
-              {completedMilestones.length}/{allMilestones.length}
+            <p data-testid="home-completed-goals" className="text-xl md:text-2xl font-bold text-emerald-700 truncate">
+              {completedGoals.length}
             </p>
           </div>
 

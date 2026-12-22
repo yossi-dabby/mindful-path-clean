@@ -1,3 +1,4 @@
+import { goalPatch, milestonePercent, normalizeGoal, refreshGoals } from '@/lib/goalProgress';
 import { isGoalDateOverdue } from './goalDatePresentation';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -57,6 +58,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
         description: safeText(m.description, ''),
         completed,
         due_date: m.due_date || null,
+        quantitative_metric: m.quantitative_metric,
         completed_date: m.completed_date || null
       };
     });
@@ -70,7 +72,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
     mutationFn: async ({ updatedMilestones, newProgress }) => {
       return await base44.entities.Goal.update(goal.id, {
         milestones: updatedMilestones,
-        progress: newProgress
+        ...goalPatch(goal, { progress: newProgress })
       });
     },
     onMutate: async ({ updatedMilestones, newProgress }) => {
@@ -82,7 +84,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
         return old.map((g) => g.id === goal.id ? {
           ...g,
           milestones: [...updatedMilestones],
-          progress: newProgress,
+          ...goalPatch(goal, { progress: newProgress }),
           updated_date: new Date().toISOString()
         } : g);
       });
@@ -103,7 +105,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
     onSettled: () => {
       // Invalidate and refetch to ensure the cache reflects the true server state.
       // This runs after both success and error, releasing the mutation lock.
-      queryClient.invalidateQueries({ queryKey: ['allGoals'] });
+      refreshGoals(queryClient);
       isMutatingRef.current = false;
     }
   });
@@ -116,13 +118,10 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
     }
   }, [goal.milestones]);
 
-  const localProgress = React.useMemo(() => {
-    if (localMilestones.length === 0) return 0;
-    const completed = localMilestones.filter((m) => m.completed).length;
-    return Math.round(completed / localMilestones.length * 100);
-  }, [localMilestones]);
+  const localProgress = goal.progress;
 
   const toggleMilestone = (index, checked) => {
+    if (isMutatingRef.current || updateMilestone.isPending) return;
     // Normalize checked value (handle "indeterminate" and other edge cases)
     const isChecked = checked === true;
 
@@ -135,10 +134,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
 
     setLocalMilestones(updatedMilestones);
 
-    const completedCount = updatedMilestones.filter((m) => m.completed).length;
-    const newProgress = updatedMilestones.length > 0 ?
-    Math.round(completedCount / updatedMilestones.length * 100) :
-    0;
+    const newProgress = milestonePercent(updatedMilestones);
 
     // Convert to backend-compatible format
     const milestonesForDb = updatedMilestones.map(toBackendMilestone);
@@ -160,16 +156,15 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
 
   const handleApplyAdjustment = async (updates) => {
     try {
-      const updatedGoal = await base44.entities.Goal.update(goal.id, updates);
+      const updatedGoal = await base44.entities.Goal.update(goal.id, goalPatch(goal, updates));
       // Optimistically update cache instead of invalidating
       if (updatedGoal?.id) {
         queryClient.setQueryData(['allGoals'], (old = []) =>
-        old.map((g) => g.id === updatedGoal.id ? updatedGoal : g)
-        );
-        queryClient.setQueryData(['goals'], (old = []) =>
-        old?.map((g) => g.id === updatedGoal.id ? updatedGoal : g)
+          old.map(g => g.id === updatedGoal.id ? normalizeGoal({ ...g, ...updatedGoal }) : g)
         );
       }
+      emitEntityChange('Goal', 'update');
+      refreshGoals(queryClient);
       setShowAiAdjustment(false);
     } catch (error) {
       console.error('Failed to apply adjustment:', error);
@@ -319,6 +314,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
                   </div>
                 }
                 <Checkbox
+                  disabled={updateMilestone.isPending}
                   checked={Boolean(milestone.completed)}
                   onCheckedChange={(checked) => toggleMilestone(index, checked)} className="bg-card mt-0.5 rounded-sm peer h-4 w-4 shrink-0 border border-primary shadow focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground flex-shrink-0"
 

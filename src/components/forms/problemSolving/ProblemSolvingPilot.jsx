@@ -60,6 +60,7 @@ export default function PracticePilot({ user, locale, task, image }) {
         const keys = kind === 'goal'
           ? [['allGoals'], ['recentGoals'], ['activeGoals'], ['goals']]
           : [['thoughtJournals'], ['journalCount']];
+        keys.push(['memberActivity']);
         keys.forEach(queryKey => query.invalidateQueries({ queryKey }));
         emitInvalidation(keys);
       },

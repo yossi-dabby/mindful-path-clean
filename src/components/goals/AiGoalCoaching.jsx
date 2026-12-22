@@ -1,3 +1,5 @@
+import { emitEntityChange } from '@/components/utils/crossTabSync';
+import { goalPatch, refreshGoals } from '@/lib/goalProgress';
 import { useTranslation } from 'react-i18next';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState } from 'react';
@@ -76,10 +78,11 @@ Format as JSON with: {
         completed: false,
         due_date: null
       }];
-      await base44.entities.Goal.update(goal.id, { milestones: updatedMilestones });
+      await base44.entities.Goal.update(goal.id, goalPatch(goal, { milestones: updatedMilestones }));
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allGoals'] });
+      emitEntityChange('Goal', 'update');
+      refreshGoals(queryClient);
     }
   });
 

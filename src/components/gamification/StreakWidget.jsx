@@ -1,6 +1,4 @@
 import React from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Flame, TrendingUp, Award, Heart, BookOpen, Dumbbell } from 'lucide-react';
@@ -8,26 +6,8 @@ import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 
-export default function StreakWidget({ compact = false }) {
+export default function StreakWidget({ compact = false, streaks }) {
   const { t } = useTranslation();
-  const { data: streaks, isLoading } = useQuery({
-    queryKey: ['userStreaks'],
-    queryFn: async () => {
-      const allStreaks = await base44.entities.UserStreak.list();
-      // Deduplicate by streak_type (take most recent)
-      const uniqueStreaks = {};
-      allStreaks.forEach((streak) => {
-        if (!uniqueStreaks[streak.streak_type] ||
-        new Date(streak.updated_date) > new Date(uniqueStreaks[streak.streak_type].updated_date)) {
-          uniqueStreaks[streak.streak_type] = streak;
-        }
-      });
-      return Object.values(uniqueStreaks);
-    },
-    initialData: [],
-    staleTime: 1000 * 60 * 5, // 5 minutes
-    refetchOnWindowFocus: false
-  });
   const streaksArr = Array.isArray(streaks) ? streaks : [];
   const overallStreak = streaksArr.find((s) => s.streak_type === 'overall');
   const moodStreak = streaksArr.find((s) => s.streak_type === 'mood_check');
@@ -38,7 +18,6 @@ export default function StreakWidget({ compact = false }) {
   const currentStreak = overallStreak?.current_streak || 0;
   const longestStreak = overallStreak?.longest_streak || 0;
 
-  if (isLoading) return null;
 
   // Compact display for Home grid
   if (compact) {
@@ -48,7 +27,7 @@ export default function StreakWidget({ compact = false }) {
           <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-[18px] bg-accent/18 text-accent shadow-[var(--shadow-sm)]">
             <Flame className="text-primary lucide lucide-flame w-8 h-8" strokeWidth={2} />
           </div>
-          <p className="text-primary mb-1 text-2xl font-bold">
+          <p data-testid="home-streak" className="text-primary mb-1 text-2xl font-bold">
             {currentStreak}
           </p>
           <p className="text-primary text-xs">{t('gamification.streak.day_streak')}</p>

@@ -1,10 +1,11 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CheckCircle, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-export default function ReframePick({ onClose }) {
+export default function ReframePick({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState(null);
@@ -13,6 +14,8 @@ export default function ReframePick({ onClose }) {
   const reframePickItems = t('mind_games.content.reframe_pick.items', { returnObjects: true });
   const currentItem = reframePickItems?.[currentIndex];
   
+  useGameCompletion(showResult, onComplete);
+
   if (!currentItem || !reframePickItems) {
     return (
       <div className="p-6 text-center">

@@ -1,3 +1,4 @@
+import { activeOnly } from '@/lib/goalProgress';
 import MediaPicker from '../media/MediaPicker.jsx';
 import { prepareAttachment } from '../chat/utils/fileValidation.js';
 import { journalDraftSession, readJournalDraft, clearSavedJournalDraft } from '@/lib/journalDraftSession';
@@ -149,6 +150,8 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
   const { data: goals } = useQuery({
     queryKey: ['activeGoals', userEmail],
     queryFn: () => base44.entities.Goal.filter({ created_by: userEmail, status: 'active' }),
+    select: activeOnly,
+    refetchOnMount: 'always',
     enabled: Boolean(userEmail),
     initialData: []
   });
@@ -200,6 +203,7 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
     onSuccess: (data, submittedData) => {
       clearSavedJournalDraft(draftLease, draftKey, submittedData, writeOperation.requestId);
       emitInvalidation([['thoughtJournals']]);
+      emitInvalidation([['memberActivity']]);
       if (!mountedRef.current) return;
       isSavingRef.current = false;
       
@@ -229,6 +233,7 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
     onSettled: () => {
       // Refresh after a submitted write even if the user dismissed the form.
       queryClient.invalidateQueries({ queryKey: ['thoughtJournals'] });
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
     }
   });
 
@@ -415,6 +420,7 @@ Provide:
       }
       // Invalidate queries when form closes
       queryClient.invalidateQueries({ queryKey: ['thoughtJournals'] });
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
     };
   }, [queryClient]);
 

@@ -1,3 +1,4 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -5,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { useTranslation } from 'react-i18next';
 import { Link, CheckCircle } from 'lucide-react';
 
-export default function WordAssociation({ onClose }) {
+export default function WordAssociation({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
   const [userWord, setUserWord] = useState('');
@@ -35,6 +36,8 @@ export default function WordAssociation({ onClose }) {
     setChain([]);
     setIsComplete(false);
   };
+
+  useGameCompletion(isComplete, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

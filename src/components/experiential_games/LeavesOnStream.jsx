@@ -1,10 +1,11 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import PremiumIcon from '@/components/ui/PremiumIcon';
 
-export default function LeavesOnStream({ onClose }) {
+export default function LeavesOnStream({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [thought, setThought] = useState('');
   const [placed, setPlaced] = useState(false);
@@ -18,6 +19,8 @@ export default function LeavesOnStream({ onClose }) {
       }, 3000);
     }
   };
+
+  useGameCompletion(placed, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

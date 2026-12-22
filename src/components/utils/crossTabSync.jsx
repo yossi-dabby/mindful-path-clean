@@ -117,7 +117,8 @@ export function emitEntityChange(entityName, operation) {
   const queryKeys = [
     [entityName],
     [`${entityName}s`],
-    [`all${entityName}s`]
+    [`all${entityName}s`],
+    ...(entityName === 'Goal' ? [['activeGoals'], ['goals'], ['recentGoals'], ['memberActivity']] : [])
   ];
   emitInvalidation(queryKeys);
 }

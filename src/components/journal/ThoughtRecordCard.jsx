@@ -54,6 +54,8 @@ function ThoughtRecordCard({ entry, onEdit }) {
     // retains its actions and error message for a retry.
     onSuccess: (_data, id) => {
       emitInvalidation([['thoughtJournals']]);
+      emitInvalidation([['memberActivity']]);
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
       queryClient.setQueriesData({ queryKey: ['thoughtJournals'] }, (old = []) =>
         Array.isArray(old) ? old.filter((journal) => journal.id !== id) : old
       );

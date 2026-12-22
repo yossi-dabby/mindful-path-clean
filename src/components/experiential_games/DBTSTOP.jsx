@@ -1,16 +1,19 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { triggerHaptic } from '../utils/hapticFeedback';
 
-export default function DBTSTOP({ onClose }) {
+export default function DBTSTOP({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedNext, setSelectedNext] = useState(null);
 
   const dbtStopPrompts = t('mind_games.content.dbt_stop.prompts', { returnObjects: true });
   const currentPrompt = dbtStopPrompts?.[currentIndex];
+
+  useGameCompletion(selectedNext !== null, onComplete);
 
   if (!currentPrompt || !dbtStopPrompts) {
     return (

@@ -20,8 +20,15 @@ export default function VideoPlayer() {
   const auth = useAuth();
   const { i18n, t } = useTranslation();
   const navigate = useNavigate();
-  const { search } = useLocation();
+  const { search, pathname } = useLocation();
   const params = new URLSearchParams(search);
+  useEffect(() => {
+    const query = new URLSearchParams(search);
+    if (!query.has('videoUrl') && !query.has('title')) return;
+    if (!query.has('film') && query.get('pilot') !== 'mp01') return;
+    const clean = query.get('pilot') === 'mp01' ? 'pilot=mp01' : new URLSearchParams({ film: query.get('film') });
+    navigate({ pathname, search: '?' + clean }, { replace: true });
+  }, [search, pathname, navigate]);
   if (params.get('pilot') !== 'mp01') {
     if (!params.has('film')) return <LibraryVideoPlayer />;
     const id = params.get('film');
@@ -48,10 +55,29 @@ function LibraryVideoPlayer() {
   const [mediaError, setMediaError] = useState(false);
   const videoRef = useRef(null);
   const queryClient = useQueryClient();
-  const urlParams = new URLSearchParams(window.location.search);
-  const videoUrl = urlParams.get('videoUrl');
-  const title = urlParams.get('title') || t('home_practice.media.video');
+  const { search, pathname } = useLocation();
+  const urlParams = new URLSearchParams(search);
   const videoId = urlParams.get('videoId');
+  // Preserve old same-origin sample paths. Never use external URLs or query
+  // credentials supplied by navigation as a playback source.
+  const legacy = urlParams.get('videoUrl') || '';
+  const localPath = /^\/(?!\/)[a-zA-Z0-9_./-]+\.(?:webm|mp4|m4v)$/i.test(legacy) && !legacy.includes('..') ? legacy : '';
+  const supplied = urlParams.has('videoUrl') || urlParams.has('title');
+  useEffect(() => {
+    if (supplied && !localPath) {
+      navigate({ pathname, search: videoId ? '?' + new URLSearchParams({ videoId }) : '' }, { replace: true });
+    }
+  }, [supplied, localPath, pathname, videoId, navigate]);
+  const lookup = useQuery({
+    queryKey: ['videos', 'playback', user?.id, videoId],
+    enabled: Boolean(ownerEmail && videoId && !localPath),
+    queryFn: async () => {
+      const rows = await base44.entities.Video.filter({ id: videoId });
+      return rows.find(row => row.id === videoId) || null;
+    },
+  });
+  const videoUrl = localPath || lookup.data?.videoUrl;
+  const title = lookup.data?.title || (localPath && urlParams.get('title')) || t('home_practice.media.video');
 
   const scope = JSON.stringify([isAuthenticated ? user?.id : null, ownerEmail, videoId, videoUrl]);
   const scopeRef = useRef(scope);
@@ -119,6 +145,7 @@ function LibraryVideoPlayer() {
     navigate(createPageUrl('Videos'));
   };
 
+  if (lookup.isLoading) return <p role="status" className="p-6">{t('common.loading')}</p>;
   if (!videoUrl) {
     return (
       <div className="min-h-dvh">

@@ -1,3 +1,4 @@
+import { serverInstant } from '@/lib/serverTime';
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -13,18 +14,18 @@ export default function JournalTracker({ journalEntries }) {
 
   const entriesPerDay = last14Days.map(date => {
     const count = journalEntries.filter(entry => {
-      const entryDate = format(new Date(entry.created_date), 'yyyy-MM-dd');
+      const entryDate = format(serverInstant(entry.created_date), 'yyyy-MM-dd');
       return entryDate === date;
     }).length;
     return {
-      date: format(new Date(date), 'MMM d'),
+      date: format(new Date(date + 'T12:00:00'), 'MMM d'),
       count
     };
   });
 
   const totalEntries = journalEntries.length;
   const entriesThisWeek = journalEntries.filter(entry => {
-    const entryDate = new Date(entry.created_date);
+    const entryDate = serverInstant(entry.created_date);
     const weekAgo = subDays(new Date(), 7);
     return entryDate >= weekAgo;
   }).length;

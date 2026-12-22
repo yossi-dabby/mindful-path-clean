@@ -1,3 +1,7 @@
+import { reloadSlot } from '@/lib/reloadDraft';
+import { RestoreDraft } from '@/components/ui/ReloadDraft';
+import { journalDraftSession, readJournalDraft } from '@/lib/journalDraftSession';
+import { formatServerTime, serverInstant } from '@/lib/serverTime';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +31,7 @@ export default function Journal() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const [recovered, setRecovered] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingEntry, setEditingEntry] = useState(null);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
@@ -55,6 +60,8 @@ export default function Journal() {
     staleTime: 300000
   });
   const userEmail = userQuery.data?.email;
+  const owner = userQuery.data?.id;
+  const slot = useMemo(() => reloadSlot(owner, 'journal'), [owner]);
   useCrossTabInvalidation(Boolean(userEmail));
 
   const journalQuery = useQuery({
@@ -84,12 +91,12 @@ export default function Journal() {
       ...summary,
       entry_type: 'session_summary',
       situation: t('journal_ui.main.session_summary_label', {
-        date: new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language).format(new Date(summary.session_date))
+        date: formatServerTime(summary.session_date, i18n.resolvedLanguage || i18n.language, {})
       }),
       isSummary: true
     }));
     return [...journals, ...summaries].sort((a, b) =>
-      new Date(b.created_date || b.session_date) - new Date(a.created_date || a.session_date)
+      serverInstant(b.created_date || b.session_date) - serverInstant(a.created_date || a.session_date)
     );
   }, [journalQuery.data, summariesQuery.data, t, i18n.resolvedLanguage, i18n.language]);
 
@@ -121,6 +128,7 @@ export default function Journal() {
   }, []);
 
   const handleClose = useCallback(() => {
+    setRecovered(null);
     setShowForm(false);
     setEditingEntry(null);
     setSelectedTemplate(null);
@@ -200,6 +208,21 @@ export default function Journal() {
             </div>
           </div>
         </header>
+        {!showForm && !isLoading && !hasError && <RestoreDraft slot={slot} language={i18n.language}
+          onDiscard={value => {
+            const lease = journalDraftSession.forUser(owner);
+            if (value?.key && readJournalDraft(lease, value.key)?.writeOperation?.requestId === value.requestId) {
+              lease.forget(value.key);
+            }
+          }}
+          disabled={templatesQuery.isLoading} restore={value => {
+            if (!value?.key?.startsWith('new:') || !value.formData || !value.requestId) return false;
+            const active = readJournalDraft(journalDraftSession.forUser(owner), value.key);
+            const conflict = active && active.writeOperation?.requestId !== value.requestId;
+            setRecovered({ ...value, owner, key: conflict ? 'new:' + value.requestId : value.key });
+            setEditingEntry(null);
+            handleNewEntry(templatesQuery.data?.find(item => item.id === value.formData.template_id));
+          }} />}
 
         <section aria-label={t('journal.search_placeholder')} className="mb-6 rounded-[24px] border border-border/70 bg-[hsl(var(--card)/0.97)] p-3 shadow-sm backdrop-blur-lg sm:p-4">
           <div className="relative">
@@ -278,6 +301,7 @@ export default function Journal() {
         )}
 
         {showForm && userQuery.data?.id && <ThoughtRecordForm key={`${userQuery.data.id}:${editingEntry?.id || "new"}`} userId={userQuery.data.id} entry={editingEntry} template={selectedTemplate} templates={templatesQuery.data || []}
+          recovered={recovered?.owner === owner ? recovered : null} slot={slot}
           onClose={handleClose} initialSituation={promptedSituation} returnFocusTo={formReturnFocusRef.current} />}
         {showTemplateManager && <TemplateManager templates={templatesQuery.data || []} onClose={() => setShowTemplateManager(false)}
           isLoading={templatesQuery.isLoading} loadError={templatesQuery.isError} onRetry={() => templatesQuery.refetch()}

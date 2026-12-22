@@ -181,7 +181,7 @@ export default function PlaylistDetail() {
               >
                 <Card className="overflow-hidden rounded-[28px] border border-border/70 bg-card shadow-[var(--shadow-sm)] transition-calm hover:shadow-[var(--shadow-md)]">
                   <CardContent className="p-0">
-                    <Link to={video.film ? createPageUrl('VideoPlayer', 'film=' + video.film) : `${createPageUrl('VideoPlayer')}?videoUrl=${encodeURIComponent(video.videoUrl)}&title=${encodeURIComponent(video.title)}&videoId=${video.id}`}>
+                    <Link to={video.film ? createPageUrl('VideoPlayer', 'film=' + video.film) : createPageUrl('VideoPlayer', new URLSearchParams({ videoId: video.id }).toString())}>
                       <div className="relative aspect-square overflow-hidden">
                         <VideoThumbnail video={video} />
                         <div className="absolute inset-0 bg-black/20 group-hover:bg-black/30 transition-colors flex items-center justify-center">

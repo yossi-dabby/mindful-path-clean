@@ -1,3 +1,4 @@
+import { serverInstant } from './serverTime.js';
 import { localCalendarDate } from './localCalendarDate';
 import { normalizeGoals } from './goalProgress';
 import { mergeExerciseProgress } from './exerciseProgress';
@@ -39,7 +40,7 @@ function dayOf(value) {
   if (/^\d{4}-\d\d-\d\d$/.test(value)) {
     return localCalendarDate(new Date(value + 'T12:00:00')) === value ? value : '';
   }
-  return localCalendarDate(new Date(value));
+  return localCalendarDate(serverInstant(value));
 }
 
 const ordinal = day => Date.parse(day + 'T00:00:00Z') / 86400000;

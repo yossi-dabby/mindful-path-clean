@@ -1,3 +1,4 @@
+import { serverInstant } from '@/lib/serverTime';
 import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -19,7 +20,7 @@ const focusAreaColors = {
 export default function CoachingSessionList({ sessions, onSelectSession, onDeleteSession }) {
   const { t, i18n } = useTranslation();
   const formatDate = (value) => {
-    const date = new Date(value);
+    const date = serverInstant(value);
     return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, {
       year: 'numeric', month: 'short', day: 'numeric'
     }).format(date);

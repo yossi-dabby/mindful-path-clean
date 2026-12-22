@@ -1,3 +1,4 @@
+import { serverInstant } from '@/lib/serverTime';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -37,7 +38,7 @@ export default function AiTrendsSummary({ onClose }) {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - Number(timeframe));
     return (Array.isArray(entriesQuery.data) ? entriesQuery.data : []).filter((entry) =>
-      entry.created_date && new Date(entry.created_date) >= cutoff
+      entry.created_date && serverInstant(entry.created_date) >= cutoff
     );
   }, [entriesQuery.data, timeframe]);
 

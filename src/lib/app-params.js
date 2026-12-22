@@ -60,6 +60,9 @@ const getAppParamValue = (paramName, { defaultValue = undefined, removeFromUrl =
 }
 
 const getAppParams = () => {
+	// Redirects are handled by the login flow. Never persist page URLs in
+	// localStorage, including old media links with download credentials.
+	try { storage.removeItem('base44_from_url'); } catch { /* unavailable */ }
 	if (getAppParamValue("clear_access_token") === 'true') {
 		storage.removeItem('base44_access_token');
 		storage.removeItem('token');
@@ -97,7 +100,6 @@ const getAppParams = () => {
 	return {
 		appId: resolvedAppId,
 		token: getAppParamValue("access_token", { removeFromUrl: true }),
-		fromUrl: getAppParamValue("from_url", { defaultValue: !isNode ? window.location.href : null }),
 		functionsVersion: getAppParamValue("functions_version", { defaultValue: envFunctionsVersion }),
 	}
 }

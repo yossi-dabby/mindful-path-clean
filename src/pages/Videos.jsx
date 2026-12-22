@@ -164,7 +164,7 @@ function VideoLibrary({ user, preview }) {
       {otherVideos.map(video =>
         <div className={css.row} key={video.id}>
           <Link className={css.item} to={createPageUrl('VideoPlayer', new URLSearchParams({
-            videoId: video.id, title: video.title, videoUrl: video.videoUrl }).toString())}>
+            videoId: video.id }).toString())}>
             <span className={css.thumb}><VideoThumbnail video={video} /></span>{video.title}</Link>
           <Save item={video} add={setSelected} />
         </div>)}

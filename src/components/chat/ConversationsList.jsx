@@ -1,3 +1,4 @@
+import { formatServerTime, serverInstant } from '@/lib/serverTime';
 import React, { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Plus, MessageCircle, X, Trash2, Search, MoreHorizontal, Pencil, Pin, PinOff, Check } from 'lucide-react';
@@ -57,7 +58,7 @@ export default function ConversationsList({
     .filter((conversation) => getConversationName(conversation).toLocaleLowerCase(i18n.resolvedLanguage || i18n.language).includes(searchTerm.trim().toLocaleLowerCase(i18n.resolvedLanguage || i18n.language)))
     .sort((left, right) => {
       if (!!left.ui_is_pinned !== !!right.ui_is_pinned) return left.ui_is_pinned ? -1 : 1;
-      return new Date(right.updated_date || right.created_date || 0) - new Date(left.updated_date || left.created_date || 0);
+      return serverInstant(right.updated_date || right.created_date || 0) - serverInstant(left.updated_date || left.created_date || 0);
     });
 
   const beginRename = (conversation) => {
@@ -299,7 +300,7 @@ export default function ConversationsList({
                         "text-xs",
                         currentConversationId === conversation.id ? "text-primary" : "text-muted-foreground"
                       )}>
-                        {conversation.created_date ? new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(conversation.created_date)) : ''}
+                        {conversation.created_date ? formatServerTime(conversation.created_date, i18n.resolvedLanguage || i18n.language) : ''}
                       </p>
                     </div>
                   </button>

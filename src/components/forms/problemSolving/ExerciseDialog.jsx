@@ -1,3 +1,4 @@
+import { KeepDraft } from '../../ui/ReloadDraft';
 import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Check, Copy, MessageCircle, Pencil, Printer, Target, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -122,13 +123,17 @@ function Review({ rows }) {
   );
 }
 
-export default function ExerciseDialog({ language, copy, example, session, onExit, task = false, image }) {
+export default function ExerciseDialog({ slot, restored, language, copy, example, session, onExit, task = false, image }) {
   const guided = !!copy.guideId;
   const exercise = guided ? guideExercise : task ? taskStart : problemSolving;
   const { answers, draftFor, editAnswer, recap, validateStep } = exercise;
-  const [step, setStep] = useState(1);
-  const [edits, setEdits] = useState({});
-  const [choice, setChoice] = useState(example ? 0 : -1);
+  const [step, setStep] = useState(restored?.step || 1);
+  const [edits, setEdits] = useState(restored?.edits || {});
+  const [choice, setChoice] = useState(example ? 0 : restored?.choice ?? -1);
+  const [requestId] = useState(() => slot && (restored?.requestId || crypto.randomUUID()));
+  const snapshot = React.useMemo(() => ({ edits, step, choice, requestId }), [edits, step, choice, requestId]);
+  const [submitted, setSubmitted] = useState(false);
+  const leave = () => { slot?.clear(requestId); onExit(); };
   const [error, setError] = useState(null);
   const [panel, setPanel] = useState('');
   const [draft, setDraft] = useState('');
@@ -192,6 +197,8 @@ export default function ExerciseDialog({ language, copy, example, session, onExi
         if (mounted.current) setNotice('copied');
         return;
       }
+      slot?.clear(requestId);
+      setSubmitted(true);
       const result = await session.save(panel, draft);
       if (!mounted.current) return;
       if (result === 'saved' || (panel === 'goal' && result === 'unknown')) {
@@ -230,7 +237,7 @@ export default function ExerciseDialog({ language, copy, example, session, onExi
 
   return (
     <PremiumDialog label={copy.heading} className={ui.overlay}
-      onClose={panel === 'unavailable' ? onExit : close} localEscape>
+      onClose={panel === 'unavailable' ? leave : close} localEscape>
       <div className={ui.root} lang={language} dir={language === 'he' ? 'rtl' : 'ltr'}>
         <article className={panel || comparison ? ui.single : ui.frame}>
           {!panel && !comparison && <Landscape scene={guided ? copy.scene : scene} image={image} />}
@@ -295,14 +302,17 @@ export default function ExerciseDialog({ language, copy, example, session, onExi
                 <div className={ui.print}><h2>Mindful Path · {copy.heading}</h2><Review rows={rows} /></div>
               </>
             )}
+            {slot && !submitted && !example && <div hidden={!!panel}>
+              <KeepDraft slot={slot} language={language} restored={restored} value={snapshot} />
+            </div>}
             {panel === 'reset' && (
               <>
                 <p>{copy.resetbody}</p>
                 <button type="button" className={ui.primary} onClick={() => show('')}>{copy.resume}</button>
-                <button type="button" className={ui.secondary} onClick={onExit}>{copy.stop}</button>
+                <button type="button" className={ui.secondary} onClick={leave}>{copy.stop}</button>
               </>
             )}
-            {panel === 'unavailable' && <button type="button" className={ui.primary} onClick={onExit}>{copy.stop}</button>}
+            {panel === 'unavailable' && <button type="button" className={ui.primary} onClick={leave}>{copy.stop}</button>}
             {['chat', 'goal', 'journal'].includes(panel) && (
               <>
                 <p>{panel === 'chat' ? copy.share : copy.selecttext}</p>

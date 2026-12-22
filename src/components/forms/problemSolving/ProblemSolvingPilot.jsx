@@ -1,3 +1,5 @@
+import { RestoreDraft } from '../../ui/ReloadDraft';
+import { reloadSlot } from '../../../lib/reloadDraft';
 import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
@@ -16,6 +18,7 @@ export default function PracticePilot({ user, locale, task, image }) {
   const language = practiceLocale(locale);
   const copy = task ? { ...problemSolvingCopy[language], ...task } : problemSolvingCopy[language];
   const id = task?.guideId || (task ? 'start-task' : 'problem-solving');
+  const slot = React.useMemo(() => reloadSlot(user?.id, 'practice:' + id + ':' + language), [user?.id, id, language]);
   const { hash } = useLocation();
   const query = useQueryClient();
   const current = useRef(null);
@@ -49,7 +52,7 @@ export default function PracticePilot({ user, locale, task, image }) {
 
   if (!copy || !user?.id) return null;
 
-  async function start(example) {
+  async function start(example, restored = null) {
     if (current.current) return;
     const session = practiceSession({
       userId: user.id,
@@ -76,7 +79,7 @@ export default function PracticePilot({ user, locale, task, image }) {
       return;
     }
     setState('idle');
-    setExercise({ session, example });
+    setExercise({ session, example, restored, slot: example ? null : slot });
   }
 
   const busy = state === 'busy';
@@ -97,6 +100,7 @@ export default function PracticePilot({ user, locale, task, image }) {
             </span>
             <span><ListOrdered aria-hidden="true" />{copy.total}</span>
           </div>
+          {!exercise && <RestoreDraft slot={slot} language={language} disabled={busy} restore={value => start(false, value)} />}
           <button type="button" className={ui.primary} disabled={busy} aria-busy={busy} onClick={() => start(false)}>
             {copy.start}
           </button>

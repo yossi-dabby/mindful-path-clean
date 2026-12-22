@@ -2,15 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { pauseVideoOnBackground } from '../../lib/videoLifecycle';
 import { captions, openPilot, pilotLabels } from './pilot';
 
-export default function PilotPlayer({ locale, open = openPilot }) {
+export default function PilotPlayer({ locale, open = openPilot, item, poster, onTime, resume = 0 }) {
   const ui = pilotLabels(locale);
-  const [language, setLanguage] = useState(ui.initial);
+  const hasTracks = !item || !!item.series;
+  const [language, setLanguage] = useState(hasTracks ? ui.initial : '');
+  const position = useRef(null);
   const [source, setSource] = useState(null);
   const [cue, setCue] = useState('');
   const [error, setError] = useState(false);
   const [subError, setSubError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const videoRef = useRef(null);
+  const checkpoint = useRef(onTime);
+  checkpoint.current = onTime;
   const [buffered, setBuffered] = useState(false);
   const [ready, setReady] = useState(null);
   const started = useRef(performance.now());
@@ -37,7 +41,13 @@ export default function PilotPlayer({ locale, open = openPilot }) {
 
   useEffect(() => {
     const video = videoRef.current;
-    if (video) return pauseVideoOnBackground(video, window, document);
+    if (!video) return;
+    const stop = pauseVideoOnBackground(video, window, document);
+    return () => {
+      // The element may be detached before React receives its final pause event.
+      if (!video.paused && !video.seeking) checkpoint.current?.(video, 'pause');
+      stop();
+    };
   }, [source, error]);
 
   useEffect(() => {
@@ -100,7 +110,20 @@ export default function PilotPlayer({ locale, open = openPilot }) {
   if (!source) return <p className="p-6 text-center" role="status">{ui.loading}</p>;
   return (
     <div className="mp-pilot overflow-hidden rounded-2xl bg-card text-foreground shadow-sm">
-      <video aria-label={ui.title} ref={videoRef} controls playsInline preload={source.progressive || buffered ? 'auto' : 'metadata'}
+      <video aria-label={item?.title || ui.title} poster={poster}
+        onLoadedMetadata={event => {
+          const video = event.currentTarget;
+          const fraction = position.current ?? resume;
+          if (fraction > 0 && fraction < 1 && Number.isFinite(video.duration)) video.currentTime = video.duration * fraction;
+        }}
+        onTimeUpdate={event => {
+          const video = event.currentTarget;
+          if (!video.duration || !Number.isFinite(video.duration) || video.seeking) return;
+          position.current = video.currentTime / video.duration;
+          if (!video.paused) onTime?.(video, 'tick');
+        }}
+        onPause={event => onTime?.(event.currentTarget, 'pause')}
+        onEnded={event => onTime?.(event.currentTarget, 'end')} ref={videoRef} controls playsInline preload={source.progressive || buffered ? 'auto' : 'metadata'}
         onCanPlay={() => {
           const seconds = ((performance.now() - started.current) / 1000).toFixed(1);
           setReady(value => value ?? seconds);
@@ -111,7 +134,7 @@ export default function PilotPlayer({ locale, open = openPilot }) {
           setReady(null);
           setSource(null);
           setBuffered(true);
-        }} style={{ display: 'block', width: '100%', aspectRatio: '16/9', maxHeight: '70dvh', background: '#071c21' }} />
+        }} style={{ display: 'block', width: '100%', objectFit: 'contain', aspectRatio: hasTracks ? '16/9' : '9/16', maxHeight: '70dvh', background: '#071c21' }} />
       {language && <div dir={language === 'he' ? 'rtl' : 'ltr'} lang={language}
         className="mp-caption bg-[#0c282c] px-3 py-2 text-center text-base leading-6 text-white sm:hidden"
         style={{ minHeight: '5.5rem' }}>{cue}</div>}
@@ -119,13 +142,13 @@ export default function PilotPlayer({ locale, open = openPilot }) {
         <span className="text-sm">{ui.audio}</span>
         {import.meta.env.VITE_MP01_DIAGNOSTICS === '1' && ready !== null &&
           <output dir="ltr" className="text-xs tabular-nums">{source.progressive ? 'Stream' : 'Full'} · {ready} s</output>}
-        <label className="flex max-w-full flex-wrap items-center gap-3">{ui.label}
+        {hasTracks && <label className="flex max-w-full flex-wrap items-center gap-3">{ui.label}
           <select value={language} onChange={e => setLanguage(e.target.value)}
             className="min-h-11 rounded-xl border border-border bg-background px-3 text-base">
             <option value="">{ui.off}</option>
             {Object.entries(captions).map(([code, label]) => <option key={code} lang={code} value={code}>{label}</option>)}
           </select>
-        </label>
+        </label>}
       </div>
       {subError && <div className="p-4" role="alert">{ui.trackError} <button className="underline" onClick={retry}>{ui.retry}</button></div>}
     </div>

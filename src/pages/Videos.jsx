@@ -1,206 +1,176 @@
-import VideoThumbnail from '@/components/video/VideoThumbnail';
-import LibraryPageHeader from '@/components/ui/LibraryPageHeader';
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { createPageUrl } from '../utils';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Play, Plus, List } from 'lucide-react';
-import { motion } from 'framer-motion';
-import CreatePlaylistModal from '../components/playlists/CreatePlaylistModal';
-import AddToPlaylistModal from '../components/playlists/AddToPlaylistModal';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Bookmark, ChevronRight, Clapperboard, Clock, LayoutGrid, List, Play, Plus, Search, Sprout } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import PullToRefresh from '../components/utils/PullToRefresh';
-
 import { useAuth } from '@/lib/AuthContext';
+import { createPageUrl } from '@/utils';
+import BotanicalAccent from '@/components/brand/BotanicalAccent';
+import CreatePlaylistModal from '@/components/playlists/CreatePlaylistModal';
+import AddToPlaylistModal from '@/components/playlists/AddToPlaylistModal';
+import PullToRefresh from '@/components/utils/PullToRefresh';
+import VideoThumbnail from '@/components/video/VideoThumbnail';
 import { isPilotAdmin, pilotLabels } from '@/components/video/pilot';
+import { matches, stamp, suggested, two } from '@/components/video/catalog';
+import { useBookmarks, useCatalog, useCovers, useLibraryState } from '@/components/video/useLibrary';
+import { Save, SavedError, Track, Watched } from '@/components/video/LibraryControls';
+import css from '@/components/video/library.module.css';
+
+const seasons = [1, 2, 3];
+const library = query => createPageUrl('Videos', query);
+const movie = id => createPageUrl('VideoPlayer', 'film=' + id);
+
+function SeriesCard({ n, rows, ui, state, cover }) {
+  const count = rows.filter(v => state.get(v.id)?.completed).length;
+  const current = suggested(rows, state);
+  const watching = state.get(current.id)?.progress;
+  return <Link className={css.card} to={library('series=' + n)}>
+    <span className={css.cover}><img src={cover} alt="" />
+      <span className={css.badge}>{ui.season} {two(n)}</span></span>
+    <span className={css.cardText}>
+      <strong>{ui.covers[n - 1]}</strong>
+      <span className={css.small}><Clapperboard size={15} />{ui.duration}</span>
+      <span className={css.bottom}>
+        <span className={css.grow}>{count === 7 ? <Watched ui={ui} /> : count ? <bdi>{count} / 7</bdi>
+          : watching ? ui.episode + ' ' + two(current.number) : ui.ready}
+          <span className={css.blocks}>{rows.map(row => <Track key={row.id}
+            progress={state.get(row.id)?.completed ? 100 : state.get(row.id)?.progress} />)}</span>
+        </span>
+        <ChevronRight className={css.arrow} />
+      </span>
+    </span>
+  </Link>;
+}
+
+function Row({ item, ui, state, bookmarks, user, add, from, locale }) {
+  const current = state.get(item.id);
+  const cover = useCovers(user.id, item.series);
+  return <article className={css.row} data-film={item.id}>
+    <Link className={css.item} to={movie(item.id)} state={{ from }}>
+      {item.series ? <span className={css.thumb}><img loading="lazy" src={cover(item.number)} alt="" />
+        <bdi>{stamp(item.duration)}</bdi></span> : <span className={css.icon}><Play /></span>}
+      <span className={css.grow}>
+        <span className={css.small}>{item.series
+          ? ui.season + ' ' + two(item.series) + ' · ' + ui.episode + ' ' + two(item.number)
+          : <><bdi>{stamp(item.duration)}</bdi> · {pilotLabels(locale).audio}</>}</span>
+        <strong>{item.title}</strong>
+        {current?.completed ? <Watched ui={ui} /> : current?.progress > 0 &&
+          <><bdi>{stamp(current.progress * item.duration / 100)}</bdi><Track progress={current.progress} /></>}
+      </span>
+    </Link>
+    <Save item={item} bookmarks={bookmarks} />
+    <Save item={item} add={add} />
+  </article>;
+}
+
+function VideoLibrary({ user, preview }) {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState('');
+  const [create, setCreate] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const catalog = useCatalog();
+  const { ui, episodes, originals, items, locale } = catalog;
+  const { state, history, videos, extras } = useLibraryState(user, catalog);
+  const bookmarks = useBookmarks(user, ui.mine);
+  const cover = useCovers(user.id, 0);
+  const season = Number(params.get('series'));
+  const series = seasons.includes(season) ? season : 0;
+  const view = params.get('view');
+  const archive = view === 'more', saved = view === 'saved', list = view === 'episodes';
+  const term = search.trim();
+  const home = !term && !series && !archive && !saved;
+  const group = series ? episodes.filter(ep => ep.series === series) : episodes;
+  const active = suggested(group, state);
+  const picture = useCovers(user.id, active.number > 1 && !series && home ? active.series : null);
+  const current = state.get(active.id);
+  const playing = current?.progress && !current.completed;
+  const filtered = term ? items.filter(v => matches(v, term, ui))
+    : saved ? items.filter(v => bookmarks.saved.has(v.id)) : archive ? originals : group;
+  const pilot = pilotLabels(locale);
+  const filter = Number(params.get('filter'));
+  const from = series ? 'series=' + series : list && seasons.includes(filter)
+    ? 'view=episodes&filter=' + filter : saved || archive || list ? 'view=' + view : '';
+  const show = home && list && seasons.includes(filter) ? filtered.filter(v => v.series === filter) : filtered;
+  const heading = term ? ui.results : saved ? ui.mine : archive ? ui.more : series || list ? ui.episodes : ui.our;
+  function row(item) {
+    return <Row key={item.id} {...{ item, ui, state, bookmarks, user, from, locale }} add={setSelected} />;
+  }
+  return <PullToRefresh queryKeys={['videos', 'allVideoProgress', 'videoBookmarks', 'videoCovers']}>
+    <div className={css.root} dir={locale === 'he' ? 'rtl' : 'ltr'} lang={locale}>
+      <header className={css.top} data-testid="library-page-header">
+        <h1>{ui.title}<BotanicalAccent className="botanical-title-art" /></h1>
+        <label className={css.search}><Search size={17} />
+          <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+            aria-label={t('tools_stage5.search_videos')} placeholder={t('tools_stage5.search_videos')} /></label>
+        <Link className={css.saved} aria-label={ui.mine} to={library(saved ? '' : 'view=saved')} onClick={() => setSearch('')}>
+          <Bookmark size={18} fill={saved ? 'currentColor' : 'none'} /><span>{ui.mine}</span></Link>
+        <div className={css.lists}>
+          <Link className={css.link} to={createPageUrl('Playlists')}><List size={17} />{t('videos.my_playlists')}</Link>
+          <button className={css.link} onClick={() => setCreate(true)}><Plus size={16} />{t('videos.new_button')}</button>
+        </div>
+      </header>
+      {!home && <Link className={css.link} onClick={() => setSearch('')} to={library()}>
+        <ChevronRight className={css.back} />{t('video_player.back_to_library')}</Link>}
+      <SavedError bookmarks={bookmarks} />
+      {[history, videos].map((result, i) => result.isError && <p role="alert" key={i}>
+        {t('tools_stage5.load_error')} <button className={css.link} onClick={() => result.refetch()}>{t('tools_stage5.retry')}</button></p>)}
+      {(home || (series && !term)) && <section className={css.hero}>
+        <div className={css.art}>
+          <img alt="" src={series ? cover('cover' + series) : active.number === 1 ? cover('hero0') : picture(active.number)} />
+          <span className={css.badge}>{ui.season} {two(active.series)}</span>
+        </div>
+        <div className={css.intro}>
+          <div className={css.kicker}>{playing ? <Clock size={17} /> : <Sprout size={17} />}
+            {series ? ui.duration : (playing ? ui.continue : current?.completed ? ui.again : active.number === 1 ? ui.start : ui.next)
+              + ' · ' + ui.episode + ' ' + two(active.number)}</div>
+          <h2>{series ? ui.covers[series - 1] : active.title}</h2>
+          <p>{series ? ui.stories[series - 1] : active.story}</p>
+          {!!playing && <div className={css.bottom}><Track progress={playing} />
+            <bdi dir="ltr">{stamp(playing * 1.8)} / 03:00</bdi></div>}
+          <div className={css.actions}>
+            <Link className={css.primary} to={movie(active.id)} state={{ from }}>
+              <Play size={17} fill="currentColor" />{playing ? ui.continue : current?.completed ? ui.again : ui.play}</Link>
+            {!series && <Save item={active} bookmarks={bookmarks} />}
+          </div>
+        </div>
+      </section>}
+      <div className={css.head}>
+        <h2>{heading}</h2><small>{home ? ui.total : show.length}</small>
+        {home && <div className={css.switcher}>
+          <Link aria-current={!list ? 'page' : undefined} to={library()}><LayoutGrid size={15} />{ui.series}</Link>
+          <Link aria-current={list ? 'page' : undefined} to={library('view=episodes')}><List size={16} />{ui.episodes}</Link>
+        </div>}
+      </div>
+      {home && list && <div className={css.filters}>{[0, ...seasons].map(n =>
+        <Link key={n} aria-current={filter === n ? 'page' : undefined} to={library('view=episodes&filter=' + n)}>
+          {n ? ui.season + ' ' + two(n) : ui.all}</Link>)}</div>}
+      {home && !list ? <div className={css.cards}>{seasons.map(n => <SeriesCard key={n} n={n}
+        rows={episodes.filter(v => v.series === n)} ui={ui} state={state} cover={cover('cover' + n)} />)}</div>
+        : <div className={css.rows}>{show.map(row)}
+          {!show.length && <p>{saved && !term ? bookmarks.disabled ? t('videos.loading') : ui.empty : ui.none}</p>}
+        </div>}
+      {home && <Link className={css.more} to={library('view=more')}>
+        <Clapperboard /><span className={css.grow}><strong>{ui.more}</strong><br />{ui.english}</span>
+        <ChevronRight className={css.arrow} /></Link>}
+      {archive && !term && <p className={css.small}>{ui.english}</p>}
+      {home && preview && <Link className={css.link} to={createPageUrl('VideoPlayer', 'pilot=mp01')}>
+        <Play size={16} />{pilot.preview} · 01 · {pilot.title}</Link>}
+      {/* Respect separately configured Base44 videos without duplicating migrated films. */}
+      {(home || term) && extras.filter(row => !term || matches(row, term, ui)).map(video =>
+        <div className={css.row} key={video.id}>
+          <Link className={css.item} to={createPageUrl('VideoPlayer', new URLSearchParams({
+            videoId: video.id, title: video.title, videoUrl: video.videoUrl }).toString())}>
+            <span className={css.thumb}><VideoThumbnail video={video} /></span>{video.title}</Link>
+          <Save item={video} add={setSelected} />
+        </div>)}
+      <CreatePlaylistModal isOpen={create} onClose={() => setCreate(false)} />
+      <AddToPlaylistModal isOpen={!!selected} onClose={() => setSelected(null)} video={selected} />
+    </div>
+  </PullToRefresh>;
+}
 
 export default function Videos() {
-  const { t, i18n } = useTranslation();
-  const preview = isPilotAdmin(useAuth());
-  const pilot = pilotLabels(i18n.language);
-  const [showCreatePlaylist, setShowCreatePlaylist] = useState(false);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('all');
-  const [selectedVideo, setSelectedVideo] = useState(null);
-
-  const { data: videos = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['videos'],
-    queryFn: () => base44.entities.Video.list('order', 100)
-  });
-
-  const { data: allProgress = [] } = useQuery({
-    queryKey: ['allVideoProgress'],
-    queryFn: async () => {
-      try {
-        return await base44.entities.VideoProgress.list();
-      } catch (error) {
-        console.error('Error fetching video progress:', error);
-        return [];
-      }
-    },
-    initialData: []
-  });
-
-  const getVideoProgress = (videoId) => {
-    return allProgress.find((p) => p.video_id === videoId);
-  };
-
-  const categories = [...new Set(videos.map(video => video.category).filter(Boolean))];
-  const visibleVideos = videos.filter(video => (category === 'all' || video.category === category) && `${video.title || ''} ${video.category || ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase().trim()));
-
-  return (
-    <PullToRefresh queryKeys={['videos', 'allVideoProgress']}>
-      <div className="min-h-dvh bg-transparent safe-bottom">
-        <div className="page-container max-w-7xl">
-        <LibraryPageHeader title={t('videos.title')} subtitle={t('videos.subtitle')}>
-          <Button asChild><Link to={createPageUrl('Playlists')}><List className="h-4 w-4" />{t('videos.my_playlists')}</Link></Button>
-          <Button variant="outline" onClick={() => setShowCreatePlaylist(true)}><Plus className="h-4 w-4" />{t('videos.new_button')}</Button>
-        </LibraryPageHeader>
-
-        {preview && category === 'all' && !search.trim() && (
-          <Link className="garden-surface mb-5 flex items-center gap-4 p-4" to={createPageUrl('VideoPlayer', 'pilot=mp01')}>
-            <Play className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
-            <span><small className="block text-muted-foreground">{pilot.preview} · 01 · <bdi>03:00</bdi></small>
-              <strong>{pilot.title}</strong></span>
-          </Link>
-        )}
-
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row">
-          <input type="search" value={search} onChange={event => setSearch(event.target.value)} aria-label={t('tools_stage5.search_videos')} placeholder={t('tools_stage5.search_videos')} className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-foreground" />
-          <select value={category} onChange={event => setCategory(event.target.value)} aria-label={t('tools_stage5.all_categories')} className="min-h-11 max-w-full rounded-xl border border-border bg-card px-3 text-foreground"><option value="all">{t('tools_stage5.all_categories')}</option>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select>
-        </div>
-        {isError && <div role="alert" className="garden-surface space-y-4 p-8 text-center"><p>{t('tools_stage5.load_error')}</p><Button onClick={() => refetch()}>{t('tools_stage5.retry')}</Button></div>}
-        {/* Loading State */}
-        {isLoading &&
-          <div className="garden-surface p-8 text-center sm:p-12">
-            <p className="text-muted-foreground">{t('videos.loading')}</p>
-          </div>
-          }
-
-        {/* Empty State */}
-        {!isLoading && !isError && videos.length === 0 &&
-          <div className="text-center py-12">
-            <p className="text-lg mb-2 text-foreground">{t('videos.no_videos_title')}</p>
-            <p className="text-muted-foreground">{t('videos.no_videos_description')}</p>
-          </div>
-          }
-
-        {!isLoading && !isError && videos.length > 0 && visibleVideos.length === 0 && <p role="status" className="garden-surface p-8 text-center">{t('tools_stage5.no_matches')}</p>}
-        {/* Video Grid */}
-        {!isLoading && !isError && visibleVideos.length > 0 &&
-          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {visibleVideos.map((video, index) =>
-            <motion.div
-              key={video.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: index * 0.05 }}>
-              
-                <Card className="border border-border/70 bg-card rounded-[28px] hover:shadow-[var(--shadow-lg)] transition-calm overflow-hidden group flex flex-col h-full">
-                  <CardContent className="p-0 flex flex-col" style={{ height: '100%' }}>
-                    <Link
-                    to={`${createPageUrl('VideoPlayer')}?videoUrl=${encodeURIComponent(video.videoUrl)}&title=${encodeURIComponent(video.title)}&videoId=${video.id}`}>
-                    
-                      {/* Thumbnail with Play Overlay */}
-                      <div className="relative bg-secondary/40" style={{ aspectRatio: '16/10' }}>
-                        <VideoThumbnail video={video} fit="object-contain" />
-                      
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent group-hover:from-black/40 transition-colors flex items-center justify-center">
-                          <div
-                          className="w-10 h-10 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform bg-primary"
-                          style={{
-                            borderRadius: 'var(--r-lg)'
-                          }}>
-                          
-                            <Play className="w-5 h-5 text-primary-foreground fill-current ml-0.5" />
-                          </div>
-                        </div>
-                        {(() => {
-                        const progress = getVideoProgress(video.id);
-                        return progress && progress.progress > 0 &&
-                        <>
-                              {progress.completed &&
-                          <div className="absolute top-1.5 left-1.5 bg-green-500 text-white px-1.5 py-0.5 rounded-full text-xs font-medium">
-                                  ✓
-                                </div>
-                          }
-                              <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/20">
-                                <div
-                              className="h-full transition-all duration-300 bg-green-500"
-                              style={{
-                                width: `${progress.progress}%`
-                              }} />
-                            
-                              </div>
-                            </>;
-
-                      })()}
-                        
-                        {/* Metadata Badges */}
-                        <div className="absolute bottom-1.5 right-1.5 flex gap-1">
-                          {video.duration_minutes &&
-                        <div className="bg-black/60 backdrop-blur-sm text-white px-1.5 py-0.5 rounded text-xs font-medium">
-                              {video.duration_minutes}m
-                            </div>
-                        }
-                          {video.difficulty &&
-                        <div className="bg-black/60 backdrop-blur-sm text-white px-1.5 py-0.5 rounded text-xs font-medium capitalize">
-                              {video.difficulty.substring(0, 3)}
-                            </div>
-                        }
-                        </div>
-                      </div>
-                    </Link>
-
-                    {/* Video Info */}
-                    <div className="p-3 flex flex-col" style={{ minHeight: '120px' }}>
-                      <h3 className="text-foreground mb-1.5 text-sm font-semibold leading-tight line-clamp-2" style={{ minHeight: '2.5rem' }}>
-                        {video.title}
-                      </h3>
-                      {video.category &&
-                    <span className="bg-secondary text-primary mb-2 px-2 py-0.5 text-xs font-medium rounded-full border border-border/60 w-fit">
-                          {video.category}
-                        </span>
-                    }
-                      <div className="flex-1"></div>
-                      <Button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setSelectedVideo(video);
-                      }}
-                      className="w-full min-h-11 text-xs font-medium text-primary-foreground"
-                      style={{
-                        backgroundColor: 'hsl(var(--primary))',
-                        borderRadius: '8px'
-                      }}>
-                      
-                        <Plus className="w-3.5 h-3.5 mr-1" />
-                        {t('videos.add_to_list')}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            )}
-          </div>
-          }
-
-        <CreatePlaylistModal
-            isOpen={showCreatePlaylist}
-            onClose={() => setShowCreatePlaylist(false)} />
-          
-        
-        <AddToPlaylistModal
-            isOpen={!!selectedVideo}
-            onClose={() => setSelectedVideo(null)}
-            video={selectedVideo} />
-          
-        </div>
-      </div>
-    </PullToRefresh>);
-
+  const auth = useAuth();
+  if (!auth.isAuthenticated || !auth.user?.id || !auth.user.email || auth.user.mp_account_deletion_pending) return null;
+  return <VideoLibrary key={auth.user.id} user={auth.user} preview={isPilotAdmin(auth)} />;
 }

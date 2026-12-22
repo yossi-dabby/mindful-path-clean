@@ -24,13 +24,20 @@ test('admin preview starts through the private service and handles denial', asyn
     id: 'test-user-123', email: 'test@example.com', role: 'admin', onboarding_completed: true,
   } }));
   const requests: string[] = [];
+  const covers: string[] = [];
   await page.route('https://media.mindful-path.me/**', route => {
-    requests.push(route.request().url());
+    const request = route.request();
+    if (request.url() === 'https://media.mindful-path.me/library-v1/covers0.json' && request.method() === 'GET') {
+      covers.push(request.headers().authorization);
+      return route.fulfill({ json: {}, headers: { 'Access-Control-Allow-Origin': '*' } });
+    }
+    requests.push(request.url());
     return route.fulfill({ status: 403, headers: { 'Access-Control-Allow-Origin': '*' } });
   });
   await page.goto('/Videos');
   const preview = page.locator('a[href$="pilot=mp01"]');
   await expect(preview).toBeVisible();
+  await expect.poll(() => covers).toEqual(['Bearer synthetic-test-only']);
   expect(requests).toHaveLength(0);
   await preview.click();
   await expect(page.getByRole('alert')).toContainText('Video unavailable');

@@ -5,13 +5,14 @@ import { useAuth } from '@/lib/AuthContext';
 import { readVideoProgress, saveVideoProgress, videoPercent } from '@/lib/videoProgress';
 import { pauseVideoOnBackground } from '@/lib/videoLifecycle';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { createPageUrl } from '../utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 
+import MemberPlayer from '@/components/video/MemberPlayer';
 import PilotPlayer from '@/components/video/PilotPlayer';
 import { isPilotAdmin, pilotLabels } from '@/components/video/pilot';
 
@@ -19,7 +20,14 @@ export default function VideoPlayer() {
   const auth = useAuth();
   const { i18n, t } = useTranslation();
   const navigate = useNavigate();
-  if (new URLSearchParams(window.location.search).get('pilot') !== 'mp01') return <LibraryVideoPlayer />;
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  if (params.get('pilot') !== 'mp01') {
+    if (!params.has('film')) return <LibraryVideoPlayer />;
+    const id = params.get('film');
+    if (!auth.isAuthenticated || !auth.user?.id || !auth.user.email || auth.user.mp_account_deletion_pending) return null;
+    return <MemberPlayer key={auth.user.id + ':' + id} id={id} user={auth.user} />;
+  }
   const back = () => navigate(createPageUrl('Videos'));
   return (
     <div className="page-container max-w-4xl safe-bottom">

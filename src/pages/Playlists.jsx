@@ -1,3 +1,4 @@
+import { marker } from '@/components/video/useLibrary';
 import LibraryPageHeader from '@/components/ui/LibraryPageHeader';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -49,7 +50,10 @@ export default function Playlists() {
         alert(t('playlists.delete_error'));
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['playlists'] })
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['videoBookmarks'] });
+      queryClient.invalidateQueries({ queryKey: ['playlists'] });
+    }
   });
 
   return (
@@ -146,9 +150,9 @@ export default function Playlists() {
                     <CardContent className="p-5 h-full flex flex-col">
                       <div className="flex-1">
                         <h3 className="mb-1.5 break-words text-lg font-semibold" style={{ color: 'hsl(var(--foreground))' }}>
-                          {playlist.name}
+                          {playlist.description === marker ? t('video_library.mine') : playlist.name}
                         </h3>
-                        {playlist.description && (
+                        {playlist.description && playlist.description !== marker && (
                           <p className="mb-3 break-words text-sm line-clamp-2" style={{ color: 'hsl(var(--muted-foreground))' }}>
                             {playlist.description}
                           </p>

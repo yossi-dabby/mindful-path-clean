@@ -80,3 +80,73 @@ describe('MP01 admin pilot', () => {
     expect(isPilotAdmin({ user: { id: '1', role: 'user' }, isAuthenticated: true })).toBe(false);
   });
 });
+
+describe('Registered library access', () => {
+  const member = { ...me, role: 'user' };
+  const root = '/library-v1/';
+  const path = root + 'MP21.mp4';
+  it('maps exactly 38 films, 126 subtitles and four art bundles to their private keys', async () => {
+    const { libraryCatalog } = await import('../../src/components/video/catalog.js');
+    const { items } = libraryCatalog('en');
+    const { run, bucket } = prepare(member);
+    const files = new Map();
+    for (const item of items) {
+      files.set(item.id + '.mp4', item.file && 'legacy-cbt/' + item.file);
+      if (item.series) for (const lang of ['he', 'es', 'fr', 'de', 'it', 'pt']) files.set(item.id + '.' + lang + '.vtt', null);
+    }
+    for (let i = 0; i < 4; i++) files.set('covers' + i + '.json', null);
+    expect(files.size).toBe(168);
+    for (const [name, legacy] of files) {
+      const response = await run(root + name, { ...auth, Origin: 'https://localhost' }, 'HEAD');
+      expect(response.status, name).toBe(200);
+      expect(response.headers.get('Content-Type')).toBe(name.endsWith('.json') ? 'application/json'
+        : name.endsWith('.mp4') ? 'video/mp4' : 'text/vtt; charset=utf-8');
+      expect(bucket.head).toHaveBeenLastCalledWith(legacy || 'library-v1/' + name);
+    }
+    expect(bucket.get).not.toHaveBeenCalled();
+  });
+  it('keeps the admin preview separate and limits renewable member access to the right origin', async () => {
+    const { run, bucket } = prepare(member);
+    expect((await run('/session', auth, 'POST')).status).toBe(403);
+    expect((await run(movie, auth)).status).toBe(403);
+    const session = await run(root + 'session', auth, 'POST');
+    expect(session.status).toBe(204);
+    const Cookie = session.headers.get('set-cookie').split(';')[0];
+    expect(Cookie).toMatch(/^__Host-mplibrary=/);
+    expect((await run(movie, { Cookie })).status).toBe(401);
+    expect((await run(movie, { Cookie: Cookie.replace('mplibrary', 'mp01') })).status).toBe(401);
+    expect((await run(path, { Cookie, Origin: 'https://localhost' })).status).toBe(401);
+    expect(bucket.head).not.toHaveBeenCalled();
+    const result = await run(path, { Cookie, Range: 'bytes=1-3' });
+    expect(result.status).toBe(206);
+    expect(result.headers.get('content-range')).toBe('bytes 1-3/10');
+    expect(await result.text()).toBe('123');
+    expect((await run(root + 'session', { Cookie }, 'DELETE')).status).toBe(204);
+    expect((await run(path, { Cookie })).status).toBe(401);
+  });
+  it('rejects anonymous, cross-site, invalid or non-catalog objects before storage', async () => {
+    const { run, bucket } = prepare(member);
+    for (const name of ['MP00.mp4','MP22.mp4','MP01.en.vtt','CB18.mp4','CB01.he.vtt','CB00.mp4','covers4.json',
+      'MP01.mp4?x=1','legacy-cbt/CB01.mp4','MP01-v1.mp4','%2FMP01.mp4']) {
+      expect((await run(root + name, auth)).status, name).toBe(404);
+    }
+    for (const name of ['MP01.he.vtt','MP21.mp4','CB01.mp4','covers2.json']) {
+      expect((await run(root + name)).status).toBe(401);
+      expect((await run(root + name, { ...auth, Origin: 'https://elsewhere.invalid' })).status).toBe(403);
+    }
+    expect(bucket.head).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it.each([{ eligible: false }, { adult_status: 'pending' }, { user_id: 'other' },
+    { deletion_pending: true }, { policy_version: 'old' }, { schema_version: 2 }])('fails closed on %j', async fields => {
+    const { run, bucket } = prepare(member, { ...grant, ...fields });
+    expect((await run(root + 'session', auth, 'POST')).status).toBe(403);
+    expect((await run(path, auth)).status).toBe(403);
+    expect(bucket.head).not.toHaveBeenCalled();
+  });
+  it('blocks a pending deletion irrespective of an earlier eligibility decision', async () => {
+    const { run, bucket } = prepare({ ...member, mp_account_deletion_pending: true });
+    expect((await run(path, auth)).status).toBe(403);
+    expect(bucket.head).not.toHaveBeenCalled();
+  });
+});

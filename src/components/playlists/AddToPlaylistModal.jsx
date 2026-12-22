@@ -1,3 +1,4 @@
+import { marker } from '@/components/video/useLibrary';
 import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -72,6 +73,7 @@ export default function AddToPlaylistModal({ isOpen, onClose, video }) {
     },
     onSettled: (_data, _error, _variables, context) => {
       queryClient.invalidateQueries({ queryKey: ['playlists'] });
+      queryClient.invalidateQueries({ queryKey: ['videoBookmarks'] });
       queryClient.invalidateQueries({ queryKey: context?.playlistVideosKey || ['playlistVideos', video?.id] });
     }
   });
@@ -114,6 +116,7 @@ export default function AddToPlaylistModal({ isOpen, onClose, video }) {
     },
     onSettled: (_data, _error, _variables, context) => {
       queryClient.invalidateQueries({ queryKey: ['playlists'] });
+      queryClient.invalidateQueries({ queryKey: ['videoBookmarks'] });
       queryClient.invalidateQueries({ queryKey: context?.playlistVideosKey || ['playlistVideos', video?.id] });
     }
   });
@@ -192,7 +195,7 @@ export default function AddToPlaylistModal({ isOpen, onClose, video }) {
                 >
                   <div className="min-w-0 text-start">
                     <p className="break-words text-sm font-medium" style={{ color: inPlaylist ? 'hsl(var(--primary))' : 'rgb(var(--text))' }}>
-                      {playlist.name}
+                      {playlist.description === marker ? t('video_library.mine') : playlist.name}
                     </p>
                     <p className="text-xs" style={{ color: 'rgb(var(--theme-muted))' }}>
                       {t('playlists.video_count', { count: playlist.video_count || 0 })}

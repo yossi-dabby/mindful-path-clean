@@ -38,5 +38,6 @@ export function useMindGameTracking() {
 
   return {
     trackGamePlay: trackGamePlay.mutate,
+    saveStatus: trackGamePlay.status,
   };
 }

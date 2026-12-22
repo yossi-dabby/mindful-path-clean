@@ -107,8 +107,8 @@ export default function ExperientialGames() {
   };
 
   const handleClose = useCallback(() => {
-    // Track game play when closing
-    if (activeGame && gameStartTime) {
+    // The quiz records its own scored rounds. Closing is not a completion.
+    if (activeGame && activeGame.id !== 'thought_quiz' && gameStartTime) {
       const durationSeconds = Math.floor((Date.now() - gameStartTime) / 1000);
       trackGamePlay({
         game: {
@@ -299,7 +299,10 @@ export default function ExperientialGames() {
         >
           <div className="flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden sm:max-h-[calc(100dvh-3rem)]">
             <DialogHeader className="shrink-0 border-b border-border/70 bg-secondary/35 px-6 pb-4 pt-6 pe-16 text-start">
-              <DialogTitle className="min-w-0 break-words text-xl text-primary">
+              {activeGame?.id === 'thought_quiz' && (
+                <BotanicalAccent variant="leaves" className="absolute end-16 top-2 h-[70px] w-20 opacity-80 dark:opacity-60 rtl:-scale-x-100" />
+              )}
+              <DialogTitle className={activeGame?.id === 'thought_quiz' ? 'pe-20 text-xl text-primary' : 'min-w-0 break-words text-xl text-primary'}>
                 {activeGame?.titleKey ? t(activeGame.titleKey) : activeGame?.title}
               </DialogTitle>
               <DialogDescription>

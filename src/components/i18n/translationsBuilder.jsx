@@ -1,3 +1,4 @@
+import { thoughtQuizCopy } from './thoughtQuizCopy.js';
 // This module applies mind games UI and content translations to the main translations object
 import { mindGamesUiStrings, mindGamesUiByLanguage } from './mindGamesUiTranslations';
 import { mindGamesContentByLanguage } from './mindGamesContentTranslations';
@@ -39,6 +40,7 @@ export function applyMindGamesTranslations(translations) {
     const lngUi = mindGamesUiByLanguage[lng] || {};
     const lngContent = mindGamesContentByLanguage[lng] || {};
     const merged = { ...current };
+    merged.thought_quiz = { ...current.thought_quiz, ...thoughtQuizCopy[lng] };
 
     // Merge UI strings (buttons, labels, prompts)
     gameKeys.forEach(key => {

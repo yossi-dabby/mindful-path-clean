@@ -91,6 +91,8 @@ function VideoLibrary({ user, preview }) {
   const from = series ? 'series=' + series : list && seasons.includes(filter)
     ? 'view=episodes&filter=' + filter : saved || archive || list ? 'view=' + view : '';
   const show = home && list && seasons.includes(filter) ? filtered.filter(v => v.series === filter) : filtered;
+  const otherVideos = home || term ? extras.filter(row => !term || matches(row, term, ui)) : [];
+  const waitingForVideos = (home || term) && videos.isLoading;
   const heading = term ? ui.results : saved ? ui.mine : archive ? ui.more : series || list ? ui.episodes : ui.our;
   function row(item) {
     return <Row key={item.id} {...{ item, ui, state, bookmarks, user, from, locale }} add={setSelected} />;
@@ -112,6 +114,7 @@ function VideoLibrary({ user, preview }) {
       {!home && <Link className={css.link} onClick={() => setSearch('')} to={library()}>
         <ChevronRight className={css.back} />{t('video_player.back_to_library')}</Link>}
       <SavedError bookmarks={bookmarks} />
+      {waitingForVideos && <p role="status">{t('videos.loading')}</p>}
       {[history, videos].map((result, i) => result.isError && <p role="alert" key={i}>
         {t('tools_stage5.load_error')} <button className={css.link} onClick={() => result.refetch()}>{t('tools_stage5.retry')}</button></p>)}
       {(home || (series && !term)) && <section className={css.hero}>
@@ -135,7 +138,7 @@ function VideoLibrary({ user, preview }) {
         </div>
       </section>}
       <div className={css.head}>
-        <h2>{heading}</h2><small>{home ? ui.total : show.length}</small>
+        <h2>{heading}</h2><small>{home ? ui.total : show.length + otherVideos.length}</small>
         {home && <div className={css.switcher}>
           <Link aria-current={!list ? 'page' : undefined} to={library()}><LayoutGrid size={15} />{ui.series}</Link>
           <Link aria-current={list ? 'page' : undefined} to={library('view=episodes')}><List size={16} />{ui.episodes}</Link>
@@ -147,7 +150,9 @@ function VideoLibrary({ user, preview }) {
       {home && !list ? <div className={css.cards}>{seasons.map(n => <SeriesCard key={n} n={n}
         rows={episodes.filter(v => v.series === n)} ui={ui} state={state} cover={cover('cover' + n)} />)}</div>
         : <div className={css.rows}>{show.map(row)}
-          {!show.length && <p>{saved && !term ? bookmarks.disabled ? t('videos.loading') : ui.empty : ui.none}</p>}
+          {!show.length && !otherVideos.length && !waitingForVideos && !(term && videos.isError) &&
+            <p role="status">{saved && !term ? bookmarks.disabled ? t('videos.loading') : ui.empty
+              : t('tools_stage5.no_matches')}</p>}
         </div>}
       {home && <Link className={css.more} to={library('view=more')}>
         <Clapperboard /><span className={css.grow}><strong>{ui.more}</strong><br />{ui.english}</span>
@@ -156,7 +161,7 @@ function VideoLibrary({ user, preview }) {
       {home && preview && <Link className={css.link} to={createPageUrl('VideoPlayer', 'pilot=mp01')}>
         <Play size={16} />{pilot.preview} · 01 · {pilot.title}</Link>}
       {/* Respect separately configured Base44 videos without duplicating migrated films. */}
-      {(home || term) && extras.filter(row => !term || matches(row, term, ui)).map(video =>
+      {otherVideos.map(video =>
         <div className={css.row} key={video.id}>
           <Link className={css.item} to={createPageUrl('VideoPlayer', new URLSearchParams({
             videoId: video.id, title: video.title, videoUrl: video.videoUrl }).toString())}>

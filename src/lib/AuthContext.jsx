@@ -1,3 +1,4 @@
+import { setReloadOwner } from './reloadDraft.js';
 import { journalDraftSession } from './journalDraftSession.js';
 import { chatDraftSession, coachDraftSession } from '@/lib/chatDraftSession';
 import React, { createContext, useState, useContext, useEffect, useCallback, useRef } from 'react';
@@ -33,6 +34,7 @@ export const AuthProvider = ({ children }) => {
       setQueryCacheOwner(currentUser.id);
       chatDraftSession.setOwner(currentUser?.id);
       coachDraftSession.setOwner(currentUser?.id);
+      setReloadOwner(currentUser.id);
       journalDraftSession.setOwner(currentUser?.id);
       setUser(currentUser);
       setIsAuthenticated(true);
@@ -46,6 +48,7 @@ export const AuthProvider = ({ children }) => {
         setQueryCacheOwner(null);
         chatDraftSession.clear();
         coachDraftSession.clear();
+        setReloadOwner(null);
         journalDraftSession.clear();
         setUser(null);
         setAuthError({ type: 'user_not_registered', message: 'User not registered for this app' });
@@ -69,6 +72,7 @@ export const AuthProvider = ({ children }) => {
         setQueryCacheOwner(null);
         chatDraftSession.clear();
         coachDraftSession.clear();
+        setReloadOwner(null);
         journalDraftSession.clear();
         setUser(null);
         // Custom-auth app: do not invoke Base44's legacy hosted login here.
@@ -108,19 +112,16 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('online', retryWhenOnline);
   }, [authError, checkAuth]);
 
-  const logout = (shouldRedirect = true) => {
+  const logout = () => {
     authGeneration.current++;
     setQueryCacheOwner(null);
     chatDraftSession.clear();
     coachDraftSession.clear();
+    setReloadOwner(null);
     journalDraftSession.clear();
     setUser(null);
     setIsAuthenticated(false);
-    if (shouldRedirect) {
-      base44.auth.logout(window.location.href);
-    } else {
-      base44.auth.logout();
-    }
+    base44.auth.logout(new URL('/login', window.location.href).href);
   };
 
   return (

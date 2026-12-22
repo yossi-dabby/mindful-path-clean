@@ -1,3 +1,4 @@
+import { KeepDraft } from '../ui/ReloadDraft';
 import { activeOnly } from '@/lib/goalProgress';
 import MediaPicker from '../media/MediaPicker.jsx';
 import { prepareAttachment } from '../chat/utils/fileValidation.js';
@@ -69,13 +70,17 @@ const cognitiveDistortions = [
   ['Personalization', 'personalization']
 ];
 
-export default function ThoughtRecordForm({ userId, entry, template, templates = [], onClose, initialSituation = '', returnFocusTo }) {
+export default function ThoughtRecordForm({ slot, recovered, userId, entry, template, templates = [], onClose, initialSituation = '', returnFocusTo }) {
   const { t, i18n } = useTranslation();
   const copy = getMobileUxCopy(i18n.resolvedLanguage || i18n.language);
   const recoveryCopy = getRuntimeRecoveryCopy(i18n.resolvedLanguage || i18n.language);
-  const draftKey = entry?.id || `new:${template?.id || template?.entry_type || 'cbt_standard'}`;
+  const draftKey = entry?.id || recovered?.key || `new:${template?.id || template?.entry_type || 'cbt_standard'}`;
   const draftLease = React.useMemo(() => journalDraftSession.forUser(userId), [userId]);
-  const [restoredDraft] = useState(() => readJournalDraft(draftLease, draftKey));
+  const [restoredDraft] = useState(() => readJournalDraft(draftLease, draftKey) || (recovered && {
+    ...recovered,
+    step: Math.max(1, Math.min(5, recovered.step || 1)),
+    writeOperation: { requestId: recovered.requestId, state: 'new', entryId: null },
+  }));
   const [writeOperation] = useState(() => restoredDraft?.writeOperation || newJournalWrite());
   const languageName = t('journal_ui.ai.language_name');
   const [step, setStep] = useState(restoredDraft?.step || 1);
@@ -105,7 +110,7 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
     linked_goal_id: source?.linked_goal_id || null
   });
   // Keep the original edit baseline when the dialog closes and reopens.
-  // The journal draft store is session-local; no text enters browser storage.
+  // Saved entries and their edit baselines stay in memory only.
   const [editBaseline, setEditBaseline] = useState(() => entry
     ? restoredDraft?.editBaseline || normalizeJournalForm(buildEntryForm(entry))
     : null);
@@ -113,6 +118,10 @@ export default function ThoughtRecordForm({ userId, entry, template, templates =
     ...buildEntryForm(entry), ...(restoredDraft?.formData || {})
   }));
 
+  const snapshot = React.useMemo(() => ({
+    key: draftKey, requestId: writeOperation.requestId, step,
+    formData: { ...formData, images: [], audio_notes: [], linked_goal_id: null }
+  }), [draftKey, writeOperation, step, formData]);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [newTag, setNewTag] = useState('');
   const [aiAnalysis, setAiAnalysis] = useState(null);
@@ -487,9 +496,11 @@ Provide:
           </CardHeader>
           {step < 6 && <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground">
             <p className="flex-1">{copy.draft}</p>
-            <Button type="button" variant="ghost" disabled={saveMutation.isPending} onClick={() => { draftLease.forget(draftKey); onClose(); }}>{copy.discard}</Button>
+            <Button type="button" variant="ghost" disabled={saveMutation.isPending} onClick={() => { slot?.clear(writeOperation.requestId); draftLease.forget(draftKey); onClose(); }}>{copy.discard}</Button>
           </div>}
           <CardContent data-testid="journal-record-content" data-step={step} aria-busy={saveMutation.isPending} className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+var(--sab,0px))] sm:p-6">
+          {!entry && slot && step < 6 && writeOperation.state === 'new' && !saveMutation.isPending &&
+            <KeepDraft slot={slot} restored={slot.matches(writeOperation.requestId)} language={i18n.language} value={snapshot} />}
           {showAuthError && <AuthErrorBanner inline expectedUserId={userId} onRecovered={() => { setShowAuthError(false); setSaveError(null); }} onDismiss={() => setShowAuthError(false)} />}
           {step === 1 && (
             <div className="space-y-6">
@@ -1039,6 +1050,8 @@ Provide:
                     
                     // Use a snapshot of formData at click time
                     const dataToSave = { ...formData };
+                    // Never recover a second create from an ambiguous submission.
+                    slot?.clear(writeOperation.requestId);
                     saveMutation.mutate(dataToSave);
                   }}
                   disabled={isSavingRef.current || saveMutation.isPending || uploadingFile}

@@ -1,3 +1,4 @@
+import { serverInstant } from '../../lib/serverTime.js';
 import { journalNumberOrNull } from './journalPresentation';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
@@ -35,7 +36,7 @@ export function buildThoughtRecordHtml(entry, context) {
     ${task.success_criteria ? `<div dir="auto" style="font-size:11px;color:#595959;">${escape(t('journal_ui.cards.success', { text: task.success_criteria }))}</div>` : ''}
   </div>`).join('')}</section>` : '';
   return documentHtml(context, t('journal_ui.pdf.title'), entry.entry_type ? t('journal_ui.pdf.type', { type: t(`journal.filters.entry_types.${entry.entry_type}`, { defaultValue: entry.entry_type }) }) : '',
-    new Date(entry.created_date).toLocaleString(locale, { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [
+    serverInstant(entry.created_date).toLocaleString(locale, { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [
       section(t('journal_ui.form.situation_label'), plain(entry.situation)),
       section(t('journal_ui.cards.automatic_thoughts'), plain(entry.automatic_thoughts)),
       section(t('journal_ui.form.emotions_label'), [emotions, initial].filter(Boolean).join(' | ')),
@@ -50,7 +51,7 @@ export function buildThoughtRecordHtml(entry, context) {
 export function buildSessionSummaryHtml(summary, context) {
   const { t, locale } = context;
   return documentHtml(context, t('journal_ui.cards.summary_title'), t('journal_ui.cards.summary_subtitle'),
-    new Date(summary.created_date).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' }), [
+    serverInstant(summary.created_date).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' }), [
       section(t('journal_ui.trends.overview'), markdown(summary.summary_content)),
       list(t('journal_ui.cards.takeaways'), summary.key_takeaways),
       list(t('journal_ui.cards.advice'), summary.actionable_advice),

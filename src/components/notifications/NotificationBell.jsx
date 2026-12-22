@@ -1,3 +1,4 @@
+import { serverInstant } from '@/lib/serverTime';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { base44 } from '@/api/base44Client';
@@ -32,7 +33,7 @@ const PRIORITY_DOT = {
 
 function NotificationItem({ notification, onMarkRead, onDelete, dateLocale, deleteLabel, unknownDate, disabled }) {
   const Icon = TYPE_ICON[notification.type] || Info;
-  const date = new Date(notification.created_date);
+  const date = serverInstant(notification.created_date);
   const dateText = Number.isNaN(date.getTime()) ? unknownDate : formatDistanceToNow(date, { addSuffix: true, locale: dateLocale });
   const isUnread = !notification.is_read;
   const Action = notification.action_url ? 'a' : 'button';

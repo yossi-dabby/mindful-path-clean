@@ -1,3 +1,4 @@
+import { displayName, saveDisplayName } from '@/lib/memberProfile';
 import { saveUserPreferences } from '@/lib/userPreferences';
 import { applyAppearancePalette } from '@/lib/appearancePalettes';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
@@ -115,7 +116,7 @@ export default function Settings() {
       if (!active) return;
 
       setUser(userData);
-      setFullName(userData.full_name || '');
+      setFullName(displayName(userData));
       setCurrentTheme(userData.preferences?.theme || 'default');
       setNotifications({ ...DEFAULT_NOTIFICATIONS, ...(userData.preferences?.notifications || {}) });
       setEmailNotifications({ ...DEFAULT_EMAIL_NOTIFICATIONS, ...(userData.preferences?.emailNotifications || {}) });
@@ -133,8 +134,9 @@ export default function Settings() {
   }, [loadAttempt]);
 
   const updateProfileMutation = useMutation({
-    mutationFn: (data) => data.preferences ? saveUserPreferences(data.preferences, user?.id) : base44.auth.updateMe(data),
+    mutationFn: (data) => data.preferences ? saveUserPreferences(data.preferences, user?.id) : saveDisplayName(base44.auth, saveUserPreferences, data.full_name, user?.id),
     onMutate: async (data) => {
+      setShowProfileSaved(false);
       const previousUser = user;
       setSaveError(false);
       setUser((current) => ({
@@ -357,7 +359,7 @@ export default function Settings() {
                       disabled={updateProfileMutation.isPending}
                       id="settings-full-name"
                       value={fullName}
-                      onChange={(event) => setFullName(event.target.value)}
+                      onChange={(event) => { setFullName(event.target.value); setShowProfileSaved(false); }}
                       placeholder={t('settings.profile.name_placeholder')}
                       className="min-h-[48px] rounded-2xl border-slate-200 bg-[hsl(var(--card)/0.97)]"
                     />
@@ -383,7 +385,7 @@ export default function Settings() {
                     )}
                     <Button
                       type="submit"
-                      disabled={updateProfileMutation.isPending || !fullName.trim() || fullName.trim() === (user.full_name || '')}
+                      disabled={updateProfileMutation.isPending || !fullName.trim() || fullName.trim() === displayName(user)}
                       className="min-h-[48px] rounded-full bg-primary px-6 text-primary-foreground shadow-md hover:bg-primary"
                     >
                       {updateProfileMutation.isPending ? t('settings.profile.saving') : t('settings.profile.save_changes')}

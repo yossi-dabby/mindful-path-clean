@@ -1,3 +1,4 @@
+import { formatServerTime } from '@/lib/serverTime';
 import MoreActions from '@/components/ui/MoreActions';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ export default function SessionSummaryCard({ summary, onDelete }) {
   const queryClient = useQueryClient();
   const itemLabel = t('journal_ui.cards.summary_item');
   const locale = i18n.resolvedLanguage || i18n.language || 'en';
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(summary.created_date));
+  const date = formatServerTime(summary.created_date, locale, { dateStyle: 'medium' });
 
   const deleteSummaryMutation = useMutation({
     mutationFn: (id) => base44.entities.SessionSummary.delete(id),

@@ -107,7 +107,7 @@
 .progress::-webkit-progress-value { background: var(--accent); }
 .progress::-moz-progress-bar { background: var(--accent); }
 .field { display: grid; gap: .35rem; font-size: 1rem; font-weight: 600; }
-.root :is(textarea, input) {
+.root :is(textarea, input:not([type="checkbox"])) {
   display: block;
   width: 100%;
   min-width: 0;

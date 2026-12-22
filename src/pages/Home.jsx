@@ -1,3 +1,4 @@
+import { displayName } from '@/lib/memberProfile';
 import { emitInvalidation } from '@/components/utils/crossTabSync';
 import { useActivityProgress } from '@/components/progress/useActivityProgress';
 import { localCalendarDate } from '@/lib/localCalendarDate';
@@ -42,30 +43,13 @@ export default function Home() {
   const savedCompletion = useRef(null);
 
   useEffect(() => {
-    // Use sessionStorage cache from Layout.js if available
-    const cached = sessionStorage.getItem('user_prefs_loaded');
-    if (cached) {
-      try {
-        const { name, onboarding_completed } = JSON.parse(cached);
-        if (name) setUser({ full_name: name });
-        if (onboarding_completed === false) setShowOnboarding(true);
-      } catch (_) {}
-    }
-    base44.auth.me().then((userData) => {
-      setUser(userData);
-      if (!userData.onboarding_completed) {
-        setShowOnboarding(true);
-      }
-      // Update cache with onboarding status
-      try {
-        const prev = JSON.parse(sessionStorage.getItem('user_prefs_loaded') || '{}');
-        sessionStorage.setItem('user_prefs_loaded', JSON.stringify({
-          ...prev,
-          name: userData.full_name,
-          onboarding_completed: userData.onboarding_completed
-        }));
-      } catch (_) {}
+    let active = true;
+    base44.auth.me().then(profile => {
+      if (!active) return;
+      setUser(profile);
+      if (!profile.onboarding_completed) setShowOnboarding(true);
     }).catch(() => {});
+    return () => { active = false; };
   }, []);
 
   const { data: todayMood, isError: moodError, refetch: refetchMood } = useQuery({
@@ -205,7 +189,7 @@ export default function Home() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <h1 className="text-foreground mb-3 text-2xl font-semibold md:text-3xl [overflow-wrap:anywhere]">
-                {greeting()}{user?.full_name ? `, ${user.full_name.split(' ')[0]}` : ''}
+                {greeting()}{displayName(user) ? `, ${displayName(user).split(' ')[0]}` : ''}
               </h1>
               <div className="bg-secondary/70 text-secondary-foreground px-3 py-1 text-xs font-medium rounded-full inline-flex items-center gap-2 border border-border/60">
                 <Sparkles className="w-3.5 h-3.5" />

@@ -1,3 +1,4 @@
+import { serverInstant } from '@/lib/serverTime';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -55,7 +56,7 @@ export default function EnhancedProgressDashboard({ activity, moodEntries = [], 
   const journalConsistencyData = useMemo(() => {
     const counts = new Map();
     for (const entry of activity.journals) {
-      const day = localCalendarDate(new Date(entry.created_date));
+      const day = localCalendarDate(serverInstant(entry.created_date));
       if (day) counts.set(day, (counts.get(day) || 0) + 1);
     }
     return Array.from({ length: 30 }, (_, i) => {

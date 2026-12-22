@@ -37,6 +37,9 @@
     "preferences": {
       "type": "object",
       "properties": {
+        "displayName": {
+          "type": "string"
+        },
         "theme": {
           "type": "string",
           "default": "default"

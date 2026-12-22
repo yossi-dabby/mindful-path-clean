@@ -1,3 +1,4 @@
+import { setReloadOwner } from './reloadDraft.js';
 import { presentAccountDeletionReceipt } from './accountDeletionReceipt.js';
 import { clearWellbeingOutcomes } from './progressDataTools.js';
 import { journalDraftSession } from './journalDraftSession.js';
@@ -30,8 +31,10 @@ export function isNativePlatform() {
  * token, causing the auth check to redirect the user to the login screen.
  */
 export function performLogout() {
+  try { sessionStorage.removeItem('user_prefs_loaded'); } catch { /* unavailable */ }
   chatDraftSession.clear();
   coachDraftSession.clear();
+  setReloadOwner(null);
   journalDraftSession.clear();
   if (isNativePlatform()) {
     try {
@@ -44,7 +47,7 @@ export function performLogout() {
     // without a token, ensuring a clean unauthenticated app startup.
     window.location.href = '/';
   } else {
-    base44.auth.logout();
+    base44.auth.logout(new URL('/login', window.location.href).href);
   }
 }
 
@@ -74,6 +77,7 @@ export async function deleteAccount(userId) {
   clearWellbeingOutcomes(userId);
   chatDraftSession.clear();
   coachDraftSession.clear();
+  setReloadOwner(null);
   journalDraftSession.clear();
   try { AUTH_TOKEN_KEYS.forEach(key => localStorage.removeItem(key)); } catch { /* Storage may be unavailable. */ }
 

@@ -1,3 +1,4 @@
+import { formatServerTime } from '@/lib/serverTime';
 import PrivateAttachmentMedia from '@/components/PrivateAttachmentMedia';
 import MoreActions from '@/components/ui/MoreActions';
 import React, { useState } from 'react';
@@ -39,7 +40,7 @@ function ThoughtRecordCard({ entry, onEdit }) {
   const queryClient = useQueryClient();
   const itemLabel = t('journal_ui.cards.entry_item');
   const locale = i18n.resolvedLanguage || i18n.language || 'en';
-  const formattedDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(entry.created_date));
+  const formattedDate = formatServerTime(entry.created_date, locale);
   const localizeEmotion = (emotion) => t(`journal_ui.taxonomy.emotions.${normalizeKey(emotion)}`, {
     defaultValue: t(`mood_tracker.taxonomy.emotions.${normalizeKey(emotion)}`, { defaultValue: emotion })
   });

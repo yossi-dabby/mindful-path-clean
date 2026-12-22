@@ -51,7 +51,7 @@ describe('shared member progress', () => {
     const dates = [today, yesterday, yesterday, '2026-12-16', '2026-12-23', '2026-02-30', 'n/a'];
     const result = summarizeActivity({
       MoodEntry: dates.map(date => ({ date })),
-      ThoughtJournal: [{ created_date: '2026-12-20T23:55:00' }],
+      ThoughtJournal: [{ created_date: new Date(2026, 11, 20, 23, 55).toISOString() }],
       UserStreak: [{ streak_type: 'overall', current_streak: 0, longest_streak: 9 }],
     }, now);
     expect(result.streaks[0]).toMatchObject({ current_streak: 3, longest_streak: 9 });

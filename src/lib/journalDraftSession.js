@@ -1,7 +1,7 @@
 import { createChatDraftSession } from './chatDraftSession.js';
 
 // Reuse the authenticated-session isolation and stale-writer protection.
-// Drafts never enter browser storage, backups, or another account's session.
+// This in-memory store is separate from optional encrypted refresh recovery.
 export const journalDraftSession = createChatDraftSession();
 
 export function readJournalDraft(lease, key) {

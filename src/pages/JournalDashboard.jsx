@@ -1,3 +1,4 @@
+import { serverInstant } from '@/lib/serverTime';
 import { readMemberRows } from '@/lib/memberActivity';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
@@ -50,7 +51,7 @@ export default function JournalDashboard() {
   const { t, i18n } = useTranslation();
   const [range, setRange] = useState(30);
   const locale = i18n.resolvedLanguage || i18n.language || 'en';
-  const dateLabel = (value) => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(new Date(value));
+  const dateLabel = (value) => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(serverInstant(value));
 
   const userQuery = useQuery({
     queryKey: ['currentUser'],
@@ -71,13 +72,13 @@ export default function JournalDashboard() {
     const journals = Array.isArray(journalsQuery.data) ? journalsQuery.data : [];
     if (!range) return journals;
     const cutoff = subDays(new Date(), range);
-    return journals.filter((entry) => entry.created_date && isAfter(new Date(entry.created_date), cutoff));
+    return journals.filter((entry) => entry.created_date && isAfter(serverInstant(entry.created_date), cutoff));
   }, [journalsQuery.data, range]);
 
   const intensityTrend = useMemo(() => filteredJournals
     .map((entry) => ({
       date: dateLabel(entry.created_date),
-      timestamp: new Date(entry.created_date).getTime(),
+      timestamp: serverInstant(entry.created_date).getTime(),
       before: numberOrNull(entry.emotion_intensity),
       after: numberOrNull(entry.outcome_emotion_intensity)
     }))
@@ -89,8 +90,8 @@ export default function JournalDashboard() {
     filteredJournals.forEach((entry) => {
       const before = numberOrNull(entry.emotion_intensity);
       if (before === null || !entry.created_date) return;
-      const dayKey = localCalendarDate(new Date(entry.created_date));
-      const bucket = buckets.get(dayKey) || { date: dateLabel(entry.created_date), timestamp: new Date(entry.created_date).getTime(), before: [], after: [] };
+      const dayKey = localCalendarDate(serverInstant(entry.created_date));
+      const bucket = buckets.get(dayKey) || { date: dateLabel(entry.created_date), timestamp: serverInstant(entry.created_date).getTime(), before: [], after: [] };
       bucket.before.push(before);
       const after = numberOrNull(entry.outcome_emotion_intensity);
       if (after !== null) bucket.after.push(after);

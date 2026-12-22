@@ -1,206 +1,151 @@
-import React, { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { CheckCircle, XCircle, Star } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Check, CircleCheck, RotateCcw, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import BotanicalAccent from '@/components/brand/BotanicalAccent';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { useAdaptiveDifficulty } from './useAdaptiveDifficulty';
 import { useMindGameTracking } from './useMindGameTracking';
+import { completionFor, createRound, scoreRound } from './thoughtQuizRound';
+
+const levels = ['beginner', 'intermediate', 'advanced'];
 
 export default function ThoughtQuiz({ onClose }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { suggestedDifficulty } = useAdaptiveDifficulty('thought_quiz');
-  const { trackGamePlay } = useMindGameTracking();
-  
-  const [difficulty, setDifficulty] = useState(suggestedDifficulty);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [selectedOption, setSelectedOption] = useState(null);
-  const [showExplanation, setShowExplanation] = useState(false);
-  const [score, setScore] = useState(0);
-  const [questionsAnswered, setQuestionsAnswered] = useState(0);
-  
-  const questionPool = difficulty === 'advanced' 
-    ? t('mind_games.content.thought_quiz.advanced', { returnObjects: true })
-    : t('mind_games.content.thought_quiz.items', { returnObjects: true });
-  
-  useEffect(() => {
-    setCurrentIndex(Math.floor(Math.random() * questionPool.length));
-  }, [difficulty, questionPool.length]);
-  
-  useEffect(() => {
-    return () => {
-      if (questionsAnswered > 0) {
-        const successRate = (score / questionsAnswered) * 100;
-        trackGamePlay({
-          game: { id: 'thought_quiz', slug: 'thought-quiz', title: t('mind_games.games.thought_quiz.title') },
-          completed: true,
-          durationSeconds: questionsAnswered * 15,
-          difficulty_level: difficulty,
-          success_rate: successRate,
-          attempts: questionsAnswered,
-        });
-      }
-    };
-  }, [score, questionsAnswered, difficulty]);
+  const { trackGamePlay, saveStatus } = useMindGameTracking();
+  const [round, setRound] = useState(() => createRound(suggestedDifficulty));
+  const [index, setIndex] = useState(0);
+  const heading = useRef(null);
+  const feedback = useRef(null);
+  const answerLock = useRef(false);
+  const { answers, difficulty, questions } = round;
+  const item = questions[index];
+  const total = questions.length;
+  const answered = answers.length > index;
+  const last = index === total - 1;
+  const score = scoreRound(round);
+  const copy = (key, params) => t('mind_games.thought_quiz.' + key, params);
+  const letters = i18n.dir() === 'rtl' ? 'אבגד' : 'ABCD';
 
-  const currentItem = questionPool[currentIndex];
-  
-  // Guard: Prevent render if currentItem is undefined
-  if (!currentItem) {
+  useEffect(() => {
+    const target = answered ? feedback.current : heading.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [index, answered]);
+
+  function restart(level) {
+    answerLock.current = false;
+    setRound(createRound(level));
+    setIndex(0);
+  }
+
+  function choose(choice) {
+    if (answered || answerLock.current) return;
+    answerLock.current = true;
+    const updated = { ...round, answers: [...answers, choice] };
+    setRound(updated);
+    const result = completionFor(updated, t('mind_games.games.thought_quiz.title'));
+    if (result) trackGamePlay(result);
+  }
+
+  function next() {
+    if (!answered) return;
+    answerLock.current = false;
+    setIndex(index + 1);
+  }
+
+  if (!item) {
     return (
-      <div className="p-6 text-center">
-        <p className="text-sm text-gray-500">{t('common.loading')}</p>
-      </div>
+      <section className="mx-auto flex max-w-md flex-col items-center gap-4 pb-2 text-center">
+        <BotanicalAccent variant="progress" className="h-28 w-56" />
+        <h3 ref={heading} tabIndex={-1} className="text-2xl font-bold text-foreground outline-none">
+          {copy('finished')}
+        </h3>
+        <p className="rounded-full bg-secondary px-5 py-2 font-semibold text-primary">
+          {copy('summary', { score, total })}
+        </p>
+        <p className="max-w-sm text-base leading-7 text-foreground">{copy('takeaway')}</p>
+        <p role="status" className="text-sm text-muted-foreground" data-testid="quiz-save">
+          {copy(saveStatus === 'success' ? 'saved' : saveStatus === 'error' ? 'error' : 'saving')}
+        </p>
+        <div className="flex w-full flex-wrap justify-center gap-3">
+          <Button variant="outline" onClick={onClose}>{t('common.close')}</Button>
+          <Button disabled={saveStatus === 'pending'} onClick={() => restart(difficulty)}>
+            <RotateCcw aria-hidden="true" />{copy('again')}
+          </Button>
+        </div>
+      </section>
     );
   }
 
-  const prompt = currentItem.prompt;
-  const explanation = currentItem.explanation;
-  const options = currentItem.options;
-  // correctIndex: translation items store correct answer at index 0 by convention;
-  // fall back to 0 if the field is missing from the data.
-  const correctIndex = currentItem.correctIndex !== undefined ? Number(currentItem.correctIndex) : 0;
-
-  const handleAnswer = (index) => {
-    setSelectedOption(index);
-    setShowExplanation(true);
-    setQuestionsAnswered(prev => prev + 1);
-    if (index === correctIndex) {
-      setScore(score + 1);
-    }
-  };
-
-  const handleNext = () => {
-    const randomIndex = Math.floor(Math.random() * questionPool.length);
-    setCurrentIndex(randomIndex);
-    setSelectedOption(null);
-    setShowExplanation(false);
-  };
-  
-  const handleDifficultyChange = (newDifficulty) => {
-    setDifficulty(newDifficulty);
-    setScore(0);
-    setQuestionsAnswered(0);
-    setSelectedOption(null);
-    setShowExplanation(false);
-  };
-
+  const correct = answers[index] === item.correctIndex;
+  const bestAnswer = t(item.optionKeys[item.correctIndex]);
   return (
-    <div className="space-y-4 w-full min-w-0">
-      <Card className="p-6 border-0" style={{
-        borderRadius: '20px',
-        background: 'hsl(var(--card))',
-        border: '1px solid rgba(38, 166, 154, 0.2)'
-      }}>
-        <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
-          <Badge variant="outline" style={{
-            borderRadius: '8px',
-            borderColor: 'rgba(38, 166, 154, 0.3)',
-            color: 'hsl(var(--primary))'
-          }}>
-            {t('mind_games.thought_quiz.score')}: {score}/{questionsAnswered}
-          </Badge>
-          
-          <div className="flex gap-2">
-            {['beginner', 'intermediate', 'advanced'].map((level) => (
-              <button
-                key={level}
-                aria-label={t('tools_stage5.' + level)}
-                aria-pressed={difficulty === level}
-                onClick={() => handleDifficultyChange(level)}
-                className="min-h-11 min-w-11 px-3 py-2 text-xs rounded-lg transition-all"
-                style={{
-                  backgroundColor: difficulty === level ? 'rgba(38, 166, 154, 0.2)' : 'transparent',
-                  border: `1px solid ${difficulty === level ? 'hsl(var(--primary))' : 'rgba(38, 166, 154, 0.3)'}`,
-                  color: difficulty === level ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                  fontWeight: difficulty === level ? '600' : '400'
-                }}
-              >
-                <span className="inline-flex gap-0.5" aria-hidden="true">
-                  {Array.from({ length: level === 'beginner' ? 1 : level === 'intermediate' ? 2 : 3 }).map((_, starIndex) => (
-                    <Star key={starIndex} className="h-3 w-3 fill-current" aria-hidden="true" />
-                  ))}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-        
-        <p className="text-base font-medium mb-4 break-words whitespace-normal" style={{ color: 'hsl(var(--foreground))' }}>
-          {prompt}
-        </p>
-
-        <div className="space-y-2">
-          {options.map((option, index) => {
-            const isSelected = selectedOption === index;
-            const isCorrect = index === correctIndex;
-            const showResult = showExplanation;
-
-            return (
-              <Button
-                key={index}
-                variant="outline"
-                className="w-full justify-start text-left h-auto py-3 px-4 whitespace-normal break-words min-w-0"
-                style={{
-                  borderRadius: '12px',
-                  borderColor: showResult
-                    ? isCorrect
-                      ? 'rgba(34, 197, 94, 0.4)'
-                      : isSelected
-                      ? 'rgba(239, 68, 68, 0.4)'
-                      : 'rgba(38, 166, 154, 0.2)'
-                    : 'rgba(38, 166, 154, 0.2)',
-                  backgroundColor: showResult
-                    ? isCorrect
-                      ? 'rgba(34, 197, 94, 0.1)'
-                      : isSelected
-                      ? 'rgba(239, 68, 68, 0.1)'
-                      : 'transparent'
-                    : 'transparent'
-                }}
-                onClick={() => !showExplanation && handleAnswer(index)}
-                disabled={showExplanation}
-              >
-                <div className="flex items-center gap-2 w-full min-w-0">
-                  <span className="flex-1 break-words">{option}</span>
-                  {showResult && isCorrect && <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />}
-                  {showResult && isSelected && !isCorrect && <XCircle className="w-5 h-5 text-red-600 flex-shrink-0" />}
-                </div>
-              </Button>
-            );
-          })}
-        </div>
-
-        {showExplanation && (
-          <div className="mt-4 p-4" style={{
-            borderRadius: '12px',
-            backgroundColor: 'rgba(38, 166, 154, 0.1)',
-            border: '1px solid rgba(38, 166, 154, 0.2)'
-          }}>
-            <p className="text-sm break-words whitespace-normal" style={{ color: 'hsl(var(--foreground))' }}>
-              {explanation}
-            </p>
-          </div>
-        )}
-      </Card>
-
-      <div className="flex gap-3 justify-end flex-wrap">
-        <Button variant="outline" onClick={onClose} style={{ borderRadius: '12px' }}>
-          {t('common.close')}
-        </Button>
-        {showExplanation && (
-          <Button
-            onClick={handleNext}
-            style={{
-              borderRadius: '12px',
-              backgroundColor: 'hsl(var(--primary))',
-              color: 'hsl(var(--primary-foreground))'
-            }}
-          >
-            {t('mind_games.thought_quiz.next_question')}
-          </Button>
-        )}
+    <section className="space-y-4 text-start text-foreground [overflow-wrap:anywhere]">
+      <div className="flex gap-1 rounded-2xl bg-secondary/70 p-1" role="group" aria-label={copy('difficulty')}>
+        {levels.map(level => (
+          <button key={level} type="button" aria-pressed={difficulty === level}
+            disabled={answers.length > 0}
+            onClick={() => { if (difficulty !== level) restart(level); }}
+            className={cn('min-h-11 min-w-0 flex-auto rounded-xl px-1 py-1 text-xs min-[360px]:text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring',
+              difficulty === level ? 'bg-primary text-primary-foreground shadow-sm' : 'text-foreground enabled:hover:bg-card')}>
+            {t('tools_stage5.' + level)}
+          </button>
+        ))}
       </div>
-    </div>
+      <div>
+        <div className="mb-2 flex flex-wrap justify-between gap-1 text-sm font-semibold">
+          <span className="text-primary">{copy('question', { number: index + 1, total })}</span>
+          <span>{copy('score')} <bdi dir="ltr">{score} / {total}</bdi></span>
+        </div>
+        <div className="flex gap-1.5" aria-hidden="true">
+          {questions.map((q, i) => <span key={q.id} className={cn('h-1.5 flex-1 rounded-full',
+            i < answers.length ? 'bg-primary' : i === index ? 'bg-primary/50' : 'bg-secondary')} />)}
+        </div>
+      </div>
+      <div className="relative isolate overflow-hidden rounded-[22px] border border-border/70 bg-secondary/40 px-4 py-4 sm:p-5">
+        <span className="absolute -end-1 bottom-0 -z-10 opacity-[0.13] rtl:-scale-x-100">
+          <BotanicalAccent variant="sprout" className="h-24 w-24" />
+        </span>
+        <h3 tabIndex={-1} ref={heading} className="scroll-mt-24 space-y-1.5 outline-none" data-testid="quiz-prompt">
+          <span className="block text-sm font-semibold text-primary">{copy('ask')}</span>
+          <span className="block text-lg font-semibold leading-snug sm:text-xl">{t(item.promptKey)}</span>
+        </h3>
+      </div>
+      <div className="grid gap-2">
+        {item.order.map((choice, position) => {
+          const selected = answered && answers[index] === choice;
+          const right = answered && choice === item.correctIndex;
+          return (
+            <button type="button" key={item.optionKeys[choice]} disabled={answered} onClick={() => choose(choice)}
+              data-testid="quiz-option" aria-pressed={selected}
+              className={cn('flex min-h-[52px] w-full items-center gap-3 rounded-2xl border px-3 py-2 text-start text-base font-medium shadow-sm focus-visible:ring-2 focus-visible:ring-ring',
+                right ? 'border-primary bg-secondary' : selected ? 'border-amber-600 bg-amber-500/10' :
+                  'border-border bg-card enabled:hover:border-primary enabled:hover:bg-secondary/50')}>
+              <span aria-hidden="true" className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold',
+                right ? 'bg-primary text-primary-foreground' : selected ? 'bg-amber-100 text-amber-900' : 'bg-secondary text-primary')}>
+                {right ? <Check size={18} /> : selected ? <X size={17} /> : letters[position]}
+              </span>
+              <span>{t(item.optionKeys[choice])}</span>
+            </button>
+          );
+        })}
+      </div>
+      {answered && (
+        <div ref={feedback} tabIndex={-1} className="scroll-mb-4 space-y-3 outline-none" data-testid="quiz-feedback">
+          <div className="rounded-2xl bg-secondary/60 p-4">
+            <p className="flex items-start gap-2 font-semibold text-primary">
+              <CircleCheck size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+              {copy(correct ? 'correct' : 'answer', { answer: bestAnswer })}
+            </p>
+            <p className="mt-1 text-[0.95rem] leading-relaxed">{t(item.explanationKey)}</p>
+          </div>
+          <Button onClick={next} className="h-auto min-h-12 w-full rounded-2xl py-3">
+            {copy(last ? 'results' : 'next_question')} <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+    </section>
   );
 }

@@ -10,9 +10,9 @@ export function useMindGameTracking() {
       game, 
       completed = false, 
       durationSeconds = 0, 
-      rating = null,
+      rating,
       difficulty_level = 'beginner',
-      success_rate = null,
+      success_rate,
       attempts = 1
     }) => {
       const metadata = getMindGameMetadata(game.id);
@@ -25,9 +25,10 @@ export function useMindGameTracking() {
         skill_focus: metadata.skill,
         completed,
         duration_seconds: durationSeconds,
-        rating,
         difficulty_level,
-        success_rate,
+        // These fields are optional numbers. Null is not a valid rating or score.
+        ...(rating != null && { rating }),
+        ...(success_rate != null && { success_rate }),
         attempts,
       });
     },
@@ -38,5 +39,6 @@ export function useMindGameTracking() {
 
   return {
     trackGamePlay: trackGamePlay.mutate,
+    saveStatus: trackGamePlay.status,
   };
 }

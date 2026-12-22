@@ -17,6 +17,13 @@ export const mindGamesContentByLanguage = {
         { prompt: "Todos notaron mi error. Deben pensar que soy incompetente.", options: ["Lectura de mente", "Filtro mental", "Razonamiento emocional", "Declaraciones de 'debo'"], explanation: "Estás adivinando los juicios de otros sin verificar la evidencia." },
         { prompt: "Si lo intento y me resulta incómodo, significa que no es para mí.", options: ["Razonamiento emocional", "Generalización excesiva", "Etiquetado", "Descalificar lo positivo"], explanation: "La incomodidad puede ser parte del crecimiento; no significa automáticamente peligro." },
         { prompt: "No cumplí mi objetivo hoy, así que nunca voy a cambiar.", options: ["Adivinación", "Catastrofización", "Generalización excesiva", "Pensamiento todo-o-nada"], explanation: "Un solo día se convierte en una predicción permanente, ignorando el progreso gradual." }
+      ],
+      advanced: [
+        { prompt: "Recibí comentarios constructivos, pero solo puedo pensar en la única crítica.", options: ["Filtro mental", "Generalización excesiva", "Personalización", "Razonamiento emocional"], explanation: "La atención se centra en un detalle negativo y deja fuera el resto de los comentarios." },
+        { prompt: "Si pongo límites, pensarán que soy egoísta y me abandonarán.", options: ["Adivinación y etiquetado", "Lectura de mente y catastrofización", "Afirmaciones de «debería»", "Razonamiento emocional"], explanation: "Das por hecho lo que pensarán los demás e imaginas el peor desenlace." },
+        { prompt: "No conseguí el ascenso. Eso demuestra que soy incompetente y que siempre lo seré.", options: ["Adivinación y etiquetado", "Pensamiento todo o nada", "Descalificar lo positivo", "Personalización"], explanation: "A partir de un solo hecho te pones una etiqueta y das por decidido tu futuro." },
+        { prompt: "Mi colega me respondió con frialdad. Seguro que hice algo mal y ahora todo el equipo tiene una mala opinión de mí.", options: ["Personalización, magnificación y lectura de mente", "Catastrofización y generalización excesiva", "Filtro mental y afirmaciones de «debería»", "Razonamiento emocional"], explanation: "Te culpas, amplías el alcance de lo ocurrido y supones lo que piensa el equipo." },
+        { prompt: "Tengo dudas sobre esta decisión. Eso significa que me estoy equivocando.", options: ["Razonamiento emocional", "Adivinación", "Pensamiento todo o nada", "Catastrofización"], explanation: "Interpretas la incertidumbre como prueba de un error. Es posible sentir dudas al tomar una decisión." }
       ]
     },
     reframe_pick: {
@@ -61,6 +68,13 @@ export const mindGamesContentByLanguage = {
         { prompt: "Tout le monde a remarqué mon erreur. Ils doivent penser que je suis incompétent.", options: ["Lecture des pensées", "Filtre mental", "Raisonnement émotionnel", "Déclarations 'je devrais'"], explanation: "Vous devinez les jugements des autres sans vérifier les preuves." },
         { prompt: "Si j'essaie et que c'est inconfortable, cela signifie que ce n'est pas fait pour moi.", options: ["Raisonnement émotionnel", "Surgénéralisation", "Étiquetage", "Disqualifier le positif"], explanation: "L'inconfort peut faire partie de la croissance ; il ne signifie pas automatiquement danger." },
         { prompt: "Je n'ai pas atteint mon objectif aujourd'hui, donc je ne vais jamais changer.", options: ["Prédiction", "Catastrophisme", "Surgénéralisation", "Pensée tout-ou-rien"], explanation: "Un seul jour devient une prédiction permanente, ignorant les progrès graduels." }
+      ],
+      advanced: [
+        { prompt: "J’ai reçu des remarques constructives, mais je ne pense qu’au seul commentaire négatif.", options: ["Filtre mental", "Surgénéralisation", "Personnalisation", "Raisonnement émotionnel"], explanation: "Un seul détail négatif retient toute votre attention et masque le reste des remarques." },
+        { prompt: "Si je pose des limites, les autres me trouveront égoïste et m’abandonneront.", options: ["Prédiction et étiquetage", "Lecture des pensées et catastrophisme", "Exigences en « je devrais »", "Raisonnement émotionnel"], explanation: "Vous supposez ce que les autres vont penser et imaginez le pire dénouement." },
+        { prompt: "Je n’ai pas eu cette promotion. Cela prouve que je suis incapable et que je le resterai.", options: ["Prédiction et étiquetage", "Pensée tout ou rien", "Disqualification du positif", "Personnalisation"], explanation: "À partir d’un seul événement, vous vous attribuez une étiquette et prédisez votre avenir." },
+        { prompt: "Mon collègue m’a répondu sèchement. J’ai dû le vexer et maintenant toute l’équipe doit me juger sévèrement.", options: ["Personnalisation, amplification et lecture des pensées", "Catastrophisme et surgénéralisation", "Filtre mental et exigences en « je devrais »", "Raisonnement émotionnel"], explanation: "Vous vous attribuez la faute, amplifiez la portée de l’incident et supposez ce que pense toute l’équipe." },
+        { prompt: "J’hésite encore. Cela veut dire que je fais le mauvais choix.", options: ["Raisonnement émotionnel", "Prédiction", "Pensée tout ou rien", "Catastrophisme"], explanation: "Vous prenez votre incertitude pour la preuve d’une erreur. Il est courant d’hésiter au moment de choisir." }
       ]
     },
     value_compass: {
@@ -93,6 +107,13 @@ export const mindGamesContentByLanguage = {
         { prompt: "Alle haben meinen Fehler bemerkt. Sie müssen denken, dass ich inkompetent bin.", options: ["Gedankenlesen", "Mentaler Filter", "Emotionales Schlussfolgern", "'Sollte'-Aussagen"], explanation: "Sie raten die Urteile anderer, ohne die Beweise zu prüfen." },
         { prompt: "Wenn ich es versuche und es unangenehm ist, bedeutet das, dass es nicht für mich ist.", options: ["Emotionales Schlussfolgern", "Übergeneralisierung", "Etikettierung", "Das Positive disqualifizieren"], explanation: "Unbehagen kann Teil des Wachstums sein; es bedeutet nicht automatisch Gefahr." },
         { prompt: "Ich habe mein Ziel heute nicht erreicht, also werde ich mich nie ändern.", options: ["Wahrsagen", "Katastrophisieren", "Übergeneralisierung", "Schwarz-Weiß-Denken"], explanation: "Ein einzelner Tag wird zu einer dauerhaften Vorhersage, die graduellen Fortschritt ignoriert." }
+      ],
+      advanced: [
+        { prompt: "Ich habe hilfreiches Feedback bekommen, aber ich denke nur an die eine negative Bemerkung.", options: ["Mentaler Filter", "Übergeneralisierung", "Personalisierung", "Emotionales Schlussfolgern"], explanation: "Deine Aufmerksamkeit gilt nur dem negativen Detail. Alles andere tritt in den Hintergrund." },
+        { prompt: "Wenn ich Grenzen setze, halten mich die anderen für egoistisch und lassen mich im Stich.", options: ["Wahrsagen und Etikettierung", "Gedankenlesen und Katastrophisieren", "Sollte-Aussagen", "Emotionales Schlussfolgern"], explanation: "Du glaubst zu wissen, was andere denken werden, und malst dir den schlimmsten Ausgang aus." },
+        { prompt: "Ich wurde nicht befördert. Das beweist, dass ich unfähig bin und immer bleiben werde.", options: ["Wahrsagen und Etikettierung", "Schwarz-Weiß-Denken", "Das Positive abwerten", "Personalisierung"], explanation: "Aus einem einzelnen Ereignis leitest du ein festes Urteil über dich und deine Zukunft ab." },
+        { prompt: "Meine Kollegin war heute kurz angebunden. Ich muss sie verärgert haben und jetzt denkt bestimmt das ganze Team schlecht über mich.", options: ["Personalisierung, Vergrößerung und Gedankenlesen", "Katastrophisieren und Übergeneralisierung", "Mentaler Filter und Sollte-Aussagen", "Emotionales Schlussfolgern"], explanation: "Du gibst dir die Schuld, überschätzt die Tragweite und meinst zu wissen, was das Team denkt." },
+        { prompt: "Ich bin mir bei dieser Entscheidung unsicher. Also entscheide ich mich falsch.", options: ["Emotionales Schlussfolgern", "Wahrsagen", "Schwarz-Weiß-Denken", "Katastrophisieren"], explanation: "Du deutest die Unsicherheit als Beweis für einen Fehler. Zweifel können zu einer Entscheidung dazugehören." }
       ]
     },
     value_compass: {
@@ -125,6 +146,13 @@ export const mindGamesContentByLanguage = {
         { prompt: "Tutti hanno notato il mio errore. Devono pensare che sono incompetente.", options: ["Lettura del pensiero", "Filtro mentale", "Ragionamento emotivo", "Affermazioni 'dovrei'"], explanation: "Stai indovinando i giudizi degli altri senza verificare le prove." },
         { prompt: "Se ci provo ed è scomodo, significa che non è per me.", options: ["Ragionamento emotivo", "Sovrageneralizzazione", "Etichettatura", "Squalificare il positivo"], explanation: "Il disagio può far parte della crescita; non significa automaticamente pericolo." },
         { prompt: "Non ho raggiunto il mio obiettivo oggi, quindi non cambierò mai.", options: ["Preveggenza", "Catastrofizzazione", "Sovrageneralizzazione", "Pensiero tutto-o-niente"], explanation: "Un singolo giorno diventa una previsione permanente, ignorando il progresso graduale." }
+      ],
+      advanced: [
+        { prompt: "Ho ricevuto suggerimenti costruttivi, ma continuo a pensare solo all’unico commento negativo.", options: ["Filtro mentale", "Sovrageneralizzazione", "Personalizzazione", "Ragionamento emotivo"], explanation: "L’attenzione si concentra su un solo dettaglio negativo e lascia in ombra tutto il resto." },
+        { prompt: "Se metto dei limiti, gli altri penseranno che sono egoista e mi abbandoneranno.", options: ["Preveggenza ed etichettatura", "Lettura del pensiero e catastrofizzazione", "Doverizzazioni", "Ragionamento emotivo"], explanation: "Dai per scontato cosa penseranno gli altri e immagini la conseguenza peggiore." },
+        { prompt: "Non ho ottenuto la promozione. Questo dimostra che sono incapace e che lo sarò sempre.", options: ["Preveggenza ed etichettatura", "Pensiero tutto o niente", "Sminuire il positivo", "Personalizzazione"], explanation: "Parti da un solo episodio per darti un’etichetta e prevedere il tuo futuro." },
+        { prompt: "Una collega mi ha risposto in modo brusco. Devo averla irritata e ora tutta la squadra penserà male di me.", options: ["Personalizzazione, ingigantimento e lettura del pensiero", "Catastrofizzazione e sovrageneralizzazione", "Filtro mentale e doverizzazioni", "Ragionamento emotivo"], explanation: "Ti attribuisci la colpa, amplifichi la portata dell’episodio e presumi di sapere cosa pensano gli altri." },
+        { prompt: "Ho dei dubbi su questa scelta. Quindi sto prendendo la decisione sbagliata.", options: ["Ragionamento emotivo", "Preveggenza", "Pensiero tutto o niente", "Catastrofizzazione"], explanation: "Interpreti l’incertezza come prova di un errore. Avere dubbi può far parte di una decisione." }
       ]
     },
     value_compass: {
@@ -157,6 +185,13 @@ export const mindGamesContentByLanguage = {
         { prompt: "Todos notaram meu erro. Devem pensar que sou incompetente.", options: ["Leitura de mente", "Filtro mental", "Raciocínio emocional", "Afirmações 'devo'"], explanation: "Você está adivinhando os julgamentos dos outros sem verificar as evidências." },
         { prompt: "Se eu tentar e for desconfortável, isso significa que não é para mim.", options: ["Raciocínio emocional", "Supergeneralização", "Rotulagem", "Desqualificar o positivo"], explanation: "O desconforto pode ser parte do crescimento; não significa automaticamente perigo." },
         { prompt: "Não alcancei meu objetivo hoje, então nunca vou mudar.", options: ["Adivinhação", "Catastrofização", "Supergeneralização", "Pensamento tudo-ou-nada"], explanation: "Um único dia se torna uma previsão permanente, ignorando o progresso gradual." }
+      ],
+      advanced: [
+        { prompt: "Recebi vários comentários construtivos, mas só consigo pensar na única crítica.", options: ["Filtro mental", "Supergeneralização", "Personalização", "Raciocínio emocional"], explanation: "Um detalhe negativo ocupa toda a sua atenção e os outros comentários ficam de lado." },
+        { prompt: "Se eu estabelecer limites, as pessoas vão me achar egoísta e me abandonar.", options: ["Adivinhação e rotulagem", "Leitura de mente e catastrofização", "Afirmações com «deveria»", "Raciocínio emocional"], explanation: "Você supõe o que os outros vão pensar e imagina o pior desfecho." },
+        { prompt: "Não consegui a promoção. Isso prova que sou incompetente e sempre serei.", options: ["Adivinhação e rotulagem", "Pensamento tudo ou nada", "Desqualificação do positivo", "Personalização"], explanation: "Você usa um único acontecimento para se definir com um rótulo e prever o seu futuro." },
+        { prompt: "Uma colega foi seca comigo. Devo ter feito algo que a irritou e agora a equipe inteira deve pensar mal de mim.", options: ["Personalização, magnificação e leitura de mente", "Catastrofização e supergeneralização", "Filtro mental e afirmações com «deveria»", "Raciocínio emocional"], explanation: "Você se culpa, aumenta a importância do episódio e presume saber o que toda a equipe pensa." },
+        { prompt: "Tenho dúvidas sobre esta decisão. Isso significa que estou fazendo a escolha errada.", options: ["Raciocínio emocional", "Adivinhação", "Pensamento tudo ou nada", "Catastrofização"], explanation: "Você trata a incerteza como prova de erro. É comum sentir dúvidas ao fazer uma escolha." }
       ]
     },
     value_compass: {

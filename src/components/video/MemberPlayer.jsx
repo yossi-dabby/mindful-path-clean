@@ -1,0 +1,130 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+import { useAccountAccess } from '@/lib/accountAccess';
+import { isQueryCacheOwner } from '@/lib/query-client';
+import { saveVideoProgress, videoPercent } from '@/lib/videoProgress';
+import { createPageUrl } from '@/utils';
+import { getScrollContainer } from '@/lib/scrollContainer';
+import BotanicalAccent from '../brand/BotanicalAccent';
+import AddToPlaylistModal from '../playlists/AddToPlaylistModal';
+import { two } from './catalog';
+import { useBookmarks, useCatalog, useLibraryState, useCovers } from './useLibrary';
+import { Save, SavedError } from './LibraryControls';
+import PilotPlayer from './PilotPlayer';
+import { openLibrary } from './pilot';
+import css from './library.module.css';
+
+function useCheckpoint(user, id) {
+  const client = useQueryClient();
+  const [failed, setFailed] = useState(null);
+  const last = useRef(0);
+  const submit = useCallback(async request => {
+    const current = () => isQueryCacheOwner(user.id);
+    try {
+      const row = await saveVideoProgress(base44.entities.VideoProgress,
+        { ownerEmail: user.email, videoId: id, ...request, isCurrent: current });
+      if (!row || !current()) return;
+      setFailed(null);
+      client.invalidateQueries({ queryKey: ['allVideoProgress'], refetchType: 'none' });
+      if (row.created_by === user.email && row.video_id === id) {
+        client.setQueryData(['allVideoProgress', user.id], (rows = []) => [row, ...rows.filter(r => r.id !== row.id)]);
+      } else {
+        client.invalidateQueries({ queryKey: ['allVideoProgress', user.id] });
+      }
+      client.invalidateQueries({ queryKey: ['videoProgress', user.id, id] });
+    } catch {
+      if (current()) setFailed(request);
+    }
+  }, [client, user.email, user.id, id]);
+  const onTime = (video, kind) => {
+    const progress = kind === 'end' ? 100 : videoPercent(video.currentTime, video.duration);
+    if (!progress || progress <= last.current || (kind === 'tick' && progress - last.current < 5)) return;
+    last.current = progress;
+    submit({ progress, completed: kind === 'end' });
+  };
+  return { failed, onTime, retry: () => submit(failed) };
+}
+
+const actions = { Journal: 'journal.title_default', ThoughtCoach: 'thought_coach.title',
+  GoalCoach: 'goal_coach_wizard.title', StarterPath: 'video_library.starter' };
+
+function PracticeAction({ item, ui, locale }) {
+  const { t } = useTranslation();
+  const { canPractice } = useAccountAccess();
+  const { page, practice } = item.action;
+  const [title, setTitle] = useState(null);
+  useEffect(() => {
+    let active = true;
+    if (practice && canPractice) {
+      import('../forms/selfPractice/libraryCopy').then(({ libraryCopy }) => {
+        if (active) setTitle(libraryCopy[locale].cards.find(card => card.id === practice)?.title);
+      }).catch(() => {});
+    }
+    return () => { active = false; };
+  }, [practice, canPractice, locale]);
+  if (practice && (!canPractice || !title)) return null;
+  return <aside className={css.practice}>
+    <BotanicalAccent className="botanical-title-art" />
+    <h2>{ui.practice}</h2><p>{item.step}</p>
+    <Link className={css.primary} to={createPageUrl(page, practice ? 'practice=' + practice : undefined)}>
+      {practice ? title : t(actions[page])}<ChevronRight className={css.arrow} /></Link>
+  </aside>;
+}
+
+export default function MemberPlayer({ id, user }) {
+  const { t } = useTranslation();
+  const { state: navigation } = useLocation();
+  const catalog = useCatalog();
+  const { ui, byId, locale } = catalog;
+  const item = byId.get(id);
+  const { state, history } = useLibraryState(user, catalog);
+  const bookmarks = useBookmarks(user, ui.mine);
+  const poster = useCovers(user.id, item?.series);
+  const checkpoint = useCheckpoint(user, id);
+  const open = useCallback((signal, options) => openLibrary(signal, id, options), [id]);
+  const [add, setAdd] = useState(false);
+  const from = /^(series=[1-3]|view=(saved|more|episodes(?:&filter=[1-3])?))$/.test(navigation?.from) ? navigation.from : '';
+  const back = <Link className={css.link} to={createPageUrl('Videos', from)}>
+    <ChevronRight className={css.back} />{t('video_player.back_to_library')}</Link>;
+  useEffect(() => { getScrollContainer().scrollTop = 0; }, [id]);
+  if (!item) return <div className={css.root}>{back}<p role="alert">{t('video_player.no_video')}</p></div>;
+  const index = catalog.items.indexOf(item);
+  const adjacent = offset => {
+    const other = catalog.items[index + offset];
+    if (!other || Boolean(item.series) !== Boolean(other.series)) return <span />;
+    return <Link className={css.link} to={createPageUrl('VideoPlayer', 'film=' + other.id)} state={{ from }}>
+      {offset < 0 && <ChevronRight className={css.back} />}{item.series ? offset < 0 ? ui.prev : ui.next : other.title}
+      {offset > 0 && <ChevronRight className={css.arrow} />}</Link>;
+  };
+  const record = state.get(id);
+  return <div className={css.root} dir={locale === 'he' ? 'rtl' : 'ltr'} lang={locale}>
+    <div className={css.nav}>{back}{item.series && <Link className={css.link}
+      to={createPageUrl('Videos', 'series=' + item.series)}>{ui.season} {two(item.series)}</Link>}</div>
+    <div className={item.series ? css.player : css.vertical}>
+      <div>
+        {history.isLoading ? <p role="status">{t('videos.loading')}</p> :
+          <PilotPlayer item={item} open={open} locale={locale} poster={item.series ? poster(item.number) : undefined}
+            resume={record && !record.completed ? record.progress / 100 : 0} onTime={checkpoint.onTime} />}
+        <header className={css.movieTitle} data-testid="library-page-header">
+          <div className={css.grow}>
+            {item.series && <span className={css.kicker}>{ui.episode} {two(item.number)}</span>}
+            <h1>{item.title}</h1>
+          </div>
+          <Save item={item} bookmarks={bookmarks} /><Save item={item} add={() => setAdd(true)} />
+        </header>
+        {record?.completed && <p className={css.small}>{t('video_player.completed')}</p>}
+        <SavedError bookmarks={bookmarks} />
+        {(checkpoint.failed || history.isError) && <p role="alert">{t('tools_stage5.video_progress_error')}
+          <button className={css.link} onClick={checkpoint.failed ? checkpoint.retry : () => history.refetch()}>
+            {t('tools_stage5.retry')}</button></p>}
+      </div>
+      {item.series && <PracticeAction item={item} ui={ui} locale={locale} />}
+    </div>
+    <nav className={css.nav}>{adjacent(-1)}{adjacent(1)}</nav>
+    <AddToPlaylistModal isOpen={add} onClose={() => setAdd(false)} video={item} />
+  </div>;
+}

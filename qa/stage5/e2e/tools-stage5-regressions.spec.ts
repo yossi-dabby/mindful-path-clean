@@ -4,6 +4,11 @@ import {assertPathWidth,assertPathTextContrast} from '../../../tests/helpers/pat
 import {translations} from '../../../src/components/i18n/translations';
 import {toolsStage5UiCopy} from '../../../src/components/i18n/toolsStage5UiTranslations';
 
+// The featured episode and the independently configured video are different
+// players. Exercise the fixture that owns the missing-media and completion cases.
+const configuredVideo = (page: import('@playwright/test').Page) =>
+  page.locator('a[href*="VideoPlayer"][href*="videoId=qa-video"]');
+
 async function containsFocus(root:Locator,page) {
   for(let n=0;n<30;n++) {
     await page.keyboard.press(n%3===0?'Shift+Tab':'Tab');
@@ -71,11 +76,17 @@ for(const language of ['en','he'])for(const theme of ['light','dark']) {
       const slow=async r=>{await hold;await r.fallback();};await page.route(pattern,slow);
       await page.goto('/'+route);await expect(page.getByText(loaded==='video'?translations[language].translation.videos.loading:copy.loading_exercise,{exact:false})).toBeVisible();
       release();await page.unroute(pattern,slow);
-      if(loaded==='exercise')await expect(page.getByRole('tab')).toHaveCount(5);else await expect(page.locator('a[href*="VideoPlayer"]')).toHaveCount(1);
+      if(loaded==='exercise')await expect(page.getByRole('tab')).toHaveCount(5);else {
+        await expect(configuredVideo(page)).toHaveCount(1);
+        await expect(page.locator('a[href$="film=MP01"]')).toBeVisible();
+      }
       const fail=async r=>r.fulfill({status:503,json:{message:'Synthetic failure'}});await page.route(pattern,fail);await page.reload();
       await expect(page.getByRole('alert').filter({hasText:copy.load_error})).toBeVisible();
       await page.unroute(pattern,fail);await page.getByRole('button',{name:copy.retry,exact:true}).click();
-      if(loaded==='exercise')await expect(page.getByRole('tab')).toHaveCount(5);else await expect(page.locator('a[href*="VideoPlayer"]')).toHaveCount(1);
+      if(loaded==='exercise')await expect(page.getByRole('tab')).toHaveCount(5);else {
+        await expect(configuredVideo(page)).toHaveCount(1);
+        await expect(page.locator('a[href$="film=MP01"]')).toBeVisible();
+      }
     }
     await page.goto('/Videos');await page.getByRole('button').filter({has:page.locator('svg.lucide-plus')}).first().click();
     const dialog=page.getByRole('dialog');await dialog.locator('input').fill('QA retained draft');
@@ -89,7 +100,7 @@ for(const language of ['en','he'])for(const theme of ['light','dark']) {
     test.setTimeout(60000);await prepareTools(page,language,theme);await page.goto('/Videos');
     const search=page.getByRole('searchbox',{name:copy.search_videos});await search.fill('not-a-real-video');
     await expect(page.getByRole('status').filter({hasText:copy.no_matches})).toBeVisible();await expect(page.locator('a[href*="VideoPlayer"]')).toHaveCount(0);
-    await search.fill('');await page.locator('a[href*="VideoPlayer"]').click();await expect(page.getByRole('alert')).toContainText(copy.media_error);
+    await search.fill('');await configuredVideo(page).click();await expect(page.getByRole('alert')).toContainText(copy.media_error);
     await page.getByRole('button',{name:copy.retry,exact:true}).click();await expect(page.getByRole('alert')).toContainText(copy.media_error);
     await page.goto('/ExerciseView?id=qa-exercise');await page.locator('[role="tab"][id$="trigger-audio"]').click();
     await expect(page.getByRole('tabpanel').getByRole('alert')).toContainText(copy.media_error);
@@ -113,7 +124,7 @@ for(const language of ['en','he'])test(`Stage5 playable media completion and dow
   test.setTimeout(60000);const state=await prepareTools(page,language,'light');
   state.db.AudioContent[0].audio_url='/tests/fixtures/stage5/silence.wav';state.db.AudioContent[0].download_enabled=true;
   state.db.Video[0].videoUrl='/tests/fixtures/stage5/sample.webm';
-  await page.goto('/Videos');await page.locator('a[href*="VideoPlayer"]').click();const video=page.locator('video');
+  await page.goto('/Videos');await configuredVideo(page).click();const video=page.locator('video');
   await video.evaluate((el:HTMLVideoElement)=>el.play());await expect.poll(()=>state.writes.filter(w=>w.entity==='VideoProgress'&&w.data?.completed===true).length).toBeGreaterThan(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.goto('/ExerciseView?id=qa-exercise');await page.locator('[role="tab"][id$="trigger-audio"]').click();

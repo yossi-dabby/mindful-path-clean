@@ -179,9 +179,9 @@ export default function Layout({ children, currentPageName }) {
   }, []);
 
   // Both the legacy exercise and the library live on TherapeuticForms.
-  // Keep support in navigation, clear of practice and pilot playback controls.
+  // Keep support in navigation, clear of practice and video controls.
   const dockSupport = currentPageName === 'TherapeuticForms' ||
-    (currentPageName === 'VideoPlayer' && new URLSearchParams(location.search).get('pilot') === 'mp01');
+    currentPageName === 'Videos' || currentPageName === 'VideoPlayer';
   const isMobile = useIsMobile();
   const supportLabel = getHumanSupportCopy(i18n.resolvedLanguage || i18n.language).buttonLabel;
   const supportLink = currentPageName !== 'Chat' && (

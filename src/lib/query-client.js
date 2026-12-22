@@ -22,3 +22,8 @@ export function setQueryCacheOwner(userId) {
   try { globalThis.sessionStorage?.removeItem('user_prefs_loaded'); } catch { /* unavailable storage */ }
   return true;
 }
+
+// A final checkpoint may finish after navigation, but never after a user switch.
+export function isQueryCacheOwner(userId) {
+  return !!userId && queryCacheOwner === userId;
+}

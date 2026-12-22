@@ -20,17 +20,17 @@ export function isPilotAdmin(auth) {
   return Boolean(auth.isAuthenticated && auth.user?.id && auth.user.role === 'admin' && !auth.user.mp_account_deletion_pending);
 }
 
-// A session cookie is shared by all preview tabs. Keep a shared Web Lock
+// A session cookie is shared by tabs of the same collection. Keep a shared Web Lock
 // while streaming. Only the last tab can get the exclusive lock to revoke it.
-async function openStream(signal, get, headers, video) {
-  const name = 'mindful-path-mp01';
+async function openStream(signal, get, headers, video, root) {
+  const name = root === server ? 'mindful-path-mp01' : 'mindful-path-library';
   const locks = navigator.locks;
   if (!locks?.request) return false;
   return new Promise((resolve, reject) => {
     let entered = false;
     locks.request(name, { mode: 'shared', signal }, async () => {
       entered = true;
-      const session = await get(server + '/session', { method: 'POST', headers, credentials: 'include' });
+      const session = await get(root + '/session', { method: 'POST', headers, credentials: 'include' });
       if (!session.ok) throw Error('NO_ACCESS');
       const response = await get(video, { method: 'HEAD', credentials: 'include' });
       signal.throwIfAborted();
@@ -44,7 +44,7 @@ async function openStream(signal, get, headers, video) {
       if (!entered) return;
       await locks.request(name, { mode: 'exclusive', ifAvailable: true }, async lock => {
         if (!lock) return;
-        await fetch(server + '/session', {
+        await fetch(root + '/session', {
           ...options, method: 'DELETE', credentials: 'include', keepalive: true, signal: AbortSignal.timeout(5000)
         });
       });
@@ -56,15 +56,42 @@ async function openStream(signal, get, headers, video) {
 
 // Native WebViews and third-party cookie restrictions require a fetch fallback.
 // Playback URLs never contain the app token. Clean up all temporary URLs on exit.
-export async function openPilot(signal, { buffered = false, onFailure } = {}) {
+export async function openPilot(signal, options) {
+  return openMedia(signal, null, options);
+}
+
+const library = server + '/library-v1';
+
+export async function loadCovers(group, signal) {
+  if (![0, 1, 2, 3].includes(group)) throw Error('INVALID_ART');
+  const token = window.localStorage.getItem('base44_access_token');
+  if (!token) throw Error('SIGN_IN');
+  const response = await fetch(library + '/covers' + group + '.json', {
+    ...options, headers: { Authorization: 'Bearer ' + token }, credentials: 'omit', signal
+  });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) throw Error('UNAVAILABLE');
+  return response.json();
+}
+
+export function openLibrary(signal, id, options) {
+  if (!/^(MP(0[1-9]|1[0-9]|2[01])|CB(0[1-9]|1[0-7]))$/.test(id)) throw Error('UNKNOWN_VIDEO');
+  return openMedia(signal, id, options);
+}
+
+async function openMedia(signal, id, { buffered = false, onFailure } = {}) {
   const token = window.localStorage.getItem('base44_access_token');
   if (!token) throw Error('SIGN_IN');
   const headers = { Authorization: 'Bearer ' + token };
-  const video = server + '/MP01-v1.mp4';
-  const track = code => server + '/MP01-v1.' + code + '.vtt';
+  const root = id ? library : server;
+  const path = root + '/' + (id || 'MP01-v1');
+  const video = path + '.mp4';
+  const track = code => {
+    if (id?.startsWith('CB') || !Object.hasOwn(captions, code)) throw Error('INVALID_LANGUAGE');
+    return path + '.' + code + '.vtt';
+  };
   const sameSite = ['https://app.mindful-path.me', 'https://mindful-path.me'].includes(location.origin);
   const get = (url, init) => fetch(url, { ...options, ...init, signal });
-  const stream = sameSite && await openStream(signal, get, headers, video);
+  const stream = sameSite && await openStream(signal, get, headers, video, root);
   if (stream) return { video, track, stream };
   const pending = new Map();
   let usingMediaSource = false;
@@ -91,9 +118,9 @@ export async function openPilot(signal, { buffered = false, onFailure } = {}) {
     signal.addEventListener('abort', () => URL.revokeObjectURL(src), { once: true });
     return src;
   }
-  // Only the native Android origin uses this path. Keep the same authorized
+  // Use progressive delivery on Android and compatible cookie-restricted browsers. Keep the same authorized
   // request, including on fallback, without a cookie, query string or cache.
-  const mse = !buffered && location.origin === 'https://localhost' && !!onFailure &&
+  const mse = !buffered && (id || location.origin === 'https://localhost') && !!onFailure &&
     typeof MediaSource !== 'undefined' &&
     MediaSource.isTypeSupported?.('video/mp4; codecs="avc1.640028"') &&
     MediaSource.isTypeSupported('audio/mp4; codecs="mp4a.40.2"');
@@ -102,8 +129,8 @@ export async function openPilot(signal, { buffered = false, onFailure } = {}) {
     video: src,
     progressive: usingMediaSource,
     track(code) {
-      if (!Object.hasOwn(captions, code)) throw Error('INVALID_LANGUAGE');
-      if (!pending.has(code)) pending.set(code, local(track(code), 'text/vtt').catch(err => {
+      const url = track(code);
+      if (!pending.has(code)) pending.set(code, local(url, 'text/vtt').catch(err => {
         pending.delete(code);
         throw err;
       }));

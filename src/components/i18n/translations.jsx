@@ -1,3 +1,4 @@
+import { videoLibraryCopy } from './videoLibraryCopy.js';
 import { cbtGuideNames } from './cbtGuideNames.js';
 import { readinessTranslations } from './readinessTranslations';
 import { fileDeletionTranslations } from './fileDeletionTranslations';
@@ -8,6 +9,7 @@ import { wave3Batch3Translations } from "./wave3Batch3Translations";
 export const translations = {
   en: {
     translation: {
+      video_library: videoLibraryCopy.en,
       file_deletion: fileDeletionTranslations.en,
       practice_review: {
         title: "Self-guided practice · Private review",
@@ -1798,6 +1800,7 @@ export const translations = {
   },
   he: {
     translation: {
+      video_library: videoLibraryCopy.he,
       file_deletion: fileDeletionTranslations.he,
       practice_review: {
         title: "תרגול עצמי · סקירה פרטית",
@@ -3588,6 +3591,7 @@ export const translations = {
   },
   es: {
     translation: {
+      video_library: videoLibraryCopy.es,
       file_deletion: fileDeletionTranslations.es,
       practice_review: {
         title: "Práctica autónoma · Revisión privada",
@@ -5332,6 +5336,7 @@ export const translations = {
   },
   fr: {
     translation: {
+      video_library: videoLibraryCopy.fr,
       file_deletion: fileDeletionTranslations.fr,
       practice_review: {
         title: "Exercices en autonomie · Relecture privée",
@@ -7075,6 +7080,7 @@ export const translations = {
   },
   de: {
     translation: {
+      video_library: videoLibraryCopy.de,
       file_deletion: fileDeletionTranslations.de,
       practice_review: {
         title: "Selbstständig üben · Interne Prüfung",
@@ -8818,6 +8824,7 @@ export const translations = {
   },
   it: {
     translation: {
+      video_library: videoLibraryCopy.it,
       file_deletion: fileDeletionTranslations.it,
       practice_review: {
         title: "Pratica autonoma · Revisione privata",
@@ -10561,6 +10568,7 @@ export const translations = {
   },
   pt: {
     translation: {
+      video_library: videoLibraryCopy.pt,
       file_deletion: fileDeletionTranslations.pt,
       practice_review: {
         title: "Prática autônoma · Revisão privada",

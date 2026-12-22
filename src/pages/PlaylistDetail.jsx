@@ -1,3 +1,5 @@
+import { useCatalog, marker } from '@/components/video/useLibrary';
+import { originalFor } from '@/components/video/catalog';
 import VideoThumbnail from '@/components/video/VideoThumbnail';
 import LibraryPageHeader from '@/components/ui/LibraryPageHeader';
 import React from 'react';
@@ -14,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 export default function PlaylistDetail() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const catalog = useCatalog();
   const queryClient = useQueryClient();
   const urlParams = new URLSearchParams(window.location.search);
   const playlistId = urlParams.get('id');
@@ -34,11 +37,17 @@ export default function PlaylistDetail() {
   });
 
   const { data: videos = [], isLoading: isVideosLoading, isError: isVideosError, refetch: refetchVideos } = useQuery({
-    queryKey: ['videos', playlistVideos],
+    queryKey: ['videos', 'playlist', catalog.locale, playlistVideos],
     queryFn: async () => {
       if (playlistVideos.length === 0) return [];
-      const allVideos = await base44.entities.Video.list();
-      const videoMap = new Map(allVideos.map(v => [v.id, v]));
+      const videoMap = new Map(catalog.items.map(item => [item.id, { ...item, film: item.id }]));
+      if (playlistVideos.some(link => !videoMap.has(link.video_id))) {
+        const allVideos = await base44.entities.Video.list('order', 100);
+        for (const row of allVideos) {
+          const item = originalFor(row, catalog.originals);
+          if (!videoMap.has(row.id)) videoMap.set(row.id, { ...row, film: item?.id });
+        }
+      }
       return playlistVideos
         .map(pv => videoMap.get(pv.video_id))
         .filter(v => v)
@@ -114,6 +123,7 @@ export default function PlaylistDetail() {
       queryClient.invalidateQueries({ queryKey: context?.playlistKey || ['playlist', playlistId] });
       queryClient.invalidateQueries({ queryKey: context?.playlistVideosKey || ['playlistVideos', playlistId] });
       queryClient.invalidateQueries({ queryKey: ['playlists'] });
+      queryClient.invalidateQueries({ queryKey: ['videoBookmarks'] });
     }
   });
 
@@ -132,7 +142,7 @@ export default function PlaylistDetail() {
   return (
     <div className="min-h-dvh bg-warm-gradient safe-bottom">
       <div className="page-container max-w-7xl">
-        <LibraryPageHeader title={playlist.name} subtitle={playlist.description} onBack={() => navigate(createPageUrl('Playlists'))} backLabel={t('playlist_detail.back_to_playlists')}>
+        <LibraryPageHeader title={playlist.description === marker ? catalog.ui.mine : playlist.name} subtitle={playlist.description === marker ? '' : playlist.description} onBack={() => navigate(createPageUrl('Playlists'))} backLabel={t('playlist_detail.back_to_playlists')}>
           <span className="text-sm text-primary">{t('playlist_detail.video_count', { count: videos.length })}</span>
         </LibraryPageHeader>
 
@@ -171,7 +181,7 @@ export default function PlaylistDetail() {
               >
                 <Card className="overflow-hidden rounded-[28px] border border-border/70 bg-card shadow-[var(--shadow-sm)] transition-calm hover:shadow-[var(--shadow-md)]">
                   <CardContent className="p-0">
-                    <Link to={`${createPageUrl('VideoPlayer')}?videoUrl=${encodeURIComponent(video.videoUrl)}&title=${encodeURIComponent(video.title)}&videoId=${video.id}`}>
+                    <Link to={video.film ? createPageUrl('VideoPlayer', 'film=' + video.film) : `${createPageUrl('VideoPlayer')}?videoUrl=${encodeURIComponent(video.videoUrl)}&title=${encodeURIComponent(video.title)}&videoId=${video.id}`}>
                       <div className="relative aspect-square overflow-hidden">
                         <VideoThumbnail video={video} />
                         <div className="absolute inset-0 bg-black/20 group-hover:bg-black/30 transition-colors flex items-center justify-center">
@@ -186,7 +196,7 @@ export default function PlaylistDetail() {
                           </div>
                         </div>
                         {(() => {
-                          const progress = getVideoProgress(video.id);
+                          const progress = getVideoProgress(video.film) || getVideoProgress(video.id);
                           return progress && progress.progress > 0 && (
                             <>
                               {progress.completed && (

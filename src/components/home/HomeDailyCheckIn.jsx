@@ -1,3 +1,4 @@
+import { emitInvalidation } from '@/components/utils/crossTabSync';
 import React, { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +33,8 @@ export default function HomeDailyCheckIn({ initialMood, onClose }) {
       queryClient.invalidateQueries({ queryKey: ['todayMood'] });
       queryClient.invalidateQueries({ queryKey: ['todayFlow'] });
       queryClient.invalidateQueries({ queryKey: ['moodEntries'] });
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
+      emitInvalidation([['memberActivity']]);
       queryClient.invalidateQueries({ queryKey: ['todayExercise'] });
       queryClient.invalidateQueries({ queryKey: ['dailyRecords'] });
       onClose();

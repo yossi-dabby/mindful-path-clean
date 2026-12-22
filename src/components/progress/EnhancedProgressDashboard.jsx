@@ -1,9 +1,8 @@
+import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { TrendingUp, TrendingDown, Target, BookOpen, Dumbbell, Award, Sparkles, Flame, Zap } from 'lucide-react';
+import { TrendingUp, TrendingDown, Target, Gamepad2, NotebookPen, BookOpen, Dumbbell, Award, Sparkles, Flame, Zap } from 'lucide-react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { format, subDays, startOfDay } from 'date-fns';
 import { motion } from 'framer-motion';
@@ -12,33 +11,14 @@ import { useTranslation } from 'react-i18next';
 const COLORS = ['#26A69A', '#9F7AEA', '#F6AD55', '#4299E1', '#ED8936', '#38B2AC'];
 const MOOD_VALUES = { very_low: 1, low: 2, okay: 3, good: 4, excellent: 5 };
 
-export default function EnhancedProgressDashboard({ moodEntries = [], journalEntries = [], exercises = [], goals = [] }) {
+export default function EnhancedProgressDashboard({ activity, moodEntries = [], exercises = [], goals = [] }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language || 'en';
   const dateFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }), [locale]);
 
-  const { data: streaks = [] } = useQuery({
-    queryKey: ['userStreaks'],
-    queryFn: () => base44.entities.UserStreak.list(),
-    initialData: []
-  });
-
-  const { data: points = [] } = useQuery({
-    queryKey: ['userPoints'],
-    queryFn: () => base44.entities.UserPoints.list(),
-    initialData: []
-  });
-
-  const { data: badges = [] } = useQuery({
-    queryKey: ['userBadges'],
-    queryFn: () => base44.entities.Badge.list('-earned_date'),
-    initialData: []
-  });
-
-  // Get gamification data
-  const overallStreak = streaks.find((s) => s.streak_type === 'overall') || { current_streak: 0 };
-  const userPoints = points[0] || { total_points: 0, level: 1 };
-  const earnedBadges = badges.filter((b) => b.earned_date);
+  const { userPoints, streaks, badges, totals } = activity;
+  const overallStreak = streaks.find(item => item.streak_type === 'overall');
+  const earnedBadges = badges.filter(badge => badge.earned);
 
   // Calculate mood trends (last 30 days)
   const moodTrendData = useMemo(() => {
@@ -73,26 +53,24 @@ export default function EnhancedProgressDashboard({ moodEntries = [], journalEnt
 
   // Calculate journal consistency (last 30 days)
   const journalConsistencyData = useMemo(() => {
-    const last30Days = Array.from({ length: 30 }, (_, i) => {
+    const counts = new Map();
+    for (const entry of activity.journals) {
+      const day = localCalendarDate(new Date(entry.created_date));
+      if (day) counts.set(day, (counts.get(day) || 0) + 1);
+    }
+    return Array.from({ length: 30 }, (_, i) => {
       const date = startOfDay(subDays(new Date(), 29 - i));
-      const dateStr = format(date, 'yyyy-MM-dd');
-      const dayJournals = journalEntries.filter((j) => {
-        const jDate = format(new Date(j.created_date), 'yyyy-MM-dd');
-        return jDate === dateStr;
-      });
-
       return {
         date: dateFormatter.format(date),
-        entries: dayJournals.length
+        entries: counts.get(localCalendarDate(date)) || 0,
       };
     });
-    return last30Days;
-  }, [journalEntries, dateFormatter]);
+  }, [activity.journals, dateFormatter]);
 
   // Goal progress distribution
   const goalProgressData = useMemo(() => {
     return goals.map((g) => ({
-      name: g.title?.substring(0, 20) + (g.title?.length > 20 ? '...' : ''),
+      name: String(g.title || '').slice(0, 20) + (g.title?.length > 20 ? '...' : ''),
       progress: g.progress || 0
     })).slice(0, 5);
   }, [goals]);
@@ -105,7 +83,7 @@ export default function EnhancedProgressDashboard({ moodEntries = [], journalEnt
 
     const totalExercises = exercises.reduce((sum, e) => sum + (e.completed_count || 0), 0);
     const totalExerciseTime = Math.round(exercises.reduce((sum, e) => sum + (e.total_time_practiced || 0), 0));
-    const journalCount = journalEntries.length;
+    const journalCount = totals.journal;
     const completedGoals = goals.filter((g) => g.status === 'completed').length;
     const activeGoals = goals.filter((g) => g.status === 'active').length;
 
@@ -125,7 +103,7 @@ export default function EnhancedProgressDashboard({ moodEntries = [], journalEnt
       completedGoals,
       activeGoals
     };
-  }, [moodTrendData, exercises, journalEntries, goals]);
+  }, [moodTrendData, exercises, totals.journal, goals]);
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -148,7 +126,7 @@ export default function EnhancedProgressDashboard({ moodEntries = [], journalEnt
             <div>
               <p className="text-muted-foreground text-xs font-medium sm:text-sm">{t('progress.dashboard.current_streak')}</p>
               <p className="text-2xl sm:text-3xl font-bold text-foreground">
-                {overallStreak.current_streak} {t('progress.dashboard.days')}
+                <span data-testid="overview-streak">{overallStreak.current_streak}</span> {t('progress.dashboard.days')}
               </p>
             </div>
           </div>
@@ -157,14 +135,14 @@ export default function EnhancedProgressDashboard({ moodEntries = [], journalEnt
             <div className="text-center">
               <div className="flex items-center gap-1 justify-center">
                 <Zap className="w-4 h-4" style={{ color: '#F6AD55' }} />
-                <span className="text-lg sm:text-xl font-bold text-foreground">{userPoints.total_points}</span>
+                <span className="text-lg sm:text-xl font-bold text-foreground" data-testid="overview-points">{userPoints.total_points}</span>
               </div>
               <p className="text-muted-foreground text-sm font-medium break-words">{t('progress.dashboard.points')}</p>
             </div>
             <div className="text-center min-w-0">
               <div className="flex items-center gap-1 justify-center">
                 <Award className="w-4 h-4 text-accent" />
-                <span className="text-lg sm:text-xl font-bold text-foreground">{earnedBadges.length}</span>
+                <span className="text-lg sm:text-xl font-bold text-foreground" data-testid="overview-badges">{earnedBadges.length}</span>
               </div>
               <p className="text-muted-foreground text-sm font-medium break-words">{t('progress.dashboard.badges')}</p>
             </div>
@@ -201,7 +179,7 @@ export default function EnhancedProgressDashboard({ moodEntries = [], journalEnt
         <Card className="bg-card text-card-foreground rounded-2xl border shadow-[var(--shadow-md)] backdrop-blur-[10px] border-border/80">
           <CardContent className="p-4 text-center rounded-2xl sm:p-6">
             <Dumbbell className="text-red-600 mb-2 mx-auto lucide lucide-dumbbell w-5 h-5 sm:w-6 sm:h-6" />
-            <p className="text-red-600 text-2xl font-bold sm:text-3xl">{metrics.totalExercises}</p>
+            <p className="text-red-600 text-2xl font-bold sm:text-3xl" data-testid="exercise-count">{metrics.totalExercises}</p>
             <p className="text-red-600 mt-1 text-xs sm:text-sm">{t('progress.tabs.exercises')}</p>
             <p className="text-red-600 mt-1 text-xs">{metrics.totalExerciseTime} {t('common.minutes_short')}</p>
           </CardContent>
@@ -210,7 +188,7 @@ export default function EnhancedProgressDashboard({ moodEntries = [], journalEnt
         <Card className="bg-card text-card-foreground rounded-2xl border shadow-[var(--shadow-md)] backdrop-blur-[10px] border-border/80">
           <CardContent className="p-4 text-center rounded-2xl sm:p-6">
             <BookOpen className="text-lime-600 mb-2 mx-auto lucide lucide-book-open w-5 h-5 sm:w-6 sm:h-6" />
-            <p className="text-lime-600 text-2xl font-bold sm:text-3xl">{metrics.journalCount}</p>
+            <p className="text-lime-600 text-2xl font-bold sm:text-3xl" data-testid="journal-count">{metrics.journalCount}</p>
             <p className="text-lime-600 mt-1 text-xs sm:text-sm">{t('home.journal_entries')}</p>
           </CardContent>
         </Card>
@@ -218,11 +196,23 @@ export default function EnhancedProgressDashboard({ moodEntries = [], journalEnt
         <Card className="bg-card text-card-foreground rounded-2xl border shadow-[var(--shadow-md)] backdrop-blur-[10px] border-border/80">
           <CardContent className="bg-card p-4 text-center rounded sm:p-6">
             <Target className="text-primary mb-2 mx-auto lucide lucide-target w-5 h-5 sm:w-6 sm:h-6" />
-            <p className="text-primary text-2xl font-bold sm:text-3xl">{metrics.completedGoals}</p>
+            <p className="text-primary text-2xl font-bold sm:text-3xl" data-testid="goal-count">{metrics.completedGoals}</p>
             <p className="text-primary mt-1 text-xs sm:text-sm">{t('progress.dashboard.goals_achieved')}</p>
             <p className="text-primary mt-1 text-xs">{metrics.activeGoals} {t('progress.dashboard.active')}</p>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        {[[Gamepad2, 'games'], [NotebookPen, 'practices']].map(([Icon, key]) => (
+          <Card key={key} className="rounded-[var(--radius-card)] border-border/80">
+            <CardContent className="flex h-full flex-col items-center justify-center gap-1 p-4 text-center sm:flex-row sm:gap-3">
+              <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              <strong className="text-2xl text-primary" data-testid={`${key}-count`}>{totals[key]}</strong>
+              <span className="text-sm text-foreground">{t(`progress_ui.activity.${key}`)}</span>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       {/* Mood Trend Chart */}

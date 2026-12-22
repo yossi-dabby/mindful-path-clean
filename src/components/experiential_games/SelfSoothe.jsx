@@ -1,9 +1,10 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-export default function SelfSoothe({ onClose }) {
+export default function SelfSoothe({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [selectedSense, setSelectedSense] = useState(null);
   const [selectedAction, setSelectedAction] = useState(null);
@@ -18,6 +19,8 @@ export default function SelfSoothe({ onClose }) {
   const handleActionSelect = (action) => {
     setSelectedAction(action);
   };
+
+  useGameCompletion(selectedAction !== null, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

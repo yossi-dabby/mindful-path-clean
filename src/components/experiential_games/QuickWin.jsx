@@ -6,7 +6,7 @@ import { Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { triggerHaptic } from '../utils/hapticFeedback';
 
-export default function QuickWin({ onClose }) {
+export default function QuickWin({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [customWin, setCustomWin] = useState('');
   const [savedWins, setSavedWins] = useState([]);
@@ -42,6 +42,7 @@ export default function QuickWin({ onClose }) {
     setSavedWins(newWins);
     localStorage.setItem('mindgames_quickWins', JSON.stringify(newWins));
     
+    onComplete?.();
     setShowSuccess(true);
     setTimeout(() => setShowSuccess(false), 2000);
   };

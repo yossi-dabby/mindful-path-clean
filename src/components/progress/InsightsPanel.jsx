@@ -6,31 +6,13 @@ import { useTranslation } from 'react-i18next';
 
 const moodValues = { very_low: 1, low: 2, okay: 3, good: 4, excellent: 5 };
 
-function consecutiveCheckInDays(entries) {
-  const uniqueDates = [...new Set(entries.map((entry) => entry?.date).filter(Boolean))].sort().reverse();
-  if (!uniqueDates.length) return 0;
-  const today = new Date();
-  today.setHours(12, 0, 0, 0);
-  const latest = new Date(`${uniqueDates[0]}T12:00:00`);
-  const daysSinceLatest = Math.round((today - latest) / 86400000);
-  if (daysSinceLatest > 1) return 0;
-  let streak = 1;
-  for (let index = 1; index < uniqueDates.length; index += 1) {
-    const previous = new Date(`${uniqueDates[index - 1]}T12:00:00`);
-    const current = new Date(`${uniqueDates[index]}T12:00:00`);
-    if (Math.round((previous - current) / 86400000) !== 1) break;
-    streak += 1;
-  }
-  return streak;
-}
-
-export default function InsightsPanel({ moodEntries = [], journalEntries = [] }) {
+export default function InsightsPanel({ consecutiveCheckInDays, moodEntries = [], journalEntries = [] }) {
   const { t } = useTranslation();
   const safeMoods = Array.isArray(moodEntries) ? moodEntries : [];
   const safeJournals = Array.isArray(journalEntries) ? journalEntries : [];
   const validMoodValues = safeMoods.map((entry) => moodValues[entry?.mood]).filter(Number.isFinite);
   const avgMood = validMoodValues.length ? (validMoodValues.reduce((sum, value) => sum + value, 0) / validMoodValues.length).toFixed(1) : null;
-  const checkInStreak = consecutiveCheckInDays(safeMoods);
+  const checkInStreak = consecutiveCheckInDays;
 
   const commonEmotions = useMemo(() => {
     const counts = {};

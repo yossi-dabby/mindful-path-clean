@@ -1,9 +1,10 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from 'react-i18next';
 
-export default function EvidenceBalance({ onClose }) {
+export default function EvidenceBalance({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showConclusion, setShowConclusion] = useState(false);
@@ -23,6 +24,8 @@ export default function EvidenceBalance({ onClose }) {
     setCurrentIndex(randomIndex);
     setShowConclusion(false);
   };
+
+  useGameCompletion(showConclusion, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

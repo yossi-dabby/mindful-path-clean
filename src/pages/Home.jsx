@@ -1,3 +1,5 @@
+import { emitInvalidation } from '@/components/utils/crossTabSync';
+import { useActivityProgress } from '@/components/progress/useActivityProgress';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState, useEffect, useRef } from 'react';
@@ -77,27 +79,11 @@ export default function Home() {
     refetchOnWindowFocus: false
   });
 
-  const { data: recentGoals, isError: goalsError, refetch: refetchGoals } = useQuery({
-    queryKey: ['recentGoals'],
-    queryFn: () => base44.entities.Goal.filter({ status: 'active' }, '-created_date', 3),
-    initialData: [],
-    staleTime: 1000 * 60 * 5,
-    refetchOnWindowFocus: false
-  });
-
-  // Combined query for journal data - fetch recent entries and use for both count and latest
-  const { data: recentJournals, isError: journalsError, refetch: refetchJournals } = useQuery({
-    queryKey: ['recentJournals'],
-    queryFn: async () => {
-      const entries = await base44.entities.ThoughtJournal.list('-created_date', 10);
-      return entries;
-    },
-    initialData: [],
-    staleTime: 1000 * 60 * 5,
-    refetchOnWindowFocus: false
-  });
-
-  // Derive values from combined query
+  const activity = useActivityProgress();
+  const { isError: goalsError, refetch: refetchGoals } = activity.goalsQuery;
+  const { isError: journalsError, refetch: refetchJournals } = activity.journalsQuery;
+  const recentGoals = activity.goals.filter(goal => goal.status === 'active');
+  const recentJournals = activity.journals;
   const latestGoal = recentGoals[0] || null;
   const journalCount = recentJournals.length;
   const latestJournalEntry = recentJournals[0] || null;
@@ -185,6 +171,8 @@ export default function Home() {
       // this dialog so clicking retry does not count the same practice twice.
       savedCompletion.current = completionKey;
       queryClient.invalidateQueries({ queryKey: ['todayExercise'] });
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
+      emitInvalidation([['memberActivity']]);
     }
     if (todayFlow) {
       await base44.entities.DailyFlow.update(todayFlow.id, {
@@ -209,7 +197,7 @@ export default function Home() {
   };
 
   return (
-    <PullToRefresh queryKeys={['recentGoals', 'recentJournals', 'todayFlow', 'todayMood', 'todayExercise']}>
+    <PullToRefresh queryKeys={['memberActivity', 'recentGoals', 'recentJournals', 'todayFlow', 'todayMood', 'todayExercise']}>
       <div className="relative w-full min-h-[100dvh] overflow-hidden">
         <div className="mx-auto pb-24 page-container relative z-10 max-w-5xl w-full">
         {/* Header */}
@@ -228,13 +216,12 @@ export default function Home() {
           </div>
         </div>
 
-        {(moodError || goalsError || journalsError || flowError || exerciseError) && (
+        {(moodError || activity.isError || flowError || exerciseError) && (
           <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 text-foreground">
             <p className="text-sm">{t('home_practice.load_error')}</p>
             <Button variant="outline" size="sm" onClick={() => {
               if (moodError) refetchMood();
-              if (goalsError) refetchGoals();
-              if (journalsError) refetchJournals();
+              if (activity.isError) activity.refetch();
               if (flowError) refetchFlow();
               if (exerciseError) refetchExercise();
             }}>{t('common.retry')}</Button>
@@ -266,7 +253,7 @@ export default function Home() {
         <div className="hidden bg-secondary/70 text-emerald-200 p-4 rounded-[40px] space-y-5 border border-[rgba(125,173,160,0.24)] md:p-5 shadow-[0_20px_52px_rgba(68,108,96,0.08)] backdrop-blur-[10px]">
         
         {/* Goals Dashboard Widget */}
-        <GoalsDashboardWidget />
+        {!goalsError && <GoalsDashboardWidget goals={activity.goals} isLoading={activity.goalsQuery.isPending} />}
         
         {/* Quick Stats */}
         
@@ -285,7 +272,7 @@ export default function Home() {
                   </Button>
                 </Link>
                   }
-              <p className="text-primary text-2xl font-bold">{recentGoals.length}</p>
+              <p className="text-primary text-2xl font-bold" data-testid="home-active-goals">{goalsError || activity.goalsQuery.isPending ? '—' : recentGoals.length}</p>
             </div>
             <div className="flex items-center justify-center gap-2">
               <p className="text-primary text-xs">{t('home.active_goals')}</p>
@@ -315,7 +302,7 @@ export default function Home() {
                   </Button>
                 </Link>
                   }
-              <p className="text-primary text-2xl font-bold">{journalCount}</p>
+              <p className="text-primary text-2xl font-bold" data-testid="home-journal-count">{journalsError || activity.journalsQuery.isPending ? '—' : journalCount}</p>
             </div>
             <div className="flex items-center justify-center gap-2">
               <p className="text-primary text-xs">{t('home.journal_entries')}</p>
@@ -331,8 +318,8 @@ export default function Home() {
               <CirclePlay className="h-6 w-6" strokeWidth={2.2} />
             </Button>
           </div>
-          <StreakWidget compact />
-          <BadgeDisplay compact />
+          {!activity.isError && !activity.isLoading && <StreakWidget compact streaks={activity.streaks} />}
+          {!activity.isError && !activity.isLoading && <BadgeDisplay compact badges={activity.badges} />}
         </div>
 
         {(goalsError || journalsError) &&

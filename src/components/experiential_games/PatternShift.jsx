@@ -1,3 +1,4 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -12,7 +13,7 @@ const PATTERNS = [
   { rule: 'number', question_key: 'mind_games.pattern_shift.patterns.3.question', options_keys: ['1', '2', '3'], correct: 1 },
 ];
 
-export default function PatternShift({ onClose }) {
+export default function PatternShift({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [currentPattern, setCurrentPattern] = useState(0);
   const [score, setScore] = useState(0);
@@ -43,6 +44,8 @@ export default function PatternShift({ onClose }) {
     setSelected(null);
     setIsComplete(false);
   };
+
+  useGameCompletion(isComplete || (currentPattern === PATTERNS.length - 1 && selected !== null), onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

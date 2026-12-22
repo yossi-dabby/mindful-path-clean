@@ -1,3 +1,5 @@
+import { emitEntityChange } from '@/components/utils/crossTabSync';
+import { goalPatch, refreshGoals, normalizeGoal } from '@/lib/goalProgress';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState, useRef } from 'react';
@@ -24,7 +26,7 @@ export default function GoalForm({ goal, prefilledData, onClose }) {
   const abortControllerRef = useRef(null);
   const mountedRef = useRef(true);
   const [formData, setFormData] = useState(
-    goal || prefilledData || {
+    goal || (prefilledData && normalizeGoal(prefilledData)) || {
       title: '',
       description: '',
       category: 'behavioral',
@@ -52,19 +54,13 @@ export default function GoalForm({ goal, prefilledData, onClose }) {
 
   const saveMutation = useMutation({
     mutationFn: (data) => {
-      const validatedData = {
-        ...data,
-        progress: Math.max(0, Math.min(100, data.progress || 0))
-      };
+      const validatedData = goalPatch(goal, data);
       return goal
         ? base44.entities.Goal.update(goal.id, validatedData)
         : base44.entities.Goal.create(validatedData);
     },
     onMutate: async (data) => {
-      const validatedData = {
-        ...data,
-        progress: Math.max(0, Math.min(100, data.progress || 0))
-      };
+      const validatedData = goalPatch(goal, data);
       await queryClient.cancelQueries({ queryKey: ['allGoals'] });
       const previousGoals = queryClient.getQueryData(['allGoals']);
       const optimisticGoal = {
@@ -81,11 +77,12 @@ export default function GoalForm({ goal, prefilledData, onClose }) {
       return { previousGoals };
     },
     onSuccess: (savedGoal) => {
+      emitEntityChange('Goal', goal ? 'update' : 'create');
       isSavingRef.current = false;
       queryClient.setQueryData(['allGoals'], (old = []) =>
         goal
-          ? old.map((item) => item.id === goal.id ? savedGoal : item)
-          : [savedGoal, ...old.filter((item) => !String(item.id).startsWith('temp-'))]
+          ? old.map((item) => item.id === goal.id ? normalizeGoal({ ...item, ...savedGoal }) : item)
+          : [normalizeGoal(savedGoal), ...old.filter((item) => !String(item.id).startsWith('temp-'))]
       );
       onClose();
     },
@@ -101,7 +98,7 @@ export default function GoalForm({ goal, prefilledData, onClose }) {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['allGoals'] });
+      refreshGoals(queryClient);
     }
   });
 
@@ -305,6 +302,7 @@ ${t('goals.form.ai_prompt_request')}`,
                     </label>
                     <input
                       type="range"
+                      aria-label={t('goals.form.progress')}
                       min="0"
                       max="100"
                       value={formData.progress}
@@ -509,7 +507,10 @@ ${t('goals.form.ai_prompt_request')}`,
                 if (!formData.title.trim() || isSavingRef.current || saveMutation.isPending) return;
                 isSavingRef.current = true;
                 setSaveError(null);
-                saveMutation.mutate(formData);
+                const changedSteps = goal && formData.milestones?.length !== goal.milestones?.length;
+                const keepManual = formData.progress !== goal?.progress;
+                saveMutation.mutate(changedSteps && !keepManual && formData.milestones.length
+                  ? { ...formData, progress: undefined } : formData);
               }}
               disabled={!formData.title.trim() || isSavingRef.current || saveMutation.isPending}
               className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"

@@ -1,6 +1,4 @@
 import React, { useState, useMemo } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import BottomSheetSelect from '@/components/ui/bottom-sheet-select';
@@ -16,31 +14,7 @@ const DATE_FILTER_OPTIONS = [
   { value: 'month', label: 'Next 30 Days' },
 ];
 
-export default function MilestonesTimeline() {
-  const queryClient = useQueryClient();
-  
-  // Fetch goals independently to ensure synchronization
-  const { data: goals = [] } = useQuery({
-    queryKey: ['allGoals'],
-    queryFn: async () => {
-      const result = await base44.entities.Goal.list('-created_date');
-      return Array.isArray(result) 
-        ? result.map(goal => ({
-            ...goal,
-            ...goal.data,
-            id: goal.id,
-            created_date: goal.created_date,
-            updated_date: goal.updated_date,
-            created_by: goal.created_by
-          }))
-        : [];
-    },
-    initialData: [],
-    refetchOnWindowFocus: false,
-    refetchOnMount: 'always',
-    staleTime: 30000,
-  });
-  
+export default function MilestonesTimeline({ goals }) {
   const [selectedGoalId, setSelectedGoalId] = useState('all');
   const [dateFilter, setDateFilter] = useState('all');
 

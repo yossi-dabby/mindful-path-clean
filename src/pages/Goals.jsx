@@ -1,3 +1,6 @@
+import { useAuth } from '@/lib/AuthContext';
+import { readAllGoals } from '@/lib/memberActivity';
+import { normalizeGoal, normalizeGoals, goalPatch, refreshGoals } from '@/lib/goalProgress';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import MoreActions from '@/components/ui/MoreActions';
 import React, { useState } from 'react';
@@ -28,6 +31,8 @@ import { useTranslation } from 'react-i18next';
 export default function Goals() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
+  const [search, setSearch] = useState('');
   const { toast } = useToast();
   const [showForm, setShowForm] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);
@@ -47,20 +52,8 @@ export default function Goals() {
 
   const { data: goals = [], isLoading, isError, error: goalsError, refetch } = useQuery({
     queryKey: ['allGoals'],
-    queryFn: async () => {
-      const result = await base44.entities.Goal.list('-created_date');
-      return Array.isArray(result) ?
-      result.map((goal) => ({
-        ...goal,
-        ...goal.data,
-        id: goal.id,
-        created_date: goal.created_date,
-        updated_date: goal.updated_date,
-        created_by: goal.created_by
-      })) :
-      [];
-    },
-    initialData: [],
+    enabled: Boolean(isAuthenticated && user?.email),
+    queryFn: async ({ signal }) => normalizeGoals(await readAllGoals(base44.entities.Goal, user.email, signal)),
     refetchOnWindowFocus: false,
     refetchOnMount: 'always', // Always fetch on mount to ensure fresh data
     staleTime: 30000
@@ -95,12 +88,17 @@ export default function Goals() {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['allGoals'] });
+      refreshGoals(queryClient);
     }
   });
 
-  const activeGoals = goals.filter((g) => g.status === 'active');
-  const completedGoals = goals.filter((g) => g.status === 'completed');
+  const term = search.trim().toLocaleLowerCase();
+  const matches = term ? goals.filter(goal =>
+    [goal.title, goal.description, ...(goal.milestones || []).map(step => step.title)]
+      .some(value => String(value || '').toLocaleLowerCase().includes(term))) : goals;
+  const activeGoals = matches.filter(g => g.status === 'active');
+  const completedGoals = matches.filter(g => g.status === 'completed');
+  const pausedGoals = matches.filter(g => g.status === 'paused');
 
   const handleEdit = (goal) => {
     setEditingGoal(goal);
@@ -150,14 +148,7 @@ export default function Goals() {
     onSuccess: (updatedGoal) => {
       if (updatedGoal?.id) {
         queryClient.setQueryData(['allGoals'], (old = []) =>
-        old.map((g) => g.id === updatedGoal.id ? {
-          ...updatedGoal,
-          ...updatedGoal.data,
-          id: updatedGoal.id,
-          created_date: updatedGoal.created_date,
-          updated_date: updatedGoal.updated_date,
-          created_by: updatedGoal.created_by
-        } : g)
+          old.map(g => g.id === updatedGoal.id ? normalizeGoal({ ...g, ...updatedGoal }) : g)
         );
       }
       emitEntityChange('Goal', 'update');
@@ -174,7 +165,7 @@ export default function Goals() {
       /* alert removed — was: alert('Failed to update goal...') */
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['allGoals'] });
+      refreshGoals(queryClient);
     }
   });
 
@@ -182,12 +173,12 @@ export default function Goals() {
     if (showBreakdown && breakdown.milestones) {
       updateGoalMutation.mutate({
         goalId: showBreakdown.id,
-        data: {
+        data: goalPatch(showBreakdown, {
           milestones: breakdown.milestones.map((m) => ({
             title: m.title,
             completed: false
           }))
-        }
+        })
       });
       setShowBreakdown(null);
     }
@@ -373,17 +364,26 @@ export default function Goals() {
 
           <div className="space-y-8">
           {/* Motivation */}
-          <GoalMotivation goals={activeGoals} />
+          <input
+            type="search"
+            aria-label={t('progress_ui.goals.search')}
+            placeholder={t('progress_ui.goals.search')}
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+            className="min-h-12 w-full rounded-2xl border border-border bg-card px-4 text-foreground shadow-sm focus-visible:ring-2 focus-visible:ring-primary"
+          />
+          {!matches.length && <p role="status" className="rounded-2xl bg-card p-4 text-foreground">{t('progress_ui.goals.no_matches')}</p>}
+          {!term && <GoalMotivation goals={activeGoals} />}
 
           {/* Calendar View */}
           {showCalendar &&
-            <GoalCalendar goals={goals} />
+            <GoalCalendar goals={matches} />
             }
 
           {/* Timeline View */}
           {showTimeline &&
             <div className="mb-8">
-              <MilestonesTimeline />
+              <MilestonesTimeline goals={matches} />
             </div>
             }
 
@@ -460,6 +460,11 @@ export default function Goals() {
               </div>
             </div>
             }
+
+          {pausedGoals.length > 0 && <section className="space-y-4">
+            <h2 className="text-xl font-semibold text-foreground">{t('progress_ui.goals.paused')}</h2>
+            {pausedGoals.map(goal => <GoalCard key={goal.id} goal={goal} onEdit={handleEdit} onDelete={deleteGoalMutation.mutate} isDeleting={deleteGoalMutation.isPending} />)}
+          </section>}
 
           {/* Completed Goals */}
           {completedGoals.length > 0 &&

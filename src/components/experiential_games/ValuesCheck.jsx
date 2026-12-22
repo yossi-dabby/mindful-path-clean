@@ -1,9 +1,10 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-export default function ValuesCheck({ onClose }) {
+export default function ValuesCheck({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [selectedValue, setSelectedValue] = useState(null);
   const [alignment, setAlignment] = useState(null);
@@ -18,6 +19,8 @@ export default function ValuesCheck({ onClose }) {
   const handleAlignment = (answer) => {
     setAlignment(answer);
   };
+
+  useGameCompletion(alignment !== null, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

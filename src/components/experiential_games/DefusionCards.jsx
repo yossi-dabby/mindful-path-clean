@@ -1,10 +1,11 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from 'react-i18next';
 import { triggerHaptic } from '../utils/hapticFeedback';
 
-export default function DefusionCards({ onClose }) {
+export default function DefusionCards({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedLine, setSelectedLine] = useState(null);
@@ -24,6 +25,8 @@ export default function DefusionCards({ onClose }) {
     setCurrentIndex(randomIndex);
     setSelectedLine(null);
   };
+
+  useGameCompletion(selectedLine !== null, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

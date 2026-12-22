@@ -129,7 +129,7 @@ function ProgressRing({ radius, strokeWidth, progress, color }) {
 }
 
 // ─── Main Component ────────────────────────────────────────────────────────────
-export default function InteractiveBreathingTool({ onClose, onComplete }) {
+export default function InteractiveBreathingTool({ onClose, onComplete, onSessionComplete }) {
   const { t } = useTranslation();
   const prefersReduced = useReducedMotion();
 
@@ -278,11 +278,16 @@ export default function InteractiveBreathingTool({ onClose, onComplete }) {
   }, [resetSession, exerciseIdx]);
 
   // ─── Complete callback ─────────────────────────────────────────────────────
+  const reported = useRef(false);
   useEffect(() => {
-    if (display.isComplete && onComplete) {
-      onComplete();
+    if (!display.isComplete) {
+      reported.current = false;
+    } else if (!reported.current) {
+      reported.current = true;
+      onSessionComplete?.({ exerciseId: `breathing-${BREATHING_EXERCISES[exerciseIdx].id}`, minutes: sessionMinutes });
+      onComplete?.();
     }
-  }, [display.isComplete, onComplete]);
+  }, [display.isComplete, exerciseIdx, sessionMinutes, onSessionComplete, onComplete]);
 
   // ─── Cleanup on unmount ────────────────────────────────────────────────────
   useEffect(() => {

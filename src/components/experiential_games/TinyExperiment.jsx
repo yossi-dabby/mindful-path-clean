@@ -1,9 +1,10 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from 'react-i18next';
 
-export default function TinyExperiment({ onClose }) {
+export default function TinyExperiment({ onClose, onComplete }) {
   const { t } = useTranslation();
   const tinyExperimentItems = t('mind_games.content.tiny_experiment.items', { returnObjects: true });
   
@@ -13,6 +14,8 @@ export default function TinyExperiment({ onClose }) {
   });
   const [selectedExperiment, setSelectedExperiment] = useState(null);
   const [selectedReflection, setSelectedReflection] = useState(null);
+
+  useGameCompletion(selectedReflection !== null, onComplete);
 
   if (!tinyExperimentItems) {
     return (

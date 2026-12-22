@@ -1,3 +1,4 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -5,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { useTranslation } from 'react-i18next';
 import { Zap, Target } from 'lucide-react';
 
-export default function FocusFlow({ onClose }) {
+export default function FocusFlow({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [sequence, setSequence] = useState([]);
   const [userSequence, setUserSequence] = useState([]);
@@ -73,6 +74,8 @@ export default function FocusFlow({ onClose }) {
     setGameOver(false);
     setTimeout(startNewRound, 100);
   };
+
+  useGameCompletion(gameOver, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

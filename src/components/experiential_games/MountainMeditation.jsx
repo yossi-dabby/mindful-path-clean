@@ -1,10 +1,11 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import PremiumIcon from '@/components/ui/PremiumIcon';
 
-export default function MountainMeditation({ onClose }) {
+export default function MountainMeditation({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [step, setStep] = useState(0);
 
@@ -19,6 +20,8 @@ export default function MountainMeditation({ onClose }) {
   const handleFinish = () => {
     setStep(steps.length);
   };
+
+  useGameCompletion(step > 0 && step === steps.length, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

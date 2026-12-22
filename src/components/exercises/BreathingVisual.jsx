@@ -24,14 +24,7 @@ export default function BreathingVisual({ exercise, duration, onClose, onComplet
     let interval;
     if (isPlaying && timeRemaining > 0) {
       interval = setInterval(() => {
-        setTimeRemaining(prev => {
-          if (prev <= 1) {
-            setIsPlaying(false);
-            onComplete();
-            return 0;
-          }
-          return prev - 1;
-        });
+        setTimeRemaining(prev => Math.max(0, prev - 1));
 
         setCycleProgress(prev => {
           const newProgress = prev + 1;
@@ -41,7 +34,18 @@ export default function BreathingVisual({ exercise, duration, onClose, onComplet
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [isPlaying, timeRemaining, totalCycleTime, onComplete]);
+  }, [isPlaying, timeRemaining, totalCycleTime]);
+
+  const finished = useRef(false);
+  useEffect(() => {
+    if (timeRemaining > 0) {
+      finished.current = false;
+    } else if (isPlaying && !finished.current) {
+      finished.current = true;
+      setIsPlaying(false);
+      onComplete();
+    }
+  }, [timeRemaining, isPlaying, onComplete]);
 
   useEffect(() => {
     if (cycleProgress < pattern.inhale) {

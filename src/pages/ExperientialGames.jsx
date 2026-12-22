@@ -83,7 +83,7 @@ export default function ExperientialGames() {
   const rememberOpener = () => { gameOpener.current = document.activeElement; };
   const handleInfo = (game) => { rememberOpener(); transitioning.current = false; setInfoGame(game); };
   const [activeGame, setActiveGame] = useState(null);
-  const [gameStartTime, setGameStartTime] = useState(null);
+  const startedAt = useRef(0);
   const [infoGame, setInfoGame] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
@@ -95,7 +95,7 @@ export default function ExperientialGames() {
       const game = gamesCatalog.find(g => g.slug === gameSlug);
       if (game) {
         setActiveGame(game);
-        setGameStartTime(Date.now());
+        startedAt.current = Date.now();
       }
     }
   }, [searchParams]);
@@ -103,32 +103,34 @@ export default function ExperientialGames() {
   const handleGameClick = (game, fromInfo = false) => {
     if (!fromInfo) rememberOpener();
     setActiveGame(game);
-    setGameStartTime(Date.now());
+    startedAt.current = Date.now();
   };
 
+  const handleComplete = useCallback((difficulty_level) => {
+    // Thought Quiz owns its scored completion and sends it exactly once.
+    if (!activeGame || activeGame.id === 'thought_quiz') return;
+    const now = Date.now();
+    trackGamePlay({
+      game: {
+        id: activeGame.id,
+        slug: activeGame.slug,
+        title: activeGame.titleKey ? t(activeGame.titleKey) : (activeGame.title || activeGame.id),
+      },
+      completed: true,
+      durationSeconds: Math.max(0, Math.floor((now - startedAt.current) / 1000)),
+      difficulty_level,
+    });
+    startedAt.current = now;
+  }, [activeGame, t, trackGamePlay]);
+
   const handleClose = useCallback(() => {
-    // The quiz records its own scored rounds. Closing is not a completion.
-    if (activeGame && activeGame.id !== 'thought_quiz' && gameStartTime) {
-      const durationSeconds = Math.floor((Date.now() - gameStartTime) / 1000);
-      trackGamePlay({
-        game: {
-          id: activeGame.id,
-          slug: activeGame.slug,
-          title: activeGame.titleKey ? t(activeGame.titleKey) : (activeGame.title || activeGame.id),
-        },
-        completed: durationSeconds >= 30, // Consider completed if played for 30+ seconds
-        durationSeconds,
-      });
-    }
-    
     setActiveGame(null);
-    setGameStartTime(null);
     if (searchParams.has('game')) {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('game');
       setSearchParams(nextParams, { replace: true });
     }
-  }, [activeGame, gameStartTime, searchParams, setSearchParams, t, trackGamePlay]);
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!activeGame) return undefined;
@@ -311,7 +313,7 @@ export default function ExperientialGames() {
             </DialogHeader>
             <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6" style={{ overscrollBehavior: 'contain' }}>
               <MindGamesModalShell>
-                {ActiveGameComponent && <ActiveGameComponent onClose={handleClose} />}
+                {ActiveGameComponent && <ActiveGameComponent onClose={handleClose} onComplete={handleComplete} />}
               </MindGamesModalShell>
             </div>
           </div>

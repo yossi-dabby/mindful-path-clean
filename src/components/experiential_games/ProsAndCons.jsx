@@ -1,9 +1,10 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-export default function ProsAndCons({ onClose }) {
+export default function ProsAndCons({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [decision, setDecision] = useState('');
   const [step, setStep] = useState('input');
@@ -18,6 +19,8 @@ export default function ProsAndCons({ onClose }) {
     if (step === 'pros' && pros.trim()) setStep('cons');
     else if (step === 'cons' && cons.trim()) setStep('result');
   };
+
+  useGameCompletion(step === 'result', onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

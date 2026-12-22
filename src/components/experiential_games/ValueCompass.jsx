@@ -1,14 +1,17 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useTranslation } from 'react-i18next';
 
-export default function ValueCompass({ onClose }) {
+export default function ValueCompass({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [selectedValue, setSelectedValue] = useState(null);
   const [selectedAction, setSelectedAction] = useState(null);
 
   const valueCompassValues = t('mind_games.content.value_compass.values', { returnObjects: true });
+
+  useGameCompletion(selectedAction !== null, onComplete);
 
   if (!valueCompassValues) {
     return (

@@ -1,3 +1,5 @@
+import { emitEntityChange } from '@/components/utils/crossTabSync';
+import { refreshGoals } from '@/lib/goalProgress';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -51,8 +53,8 @@ export default function GoalCoachWizard({ onClose }) {
       return goal;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allGoals'] });
-      queryClient.invalidateQueries({ queryKey: ['recentGoals'] });
+      emitEntityChange('Goal', 'create');
+      refreshGoals(queryClient);
       onClose();
     },
     onError: (error) => console.error('Goal creation error:', error)

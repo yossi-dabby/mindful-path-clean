@@ -1,3 +1,7 @@
+import { useActivityProgress } from '@/components/progress/useActivityProgress';
+import { BREATHING_EXERCISES } from '@/components/exercises/breathingExercisesData';
+import { LOCAL_EXERCISES } from '@/components/exercises/exercisesData';
+import { localizeExercise } from '@/components/exercises/exerciseLocalization';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -19,31 +23,54 @@ import ProgressDataPanel from '../components/progress/ProgressDataPanel';
 import GamificationHub from '../components/gamification/GamificationHub';
 import PullToRefresh from '../components/utils/PullToRefresh';
 
-const queryKeys = ['moodEntries', 'thoughtJournals', 'goals', 'exercises', 'healthMetrics', 'userStreaks', 'userPoints', 'userBadges'];
+const queryKeys = ['memberActivity', 'moodEntries', 'thoughtJournals', 'goals', 'exercises', 'healthMetrics', 'userStreaks', 'userPoints', 'userBadges'];
 
 export default function Progress() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, isAuthenticated } = useAuth();
   const userId = isAuthenticated ? user?.id : null;
   const [timeRange, setTimeRange] = useState('7');
   const [activeTab, setActiveTab] = useState('overview');
 
-  const moodsQuery = useQuery({ queryKey: ['moodEntries'], queryFn: () => base44.entities.MoodEntry.list('-date', 30) });
-  const journalsQuery = useQuery({ queryKey: ['thoughtJournals'], queryFn: () => base44.entities.ThoughtJournal.list('-created_date', 30) });
-  const goalsQuery = useQuery({ queryKey: ['goals'], queryFn: () => base44.entities.Goal.list() });
-  const exercisesQuery = useQuery({ queryKey: ['exercises'], queryFn: () => base44.entities.Exercise.list() });
-
+  const activity = useActivityProgress();
+  const { goals } = activity;
+  // Detail views and the opt-in export keep their recent records separate
+  // from the all-time metadata used to compute points and activity counts.
+  const owner = { created_by: user?.email };
+  const enabled = Boolean(userId && user.email);
+  const moodsQuery = useQuery({
+    queryKey: ['moodEntries', 'progress', userId], enabled,
+    queryFn: () => base44.entities.MoodEntry.filter(owner, '-date', 30),
+  });
+  const journalsQuery = useQuery({
+    queryKey: ['thoughtJournals', 'progress', userId], enabled,
+    queryFn: () => base44.entities.ThoughtJournal.filter(owner, '-created_date', 30),
+  });
+  const exercisesQuery = useQuery({
+    queryKey: ['exercises', 'progress', userId], enabled,
+    queryFn: () => base44.entities.Exercise.list(),
+  });
   const moodEntries = Array.isArray(moodsQuery.data) ? moodsQuery.data : [];
   const journalEntries = Array.isArray(journalsQuery.data) ? journalsQuery.data : [];
-  const goals = Array.isArray(goalsQuery.data) ? goalsQuery.data : [];
-  const exercises = Array.isArray(exercisesQuery.data) ? exercisesQuery.data : [];
-  const isLoading = moodsQuery.isLoading || journalsQuery.isLoading || goalsQuery.isLoading || exercisesQuery.isLoading;
-  const isError = moodsQuery.isError || journalsQuery.isError || goalsQuery.isError || exercisesQuery.isError;
+  const exercises = useMemo(() => {
+    const catalog = Array.isArray(exercisesQuery.data) ? exercisesQuery.data : [];
+    const byId = new Map([...LOCAL_EXERCISES, ...catalog].map(item => [item.id, item]));
+    for (const item of BREATHING_EXERCISES) {
+      byId.set(`breathing-${item.id}`, { title: t(item.nameKey), category: 'breathing' });
+    }
+    return activity.exercises.map(record => {
+      const item = byId.get(record.id);
+      const label = item && !record.id.startsWith('breathing-') ? localizeExercise(item, i18n.language) : item;
+      return { title: label?.title || t('progress_ui.categories.other'), category: label?.category || 'other', ...record };
+    });
+  }, [activity.exercises, exercisesQuery.data, t, i18n.language]);
+  const isLoading = moodsQuery.isLoading || journalsQuery.isLoading || activity.isLoading || exercisesQuery.isLoading;
+  const isError = moodsQuery.isError || journalsQuery.isError || activity.isError || exercisesQuery.isError;
 
   const filteredMoodEntries = useMemo(() => {
     const cutoff = new Date();
     cutoff.setHours(0, 0, 0, 0);
-    cutoff.setDate(cutoff.getDate() - Number(timeRange));
+    cutoff.setDate(cutoff.getDate() - Number(timeRange) + 1);
     return moodEntries.filter((entry) => {
       if (!entry?.date) return false;
       const date = new Date(`${entry.date}T12:00:00`);
@@ -51,7 +78,7 @@ export default function Progress() {
     });
   }, [moodEntries, timeRange]);
 
-  const retryAll = () => Promise.all([moodsQuery.refetch(), journalsQuery.refetch(), goalsQuery.refetch(), exercisesQuery.refetch()]);
+  const retryAll = () => Promise.all([moodsQuery.refetch(), journalsQuery.refetch(), activity.refetch(), exercisesQuery.refetch()]);
   const tabClass = 'min-h-11 min-w-0 whitespace-normal rounded-xl px-2 py-2 text-xs sm:text-sm leading-tight text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm';
 
   return (
@@ -78,8 +105,8 @@ export default function Progress() {
             <TabsTrigger value="health" className={tabClass}><HeartPulse className="h-4 w-4 shrink-0" />{t('progress.tabs.health')}</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="overview"><EnhancedProgressDashboard moodEntries={moodEntries} journalEntries={journalEntries} goals={goals} exercises={exercises} /></TabsContent>
-          <TabsContent value="achievements"><GamificationHub /></TabsContent>
+          <TabsContent value="overview"><EnhancedProgressDashboard activity={activity} moodEntries={moodEntries} goals={goals} exercises={exercises} /></TabsContent>
+          <TabsContent value="achievements"><GamificationHub activity={activity} /></TabsContent>
           <TabsContent value="mood"><Card className="border border-border/80 bg-card shadow-[var(--shadow-md)] overflow-hidden"><CardHeader className="p-4 sm:p-6"><div className="flex flex-col md:flex-row md:items-center justify-between gap-4"><CardTitle className="flex items-center gap-2 text-foreground"><TrendingUp className="h-5 w-5 text-primary" />{t('mood_tracker.mood_trends')}</CardTitle><Tabs value={timeRange} onValueChange={setTimeRange}><TabsList className="grid h-auto grid-cols-3"><TabsTrigger value="7" className="min-h-11 text-xs sm:text-sm">{t('mood_tracker.time_range.7_days')}</TabsTrigger><TabsTrigger value="14" className="min-h-11 text-xs sm:text-sm">{t('mood_tracker.time_range.14_days')}</TabsTrigger><TabsTrigger value="30" className="min-h-11 text-xs sm:text-sm">{t('mood_tracker.time_range.30_days')}</TabsTrigger></TabsList></Tabs></div></CardHeader><CardContent className="p-4 sm:p-6">{filteredMoodEntries.length === 0 ? <div className="flex min-h-64 items-center justify-center"><div className="text-center"><Calendar className="mx-auto mb-3 h-12 w-12 text-primary/30" /><p className="text-muted-foreground">{t('mood_tracker.no_data')}</p><p className="mt-1 text-sm text-muted-foreground/80">{t('mood_tracker.no_data_subtitle')}</p></div></div> : <EnhancedMoodChart data={filteredMoodEntries} />}</CardContent></Card></TabsContent>
           <TabsContent value="goals"><GoalsProgressTracker goals={goals} /></TabsContent>
           <TabsContent value="exercises"><ExerciseTracker exercises={exercises} /></TabsContent>
@@ -88,7 +115,7 @@ export default function Progress() {
 
         {!isLoading && !isError && userId && <ProgressDataPanel key={userId} userId={userId} moodEntries={moodEntries} journalEntries={journalEntries} goals={goals} exercises={exercises} />}
 
-        {!isLoading && !isError && <section className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2" aria-label={t('progress_ui.insights.title')}><InsightsPanel moodEntries={filteredMoodEntries} journalEntries={journalEntries} /><CorrelationInsights moodEntries={moodEntries} journalEntries={journalEntries} exercises={exercises} /></section>}
+        {!isLoading && !isError && <section className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2" aria-label={t('progress_ui.insights.title')}><InsightsPanel consecutiveCheckInDays={activity.streaks.find(item => item.streak_type === 'mood_check').current_streak} moodEntries={filteredMoodEntries} journalEntries={journalEntries} /><CorrelationInsights moodEntries={moodEntries} journalEntries={journalEntries} exercises={exercises} /></section>}
       </main>
     </PullToRefresh>
   );

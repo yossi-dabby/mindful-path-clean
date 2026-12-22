@@ -39,7 +39,7 @@ export function practiceSession({ userId, email, checkAccess, entities, refresh 
         result = await saveJournalEntry(entities.ThoughtJournal, {
           ownerEmail: email,
           operation: journalOperation,
-          data: { entry_type: 'custom', situation: journalText(text) },
+          data: { entry_type: 'custom', template_id: 'mindful-path-self-practice', situation: journalText(text) },
           persist: operation => { journalOperation = operation; },
         });
       } else {

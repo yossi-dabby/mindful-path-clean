@@ -1,15 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import { useGameCompletion } from './useGameCompletion';
+import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from 'react-i18next';
 import { useAdaptiveDifficulty } from './useAdaptiveDifficulty';
-import { useMindGameTracking } from './useMindGameTracking';
 
-export default function UrgeSurfing({ onClose }) {
+export default function UrgeSurfing({ onClose, onComplete }) {
   const { t } = useTranslation();
   const { suggestedDifficulty } = useAdaptiveDifficulty('urge_surfing');
-  const { trackGamePlay } = useMindGameTracking();
   
   const [difficulty, setDifficulty] = useState(suggestedDifficulty);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -33,22 +32,8 @@ export default function UrgeSurfing({ onClose }) {
       ? Object.values(finishChoicesRaw)
       : [];
   
-  useEffect(() => {
-    return () => {
-      if (completedCount > 0) {
-        trackGamePlay({
-          game: { id: 'urge_surfing', slug: 'urge-surfing', title: 'Urge Surfing' },
-          completed: true,
-          durationSeconds: completedCount * 60,
-          difficulty_level: difficulty,
-          success_rate: 100,
-          attempts: completedCount,
-        });
-      }
-    };
-  }, [completedCount, difficulty]);
-
   const handleFinishChoice = (choice) => {
+    if (selectedFinish !== null) return;
     setSelectedFinish(choice);
     setCompletedCount(prev => prev + 1);
   };
@@ -64,6 +49,8 @@ export default function UrgeSurfing({ onClose }) {
     setCurrentIndex(0);
     setSelectedFinish(null);
   };
+
+  useGameCompletion(selectedFinish !== null, onComplete, difficulty);
 
   return (
     <div className="space-y-4 w-full min-w-0">

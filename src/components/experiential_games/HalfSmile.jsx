@@ -1,9 +1,10 @@
+import { useGameCompletion } from './useGameCompletion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-export default function HalfSmile({ onClose }) {
+export default function HalfSmile({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [practiced, setPracticed] = useState(false);
   const [emotionBefore, setEmotionBefore] = useState(null);
@@ -14,6 +15,8 @@ export default function HalfSmile({ onClose }) {
   const handlePractice = () => {
     setPracticed(true);
   };
+
+  useGameCompletion(emotionAfter !== null, onComplete);
 
   return (
     <div className="space-y-4 w-full min-w-0">

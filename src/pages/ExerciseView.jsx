@@ -1,3 +1,4 @@
+import { emitInvalidation } from '@/components/utils/crossTabSync';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -75,12 +76,16 @@ export default function ExerciseViewPage() {
       const now = new Date().toISOString();
       await base44.entities.Exercise.update(exerciseId, {
         completed_count: (exercise.completed_count || 0) + 1,
-        total_time_practiced: (exercise.total_time_practiced || 0) + (exercise.duration_minutes || 5),
+        total_time_practiced: (exercise.total_time_practiced || 0) + (selectedDuration || exercise.duration_minutes || 5),
         last_completed: now
       });
     },
     onSuccess: () => {
       setCompleted(true);
+      queryClient.invalidateQueries({ queryKey: ['exercises'] });
+      queryClient.invalidateQueries({ queryKey: ['todayExercise'] });
+      queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
+      emitInvalidation([['memberActivity']]);
       queryClient.invalidateQueries({ queryKey: ['exercise', exerciseId] });
       setTimeout(() => {
         navigate(-1);

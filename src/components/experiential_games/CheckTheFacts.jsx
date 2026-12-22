@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-export default function CheckTheFacts({ onClose }) {
+export default function CheckTheFacts({ onClose, onComplete }) {
   const { t } = useTranslation();
   const [emotion, setEmotion] = useState('');
   const [step, setStep] = useState('input');
@@ -101,6 +101,9 @@ export default function CheckTheFacts({ onClose }) {
       </Card>
 
       <div className="flex gap-3 justify-end">
+        {step === 'check' && (
+          <Button onClick={() => { onComplete?.(); onClose(); }}>{t('common.finish')}</Button>
+        )}
         <Button variant="outline" onClick={onClose} style={{ borderRadius: '12px' }}>
           {t('common.close')}
         </Button>

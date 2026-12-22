@@ -1,3 +1,4 @@
+import { activeOnly } from '@/lib/goalProgress';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -39,6 +40,8 @@ export default function AiJournalSuggestions({ entry, onClose }) {
   const goalsQuery = useQuery({
     queryKey: ['goals', userEmail, 'active'],
     queryFn: () => base44.entities.Goal.filter({ created_by: userEmail, status: 'active' }),
+    select: activeOnly,
+    refetchOnMount: 'always',
     enabled: Boolean(userEmail),
     initialData: [],
     staleTime: 300000

@@ -40,20 +40,48 @@ const EXERCISE_CONTENT_CATALOGS = [
   EXERCISE_CONTENT_TRANSLATIONS_BATCH_1
 ];
 
-function findCatalogLocale(exercise, locale) {
-  const identity = getExerciseIdentity(exercise);
+// Only titles explicitly reusing the same seven translations in Batch 6
+// and the legacy catalog are aliases. Similar exercises can have different steps.
+const families = [
+  ['5-4-3-2-1 Sensory Grounding', '5-4-3-2-1 Grounding', '5-4-3-2-1 Grounding Technique', 'Five Senses Grounding'],
+  ['Body Scan Awareness', 'Sleep Body Scan', 'Body Scan Meditation', 'Full Body Scan Meditation'],
+  ['Thought Record', 'Thought Record Challenge', 'Cognitive Reframing Worksheet'],
+  ['Activity Scheduling', 'Behavioral Activation Scheduling', 'Behavioral Activation'],
+  ['Pleasure & Mastery Tracking', 'Pleasure-Mastery Balance'],
+  ['Urge Surfing', 'Urge Surfing Basics'],
+  ['Worry Postponement', 'Scheduled Worry Time'],
+];
 
-  for (const catalog of EXERCISE_CONTENT_CATALOGS) {
-    const directMatch = catalog[identity];
-    if (directMatch?.[locale]) return directMatch[locale];
+function normalizeTitle(value) {
+  return String(value || '').normalize('NFKC').replace(/[‐‑‒–—−־]/g, '-')
+    .trim().replace(/\s+/g, ' ').toLowerCase();
+}
 
-    const titleMatch = Object.values(catalog).find(
-      (translations) => translations.en?.title === exercise?.title
-    );
-    if (titleMatch?.[locale]) return titleMatch[locale];
+const canonical = new Map(families.flatMap(group => group.map(title => [title, group[0]])));
+const byKey = new Map();
+const byTitle = new Map();
+for (const catalog of EXERCISE_CONTENT_CATALOGS) {
+  for (const [key, entry] of Object.entries(catalog)) {
+    byKey.set(key, entry);
+    for (const language of SUPPORTED_APP_LOCALES) {
+      const title = normalizeTitle(entry[language]?.title);
+      if (title) byTitle.set(language + ':' + title, entry);
+    }
   }
+}
 
-  return {};
+// Earlier API versions used this title before the catalog was revised.
+byTitle.set('en:approach vs avoidance', byTitle.get('en:approach instead of avoidance'));
+
+function catalogEntry(exercise) {
+  const language = normalizeAppLocale(exercise?.language, 'en');
+  const title = normalizeTitle(exercise?.title);
+  return byKey.get(getExerciseIdentity(exercise)) || byKey.get(exercise?.id)
+    || byTitle.get(language + ':' + title) || byTitle.get('en:' + title);
+}
+
+function findCatalogLocale(exercise, locale) {
+  return catalogEntry(exercise)?.[locale] || {};
 }
 
 function getLocaleObject(exercise, locale) {
@@ -84,6 +112,10 @@ export function getExerciseIdentity(exercise) {
   return exercise?.slug || exercise?.translation_key || exercise?.source_id || exercise?.id || exercise?.title;
 }
 
+function formatInstructions(steps) {
+  return steps?.map((step, i) => `${i + 1}. ${step.title}: ${step.description}`).join('\n\n');
+}
+
 export function localizeExercise(exercise, requestedLocale) {
   if (!exercise || typeof exercise !== 'object') return exercise;
 
@@ -95,9 +127,7 @@ export function localizeExercise(exercise, requestedLocale) {
     localizedFields.detailed_steps = localizedFields.detailed_steps || localizedFields.steps.map(
       (step, index) => ({ step_number: index + 1, ...step })
     );
-    localizedFields.instructions = localizedFields.instructions || localizedFields.steps.map(
-      (step, index) => `${index + 1}. ${step.title}: ${step.description}`
-    ).join('\n\n');
+    localizedFields.instructions = localizedFields.instructions || formatInstructions(localizedFields.steps);
   }
 
   const hasLocalizedFields = Object.keys(localizedFields).length > 0;
@@ -129,60 +159,66 @@ export function localizeExercise(exercise, requestedLocale) {
   };
 }
 
-function getCatalogDeduplicationKey(exercise, localizedExercise, locale) {
-  const sourceTitle = String(exercise?.title || '').trim().toLocaleLowerCase('en');
-  const localizedTitle = String(localizedExercise?.title || '').trim().toLocaleLowerCase(locale);
-  if (!sourceTitle && !localizedTitle) return getExerciseIdentity(exercise);
-
-  const matchesCatalogTitle = EXERCISE_CONTENT_CATALOGS.some((catalog) =>
-    Object.values(catalog).some((translations) => {
-      const canonicalSourceTitle = String(translations.en?.title || '').trim().toLocaleLowerCase('en');
-      const canonicalLocalizedTitle = String(translations[locale]?.title || '').trim().toLocaleLowerCase(locale);
-      return canonicalSourceTitle === sourceTitle || canonicalLocalizedTitle === localizedTitle;
-    })
-  );
-
-  return matchesCatalogTitle
-    ? `catalog::${localizedTitle || sourceTitle}`
-    : `${String(exercise?.category || '')}::${sourceTitle || localizedTitle}`;
+function combineRows(group) {
+  const { preferred, rows } = group;
+  const unique = [...new Map(rows.map(row => [row.id || getExerciseIdentity(row), row])).values()];
+  const latest = unique.map(row => row.last_completed).filter(date => Number.isFinite(Date.parse(date)))
+    .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+  const distinct = values => [...new Set(values.filter(Boolean))];
+  return {
+    ...preferred,
+    aliasIds: distinct(unique.map(row => row.id)),
+    searchTitles: distinct(rows.map(row => row.title)),
+    categories: distinct(rows.map(row => row.category)),
+    duration_options: distinct(rows.flatMap(row => row.duration_options || [])).sort((a, b) => a - b),
+    favoriteIds: unique.filter(row => row.favorite).map(row => row.id),
+    favorite: unique.some(row => row.favorite),
+    completed_count: unique.reduce((n, row) => n + (Number(row.completed_count) || 0), 0),
+    total_time_practiced: unique.reduce((n, row) => n + (Number(row.total_time_practiced) || 0), 0),
+    last_completed: latest || null,
+  };
 }
 
 export function localizeExerciseCollection(exercises, requestedLocale) {
-  const locale = normalizeAppLocale(requestedLocale);
-  const source = Array.isArray(exercises) ? exercises : [];
-  const localizedByIdentity = new Map();
-
-  for (const exercise of source) {
-    const identity = getExerciseIdentity(exercise);
-    const language = normalizeAppLocale(exercise?.language || 'en');
-    const existing = localizedByIdentity.get(identity);
-    const priority = language === locale ? 3 : language === 'en' ? 2 : 1;
-
-    if (!existing || priority > existing.priority) {
-      localizedByIdentity.set(identity, { exercise, priority });
+  const locale = normalizeAppLocale(requestedLocale, 'en');
+  const groups = new Map();
+  for (const row of Array.isArray(exercises) ? exercises : []) {
+    if (!row || !getExerciseIdentity(row)) continue;
+    const direct = catalogEntry(row);
+    let localized = localizeExercise(row, locale);
+    const entry = direct || byTitle.get(locale + ':' + normalizeTitle(localized.title));
+    if (!direct && entry && !localized.steps && !localized.detailed_steps?.length && !localized.instructions) {
+      // A title-only localized alias should open the full translated instructions.
+      localized = localizeExercise({ ...row, title: entry.en.title }, locale);
     }
-  }
-
-  const localizedBySourceTitle = new Map();
-
-  for (const { exercise } of localizedByIdentity.values()) {
-    const localizedExercise = localizeExercise(exercise, locale);
-    const deduplicationKey = getCatalogDeduplicationKey(exercise, localizedExercise, locale);
-    const existing = localizedBySourceTitle.get(deduplicationKey);
-    const priority =
-      (String(exercise?.id || '').startsWith('local-') ? 0 : 10) +
-      (exercise?.favorite ? 2 : 0) +
-      (Number(exercise?.completed_count) > 0 ? 1 : 0);
-
-    if (!existing || priority > existing.priority) {
-      localizedBySourceTitle.set(deduplicationKey, {
-        exercise: localizedExercise,
-        priority
-      });
+    const source = entry?.en.title;
+    const primary = canonical.get(source) || source;
+    // A custom exercise with its own translated steps is a separate version.
+    const custom = entry && (localized.steps !== entry[locale]?.steps ||
+      localized.detailed_steps?.some((step, i) => step.description !== localized.steps?.[i]?.description
+        || step.title !== localized.steps?.[i]?.title) ||
+      localized.detailed_steps?.length !== localized.steps?.length ||
+      localized.instructions !== formatInstructions(entry[locale]?.steps));
+    const key = entry && !custom ? 'catalog:' + primary : 'id:' + getExerciseIdentity(row);
+    const language = normalizeAppLocale(row.language, 'en');
+    const rank = (source === primary ? 100 : 0) + (language === locale ? 20 : language === 'en' ? 10 : 0)
+      + (String(row.id).startsWith('local-') ? 0 : 1);
+    const group = groups.get(key) || { rows: [] };
+    group.rows.push(localized);
+    if (!group.preferred || rank > group.rank ||
+      (rank === group.rank && String(row.id) < String(group.preferred.id))) {
+      group.preferred = localized;
+      group.rank = rank;
     }
+    groups.set(key, group);
   }
+  return Array.from(groups.values(), combineRows);
+}
 
-  return Array.from(localizedBySourceTitle.values(), ({ exercise }) => exercise);
+export function matchesExerciseSearch(exercise, query, plannerTitle) {
+  const needle = normalizeTitle(query);
+  return !needle || [plannerTitle, exercise.title, exercise.description, ...exercise.searchTitles, ...(exercise.tags || [])]
+    .some(text => typeof text === 'string' && normalizeTitle(text).includes(needle));
 }
 
 export function hasExerciseLocale(exercise, requestedLocale) {

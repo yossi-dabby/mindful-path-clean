@@ -22,10 +22,12 @@ import QuickStartPanel from '../components/exercises/QuickStartPanel';
 import InteractiveBreathingTool from '../components/exercises/InteractiveBreathingTool';
 import PullToRefresh from '../components/utils/PullToRefresh';
 import { mergeExercises, validateExercisesTaxonomy } from '../components/exercises/exercisesData';
-import { localizeExerciseCollection } from '../components/exercises/exerciseLocalization';
+import { localizeExerciseCollection, matchesExerciseSearch } from '../components/exercises/exerciseLocalization';
 import { getExercisePlanner } from '../components/exercises/exercisePlanner';
 import { getCurrentAppLocale } from '../components/i18n/appLocale';
-import { mergeExerciseProgress } from '../lib/exerciseProgress';
+import { useAuth } from '@/lib/AuthContext';
+import { useCrossTabInvalidation } from '@/components/utils/useCrossTabInvalidation';
+import { loadExerciseLibrary, saveLibraryCompletion, saveLibraryFavorite } from '@/lib/exerciseLibrary';
 
 const categoryIcons = {
   breathing: Wind,
@@ -68,6 +70,20 @@ export default function Exercises() {
   const categoryScrollerRef = useRef(null);
   const breathingTriggerRef = useRef(null);
 
+  const { toast } = useToast();
+  const { user, isAuthenticated } = useAuth();
+  const enabled = Boolean(isAuthenticated && user?.id && user.email);
+  useCrossTabInvalidation(enabled);
+  const library = useQuery({
+    // Other pages cache raw API rows at ['exercises']. They must never
+    // overwrite a member's merged library or consume its private state.
+    queryKey: ['exercises', 'library', user?.id],
+    enabled,
+    queryFn: ({ signal }) => loadExerciseLibrary(base44.entities, user.email, mergeExercises, signal),
+    retry: 1,
+    staleTime: 0,
+  });
+
   useEffect(() => {
     const tabsList = tabsListRef.current;
     if (!tabsList) return undefined;
@@ -98,158 +114,48 @@ export default function Exercises() {
       resizeObserver?.disconnect();
       window.removeEventListener('resize', keepActiveCategoryVisible);
     };
-  }, [selectedCategory, appLocale]);
+  }, [selectedCategory, appLocale, library.isPending, library.isError]);
 
-  const getStoredLocalFavorites = () => {
-    try {
-      return JSON.parse(localStorage.getItem('local_exercise_favorites') || '{}');
-    } catch {
-      return {};
-    }
-  };
-
-  const applyLocalExerciseState = (exerciseList) => {
-    const localFavorites = getStoredLocalFavorites();
-    return exerciseList.map((exercise) =>
-    exercise.id?.startsWith('local-') ?
-    { ...exercise, favorite: localFavorites[exercise.id] ?? exercise.favorite ?? false } :
-    exercise
-    );
-  };
-
-  const { data: rawExercises, isLoading } = useQuery({
-    queryKey: ['exercises'],
-    queryFn: async () => {
-      try {
-        const [apiExercises, userProgress] = await Promise.all([
-          base44.entities.Exercise.list(),
-          base44.entities.UserExerciseProgress.list('-updated_date', 500)
-        ]);
-        return mergeExerciseProgress(
-          applyLocalExerciseState(mergeExercises(apiExercises)),
-          userProgress
-        );
-      } catch (error) {
-        console.error('Error fetching exercises:', error);
-        return applyLocalExerciseState(mergeExercises([]));
-      }
-    },
-    initialData: applyLocalExerciseState(mergeExercises([]))
-  });
-
-  const exercises = useMemo(
-    () => localizeExerciseCollection(rawExercises, appLocale),
-    [rawExercises, appLocale]
-  );
+  const exercises = useMemo(() => localizeExerciseCollection(library.data?.rows, appLocale),
+    [library.data, appLocale]);
 
   useEffect(() => {
-    if (initialPracticeId.current) {
-      const target = exercises.find((item) => item.id === initialPracticeId.current);
-      initialPracticeId.current = null;
-      if (target) {
-        setSelectedExercise(target);
-        return;
-      }
-    }
-    setSelectedExercise((current) => current ? exercises.find((exercise) => exercise.id === current.id) || current : current);
+    if (!library.data) return;
+    const resolve = id => exercises.find(item => item.aliasIds.includes(id));
+    const target = initialPracticeId.current && resolve(initialPracticeId.current);
+    initialPracticeId.current = null;
+    setSelectedExercise(current => target || (current && resolve(current.id)) || null);
+  }, [exercises, library.data]);
+
+  useEffect(() => {
+    if (import.meta.env.DEV && exercises.length) validateExercisesTaxonomy(exercises);
   }, [exercises]);
 
-  // Dev-only taxonomy validation — runs once after exercises data is ready
-  useEffect(() => {
-    if (exercises && exercises.length > 0) {
-      validateExercisesTaxonomy(exercises);
-    }
-  }, [exercises]);
+  const refreshLibrary = () => {
+    emitInvalidation([['exercises']]);
+    return queryClient.invalidateQueries({ queryKey: ['exercises'] });
+  };
 
   const completeMutation = useMutation({
-    mutationFn: async ({ exercise, duration }) => {
-      try {
-        return await base44.entities.Exercise.update(exercise.id, {
-          completed_count: (exercise.completed_count || 0) + 1,
-          last_completed: new Date().toISOString(),
-          total_time_practiced: (exercise.total_time_practiced || 0) + (duration || 0)
-        });
-      } catch (error) {
-        console.error('Error updating exercise:', error);
-        throw error;
-      }
-    },
-    onMutate: async ({ exercise, duration }) => {
-      await queryClient.cancelQueries({ queryKey: ['exercises'] });
-      const previousExercises = queryClient.getQueryData(['exercises']);
-      const previousSelectedExercise = selectedExercise;
-      const optimisticExercise = {
-        ...exercise,
-        completed_count: (exercise.completed_count || 0) + 1,
-        last_completed: new Date().toISOString(),
-        total_time_practiced: (exercise.total_time_practiced || 0) + (duration || 0)
-      };
-      queryClient.setQueryData(['exercises'], (current = []) =>
-        current.map((item) => item.id === exercise.id ? optimisticExercise : item)
-      );
-      setSelectedExercise((current) => current?.id === exercise.id ? optimisticExercise : current);
-      return { previousExercises, previousSelectedExercise };
-    },
-    onError: (_error, _variables, context) => {
-      if (context?.previousExercises) {
-        queryClient.setQueryData(['exercises'], context.previousExercises);
-      }
-      if (context?.previousSelectedExercise !== undefined) {
-        setSelectedExercise(context.previousSelectedExercise);
-      }
-    },
+    mutationFn: ({ exercise, duration }) =>
+      saveLibraryCompletion(base44.entities.UserExerciseProgress, user.email, exercise.id, duration),
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['exercises'] });
       queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
       emitInvalidation([['memberActivity']]);
+      return refreshLibrary();
     }
   });
 
   const toggleFavoriteMutation = useMutation({
-    mutationFn: async (exercise) => {
-      try {
-        return await base44.entities.Exercise.update(exercise.id, {
-          favorite: !exercise.favorite
-        });
-      } catch (error) {
-        console.error('Error toggling favorite:', error);
-        throw error;
-      }
-    },
-    onMutate: async (exercise) => {
-      const previousExercises = queryClient.getQueryData(['exercises']);
-      const previousSelectedExercise = selectedExercise;
-      queryClient.setQueryData(['exercises'], (current = []) =>
-      current.map((item) => item.id === exercise.id ? { ...item, favorite: !item.favorite } : item)
-      );
-      setSelectedExercise((current) => current?.id === exercise.id ? { ...current, favorite: !current.favorite } : current);
-      return { previousExercises, previousSelectedExercise };
-    },
-    onError: (_error, _exercise, context) => {
-      if (context?.previousExercises) {
-        queryClient.setQueryData(['exercises'], context.previousExercises);
-      }
-      if (context?.previousSelectedExercise) {
-        setSelectedExercise(context.previousSelectedExercise);
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['exercises'] });
-    }
+    mutationFn: exercise => saveLibraryFavorite(base44.entities.UserExerciseProgress, user.email, exercise),
+    onError: () => toast({ variant: 'destructive', title: t('progress_ui.activity.save_error') }),
+    onSettled: refreshLibrary,
   });
 
-  const filteredExercises = exercises.filter((exercise) => {
-    // Breathing exercises are handled by the new Interactive Breathing Tool
-    if (exercise.category === 'breathing') return false;
-    const matchesCategory = selectedCategory === 'all' || exercise.category === selectedCategory;
-    const matchesSearch = !searchQuery ||
-    getExercisePlanner(exercise, appLocale)?.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    exercise.title && exercise.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    exercise.description && exercise.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    exercise.tags && exercise.tags.some((tag) => tag && typeof tag === 'string' && tag.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesFavorite = !showFavoritesOnly || exercise.favorite;
-
-    return matchesCategory && matchesSearch && matchesFavorite;
+  const filteredExercises = exercises.filter(exercise => {
+    const matchesCategory = selectedCategory === 'all' || exercise.categories.includes(selectedCategory);
+    return matchesCategory && (!showFavoritesOnly || exercise.favorite)
+      && matchesExerciseSearch(exercise, searchQuery, getExercisePlanner(exercise, appLocale)?.title);
   });
 
   const categories = [
@@ -282,7 +188,6 @@ export default function Exercises() {
     }
   }, []);
 
-  const { toast } = useToast();
   const saveSession = useMutation({
     mutationFn: session => saveBreathingSession(base44.entities.UserExerciseProgress, session),
     onSuccess: () => {
@@ -298,7 +203,16 @@ export default function Exercises() {
   }, []);
 
 
-  if (isLoading) {
+  if (library.isError && !library.data) {
+    return (
+      <div className="p-6 text-center space-y-3" role="alert">
+        <p>{t('progress_ui.common.load_error')}</p>
+        <Button onClick={() => library.refetch()}>{t('common.retry')}</Button>
+      </div>
+    );
+  }
+
+  if (!enabled || library.isPending) {
     return (
       <div className="min-h-dvh flex items-center justify-center p-4">
         <div className="w-full max-w-2xl text-center space-y-2">
@@ -317,13 +231,20 @@ export default function Exercises() {
         <Button variant={showFavoritesOnly ? 'secondary' : 'outline'} aria-pressed={showFavoritesOnly} onClick={() => setShowFavoritesOnly(!showFavoritesOnly)} className="h-auto whitespace-normal"><Star className="h-4 w-4" />{t('exercises.favorites')}{showFavoritesOnly && ` (${exercises.filter((e) => e.favorite).length})`}</Button>
       </LibraryPageHeader>
 
-        {/* Search Bar */}
+        {(library.data?.partial || library.isError) && (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-card p-3">
+          <span>{t(library.isError ? 'progress_ui.common.load_error' : 'exercises.partial_catalog')}</span>
+          <Button variant="outline" disabled={library.isFetching} onClick={() => library.refetch()}>{t('common.retry')}</Button>
+        </div>
+      )}
+      {/* Search Bar */}
       <div className="mb-5">
         <div className="relative">
           <Search className="text-primary lucide lucide-search absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 w-5 h-5" />
           <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label={t('exercises.search_placeholder')}
                 placeholder={t('exercises.search_placeholder')} className="bg-secondary/70 text-foreground px-8 py-1 font-normal tracking-[0.001em] leading-6 rounded-[var(--radius-control)] flex h-9 w-full border border-input/90 shadow-[var(--shadow-sm)] transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 rtl:pl-3 rtl:pr-10"
 
                 style={{ borderRadius: '28px' }} />

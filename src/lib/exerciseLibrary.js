@@ -44,8 +44,10 @@ export async function saveLibraryFavorite(entity, email, exercise) {
 export async function loadExerciseAudio(entity, ids) {
   const keys = [...new Set(ids.filter(Boolean))];
   const results = await Promise.allSettled(keys.map(id => entity.filter({ linked_exercise_id: id })));
+  // The scoped filter also returns legacy projections without the link field.
+  // Keep these, while rejecting any explicitly mismatched link.
   const rows = results.flatMap((result, index) => result.status === 'fulfilled'
-    ? result.value.filter(row => row.linked_exercise_id === keys[index]) : []);
+    ? result.value.filter(row => row?.id && (row.linked_exercise_id == null || row.linked_exercise_id === keys[index])) : []);
   if (results.length && results.every(result => result.status === 'rejected')) throw results[0].reason;
   return [...new Map(rows.map(row => [row.id, row])).values()];
 }

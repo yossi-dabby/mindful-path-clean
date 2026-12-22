@@ -114,3 +114,10 @@ it('keeps every distinct recording and fetches separately linked audio across or
   expect(await loadExerciseAudio({ filter }, scan.aliasIds)).toEqual([{ id: 'recording', linked_exercise_id: 'two' }]);
   expect(filter.mock.calls.map(([q]) => q.linked_exercise_id).sort()).toEqual(['local-grounding-body-scan', 'one', 'three', 'two']);
 });
+
+it('retains a projected recording without a link field once when the API already filtered it', async () => {
+  const clip = { id: 'sample', title: 'Guided' };
+  const filter = vi.fn(async () => [clip]);
+  expect(await loadExerciseAudio({ filter }, ['a', 'b'])).toEqual([clip]);
+  expect(filter.mock.calls).toEqual([[{ linked_exercise_id: 'a' }], [{ linked_exercise_id: 'b' }]]);
+});

@@ -10,7 +10,7 @@ import ExerciseMediaBadge from './ExerciseMediaBadge';
 function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExercise, onToggleFavorite }) {
   const { t, i18n } = useTranslation();
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-7">
+    <div data-testid="exercise-library" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-7">
       {exercises.map((exercise, index) => {
         const planner = getExercisePlanner(exercise, i18n.resolvedLanguage || i18n.language);
         const Icon = categoryIcons[exercise.category] || Play;
@@ -21,7 +21,7 @@ function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExe
             key={exercise.id}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.05 }}>
+            transition={{ delay: Math.min(index, 5) * 0.04 }}>
 
             <Card className="bg-card text-card-foreground rounded-[32px] backdrop-blur-[10px] border border-border/80 shadow-[var(--shadow-md)] hover:shadow-[var(--shadow-lg)] transition-all cursor-pointer group relative overflow-hidden"
 

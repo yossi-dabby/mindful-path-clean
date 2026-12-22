@@ -73,6 +73,7 @@ export function installExerciseProgressAdapter(base44) {
   };
 
   if (originalList) {
+    Object.defineProperty(exerciseEntity, 'listCatalog', { value: originalList });
     exerciseEntity.list = (...args) => originalList(...args).then(mergeWithCurrentUserProgress);
   }
   if (originalFilter) {

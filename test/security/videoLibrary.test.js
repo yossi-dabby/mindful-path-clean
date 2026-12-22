@@ -23,7 +23,7 @@ describe('Member video catalog', () => {
       expect(byId.has(item.related)).toBe(true);
       expect(!!byId.get(item.related).series).not.toBe(!!item.series);
     }
-    for (const key of ['onlyEnglish','seeAll','videos','explore','related','trackLoading']) expect(ui[key]?.trim()).toBeTruthy();
+    for (const key of ['subtitleLanguages','seeAll','videos','explore','related','trackLoading']) expect(ui[key]?.trim()).toBeTruthy();
     expect(originals.every(item => matches(item, item.english, ui))).toBe(true);
   });
   it('uses numeric elapsed time across both formats, without counting completed items as paused', () => {
@@ -88,8 +88,12 @@ describe('Member video catalog', () => {
     const caption = await controller.track('he');
     expect(caption).toBe(await controller.track('he'));
     const old = await openLibrary(abort.signal, 'CB17');
-    expect(() => old.track('he')).toThrow('INVALID_LANGUAGE');
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['MP08.mp4','MP08.he.vtt','CB17.mp4']
+    const originalCaption = await old.track('he');
+    expect(await old.track('he')).toBe(originalCaption);
+    for (const invalid of ['en', 'he?x', 'constructor', ['he']]) {
+      expect(() => old.track(invalid)).toThrow('INVALID_LANGUAGE');
+    }
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['MP08.mp4','MP08.he.vtt','CB17.mp4','CB17.he.vtt']
       .map(name => 'https://media.mindful-path.me/library-v1/' + name));
     for (const [, init] of fetch.mock.calls) {
       expect(init.credentials).toBe('omit');
@@ -97,7 +101,7 @@ describe('Member video catalog', () => {
     }
     const revoke = vi.spyOn(URL, 'revokeObjectURL');
     abort.abort();
-    for (const src of [controller.video, caption, old.video]) expect(revoke).toHaveBeenCalledWith(src);
+    for (const src of [controller.video, caption, old.video, originalCaption]) expect(revoke).toHaveBeenCalledWith(src);
     revoke.mockRestore();
   });
 });

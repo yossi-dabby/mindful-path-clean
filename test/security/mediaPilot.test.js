@@ -85,17 +85,17 @@ describe('Registered library access', () => {
   const member = { ...me, role: 'user' };
   const root = '/library-v1/';
   const path = root + 'MP21.mp4';
-  it('maps exactly 38 films, 126 subtitles and four art bundles to their private keys', async () => {
+  it('maps exactly 38 films, 228 subtitles and four art bundles to their private keys', async () => {
     const { libraryCatalog } = await import('../../src/components/video/catalog.js');
     const { items } = libraryCatalog('en');
     const { run, bucket } = prepare(member);
     const files = new Map();
     for (const item of items) {
       files.set(item.id + '.mp4', item.file && 'legacy-cbt/' + item.file);
-      if (item.series) for (const lang of ['he', 'es', 'fr', 'de', 'it', 'pt']) files.set(item.id + '.' + lang + '.vtt', null);
+      for (const lang of ['he', 'es', 'fr', 'de', 'it', 'pt']) files.set(item.id + '.' + lang + '.vtt', null);
     }
     for (let i = 0; i < 4; i++) files.set('covers' + i + '.json', null);
-    expect(files.size).toBe(168);
+    expect(files.size).toBe(270);
     for (const [name, legacy] of files) {
       const response = await run(root + name, { ...auth, Origin: 'https://localhost' }, 'HEAD');
       expect(response.status, name).toBe(200);
@@ -117,20 +117,27 @@ describe('Registered library access', () => {
     expect((await run(movie, { Cookie: Cookie.replace('mplibrary', 'mp01') })).status).toBe(401);
     expect((await run(path, { Cookie, Origin: 'https://localhost' })).status).toBe(401);
     expect(bucket.head).not.toHaveBeenCalled();
+    const track = root + 'CB17.pt.vtt';
+    const caption = await run(track, { Cookie });
+    expect(caption.status).toBe(200);
+    expect(caption.headers.get('content-type')).toBe('text/vtt; charset=utf-8');
+    expect(caption.headers.get('cache-control')).toContain('no-store');
+    expect(bucket.get).toHaveBeenLastCalledWith('library-v1/CB17.pt.vtt', expect.anything());
     const result = await run(path, { Cookie, Range: 'bytes=1-3' });
     expect(result.status).toBe(206);
     expect(result.headers.get('content-range')).toBe('bytes 1-3/10');
     expect(await result.text()).toBe('123');
     expect((await run(root + 'session', { Cookie }, 'DELETE')).status).toBe(204);
     expect((await run(path, { Cookie })).status).toBe(401);
+    expect((await run(track, { Cookie })).status).toBe(401);
   });
   it('rejects anonymous, cross-site, invalid or non-catalog objects before storage', async () => {
     const { run, bucket } = prepare(member);
-    for (const name of ['MP00.mp4','MP22.mp4','MP01.en.vtt','CB18.mp4','CB01.he.vtt','CB00.mp4','covers4.json',
+    for (const name of ['MP00.mp4','MP22.mp4','MP01.en.vtt','CB18.mp4','CB00.he.vtt','CB18.fr.vtt','CB01.en.vtt','CB01.HE.vtt','CB01.he.vtt?x=1','CB00.mp4','covers4.json',
       'MP01.mp4?x=1','legacy-cbt/CB01.mp4','MP01-v1.mp4','%2FMP01.mp4']) {
       expect((await run(root + name, auth)).status, name).toBe(404);
     }
-    for (const name of ['MP01.he.vtt','MP21.mp4','CB01.mp4','covers2.json']) {
+    for (const name of ['MP01.he.vtt','MP21.mp4','CB01.mp4','CB01.he.vtt','CB17.pt.vtt','covers2.json']) {
       expect((await run(root + name)).status).toBe(401);
       expect((await run(root + name, { ...auth, Origin: 'https://elsewhere.invalid' })).status).toBe(403);
     }

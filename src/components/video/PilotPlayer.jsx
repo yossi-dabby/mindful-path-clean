@@ -12,8 +12,8 @@ function Loading({ children }) {
 
 export default function PilotPlayer({ locale, viewerId, open = openPilot, item, poster, onTime, resume = 0 }) {
   const ui = pilotLabels(locale);
-  const hasTracks = !item || !!item.series;
-  const [language, setLanguage] = useState(() => hasTracks ? captionPreference(viewerId, ui.initial) : '');
+  const portrait = Boolean(item?.topic);
+  const [language, setLanguage] = useState(() => captionPreference(viewerId, ui.initial));
   const [waiting, setWaiting] = useState(true);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackAttempt, setTrackAttempt] = useState(0);
@@ -73,12 +73,14 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
     element.kind = 'subtitles';
     element.srclang = language;
     element.label = captions[language];
-    // On small inline screens, keep text legible without covering the face.
+    // Portrait films already have English text in the frame. Keep the translation
+    // below the image, and use the native track when the video goes fullscreen.
     const narrow = window.matchMedia('(max-width: 639px)');
     let nativeFull = false;
     const sync = () => {
       if (!active) return;
-      const inline = narrow.matches && !nativeFull && !document.fullscreenElement && !video.webkitDisplayingFullscreen;
+      const inline = (portrait || narrow.matches) && !nativeFull &&
+        document.fullscreenElement !== video && !video.webkitDisplayingFullscreen;
       element.track.mode = inline ? 'hidden' : 'showing';
       setCue(inline ? Array.from(element.track.activeCues || [], item => item.text).join(' ') : '');
     };
@@ -96,7 +98,21 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
       setTrackLoading(false);
       setSubError(true);
     };
-    element.onload = () => { if (active) { setTrackLoading(false); sync(); } };
+    element.onload = () => {
+      if (!active) return;
+      // Native fullscreen hides our external caption band. Reserve the lower
+      // part of the portrait frame for the original burned-in English text.
+      if (portrait) {
+        for (const entry of Array.from(element.track.cues || [])) {
+          if ('snapToLines' in entry && entry.line === 'auto') {
+            entry.snapToLines = false;
+            entry.line = 8;
+          }
+        }
+      }
+      setTrackLoading(false);
+      sync();
+    };
     element.onerror = fail;
     Promise.resolve().then(() => source.track(language)).then(url => {
       if (!active) return;
@@ -114,7 +130,7 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
       element.track.mode = 'disabled';
       element.remove();
     };
-  }, [language, source, error, trackAttempt]);
+  }, [language, source, error, trackAttempt, portrait]);
 
   const retry = () => {
     started.current = performance.now();
@@ -158,16 +174,17 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
           setReady(null);
           setSource(null);
           setBuffered(true);
-        }} style={{ display: 'block', width: '100%', objectFit: 'contain', aspectRatio: hasTracks ? '16/9' : '9/16', maxHeight: '70dvh', background: '#071c21' }} />
+        }} style={{ display: 'block', width: '100%', objectFit: 'contain', aspectRatio: portrait ? '9/16' : '16/9',
+          maxHeight: portrait && language ? 'clamp(9rem, calc(100dvh - 10rem), 64dvh)' : '70dvh', background: '#071c21' }} />
       {waiting && <Loading>{ui.loading}</Loading>}
       {language && <div dir={language === 'he' ? 'rtl' : 'ltr'} lang={language}
-        className="mp-caption bg-[#0c282c] px-3 py-2 text-center text-base leading-6 text-white sm:hidden"
-        style={{ minHeight: '5.5rem' }}>{cue}</div>}
+        className={`mp-caption bg-[#0c282c] px-3 py-2 text-center text-base leading-6 text-white ${portrait ? '' : 'sm:hidden'}`}
+        style={{ minHeight: '5.5rem', display: portrait ? 'grid' : undefined, alignItems: 'center', textWrap: 'balance', overflowWrap: 'anywhere' }}>{cue}</div>}
       <div className="mp-controls flex flex-wrap items-center justify-between gap-3 p-4">
         <span className="text-sm">{ui.audio}</span>
         {import.meta.env.VITE_MP01_DIAGNOSTICS === '1' && ready !== null &&
           <output dir="ltr" className="text-xs tabular-nums">{source.progressive ? 'Stream' : 'Full'} · {ready} s</output>}
-        {hasTracks && <label className="flex max-w-full flex-wrap items-center gap-3">{ui.label}
+        <label className="flex max-w-full flex-wrap items-center gap-3">{ui.label}
           <select value={language} onChange={e => {
             rememberCaption(viewerId, e.target.value);
             setLanguage(e.target.value);
@@ -176,7 +193,7 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
             <option value="">{ui.off}</option>
             {Object.entries(captions).map(([code, label]) => <option key={code} lang={code} value={code}>{label}</option>)}
           </select>
-        </label>}
+        </label>
       </div>
       {trackLoading && <Loading>{(videoLibraryCopy[locale] || videoLibraryCopy.en).trackLoading}</Loading>}
       {subError && <div className="p-4" role="alert">{ui.trackError} <button className="min-h-11 px-3 underline" onClick={() => setTrackAttempt(value => value + 1)}>{ui.retry}</button></div>}

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SUPPORTED_APP_LOCALES } from '../../src/components/i18n/appLocale.js';
 import { LOCAL_EXERCISES, mergeExercises } from '../../src/components/exercises/exercisesData.js';
 import { localizeExercise, localizeExerciseCollection, matchesExerciseSearch } from '../../src/components/exercises/exerciseLocalization.js';
-import { loadExerciseLibrary, saveLibraryCompletion, saveLibraryFavorite } from '../../src/lib/exerciseLibrary.js';
+import { loadExerciseAudio, loadExerciseLibrary, saveLibraryCompletion, saveLibraryFavorite } from '../../src/lib/exerciseLibrary.js';
 
 // Reproduce the non-breathing library using only titles and synthetic IDs.
 const extra = ['Post-Setback Reset Plan', 'Safe Place Visualization', 'Self-Compassion Break',
@@ -96,4 +96,21 @@ describe('Exercise catalog QA', () => {
     const entities = { Exercise: { list: async () => remote }, UserExerciseProgress: { filter: async () => { throw Error('offline'); } } };
     await expect(loadExerciseLibrary(entities, 'member', mergeExercises)).rejects.toThrow('offline');
   });
+});
+
+it('keeps every distinct recording and fetches separately linked audio across original ids', async () => {
+  const rows = localizeExerciseCollection(mergeExercises([
+    { id: 'one', title: 'Body Scan Meditation', video_url: '/video1', audio_url: '/audio1' },
+    { id: 'two', title: 'Sleep Body Scan', video_url: '/video1', audio_url: '/audio2' },
+    { id: 'three', title: 'Full Body Scan Meditation', video_url: '/video2' },
+  ]), 'he');
+  const scan = rows.find(row => row.id === 'local-grounding-body-scan');
+  expect(scan.videoUrls).toEqual(['/video1', '/video2']);
+  expect(scan.audioUrls).toEqual(['/audio1', '/audio2']);
+  const filter = vi.fn(async ({ linked_exercise_id: id }) => {
+    if (id === 'three') throw Error('Unavailable');
+    return [{ id: 'recording', linked_exercise_id: 'two' }, { id: 'other', linked_exercise_id: 'unrelated' }];
+  });
+  expect(await loadExerciseAudio({ filter }, scan.aliasIds)).toEqual([{ id: 'recording', linked_exercise_id: 'two' }]);
+  expect(filter.mock.calls.map(([q]) => q.linked_exercise_id).sort()).toEqual(['local-grounding-body-scan', 'one', 'three', 'two']);
 });

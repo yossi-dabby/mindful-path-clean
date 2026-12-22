@@ -1,3 +1,4 @@
+import { loadExerciseAudio } from '../../lib/exerciseLibrary.js';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -150,11 +151,12 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
   instructionSteps.map((step, index) => `${index + 1}. ${step.title ? `${step.title}: ` : ''}${step.description || ''}`).join('\n\n') :
   [exercise.description, exercise.detailed_description].filter(Boolean).join('\n\n'));
 
-  // Fetch linked audio content
-  const { data: audioContent } = useQuery({
-    queryKey: ['audioContent', exercise.id],
-    queryFn: () => base44.entities.AudioContent.filter({ linked_exercise_id: exercise.id }),
-    initialData: []
+  const ids = exercise.aliasIds?.length ? exercise.aliasIds : [exercise.id];
+  const videos = exercise.videoUrls || [exercise.video_url].filter(Boolean);
+  const recordings = exercise.audioUrls || [exercise.audio_url].filter(Boolean);
+  const { data: audioContent = [] } = useQuery({
+    queryKey: ['audioContent', ...ids],
+    queryFn: () => loadExerciseAudio(base44.entities.AudioContent, ids),
   });
 
   const handleComplete = async () => {
@@ -357,37 +359,27 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
                   </div>
                       }
 
-                {/* Video Preview */}
-                {exercise.video_url &&
-                      <div>
+                {videos.map((url, index) => (
+                  <div key={url}>
                     <h3 className="text-lg font-semibold text-foreground mb-3">{t('exercise_view.video_demo')}</h3>
                     <div className="aspect-video rounded-xl overflow-hidden bg-gray-900">
-                      <iframe
-                            src={exercise.video_url}
-                            className="w-full h-full"
-                            allowFullScreen
-                            title={planner?.title || exercise.title} />
-
+                      <iframe src={url} className="w-full h-full" loading="lazy" allowFullScreen
+                        title={[planner?.title || exercise.title, videos.length > 1 && index + 1].filter(Boolean).join(' ')} />
                     </div>
                   </div>
-                      }
+                ))}
 
-                {/* Audio URL */}
-                {exercise.audio_url &&
-                      <div className="bg-card rounded-xl p-4 border border-purple-200">
+                {recordings.map(url => (
+                  <div key={url} className="bg-card rounded-xl p-4 border border-purple-200">
                     <div className="flex items-center gap-2 mb-3">
                       <Headphones className="w-5 h-5 text-purple-600" />
                       <h3 className="text-lg font-semibold text-foreground">{t('exercise_view.audio_guide')}</h3>
                     </div>
-                    <audio
-                          controls
-                          className="w-full"
-                          src={exercise.audio_url}>
-
+                    <audio controls preload="none" className="w-full" src={url}>
                       {t('exercise_view.audio_unsupported')}
                     </audio>
                   </div>
-                      }
+                ))}
 
                 {/* Tags */}
                 {exercise.tags?.length > 0 &&

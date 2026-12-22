@@ -38,3 +38,14 @@ export async function saveLibraryFavorite(entity, email, exercise) {
     await updateProgress(entity, email, id, () => ({ favorite: !exercise.favorite }));
   }
 }
+
+// A recording may be linked to a historical ID even when the preferred card
+// is built in. A missing alias must not hide the other available recordings.
+export async function loadExerciseAudio(entity, ids) {
+  const keys = [...new Set(ids.filter(Boolean))];
+  const results = await Promise.allSettled(keys.map(id => entity.filter({ linked_exercise_id: id })));
+  const rows = results.flatMap((result, index) => result.status === 'fulfilled'
+    ? result.value.filter(row => row.linked_exercise_id === keys[index]) : []);
+  if (results.length && results.every(result => result.status === 'rejected')) throw results[0].reason;
+  return [...new Map(rows.map(row => [row.id, row])).values()];
+}

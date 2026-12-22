@@ -85,3 +85,24 @@ test('catalog outage is visible and retry recovers without an early partial grid
   await expect(grid.locator('h3')).toHaveCount(41);
   await expect(warning).toHaveCount(0);
 });
+
+test('one merged exercise exposes recordings owned by each original row', async ({ page }) => {
+  const { db } = await preparePathStage3(page, { populated: false });
+  db.Exercise = [{ ...remote[0], video_url: '/qa-video' }, { ...remote[1], audio_url: '/qa-audio' }];
+  db.UserExerciseProgress = [];
+  await page.route('**/qa-video', route => route.fulfill({ contentType: 'text/html', body: 'QA media' }));
+  await page.route('**/qa-audio*', route => route.abort());
+  await page.route('**/entities/AudioContent**', route => {
+    const query = JSON.parse(new URL(route.request().url()).searchParams.get('q') || '{}');
+    return route.fulfill({ json: query.linked_exercise_id === 'short'
+      ? [{ id: 'clip', linked_exercise_id: 'short', title: 'QA guide', audio_url: '/qa-audio2' }] : [] });
+  });
+  await page.goto('/Exercises');
+  await page.getByRole('textbox').fill('Five Senses Grounding');
+  await page.getByTestId('exercise-library').locator('h3').click();
+  const detail = page.getByRole('dialog', { name: cases[0][2] });
+  await expect(detail.locator('iframe')).toHaveAttribute('src', '/qa-video');
+  await expect(detail.locator('audio')).toHaveAttribute('src', '/qa-audio');
+  await detail.getByRole('tab', { name: /audio/i }).click();
+  await expect(detail.getByText('QA guide')).toBeVisible();
+});

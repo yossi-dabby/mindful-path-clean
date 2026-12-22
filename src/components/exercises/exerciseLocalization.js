@@ -165,8 +165,16 @@ function combineRows(group) {
   const latest = unique.map(row => row.last_completed).filter(date => Number.isFinite(Date.parse(date)))
     .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
   const distinct = values => [...new Set(values.filter(Boolean))];
+  // Media is attached independently of the translated text. Keep every
+  // distinct recording, with the preferred row's recording first.
+  const videos = distinct([preferred.video_url, ...rows.map(row => row.video_url)]);
+  const recordings = distinct([preferred.audio_url, ...rows.map(row => row.audio_url)]);
   return {
     ...preferred,
+    video_url: videos[0],
+    audio_url: recordings[0],
+    videoUrls: videos,
+    audioUrls: recordings,
     aliasIds: distinct(unique.map(row => row.id)),
     searchTitles: distinct(rows.map(row => row.title)),
     categories: distinct(rows.map(row => row.category)),

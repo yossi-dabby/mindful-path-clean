@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useReducer, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getScrollContainer } from '@/lib/scrollContainer';
+import { getScrollContainer } from '../../lib/scrollContainer';
 
 const TabNavigationContext = createContext();
 
@@ -225,7 +225,9 @@ export function TabNavigationProvider({ children, currentPageName }) {
     return true;
   }, [currentTab, tabStacks, navigate]);
 
-  useEffect(() => {
+  // Bind during the route commit. A native Back can arrive before passive
+  // effects run, while the previous page would still ignore the event.
+  useLayoutEffect(() => {
     const handleNativeBack = (event) => {
       if (goBackInTab()) {
         event.preventDefault();

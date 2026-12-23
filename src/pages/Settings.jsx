@@ -534,6 +534,12 @@ export default function Settings() {
               </CardHeader>
               <CardContent className="grid gap-4 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]">
                 <div className="rounded-2xl border border-slate-200 bg-[hsl(var(--card)/0.97)] p-4">
+                  <Button asChild variant="outline" className="min-h-12 w-full rounded-xl">
+                    <Link to="/forgot-password" state={{ fromSettings: true }} aria-describedby="password-reset-help">
+                      {t('auth.forgot.title')}
+                    </Link>
+                  </Button>
+                  <p id="password-reset-help" className="my-3 text-sm text-muted-foreground">{t('auth.forgot.settings_help')}</p>
                   <Button
                     type="button"
                     onClick={logout}

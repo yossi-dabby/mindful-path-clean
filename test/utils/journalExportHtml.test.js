@@ -24,3 +24,17 @@ describe('Journal PDF presentation',()=>{
     expect(buildThoughtRecordHtml({...entry,emotion_intensity:null,outcome_emotion_intensity:3},c)).not.toContain('Reduced by');
   });
 });
+
+it('keeps legacy answers under the original questions and guided answers under the new questions in the PDF', () => {
+  const old = { ...entry, entry_type: 'gratitude', evidence_for: 'QA memory' };
+  const guided = { ...old, custom_fields: { prompt_version: 1 } };
+  const legacyHtml = buildThoughtRecordHtml(old, context('en'));
+  expect(legacyHtml).toContain(context('en').t('journal_ui.form.situation_label'));
+  expect(legacyHtml).not.toContain('What moment are you grateful for today?');
+  const html = buildThoughtRecordHtml(guided, context('en'));
+  expect(html).toContain('What moment are you grateful for today?');
+  expect(html).toContain('Which detail would you like to remember?');
+  expect(html).toContain('QA memory');
+  expect(html).not.toContain(context('en').t('journal_ui.cards.evidence_for'));
+  expect(buildThoughtRecordHtml(guided, context('he'))).toContain('על איזה רגע היום היית רוצה להודות?');
+});

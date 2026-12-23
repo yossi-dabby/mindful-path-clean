@@ -1,3 +1,4 @@
+import { journalQuestions } from './journalQuestions';
 import { practiceMarkState, changePracticeMark } from '@/lib/practiceIdentification';
 import { practiceLabels } from '@/components/i18n/practiceLabels';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
@@ -44,6 +45,7 @@ function ThoughtRecordCard({ entry, ownerEmail, onEdit }) {
   const queryClient = useQueryClient();
   const itemLabel = t('journal_ui.cards.entry_item');
   const locale = i18n.resolvedLanguage || i18n.language || 'en';
+  const prompts = journalQuestions(entry, locale);
   const formattedDate = formatServerTime(entry.created_date, locale);
   const localizeEmotion = (emotion) => t(`journal_ui.taxonomy.emotions.${normalizeKey(emotion)}`, {
     defaultValue: t(`mood_tracker.taxonomy.emotions.${normalizeKey(emotion)}`, { defaultValue: emotion })
@@ -84,7 +86,8 @@ function ThoughtRecordCard({ entry, ownerEmail, onEdit }) {
   const afterIntensity = journalNumberOrNull(entry.outcome_emotion_intensity);
   const hasOutcome = beforeIntensity !== null && afterIntensity !== null;
   const intensityChange = hasOutcome ? beforeIntensity - afterIntensity : 0;
-  const improvement = intensityChange > 0;
+  // A drop in intensity can also mean less joy, gratitude or hope.
+  const improvement = !prompts && intensityChange > 0;
 
   return (
     <Card data-testid="journal-entry-card" data-entry-id={entry.id} className="w-full overflow-hidden border border-border/70 bg-[hsl(var(--card)/0.97)] shadow-md backdrop-blur-xl transition-shadow hover:shadow-lg">
@@ -94,7 +97,7 @@ function ThoughtRecordCard({ entry, ownerEmail, onEdit }) {
           <div className="min-w-0 flex-1">
             <time className="mb-1 block text-sm text-muted-foreground" dateTime={entry.created_date}>{formattedDate}</time>
             {expanded ? (
-              <RichSection title={t('journal_ui.form.situation_label')} html={entry.situation} />
+              <RichSection title={prompts?.situation || t('journal_ui.form.situation_label')} html={entry.situation} />
             ) : ai && hasSummary ? (
               <AiEntrySummary entry={entry} onSummaryGenerated={() => {
                 setHasSummary(true);
@@ -173,7 +176,7 @@ function ThoughtRecordCard({ entry, ownerEmail, onEdit }) {
               </div>
             )}
             {/[^\s\u200B]/.test(journalPreviewText(entry.automatic_thoughts)) && (
-              <RichSection title={t('journal_ui.cards.automatic_thoughts')} html={entry.automatic_thoughts} />
+              <RichSection title={prompts?.automatic_thoughts || t('journal_ui.cards.automatic_thoughts')} html={entry.automatic_thoughts} />
             )}
             {(entry.cognitive_distortions || []).length > 0 && (
               <section>
@@ -182,9 +185,9 @@ function ThoughtRecordCard({ entry, ownerEmail, onEdit }) {
                   <Badge key={distortion} variant="outline" className="rounded-full text-xs">{localizeDistortion(distortion)}</Badge>)}</div>
               </section>
             )}
-            {entry.evidence_for && <RichSection title={t('journal_ui.cards.evidence_for')} html={entry.evidence_for} />}
-            {entry.evidence_against && <RichSection title={t('journal_ui.cards.evidence_against')} html={entry.evidence_against} />}
-            {entry.balanced_thought && <RichSection title={t('journal_ui.cards.balanced_thought')} html={entry.balanced_thought}
+            {entry.evidence_for && <RichSection title={prompts?.evidence_for || t('journal_ui.cards.evidence_for')} html={entry.evidence_for} />}
+            {entry.evidence_against && <RichSection title={prompts?.evidence_against || t('journal_ui.cards.evidence_against')} html={entry.evidence_against} />}
+            {entry.balanced_thought && <RichSection title={prompts?.balanced_thought || t('journal_ui.cards.balanced_thought')} html={entry.balanced_thought}
               className="rounded-2xl border border-border bg-secondary/70 p-4" />}
 
             {(entry.homework_tasks || []).length > 0 && (

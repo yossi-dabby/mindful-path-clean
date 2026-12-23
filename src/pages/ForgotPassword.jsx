@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import AuthLayout from "@/components/AuthLayout";
 
 export default function ForgotPassword() {
   const { t } = useTranslation();
+  const fromSettings = useLocation().state?.fromSettings === true;
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState(() => searchParams.get("email") || "");
   const [loading, setLoading] = useState(false);
@@ -38,9 +39,9 @@ export default function ForgotPassword() {
       title={t("auth.forgot.title")}
       subtitle={t("auth.forgot.subtitle")}
       footer={
-        <Link to="/login" className="text-primary font-medium hover:underline">
+        <Link to={fromSettings ? "/Settings#settings-account" : "/login"} className="text-primary font-medium hover:underline">
           <ArrowLeft className="me-1 inline h-3 w-3 rtl:rotate-180" />
-          {t("auth.forgot.back")}
+          {t(fromSettings ? "settings.account.title" : "auth.forgot.back")}
         </Link>
       }
     >

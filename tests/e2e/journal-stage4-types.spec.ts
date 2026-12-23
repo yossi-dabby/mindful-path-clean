@@ -10,7 +10,14 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     const types=[['cbt_standard',copy.templates.default.cbt.name],['gratitude',copy.templates.default.gratitude.name],['anxiety_log',copy.templates.default.anxiety.name],['mood_journal',copy.templates.default.mood.name],['custom','QA personal template']];
     for(const [type,name]of types){
       const form=await openJournalTemplate(page,language,name);
-      await expect(form.getByRole('textbox',{name:copy.form.situation_label,exact:true})).toBeVisible();
+      const prompts = language === 'he'
+        ? { gratitude: 'על איזה רגע היום היית רוצה להודות?', anxiety_log: 'מה קרה כשהרגשת שהחרדה עולה?', mood_journal: 'מתי הבחנת בשינוי במצב הרוח שלך?' }
+        : { gratitude: 'What moment are you grateful for today?', anxiety_log: 'What was happening when you noticed the anxiety?', mood_journal: 'When did you notice a change in your mood?' };
+      const first = prompts[type as keyof typeof prompts] || copy.form.situation_label;
+      await expect(form.getByRole('textbox',{name:first,exact:true})).toBeVisible();
+      if (first !== copy.form.situation_label) {
+        await expect(form.getByRole('textbox', { name: copy.form.thoughts_label, exact: true })).toHaveCount(0);
+      }
       if(language==='he')await expect(form.locator('.ql-editor').first()).toHaveCSS('direction','rtl');
       await advanceJournalToSave(page,language,'QA '+type,{rich:type==='cbt_standard',onStep:type==='cbt_standard'?async(step,dialog)=>{
         await expect(page.getByTestId('journal-record-content')).toHaveAttribute('data-step',String(step));
@@ -77,6 +84,11 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
       const record=state.db.ThoughtJournal.find(row=>row.entry_type===type);
       expect(record).toBeTruthy();expect(record.automatic_thoughts).toContain('QA '+type);
       expect(record.balanced_thought).toContain('balanced perspective');
+      if (first !== copy.form.situation_label) {
+        expect(record.custom_fields.prompt_version).toBe(1);
+        expect(record.evidence_for).toContain('QA '+type);
+        expect(record.evidence_against).toContain('QA '+type);
+      }
       if(type==='cbt_standard'){
         expect(record.situation).toContain('<strong>');expect(record.linked_goal_id).toBe('qa-active');
         expect(record.tags).toHaveLength(1);expect(record.images).toHaveLength(1);expect(record.audio_notes).toHaveLength(1);
@@ -91,3 +103,47 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     expect(state.writes.filter(write=>write.entity==='ThoughtJournal'&&write.method==='POST')).toHaveLength(5);
   });
 }
+
+test('gratitude offers positive emotions and keeps its own draft separate from standard CBT', async ({page}) => {
+  const state = await prepareJournalStage4(page, {language: 'en', populated: false});
+  const copy = journalCopy('en');
+  await page.goto('/Journal');
+  const title = copy.templates.default.gratitude.name;
+  const dialog = await openJournalTemplate(page, 'en', title);
+  await dialog.locator('.ql-editor').first().fill('QA moment');
+  await dialog.locator('.ql-editor').nth(1).fill('QA meaning');
+  await dialog.getByRole('button', { name: copy.common.continue, exact:true }).click();
+  await dialog.getByRole('button', { name: 'Grateful', exact:true }).click();
+  await dialog.getByRole('button', { name: copy.common.continue, exact:true }).click();
+  await expect(dialog.getByRole('textbox',{name:'Which detail would you like to remember?'})).toBeVisible();
+  await expect(dialog.getByRole('button',{ name:copy.form.analyze_thoughts, exact:true })).toHaveCount(0);
+  await closeJournalDialog(page);
+  const standard = await openJournalTemplate(page, 'en', copy.templates.default.cbt.name);
+  await expect(standard.locator('.ql-editor').first()).not.toContainText('QA moment');
+  await closeJournalDialog(page);
+  const resumed = await openJournalTemplate(page, 'en', title);
+  await expect(resumed.getByRole('textbox',{name:'Which detail would you like to remember?'})).toBeVisible();
+  await resumed.getByRole('button', {name:copy.common.back,exact:true}).click();
+  await expect(resumed.getByRole('button',{name:'Grateful',exact:true})).toHaveAttribute('aria-pressed','true');
+  await resumed.getByRole('button', {name:copy.common.back,exact:true}).click();
+  await expect(resumed.locator('.ql-editor').first()).toContainText('QA moment');
+  expect(state.writes.filter(w => w.entity === 'ThoughtJournal')).toEqual([]);
+});
+
+test('older gratitude records keep their prompts on the card and while editing', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const state = await prepareJournalStage4(page);
+  const copy = journalCopy('en');
+  const old = state.db.ThoughtJournal.find(row => row.id === 'journal-gratitude');
+  state.db.ThoughtJournal.push({ ...old, id: 'guided', custom_fields: { prompt_version: 1 } });
+  await page.goto('/Journal');
+  for (const [id, label] of [['journal-gratitude', copy.form.situation_label], ['guided', 'What moment are you grateful for today?']]) {
+    const card = page.locator('[data-entry-id="' + id + '"]');
+    await card.getByRole('button', {name: copy.cards.show_full, exact: true}).click();
+    await expect(card).toContainText(label);
+    await card.getByRole('button', {name: copy.common.edit_aria.replace('{{item}}',copy.cards.entry_item), exact: true}).click();
+    await expect(page.getByRole('dialog').getByRole('textbox',{name:label,exact:true})).toContainText('QA final situation words');
+    await closeJournalDialog(page);
+  }
+  expect(state.writes.filter(w => w.entity === 'ThoughtJournal')).toEqual([]);
+});

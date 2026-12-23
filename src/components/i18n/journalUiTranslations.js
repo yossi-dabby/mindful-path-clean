@@ -238,6 +238,11 @@ const rows = [
   ['form.invalid_audio', 'Unsupported audio format. Use MP3, WAV, OGG or WebM.', 'פורמט השמע אינו נתמך. השתמשו ב־MP3, WAV, OGG או WebM.', 'Formato de audio no compatible. Usa MP3, WAV, OGG o WebM.', 'Format audio non pris en charge. Utilisez MP3, WAV, OGG ou WebM.', 'Nicht unterstütztes Audioformat. Verwenden Sie MP3, WAV, OGG oder WebM.', 'Formato audio non supportato. Usa MP3, WAV, OGG o WebM.', 'Formato de áudio não suportado. Use MP3, WAV, OGG ou WebM.'],
   ['form.upload_error', 'Upload failed. Please try again.', 'ההעלאה נכשלה. נסו שוב.', 'La carga falló. Inténtalo de nuevo.', 'Le téléversement a échoué. Réessayez.', 'Hochladen fehlgeschlagen. Bitte erneut versuchen.', 'Caricamento non riuscito. Riprova.', 'O carregamento falhou. Tente novamente.'],
 
+  ['taxonomy.emotions.grateful', 'Grateful', 'הכרת תודה', 'Gratitud', 'Gratitude', 'Dankbarkeit', 'Gratitudine', 'Gratidão'],
+  ['taxonomy.emotions.calm', 'Calm', 'רוגע', 'Calma', 'Calme', 'Ruhe', 'Calma', 'Calma'],
+  ['taxonomy.emotions.happy', 'Happy', 'שמחה', 'Alegría', 'Joie', 'Freude', 'Gioia', 'Alegria'],
+  ['taxonomy.emotions.hopeful', 'Hopeful', 'תקווה', 'Esperanza', 'Espoir', 'Hoffnung', 'Speranza', 'Esperança'],
+  ['taxonomy.emotions.relieved', 'Relieved', 'הקלה', 'Alivio', 'Soulagement', 'Erleichterung', 'Sollievo', 'Alívio'],
   ['taxonomy.emotions.anxious', 'Anxious', 'חרדה', 'Ansiedad', 'Anxiété', 'Ängstlich', 'Ansia', 'Ansiedade'],
   ['taxonomy.emotions.sad', 'Sad', 'עצב', 'Tristeza', 'Tristesse', 'Traurig', 'Tristezza', 'Tristeza'],
   ['taxonomy.emotions.angry', 'Angry', 'כעס', 'Enfado', 'Colère', 'Wütend', 'Rabbia', 'Raiva'],

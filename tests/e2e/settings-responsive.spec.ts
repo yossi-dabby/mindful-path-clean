@@ -146,3 +146,26 @@ test('support stays in navigation and clear of the reminder explanation on a Heb
     return !!button && !!text && button.y + button.height <= text.y;
   }).toBe(true);
 });
+
+for (const [language, label] of [['en', 'Reset password'], ['he', 'איפוס סיסמה']]) {
+  test('settings opens recovery privately and requests a link only on explicit submit ' + language, async ({ page }) => {
+    await prepareSettings(page, language);
+    const resets: string[] = [];
+    await page.route(/reset-password-request|reset-password\/request|forgot-password-request/, route => {
+      if (route.request().method() === 'POST') resets.push('request');
+      return route.fulfill({ json: {} });
+    });
+    const link = page.getByRole('link', { name: label, exact: true });
+    await expect(link).toHaveAttribute('href', '/forgot-password');
+    await link.click();
+    await expect(page).toHaveURL(/\/forgot-password$/);
+    await expect(page.locator('input[type=email]')).toHaveValue('');
+    expect(resets).toEqual([]);
+    await page.locator('input[type=email]').fill('test@example.com');
+    await page.locator('form button[type="submit"]').click();
+    await expect.poll(() => resets.length).toBe(1);
+    await expect(page.locator('input[type=email]')).toHaveCount(0);
+    await page.locator('a[href="/Settings#settings-account"]').click();
+    await expect(link).toBeVisible();
+  });
+}

@@ -1,3 +1,4 @@
+import { journalQuestions } from './journalQuestions';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { KeepDraft } from '../ui/ReloadDraft';
 import { activeOnly } from '@/lib/goalProgress';
@@ -31,6 +32,10 @@ import AiJournalSuggestions from './AiJournalSuggestions';
 import AiDistortionAnalysis from './AiDistortionAnalysis';
 import { safeInvokeLLM } from '../utils/safeInvokeLLM';
 import { localizeJournalTemplate } from './journalTemplateCatalog';
+
+const positiveEmotions = [
+  ['Grateful', 'grateful'], ['Calm', 'calm'], ['Happy', 'happy'], ['Hopeful', 'hopeful'], ['Relieved', 'relieved'],
+];
 
 const commonEmotions = [
   ['Anxious', 'anxious'], ['Sad', 'sad'], ['Angry', 'angry'], ['Frustrated', 'frustrated'],
@@ -105,7 +110,9 @@ export default function ThoughtRecordForm({ slot, recovered, userId, entry, temp
     evidence_against: sanitizeJournalRichText(source?.evidence_against || ''),
     balanced_thought: sanitizeJournalRichText(source?.balanced_thought || ''),
     outcome_emotion_intensity: source?.outcome_emotion_intensity || 5,
-    custom_fields: source?.custom_fields || {},
+    // Keep legacy answers and drafts tied to the questions members saw.
+    custom_fields: source?.custom_fields || (!source && !restoredDraft && template?.is_default &&
+      ['gratitude', 'anxiety_log', 'mood_journal'].includes(template.entry_type) ? { prompt_version: 1 } : {}),
     tags: source?.tags || [],
     images: source?.images || [],
     audio_notes: source?.audio_notes || [],
@@ -119,6 +126,13 @@ export default function ThoughtRecordForm({ slot, recovered, userId, entry, temp
   const [formData, setFormData] = useState(() => ({
     ...buildEntryForm(entry), ...(restoredDraft?.formData || {})
   }));
+
+  const prompts = journalQuestions(formData, i18n.resolvedLanguage || i18n.language);
+  const showPatterns = !prompts || formData.entry_type === 'anxiety_log';
+  const emotions = prompts ? [...positiveEmotions, ...commonEmotions] : commonEmotions;
+  const builtInTitle = { gratitude: 'gratitude', anxiety_log: 'anxiety', mood_journal: 'mood' }[formData.entry_type];
+  const title = prompts ? t('journal_ui.templates.default.' + builtInTitle + '.name')
+    : selectedTemplate?.name || t('journal_ui.form.title');
 
   const snapshot = React.useMemo(() => ({
     key: draftKey, requestId: writeOperation.requestId, step,
@@ -258,19 +272,19 @@ export default function ThoughtRecordForm({ slot, recovered, userId, entry, temp
     setIsAnalyzing(true);
     setAnalysisError(false);
     try {
-      const prompt = `Analyze this CBT journal entry and provide supportive, non-diagnostic insights.
+      const prompt = `Analyze this journal entry and provide supportive, non-diagnostic insights.
 Write every user-visible field only in ${languageName}. Do not mix languages and do not expose JSON keys.
 
 Entry:
 
-**Situation:** ${formData.situation}
-**Automatic Thoughts:** ${formData.automatic_thoughts}
+**${prompts?.situation || 'Situation:'}** ${formData.situation}
+**${prompts?.automatic_thoughts || 'Automatic Thoughts:'}** ${formData.automatic_thoughts}
 **Emotions:** ${formData.emotions.join(', ')}
 **Intensity:** ${formData.emotion_intensity}/10
 **Cognitive Distortions:** ${formData.cognitive_distortions.join(', ')}
-**Evidence For:** ${formData.evidence_for}
-**Evidence Against:** ${formData.evidence_against}
-**Balanced Thought:** ${formData.balanced_thought}
+**${prompts?.evidence_for || 'Evidence For:'}** ${formData.evidence_for}
+**${prompts?.evidence_against || 'Evidence Against:'}** ${formData.evidence_against}
+**${prompts?.balanced_thought || 'Balanced Thought:'}** ${formData.balanced_thought}
 
 Provide:
 1. **Sentiment Analysis**: Overall emotional tone and patterns
@@ -468,7 +482,7 @@ Provide:
 
   return (
     <>
-      <PremiumDialog localEscape onClose={onClose} label={selectedTemplate?.name || t('journal_ui.form.title')}
+      <PremiumDialog localEscape onClose={onClose} label={title}
         returnFocusTo={returnFocusTo}
         id="journal-record-dialog" data-testid="journal-record-form"
         className="journal-dialog fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
@@ -482,7 +496,7 @@ Provide:
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <CardTitle id="journal-entry-form-title" className="text-lg font-bold text-primary sm:text-xl">
-                  {selectedTemplate?.name || t('journal_ui.form.title')}
+                  {title}
                 </CardTitle>
                 <p id="journal-entry-form-description" aria-live="polite" className="mt-1 text-sm font-medium text-muted-foreground">
                   {t('journal_ui.form.step', { step, total: 6 })}
@@ -542,28 +556,28 @@ Provide:
 
               <div key="situation-editor">
                 <label id="journal-situation-label" className="text-sm font-medium text-foreground mb-2 block">
-                  {t('journal_ui.form.situation_label')}
+                  {prompts?.situation || t('journal_ui.form.situation_label')}
                 </label>
                 <div data-journal-field="situation" className="border border-border/70 rounded-xl overflow-hidden bg-card">
                   <JournalRichTextEditor
                     labelledBy="journal-situation-label"
                     value={formData.situation || ''}
                     onChange={(value) => setFormData(prev => ({ ...prev, situation: sanitizeJournalRichText(value) }))}
-                    placeholder={t('journal_ui.form.situation_placeholder')}
+                    placeholder={prompts ? '' : t('journal_ui.form.situation_placeholder')}
                   />
                 </div>
               </div>
 
               <div key="thoughts-editor">
                 <label id="journal-automatic_thoughts-label" className="text-sm font-medium text-foreground mb-2 block">
-                  {t('journal_ui.form.thoughts_label')}
+                  {prompts?.automatic_thoughts || t('journal_ui.form.thoughts_label')}
                 </label>
                 <div data-journal-field="automatic_thoughts" className="border border-border/70 rounded-xl overflow-hidden bg-card">
                   <JournalRichTextEditor
                     labelledBy="journal-automatic_thoughts-label"
                     value={formData.automatic_thoughts || ''}
                     onChange={(value) => setFormData(prev => ({ ...prev, automatic_thoughts: sanitizeJournalRichText(value) }))}
-                    placeholder={t('journal_ui.form.thoughts_placeholder')}
+                    placeholder={prompts ? '' : t('journal_ui.form.thoughts_placeholder')}
                   />
                 </div>
               </div>
@@ -590,7 +604,7 @@ Provide:
                   {t('journal_ui.form.emotions_label')}
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {commonEmotions.map(([emotion, emotionKey]) => (
+                  {emotions.map(([emotion, emotionKey]) => (
                     <button
                       type="button"
                       key={emotion}
@@ -644,7 +658,7 @@ Provide:
           {step === 3 && (
             <div className="space-y-6">
               {/* AI Distortion Analysis */}
-              {ai && formData.situation && formData.automatic_thoughts && !showDistortionAnalysis && (
+              {showPatterns && ai && formData.situation && formData.automatic_thoughts && !showDistortionAnalysis && (
                 <div className="bg-secondary/40 p-4 rounded-[var(--radius-control)] border border-border/70">
                   <div className="text-center">
                     <Brain className="w-12 h-12 text-amber-600 mx-auto mb-2" />
@@ -664,7 +678,7 @@ Provide:
                 </div>
               )}
 
-              {ai && showDistortionAnalysis && (
+              {showPatterns && ai && showDistortionAnalysis && (
                 <AiDistortionAnalysis 
                   entry={formData}
                   onApplyDistortions={(distortions, reframe) => {
@@ -678,54 +692,56 @@ Provide:
                 />
               )}
 
-              <div>
-                <label className="text-sm font-medium text-foreground mb-3 block">
-                  {t('journal_ui.form.patterns_optional')}
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {cognitiveDistortions.map(([distortion, distortionKey]) => (
-                    <button
-                      type="button"
-                      key={distortion}
-                      aria-pressed={formData.cognitive_distortions.includes(distortion)}
-                      className={cn(
-                        'min-h-11 rounded-full border px-3 py-2 text-xs font-semibold transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                        formData.cognitive_distortions.includes(distortion)
-                          ? 'border-border bg-primary text-primary-foreground'
-                          : 'border-border bg-[hsl(var(--card)/0.97)] text-primary hover:bg-secondary/70'
-                      )}
-                      onClick={() => toggleItem('cognitive_distortions', distortion)}
-                    >
-                      {t(`journal_ui.taxonomy.distortions.${distortionKey}`)}
-                    </button>
-                  ))}
+              {showPatterns && (
+                <div>
+                  <label className="text-sm font-medium text-foreground mb-3 block">
+                    {t('journal_ui.form.patterns_optional')}
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {cognitiveDistortions.map(([distortion, distortionKey]) => (
+                      <button
+                        type="button"
+                        key={distortion}
+                        aria-pressed={formData.cognitive_distortions.includes(distortion)}
+                        className={cn(
+                          'min-h-11 rounded-full border px-3 py-2 text-xs font-semibold transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                          formData.cognitive_distortions.includes(distortion)
+                            ? 'border-border bg-primary text-primary-foreground'
+                            : 'border-border bg-[hsl(var(--card)/0.97)] text-primary hover:bg-secondary/70'
+                        )}
+                        onClick={() => toggleItem('cognitive_distortions', distortion)}
+                      >
+                        {t(`journal_ui.taxonomy.distortions.${distortionKey}`)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div>
                 <label id="journal-evidence_for-label" className="text-sm font-medium text-foreground mb-2 block">
-                  {t('journal_ui.form.evidence_for')}
+                  {prompts?.evidence_for || t('journal_ui.form.evidence_for')}
                 </label>
                 <div data-journal-field="evidence_for" className="border border-border/70 rounded-xl overflow-hidden bg-card">
                   <JournalRichTextEditor
                     labelledBy="journal-evidence_for-label"
                     value={formData.evidence_for || ''}
                     onChange={(value) => setFormData({ ...formData, evidence_for: sanitizeJournalRichText(value) })}
-                    placeholder={t('journal_ui.form.evidence_for_placeholder')}
+                    placeholder={prompts ? '' : t('journal_ui.form.evidence_for_placeholder')}
                   />
                 </div>
               </div>
 
               <div>
                 <label id="journal-evidence_against-label" className="text-sm font-medium text-foreground mb-2 block">
-                  {t('journal_ui.form.evidence_against')}
+                  {prompts?.evidence_against || t('journal_ui.form.evidence_against')}
                 </label>
                 <div data-journal-field="evidence_against" className="border border-border/70 rounded-xl overflow-hidden bg-card">
                   <JournalRichTextEditor
                     labelledBy="journal-evidence_against-label"
                     value={formData.evidence_against || ''}
                     onChange={(value) => setFormData({ ...formData, evidence_against: sanitizeJournalRichText(value) })}
-                    placeholder={t('journal_ui.form.evidence_against_placeholder')}
+                    placeholder={prompts ? '' : t('journal_ui.form.evidence_against_placeholder')}
                   />
                 </div>
               </div>
@@ -745,14 +761,14 @@ Provide:
             <div className="space-y-6">
               <div>
                 <label id="journal-balanced_thought-label" className="text-sm font-medium text-foreground mb-2 block">
-                  {t('journal_ui.form.balanced_label')}
+                  {prompts?.balanced_thought || t('journal_ui.form.balanced_label')}
                 </label>
                 <div data-journal-field="balanced_thought" className="border border-border/70 rounded-xl overflow-hidden bg-card">
                   <JournalRichTextEditor
                     labelledBy="journal-balanced_thought-label"
                     value={formData.balanced_thought || ''}
                     onChange={(value) => setFormData({ ...formData, balanced_thought: sanitizeJournalRichText(value) })}
-                    placeholder={t('journal_ui.form.balanced_placeholder')}
+                    placeholder={prompts ? '' : t('journal_ui.form.balanced_placeholder')}
                   />
                 </div>
               </div>

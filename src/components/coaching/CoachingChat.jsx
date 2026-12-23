@@ -87,6 +87,7 @@ export default function CoachingChat({ session, memory, onBack }) {
   };
   const followLatestRef = useRef(true);
   const pendingLogSize = useRef(null);
+  const transcriptRef = useRef(null);
   const actionPlanButtonRef = useRef(null);
   const scrollContainerRef = useRef(null);
 
@@ -259,12 +260,28 @@ export default function CoachingChat({ session, memory, onBack }) {
   React.useLayoutEffect(() => {
     const container = scrollContainerRef.current;
     if (!preview || showRiskPanel || !container || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      pendingLogSize.current = { width: container.clientWidth, height: container.clientHeight };
+    // A keyboard transition can rewrap old messages after the viewport
+    // has settled. WebKit can then leave the pending bubble below the fold
+    // without changing the size of the scroll container a second time.
+    let frame;
+    const align = () => {
+      pendingLogSize.current = {
+        width: container.clientWidth,
+        height: container.clientHeight,
+        contentHeight: container.scrollHeight,
+      };
       if (followLatestRef.current) container.scrollTop = container.scrollHeight;
+    };
+    const observer = new ResizeObserver(() => {
+      align();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(align);
     });
+    align();
     observer.observe(container);
+    if (transcriptRef.current) observer.observe(transcriptRef.current, { box: 'border-box' });
     return () => {
+      cancelAnimationFrame(frame);
       observer.disconnect();
       pendingLogSize.current = null;
     };
@@ -449,12 +466,13 @@ export default function CoachingChat({ session, memory, onBack }) {
               const el = event.currentTarget;
               // A resize can trigger a scroll before the observer runs.
               const size = pendingLogSize.current;
-              if (size && (size.width !== el.clientWidth || size.height !== el.clientHeight)) return;
+              if (size && (size.width !== el.clientWidth || size.height !== el.clientHeight ||
+                  size.contentHeight !== el.scrollHeight)) return;
               followLatestRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
               if (messages.length) memory.rememberPosition(session.id, followLatestRef.current ? null : el.scrollTop);
             }}
             style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
-            <div className="max-w-4xl mx-auto space-y-4">
+            <div ref={transcriptRef} className="max-w-4xl mx-auto space-y-4">
               {/* Inline Consent Banner - Non-blocking */}
               {showConsentBanner &&
               <InlineConsentBanner onAccept={() => {

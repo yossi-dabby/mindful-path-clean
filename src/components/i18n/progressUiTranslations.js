@@ -1,6 +1,13 @@
 const languages = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 
 const rows = [
+  ['activity.one_completion', 'Completion', 'השלמה', 'Finalización', 'Réalisation', 'Abschluss', 'Completamento', 'Conclusão'],
+  ['activity.question', 'Question', 'שאלה', 'Pregunta', 'Question', 'Frage', 'Domanda', 'Pergunta'],
+  ['activity.score', 'Score', 'ניקוד', 'Puntuación', 'Score', 'Punkte', 'Punteggio', 'Pontuação'],
+  ['common.day', 'day', 'יום', 'día', 'jour', 'Tag', 'giorno', 'dia'],
+  ['common.once', 'Once', 'פעם אחת', 'Una vez', 'Une fois', 'Einmal', 'Una volta', 'Uma vez'],
+  ['insights.identified_once', 'Identified once', 'זוהה פעם אחת', 'Identificado una vez', 'Repéré une fois', 'Einmal erkannt', 'Identificato una volta', 'Identificado uma vez'],
+  ['goals.one_day_left', '1 day left', 'נותר יום אחד', 'Queda 1 día', 'Encore 1 jour', 'Noch 1 Tag', 'Manca 1 giorno', 'Falta 1 dia'],
   ['goals.active_average', 'Average progress on active goals', 'התקדמות ממוצעת במטרות פעילות', 'Progreso medio de las metas activas', 'Progression moyenne des objectifs actifs', 'Durchschnittlicher Fortschritt aktiver Ziele', 'Progresso medio degli obiettivi attivi', 'Progresso médio dos objetivos ativos'],
   ['goals.search', 'Search goals', 'חיפוש מטרות', 'Buscar metas', 'Rechercher des objectifs', 'Ziele suchen', 'Cerca obiettivi', 'Pesquisar objetivos'],
   ['goals.no_matches', 'No matching goals', 'לא נמצאו מטרות מתאימות', 'No hay metas que coincidan', 'Aucun objectif correspondant', 'Keine passenden Ziele', 'Nessun obiettivo corrispondente', 'Nenhum objetivo encontrado'],

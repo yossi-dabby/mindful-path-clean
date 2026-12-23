@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Clock, Play, Heart, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { exerciseDurationLabel } from './exerciseLocalization';
 import { getExercisePlanner } from './exercisePlanner';
 import ExerciseMediaBadge from './ExerciseMediaBadge';
 
@@ -12,17 +13,16 @@ function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExe
   const { t, i18n } = useTranslation();
   return (
     <div data-testid="exercise-library" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-7">
-      {exercises.map((exercise, index) => {
+      {exercises.map((exercise) => {
         const planner = getExercisePlanner(exercise, i18n.resolvedLanguage || i18n.language);
         const Icon = categoryIcons[exercise.category] || Play;
         const colorClass = categoryColors[exercise.category] || 'bg-gray-100 text-muted-foreground';
 
         return (
           <motion.div
-            key={exercise.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: Math.min(index, 5) * 0.04 }}>
+            key={exercise.libraryId || exercise.id}
+            data-exercise-id={exercise.libraryId || exercise.id}
+            initial={false}>
 
             <Card className="bg-card text-card-foreground rounded-[32px] backdrop-blur-[10px] border border-border/80 shadow-[var(--shadow-md)] hover:shadow-[var(--shadow-lg)] transition-all cursor-pointer group relative overflow-hidden"
 
@@ -77,7 +77,9 @@ function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExe
 
                 <div className="mb-2">
                   <h3 className={`font-semibold text-foreground text-lg leading-snug group-hover:text-foreground transition-colors break-words ${planner ? '' : 'line-clamp-2'}`}>
-                    {planner?.title || exercise.title || t('exercises.detail.untitled_exercise')}
+                    <button type="button" aria-haspopup="dialog" className="text-start focus-visible:ring-2 focus-visible:ring-ring">
+                      {planner?.title || exercise.title || t('exercises.detail.untitled_exercise')}
+                    </button>
                   </h3>
                 </div>
                 <div className="flex items-center justify-between gap-2 mb-2">
@@ -99,10 +101,7 @@ function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExe
                 <div className="flex items-center justify-between text-xs text-muted-foreground pt-3 border-t border-border/60">
                   <div className="flex items-center gap-1">
                     <Clock className="w-3 h-3" />
-                    {exercise.duration_options?.length ? (
-                      <bdi>{exercise.duration_options.length === 1 ? exercise.duration_options[0]
-                        : [exercise.duration_options[0], exercise.duration_options.at(-1)].join('–')} {t('common.minutes_short')}</bdi>
-                    ) : t('exercises.library.flexible')}
+                    <bdi data-testid="exercise-duration">{exerciseDurationLabel(exercise, t('common.minutes_short'), t('exercises.library.flexible'))}</bdi>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="bg-secondary/70 text-muted-foreground px-2 py-0.5 text-[11px] font-medium capitalize tracking-[0.01em] rounded-3xl inline-flex items-center border transition-colors focus:outline-none focus:ring-1 focus:ring-ring focus:ring-offset-1 border-border/70">

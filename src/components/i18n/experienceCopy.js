@@ -2,6 +2,7 @@ import { normalizeAppLocale } from './appLocale.js';
 
 const labels = {
   "en": {
+    "motionOn": "Reduced motion is on. Page transitions and decorative animations are limited. Device settings still apply.",
     "heading": "My preferences",
     "ai": "AI tools",
     "aiHint": "Enable AI chat, coaching and generated suggestions. You can still use the journal and exercises with AI off.",
@@ -25,6 +26,7 @@ const labels = {
     "error": "Could not save. Please try again."
   },
   "he": {
+    "motionOn": "הפחתת תנועה פעילה. המעברים בין המסכים והנפשות הקישוט צומצמו. הגדרות הנגישות במכשיר עדיין חלות.",
     "heading": "ההעדפות שלי",
     "ai": "כלי בינה מלאכותית",
     "aiHint": "הפעלת צ׳אט, אימון והצעות מבוססי בינה מלאכותית. היומן והתרגילים זמינים גם כשהאפשרות כבויה.",
@@ -48,6 +50,7 @@ const labels = {
     "error": "השמירה נכשלה. אפשר לנסות שוב."
   },
   "es": {
+    "motionOn": "Movimiento reducido activo. Se limitan las transiciones y animaciones decorativas. Se respetan los ajustes del dispositivo.",
     "heading": "Mis preferencias",
     "ai": "Herramientas de IA",
     "aiHint": "Activa el chat, el acompañamiento y las sugerencias de IA. El diario y los ejercicios siguen disponibles sin IA.",
@@ -71,6 +74,7 @@ const labels = {
     "error": "No se pudo guardar. Inténtalo de nuevo."
   },
   "fr": {
+    "motionOn": "Réduction des animations activée. Les transitions et les animations décoratives sont limitées. Les réglages de l’appareil restent actifs.",
     "heading": "Mes préférences",
     "ai": "Outils d’IA",
     "aiHint": "Active le chat, le coaching et les suggestions par IA. Le journal et les exercices restent disponibles sans IA.",
@@ -94,6 +98,7 @@ const labels = {
     "error": "Échec de l’enregistrement. Réessayez."
   },
   "de": {
+    "motionOn": "Bewegung reduziert. Seitenübergänge und dekorative Animationen sind eingeschränkt. Geräteeinstellungen gelten weiterhin.",
     "heading": "Meine Einstellungen",
     "ai": "KI-Funktionen",
     "aiHint": "KI-Chat, Coaching und generierte Vorschläge aktivieren. Tagebuch und Übungen bleiben auch ohne KI verfügbar.",
@@ -117,6 +122,7 @@ const labels = {
     "error": "Speichern fehlgeschlagen. Bitte erneut versuchen."
   },
   "it": {
+    "motionOn": "Movimento ridotto attivo. Le transizioni e le animazioni decorative sono limitate. Le impostazioni del dispositivo restano attive.",
     "heading": "Le mie preferenze",
     "ai": "Strumenti di IA",
     "aiHint": "Attiva chat, coaching e suggerimenti IA. Diario ed esercizi restano disponibili senza IA.",
@@ -140,6 +146,7 @@ const labels = {
     "error": "Salvataggio non riuscito. Riprova."
   },
   "pt": {
+    "motionOn": "Movimento reduzido ativo. As transições e animações decorativas estão limitadas. As definições do dispositivo continuam ativas.",
     "heading": "Minhas preferências",
     "ai": "Ferramentas de IA",
     "aiHint": "Ativa o chat, a orientação e as sugestões por IA. O diário e os exercícios continuam disponíveis sem IA.",

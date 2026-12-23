@@ -71,7 +71,7 @@ export default function StreakWidget({ compact = false, streaks }) {
               </div>
               <p className="text-3xl font-bold text-orange-600">
                 {currentStreak}
-                <span className="text-sm text-muted-foreground ml-1">{t('gamification.streak.days')}</span>
+                <span className="text-sm text-muted-foreground ml-1">{t(currentStreak === 1 ? 'progress_ui.common.day' : 'gamification.streak.days')}</span>
               </p>
             </div>
 
@@ -82,7 +82,7 @@ export default function StreakWidget({ compact = false, streaks }) {
               </div>
               <p className="text-3xl font-bold text-purple-600">
                 {longestStreak}
-                <span className="text-sm text-muted-foreground ml-1">{t('gamification.streak.days')}</span>
+                <span className="text-sm text-muted-foreground ml-1">{t(longestStreak === 1 ? 'progress_ui.common.day' : 'gamification.streak.days')}</span>
               </p>
             </div>
           </div>

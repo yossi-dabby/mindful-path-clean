@@ -114,6 +114,7 @@ export default function Register() {
         </>
       }
     >
+      <p data-testid="register-age-notice" className="mb-4 text-sm leading-5 text-muted-foreground">{t('age_gate.message')}</p>
       <SocialAuthButtons />
 
       <div className="relative my-5">

@@ -1,9 +1,11 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Zap, Clock, Heart, Play, Headphones, Eye, Wind, Anchor, Brain, Sparkles, Moon, Users, Activity } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { exerciseDurationLabel } from './exerciseLocalization';
 import { getExercisePlanner } from './exercisePlanner';
 
 const categoryIcons = {
@@ -38,6 +40,7 @@ const mediaIcons = {
 };
 
 export default function QuickStartPanel({ exercises, onSelectExercise }) {
+  const { motion: reduceMotion } = useMemberOptions();
   const { t, i18n } = useTranslation();
   // Get frequently used and favorite exercises
   const frequentExercises = [...exercises].
@@ -70,8 +73,8 @@ export default function QuickStartPanel({ exercises, onSelectExercise }) {
       <CardHeader className="pb-2">
         <CardTitle className="text-primary text-base font-semibold tracking-[-0.012em] flex items-center gap-2 sm:text-lg">
           <motion.div
-            animate={{ rotate: [0, 15, -15, 0] }}
-            transition={{ duration: 0.5, repeat: Infinity, repeatDelay: 2 }}>
+            animate={reduceMotion ? { rotate: 0 } : { rotate: [0, 15, -15, 0] }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.5, repeat: Infinity, repeatDelay: 2 }}>
 
             <Zap className="w-5 h-5 text-accent" />
           </motion.div>
@@ -92,11 +95,11 @@ export default function QuickStartPanel({ exercises, onSelectExercise }) {
             return (
               <motion.div
                 key={exercise.id}
-                initial={{ opacity: 0, scale: 0.9 }}
+                initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: index * 0.1 }}
-                whileHover={{ scale: 1.03, y: -4 }}
-                whileTap={{ scale: 0.98 }}>
+                whileHover={reduceMotion ? undefined : { scale: 1.03, y: -4 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.98 }}>
 
                 <button
                   onClick={() => onSelectExercise(exercise)} className="exercise-card-art p-3 text-left rounded-2xl w-full sm:p-4 transition-all border border-border/60 shadow-[var(--shadow-sm)]">
@@ -121,9 +124,9 @@ export default function QuickStartPanel({ exercises, onSelectExercise }) {
                   <h4 className={`text-foreground mb-1 text-sm font-medium ${planner ? 'break-words' : 'line-clamp-1'}`}>
                     {planner?.title || exercise.title}
                   </h4>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <Clock className="w-3 h-3" />
-                    {exercise.duration_options?.[0] || 5} {t('common.minutes_short')}
+                    <bdi data-testid="exercise-duration">{exerciseDurationLabel(exercise, t('common.minutes_short'), t('exercises.library.flexible'))}</bdi>
                     {exercise.completed_count > 0 &&
                     <span className="ml-auto">×{exercise.completed_count}</span>
                     }

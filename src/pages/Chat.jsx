@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/AuthContext';
 import PendingChatMessages from '@/components/chat/PendingChatMessages';
 import { createSendTiming, createReplyPollScheduler } from '@/lib/chatSendPerformance';
 import { ChatAttachmentPreview, findTurnRows, useChatSendFeedback } from '@/hooks/useChatSendFeedback';
+import ChatTextRecovery from '@/components/chat/ChatTextRecovery';
 import { useChatDraft } from '@/hooks/useChatDraft';
 import { runRetentionCleanup } from '@/lib/retentionCleanup';
 import { readChatImageText } from '@/lib/chatImageText';
@@ -426,7 +427,7 @@ export default function Chat() {
   const sessionLabels = useMemo(() => createSessionLabels(), [authenticatedUser?.id]);
   const {
     currentConversationId, currentConversationIdRef, setCurrentConversationId,
-    inputMessage, inputMessageRef, setInputMessage, forgetConversationDraft, conversationMemory,
+    inputMessage, inputMessageRef, setInputMessage, forgetConversationDraft, conversationMemory, reloadDraft,
   } = useChatDraft(authenticatedUser?.id, restoredPdfViewerConversationId);
   const deletingActive = hiddenSessions.has(currentConversationId);
   const [messages, setMessages] = useState([]);
@@ -5460,6 +5461,17 @@ export default function Chat() {
     setShowCheckInModal(false);
   };
 
+  // Brief lookups should not push the composer or the message list down.
+  const awaitingHistory = currentConversationId && !messages.length && !hasPreview && !showRiskPanel &&
+    !isConversationInitializing && !isLoading && conversationQuery.isFetching;
+  const busy = !isConsentResolved || isConversationLoading || isRefreshingConversation;
+  const [showLookupStatus, setShowLookupStatus] = useState(false);
+  useEffect(() => {
+    if (!busy) { setShowLookupStatus(false); return; }
+    const timer = setTimeout(() => setShowLookupStatus(true), 250);
+    return () => clearTimeout(timer);
+  }, [busy]);
+
   const [isPageReady, setIsPageReady] = useState(false);
 
   useEffect(() => {
@@ -5579,7 +5591,7 @@ export default function Chat() {
           <ConversationsList
               conversations={Array.isArray(displayConversations) ? displayConversations : []}
               currentConversationId={currentConversationId}
-              isLoading={conversationsFetching}
+              isLoading={conversationsFetching && !displayConversations.length}
               loadError={conversationsError}
               onRetry={() => refetchConversations()}
               onSelectConversation={loadConversation}
@@ -5670,7 +5682,7 @@ export default function Chat() {
               <Button variant="outline" size="sm" disabled={offline || refreshBlocked || isRefreshingConversation} onClick={() => conversationLoadError ? loadConversation(conversationLoadError) : requestRefresh()}>{t('chat.refresh.retry')}</Button>
             </div>
           )}
-          {!offline && (isRefreshingConversation || isConversationLoading) && <p role="status" className="px-4 py-1 text-sm text-muted-foreground shrink-0">{t('chat.refresh.loading')}</p>}
+          {showLookupStatus && !offline && (isRefreshingConversation || isConversationLoading) && <p role="status" className="px-4 py-1 text-sm text-muted-foreground shrink-0">{t('chat.refresh.loading')}</p>}
 
         {/* Messages Area */}
         <div className="garden-chat-content text-foreground my-1 px-1 py-1 flex-1 min-h-0 overflow-hidden flex flex-col">
@@ -5693,10 +5705,10 @@ export default function Chat() {
                   <p data-testid="chat-welcome-copy" className="text-muted-foreground mb-2 sm:mb-5 text-xs leading-4 sm:text-sm sm:leading-relaxed">
                     {t('chat.welcome.message', "This is a safe, judgment-free space. Share what's on your mind, and let's work through it together.")}
                   </p>
-                  {resumeId && canUseChatAI && !conversationsError && !conversationsFetching && !showRiskPanel && (
+                  {resumeId && canUseChatAI && !conversationsError && !showRiskPanel && (
                     <Button type="button" variant="outline" data-testid="chat-resume-last"
                       className="mb-2 min-h-11 h-auto w-full whitespace-normal rounded-xl"
-                      disabled={offline || isConversationLoading || isLoading || isUploadingFile}
+                      disabled={offline || conversationsFetching || isConversationLoading || isLoading || isUploadingFile}
                       onClick={() => loadConversation(resumeId)}>
                       {memberLabels(i18n.language).resume}
                     </Button>
@@ -5721,15 +5733,20 @@ export default function Chat() {
             </div> :
 
             <div data-testid="chat-messages" ref={messagesContainerRef} onScroll={handleMessagesScroll} className="my-1 flex-1 min-h-0 overflow-y-auto" style={{ backgroundColor: 'transparent', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
+              {awaitingHistory && (
+                <div role="status" data-testid="chat-history-loading" className="mx-auto min-h-32 max-w-3xl p-4 text-muted-foreground">
+                  {t('chat.refresh.loading')}
+                </div>
+              )}
               {/* Therapy State Machine */}
-              {canUseChatAI && !hasPreview && showTherapyFlow && messages.length === 0 &&
+              {!awaitingHistory && canUseChatAI && !hasPreview && showTherapyFlow && messages.length === 0 &&
               <div className="p-4 md:p-6" style={{ background: 'transparent' }}>
                   <TherapyStateMachine onComplete={() => setShowTherapyFlow(false)} />
                 </div>
               }
 
               {/* Insight Cards - Show if no flow active */}
-              {personal && canUseChatAI && !hasPreview && messages.length === 0 && !showTherapyFlow &&
+              {!awaitingHistory && personal && canUseChatAI && !hasPreview && messages.length === 0 && !showTherapyFlow &&
                     <ErrorBoundary>
                       <ProactiveCheckIn className="mx-auto max-w-3xl p-4 md:p-6" onSendMessage={(prompt) => setInputMessage(prompt)} />
                     </ErrorBoundary>
@@ -5915,7 +5932,7 @@ export default function Chat() {
                   onChange={handleFileSelect}
                 />
                 <div data-chat-composer-fields data-chat-audio-status={audioDraftStatus} className="flex flex-col flex-1 gap-1 min-w-0">
-                  {!isConsentResolved && <p role="status" className="px-1 text-xs leading-5 text-muted-foreground">{t('chat.refresh.loading')}</p>}
+                  {!isConsentResolved && showLookupStatus && <p role="status" className="px-1 text-xs leading-5 text-muted-foreground">{t('chat.refresh.loading')}</p>}
                   {showConsentBanner && <button type="button" data-testid="chat-review-consent" id="chat-review-consent" onClick={revealChatConsent} className="min-h-11 rounded-lg px-2 text-start text-xs font-semibold text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">{t('consent.review_before_chat')}</button>}
                   {attachedFile && (
                     <div className="flex items-center gap-2 px-2 py-1 rounded-lg bg-secondary/70 border border-border text-xs text-primary">
@@ -5943,6 +5960,19 @@ export default function Chat() {
                   )}
                   {isLoading && !isConversationInitializing && !isUploadingFile && canUseChatAI && !showRiskPanel && messages.length > 0 && (
                     <p data-chat-queue-hint className="px-1 text-xs leading-5 text-primary">{t('chat_stage.queue_hint')}</p>
+                  )}
+                  {canUseChatAI && !showRiskPanel && !deletingActive && (
+                    <ChatTextRecovery
+                      key={currentConversationId ? 'saved:' + currentConversationId : 'new'}
+                      slot={reloadDraft} language={i18n.language} text={inputMessage}
+                      disabled={isConversationLoading || isConversationInitializing || isUploadingFile}
+                      restore={value => {
+                        if (currentConversationIdRef.current !== currentConversationId || inputMessageRef.current ||
+                            riskPanelOpenRef.current || !mountedRef.current) return false;
+                        setInputMessage(value);
+                        return true;
+                      }}
+                    />
                   )}
                   <div data-testid="chat-composer-row" className="flex min-w-0 items-end gap-2">
                     <Textarea

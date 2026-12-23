@@ -91,6 +91,11 @@ export default function ResourceCard({
 }) {
   const { t, i18n } = useTranslation();
   const language = (i18n.resolvedLanguage || i18n.language || 'en').split('-')[0];
+  const sourceLanguage = resource.language || language;
+  const languageName = typeof Intl.DisplayNames === 'function' && localeMap[sourceLanguage]
+    ? new Intl.DisplayNames([language], { type: 'language' }).of(sourceLanguage)
+    : sourceLanguage;
+  const summary = typeof resource.summary === 'string' ? resource.summary.trim() : '';
   const Icon = typeIcons[resource.type] || FileText;
   const publishedDate = formatDate(resource.publication_date, language);
   const verifiedDate = formatDate(resource.verified_at, language);
@@ -151,6 +156,12 @@ export default function ResourceCard({
           <p className="text-sm leading-6 text-muted-foreground">
             {resource.description}
           </p>
+          {summary && summary !== resource.description?.trim() && (
+            <details className="rounded-xl bg-secondary/60 px-3 text-sm">
+              <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">{t('resources_ui.card.summary')}</summary>
+              <p lang={sourceLanguage} dir="auto" className="pb-3 leading-6 text-foreground">{summary}</p>
+            </details>
+          )}
         </div>
       </CardHeader>
 
@@ -180,6 +191,7 @@ export default function ResourceCard({
         </dl>
 
         <div className="mt-auto flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className="whitespace-normal">{t('resources_ui.card.language')}: {languageName}</Badge>
           {resource.estimated_time && (
             <Badge variant="secondary" className="font-normal">
               {t('resources_ui.card.read_time', { time: resource.estimated_time })}
@@ -196,6 +208,7 @@ export default function ResourceCard({
           <Button asChild className="min-h-11 w-full rounded-xl">
             <a
               href={resource.url}
+              hrefLang={sourceLanguage}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`${t('resources_ui.card.open')}: ${resource.title}. ${t('resources_ui.card.opens_new')}`}

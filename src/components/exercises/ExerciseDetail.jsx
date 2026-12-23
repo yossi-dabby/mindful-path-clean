@@ -3,6 +3,7 @@ import { loadExerciseAudio } from '../../lib/exerciseLibrary.js';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { exerciseDurationLabel } from './exerciseLocalization';
 import { getExercisePlanner } from './exercisePlanner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -271,17 +272,10 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
                   </Badge>
                   {String(exercise.difficulty || '').toLowerCase() === 'advanced' && <PremiumBadge />}
                   <ExerciseMediaBadge mediaType={exercise.media_type} size="md" />
-                  {exercise.duration_options?.length > 0 ?
-                    <Badge variant="secondary" className="bg-secondary/86 text-primary px-2.5 py-1 font-medium tracking-[0.01em] leading-4 rounded-[var(--radius-chip)] border transition-colors focus:outline-none focus:ring-1 focus:ring-ring focus:ring-offset-1 border-border/60 flex items-center gap-1">
+                  <Badge variant="secondary" className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      {exercise.duration_options.join(', ')} {t('exercises.detail.duration_options_suffix')}
-                    </Badge> :
-                    exercise.duration_minutes &&
-                    <Badge variant="secondary" className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      {exercise.duration_minutes} {t('exercises.detail.minutes_suffix')}
+                      <bdi data-testid="exercise-duration">{exerciseDurationLabel(exercise, t('common.minutes_short'), t('exercises.library.flexible'))}</bdi>
                     </Badge>
-                    }
                   {exercise.video_url &&
                     <Badge className="flex items-center gap-1 bg-purple-100 text-purple-700">
                       <Video className="w-3 h-3" />
@@ -544,7 +538,7 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <p className="text-2xl font-bold text-primary">{exercise.completed_count || 0}</p>
-                        <p className="text-foreground text-xs">{t('exercise_view.times_completed')}</p>
+                        <p className="text-foreground text-xs">{t(exercise.completed_count === 1 ? 'progress_ui.activity.one_completion' : 'exercise_view.times_completed')}</p>
                       </div>
                       <div>
                         <p className="break-words text-lg font-bold text-primary">{practiceTime(exercise, i18n.language)}</p>
@@ -595,7 +589,7 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <p className="text-2xl font-bold text-primary">{exercise.completed_count || 0}</p>
-                      <p className="text-xs text-muted-foreground">{t('exercise_view.times_completed')}</p>
+                      <p className="text-xs text-muted-foreground">{t(exercise.completed_count === 1 ? 'progress_ui.activity.one_completion' : 'exercise_view.times_completed')}</p>
                     </div>
                     <div>
                       <p className="break-words text-lg font-bold text-primary">{practiceTime(exercise, i18n.language)}</p>

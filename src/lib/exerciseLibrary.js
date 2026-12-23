@@ -3,15 +3,45 @@ import { completionPatch, mergeExerciseProgress, queueProgressWrite } from './ex
 
 // The adapter normally decorates catalog rows with progress. The library
 // joins the same private records to both built-in and remote rows itself.
-export async function loadExerciseLibrary(entities, email, mergeExercises, signal) {
+async function readCatalog(entity, signal) {
+  const list = entity.listCatalog?.bind(entity) ?? entity.list.bind(entity);
+  // Never merge a half-loaded page. Retry a temporary failure once,
+  // but do not retry access denials or resurrect a denied catalogue.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const rows = [];
+      const ids = new Set();
+      const limit = 100;
+      for (;;) {
+        signal?.throwIfAborted?.();
+        const batch = await list('id', limit, rows.length);
+        if (!Array.isArray(batch)) throw new Error('Invalid exercise catalogue');
+        const previousSize = ids.size;
+        for (const row of batch) if (row?.id) ids.add(row.id);
+        rows.push(...batch);
+        if (batch.length < limit) return { rows };
+        if (ids.size === previousSize) throw new Error('Repeated exercise page');
+      }
+    } catch (error) {
+      signal?.throwIfAborted?.();
+      const status = error?.status ?? error?.response?.status;
+      if (status >= 400 && status < 500) return { rows: null, denied: true };
+      if (attempt) return { rows: null };
+    }
+  }
+}
+
+export async function loadExerciseLibrary(entities, email, mergeExercises, signal, previous) {
   const catalogEntity = entities.Exercise;
   const [catalog, progress] = await Promise.all([
-    (catalogEntity.listCatalog?.() ?? catalogEntity.list()).catch(() => null),
+    readCatalog(catalogEntity, signal),
     readMemberRows(entities.UserExerciseProgress, email, [...activityFields.UserExerciseProgress.filter(field => field !== 'completion_history'), 'favorite'], signal),
   ]);
-  const partial = !Array.isArray(catalog);
-  const rows = mergeExercises(partial ? [] : catalog).filter(row => row?.id && row.category !== 'breathing');
-  return { partial, rows: mergeExerciseProgress(rows, progress) };
+  if (!catalog.rows && !catalog.denied && previous?.rows && !previous.partial) {
+    return { partial: false, stale: true, rows: mergeExerciseProgress(previous.rows, progress) };
+  }
+  const rows = mergeExercises(catalog.rows || []).filter(row => row?.id && row.category !== 'breathing');
+  return { partial: !catalog.rows, rows: mergeExerciseProgress(rows, progress) };
 }
 
 async function updateProgress(entity, email, id, patch) {

@@ -130,7 +130,7 @@ export default function TriggerAnalysis({ entries }) {
                   <Pie data={analysis.topEmotions} dataKey="value" nameKey="label" cx="50%" cy="50%" innerRadius={48} outerRadius={82} paddingAngle={2}>
                     {analysis.topEmotions.map((entry, index) => <Cell key={entry.name} fill={COLORS[index % COLORS.length]} />)}
                   </Pie>
-                  <Tooltip formatter={(value, name) => [t('mood_tracker.analytics.times_count', { count: value }), name]} />
+                  <Tooltip formatter={(value, name) => [t(value === 1 ? 'progress_ui.common.once' : 'mood_tracker.analytics.times_count', { count: value }), name]} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -141,7 +141,7 @@ export default function TriggerAnalysis({ entries }) {
                     <span className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} aria-hidden="true" />
                     <span dir="auto" className="truncate font-medium text-foreground">{emotion.label}</span>
                   </div>
-                  <Badge variant="secondary" className="shrink-0 rounded-full">{t('mood_tracker.analytics.times_count', { count: emotion.value })}</Badge>
+                  <Badge variant="secondary" className="shrink-0 rounded-full">{t(emotion.value === 1 ? 'progress_ui.common.once' : 'mood_tracker.analytics.times_count', { count: emotion.value })}</Badge>
                 </div>
               ))}
             </div>

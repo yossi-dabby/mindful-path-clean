@@ -200,6 +200,12 @@ test('support stays clear at narrow widths, enlarged text and rotation, and open
   await expect(page).toHaveURL(/\/contact$/);
 });
 
+const publicStatus = {
+  he: /עדיין אין.*PDF.*להורדה לציבור/, en: /No PDF.*public download/, es: /Aún no.*PDF.*descarga pública/,
+  fr: /Aucune.*PDF.*téléchargement public/, de: /keine PDF.*öffentlichen Download/,
+  it: /Non ci sono.*PDF.*download pubblico/, pt: /Ainda não.*PDF.*transferência pública/,
+};
+
 for (const lang of ['he', 'en', 'es'] as const) {
   test('Tools keeps practice and only links reviewers to supported PDF catalogs in ' + lang, async ({ page }) => {
     await setup(page, lang, true);
@@ -211,6 +217,10 @@ for (const lang of ['he', 'en', 'es'] as const) {
     } else {
       await expect(forms).toBeVisible();
       await expect(forms).toHaveAccessibleName(/\S/);
+      await expect(forms).toHaveAccessibleDescription(lang === 'he' ? /הרשאה לבדיקה/ : /authorized reviewers/);
+      await forms.click();
+      await expect(page.getByTestId('forms-review-notice')).toContainText(lang === 'he' ? 'אזור בדיקה פרטי' : 'Private review area');
+      await expect(page.getByTestId('forms-public-status')).toHaveText(publicStatus[lang]);
     }
   });
 }
@@ -237,6 +247,7 @@ test('an ordinary adult can use practice but cannot see the review tools or prof
   });
   await spaNavigate(page, '/TherapeuticForms');
   await expect(page.getByTestId('forms-empty-state')).toBeVisible();
+  await expect(page.getByTestId('forms-review-notice')).toHaveCount(0);
   await expect(page.getByTestId('hebrew-forms-pilot')).toHaveCount(0);
   await expect(page.getByTestId('english-forms-pilot')).toHaveCount(0);
   await expect(page.getByTestId('problem-solving-pilot')).toHaveCount(0);
@@ -248,3 +259,27 @@ test('an ordinary adult can use practice but cannot see the review tools or prof
   await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('');
   expect(reviewCalls).toEqual([]);
 });
+
+const practiceLabels = {
+  he: /באפליקציה.*PDF/, en: /in the app.*PDF/, es: /aplicación.*PDF/, fr: /application.*PDF/,
+  de: /App.*PDF/, it: /app.*PDF/, pt: /aplicação.*PDF/,
+};
+
+for (const lang of ['he', 'en', 'es', 'fr', 'de', 'it', 'pt'] as const) {
+  test('member sees practice and public PDF status consistently in ' + lang, async ({ page }) => {
+    await setup(page, lang, false);
+    await spaNavigate(page, '/Tools');
+    const practice = page.getByRole('link', { name: practiceEntry[lang].title, exact: true });
+    await expect(practice).toHaveAccessibleDescription(practiceLabels[lang]);
+    await expect(page.locator('a[href="/TherapeuticForms"]')).toHaveCount(0);
+    await spaNavigate(page, '/TherapeuticForms');
+    for (let visit = 0; visit < 2; visit++) {
+      if (visit) await page.reload();
+      await expect(page.getByTestId('forms-public-status')).toHaveText(publicStatus[lang]);
+      await expect(page.getByTestId('forms-review-notice')).toHaveCount(0);
+      await expect(page.getByTestId('therapeutic-forms-page').locator('a[href*=".pdf" i]')).toHaveCount(0);
+      await expect(practice).toBeVisible();
+      await expect(practice).toHaveAttribute('href', /practice=library/);
+    }
+  });
+}

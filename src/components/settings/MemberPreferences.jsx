@@ -40,7 +40,7 @@ export function PhotoControl({ userId, photo, setPhoto }) {
     } finally { bitmap?.close(); }
   };
   return (
-    <div className="mb-6 space-y-2 border-b border-border pb-5">
+    <div className="mt-6 space-y-2 border-t border-border pt-5">
       <p className="text-sm font-semibold">{copy.photo}</p>
       <div className="flex flex-wrap items-center gap-2">
         {photo && <img src={photo} alt={copy.photo} className="h-14 w-14 rounded-full" />}
@@ -96,7 +96,7 @@ export function MemberPreferences({ preferences, save, disabled }) {
       ))}
       <label className="block font-semibold" htmlFor="daily-reminder-time">{copy.time}</label>
       <div className="flex flex-wrap gap-3">
-        <input type="time" id="daily-reminder-time" dir="ltr" value={time} disabled={disabled}
+        <input type="time" id="daily-reminder-time" dir="auto" style={{ direction: 'ltr' }} value={time} disabled={disabled}
           aria-describedby="time-hint" className="min-h-11 rounded-xl border bg-background px-3"
           onChange={event => { setTime(event.target.value); setResult(''); }} />
         <Button variant="outline" data-testid="save-time" disabled={disabled || !validTime(time) || options.time === time}

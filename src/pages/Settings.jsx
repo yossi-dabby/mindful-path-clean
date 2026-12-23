@@ -369,7 +369,6 @@ export default function Settings() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-5 sm:p-6">
-                <PhotoControl userId={user.id} photo={photo} setPhoto={setPhoto} />
                 <form
                   className="grid gap-5 md:grid-cols-2"
                   onSubmit={(event) => {
@@ -417,6 +416,7 @@ export default function Settings() {
                     </Button>
                   </div>
                 </form>
+                <PhotoControl userId={user.id} photo={photo} setPhoto={setPhoto} />
               </CardContent>
             </Card>
           </motion.section>

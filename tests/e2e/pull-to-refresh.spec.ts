@@ -145,14 +145,10 @@ test.describe('PullToRefresh gesture handling', () => {
   test.beforeEach(async ({ page }) => {
     await mockApis(page);
     await page.goto(`${BASE_URL}/Home`, { waitUntil: 'domcontentloaded' });
-    // Wait for #app-scroll-container to ensure Home page and PullToRefresh are
-    // fully loaded (not just the Suspense fallback spinner).
-    await page.waitForFunction(
-      () => {
-        return !!document.querySelector('#app-scroll-container');
-      },
-      { timeout: 15000 },
-    );
+    // The navigation shell is visible while the route bundle loads. Wait
+    // for the actual gesture surface inside it before dispatching touches.
+    await expect(page.locator('#app-scroll-container [data-pull-to-refresh]').first())
+      .toBeVisible({ timeout: 15000 });
   });
 
   test('failed refresh announces a recoverable error and retry clears it', async ({ page }) => {

@@ -131,3 +131,18 @@ test.describe('Premium settings and mobile menu', () => {
     }
   });
 });
+
+test('support stays in navigation and clear of the reminder explanation on a Hebrew phone', async ({ page }) => {
+  await prepareSettings(page, 'he');
+  const support = page.locator('[data-mobile-header]').getByTestId('persistent-human-support');
+  const hint = page.locator('#time-hint');
+  await hint.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(support).toBeInViewport();
+  await expect(support).toHaveAttribute('href', '/contact');
+  await expect(hint).toBeInViewport();
+  await expect.poll(async () => {
+    const button = await support.boundingBox();
+    const text = await hint.boundingBox();
+    return !!button && !!text && button.y + button.height <= text.y;
+  }).toBe(true);
+});

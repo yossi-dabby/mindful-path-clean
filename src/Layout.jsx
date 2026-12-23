@@ -185,10 +185,9 @@ export default function Layout({ children, currentPageName }) {
     };
   }, []);
 
-  // Both the legacy exercise and the library live on TherapeuticForms.
-  // Keep support in navigation, clear of practice and video controls.
-  const dockSupport = currentPageName === 'TherapeuticForms' ||
-    currentPageName === 'Videos' || currentPageName === 'VideoPlayer';
+  // Use the existing navigation slot so support cannot cover form hints,
+  // practice actions or video controls, including in right-to-left layouts.
+  const dockSupport = ['TherapeuticForms', 'Videos', 'VideoPlayer', 'Settings'].includes(currentPageName);
   const isMobile = useIsMobile();
   const supportLabel = getHumanSupportCopy(i18n.resolvedLanguage || i18n.language).buttonLabel;
   const supportLink = currentPageName !== 'Chat' && (

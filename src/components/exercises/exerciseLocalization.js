@@ -159,6 +159,25 @@ export function localizeExercise(exercise, requestedLocale) {
   };
 }
 
+function exerciseDurations(rows) {
+  const choices = rows.flatMap(row => row.duration_options?.length ? row.duration_options : [row.duration_minutes]);
+  return [...new Set(choices.map(Number).filter(n => Number.isFinite(n) && n > 0))].sort((a, b) => a - b);
+}
+
+export function exerciseDurationLabel(exercise, minutes, flexible) {
+  const durations = exerciseDurations([exercise]);
+  return durations.length ? durations.join(', ') + ' ' + minutes : flexible;
+}
+
+// Never pick the first substring hit. The recommendation must resolve
+// unambiguously, even if several versions happen to share the same title.
+export function resolveRecommendedExercise(exercises, title) {
+  const name = normalizeTitle(title);
+  if (!name) return null;
+  const exact = exercises.filter(row => normalizeTitle(row.title) === name);
+  return exact.length === 1 ? exact[0] : null;
+}
+
 function combineRows(group) {
   const { preferred, rows } = group;
   const unique = [...new Map(rows.map(row => [row.id || getExerciseIdentity(row), row])).values()];
@@ -171,6 +190,9 @@ function combineRows(group) {
   const recordings = distinct([preferred.audio_url, ...rows.map(row => row.audio_url)]);
   return {
     ...preferred,
+    // Keep UI identity independent of the record used to write progress.
+    // A local card survives an outage and all historical aliases stay linked.
+    libraryId: unique.find(row => String(row.id).startsWith('local-'))?.id || preferred.id,
     video_url: videos[0],
     audio_url: recordings[0],
     videoUrls: videos,
@@ -178,7 +200,7 @@ function combineRows(group) {
     aliasIds: distinct(unique.map(row => row.id)),
     searchTitles: distinct(rows.map(row => row.title)),
     categories: distinct(rows.map(row => row.category)),
-    duration_options: distinct(rows.flatMap(row => row.duration_options || [])).sort((a, b) => a - b),
+    duration_options: exerciseDurations(rows),
     favoriteIds: unique.filter(row => row.favorite).map(row => row.id),
     favorite: unique.some(row => row.favorite),
     completed_count: unique.reduce((n, row) => n + (Number(row.completed_count) || 0), 0),

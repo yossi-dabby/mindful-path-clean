@@ -80,9 +80,11 @@ export default function Exercises() {
     // overwrite a member's merged library or consume its private state.
     queryKey: ['exercises', 'library', user?.id],
     enabled,
-    queryFn: ({ signal }) => loadExerciseLibrary(base44.entities, user.email, mergeExercises, signal),
+    queryFn: ({ signal, queryKey }) => loadExerciseLibrary(
+      base44.entities, user.email, mergeExercises, signal, queryClient.getQueryData(queryKey)
+    ),
     retry: 1,
-    staleTime: 0,
+    staleTime: query => query.state.data?.partial || query.state.data?.stale ? 0 : 30_000,
   });
 
   useEffect(() => {
@@ -121,7 +123,7 @@ export default function Exercises() {
     const collator = new Intl.Collator(appLocale, { numeric: true, sensitivity: 'base' });
     const title = row => getExercisePlanner(row, appLocale)?.title || row.title || '';
     return localizeExerciseCollection(library.data?.rows, appLocale).sort((a, b) =>
-      collator.compare(title(a), title(b)) || String(a.id).localeCompare(String(b.id), 'en'));
+      collator.compare(title(a), title(b)) || String(a.libraryId).localeCompare(String(b.libraryId), 'en'));
   }, [library.data, appLocale]);
 
   useEffect(() => {
@@ -129,7 +131,7 @@ export default function Exercises() {
     const resolve = id => exercises.find(item => item.aliasIds.includes(id));
     const target = initialPracticeId.current && resolve(initialPracticeId.current);
     initialPracticeId.current = null;
-    setSelectedExercise(current => target || (current && resolve(current.id)) || null);
+    setSelectedExercise(current => target || (current && resolve(current.libraryId || current.id)) || null);
   }, [exercises, library.data]);
 
   useEffect(() => {
@@ -226,9 +228,9 @@ export default function Exercises() {
         <Button variant={showFavoritesOnly ? 'secondary' : 'outline'} aria-pressed={showFavoritesOnly} onClick={() => setShowFavoritesOnly(!showFavoritesOnly)} className="h-auto whitespace-normal"><Star className="h-4 w-4" />{t('exercises.favorites')}{showFavoritesOnly && ` (${exercises.filter((e) => e.favorite).length})`}</Button>
       </LibraryPageHeader>
 
-        {(library.data?.partial || library.isError) && (
+        {(library.data?.partial || library.data?.stale || library.isError) && (
         <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-card p-3">
-          <span>{t(library.isError ? 'progress_ui.common.load_error' : 'exercises.partial_catalog')}</span>
+          <span>{t(library.isError || library.data?.stale ? 'progress_ui.common.load_error' : 'exercises.partial_catalog')}</span>
           <Button variant="outline" disabled={library.isFetching} onClick={() => library.refetch()}>{t('common.retry')}</Button>
         </div>
       )}
@@ -296,6 +298,9 @@ export default function Exercises() {
         </div>
           }
 
+      <h2 className="mb-4 text-lg font-semibold text-foreground" data-testid="exercise-grid-count">
+        {t('exercises.page_title')} <bdi>({filteredExercises.length}/{exercises.length})</bdi>
+      </h2>
       {/* Exercises Grid */}
       {filteredExercises.length === 0 ?
           <Card className="surface-secondary rounded-[var(--radius-card)] border-border/70 shadow-[var(--shadow-md)]">
@@ -340,6 +345,7 @@ export default function Exercises() {
         {/* Exercise Detail Modal */}
         {selectedExercise &&
           <ExerciseDetail
+            key={selectedExercise.libraryId || selectedExercise.id}
             exercise={selectedExercise}
             onClose={() => setSelectedExercise(null)}
             onComplete={(duration) => completeMutation.mutateAsync({ exercise: selectedExercise, duration })}

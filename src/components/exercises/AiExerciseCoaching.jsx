@@ -1,3 +1,5 @@
+import { exerciseDurationLabel } from './exerciseLocalization';
+import { getExercisePlanner } from './exercisePlanner';
 import PremiumOverlay from '@/components/ui/PremiumOverlay';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -34,6 +36,7 @@ export default function AiExerciseCoaching({ onClose, onSelectExercise, exercise
 
   const { data: fetchedExercises } = useQuery({
     queryKey: ['exercises'],
+    enabled: !availableExerciseCollection,
     queryFn: () => base44.entities.Exercise.list(),
     initialData: []
   });
@@ -73,7 +76,7 @@ export default function AiExerciseCoaching({ onClose, onSelectExercise, exercise
         title: e.title,
         category: e.category,
         difficulty: e.difficulty,
-        duration: e.duration_options?.[0] || 10
+        duration: e.duration_options?.[0] ?? e.duration_minutes
       }));
 
       const result = await base44.integrations.Core.InvokeLLM({
@@ -141,7 +144,7 @@ Format as JSON:
   });
 
   const handleStartExercise = (exerciseId) => {
-    const exercise = exercises.find(e => e.id === exerciseId);
+    const exercise = exercises.find(e => e.id === exerciseId || e.aliasIds?.includes(exerciseId));
     if (exercise && onSelectExercise) {
       onSelectExercise(exercise);
       onClose();
@@ -241,7 +244,10 @@ Format as JSON:
                     {t('ai_practice.schedule')}
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {plan.daily_plan.map((day) => (
+                    {plan.daily_plan.map(day => {
+                      const exercise = exercises.find(row => row.id === day.exercise_id || row.aliasIds?.includes(day.exercise_id));
+                      if (!exercise) return null;
+                      return (
                       <div
                         key={day.day}
                         className="p-4 rounded-xl hover:shadow-md transition-all"
@@ -256,10 +262,10 @@ Format as JSON:
                               {t('ai_practice.day', { day: day.day })}
                             </Badge>
                             <h5 className="font-semibold mt-2" style={{ color: '#1A3A34' }}>
-                              {day.exercise_title}
+                              {getExercisePlanner(exercise, locale)?.title || exercise.title}
                             </h5>
                             <p className="text-xs mt-1" style={{ color: '#5A7A72' }}>
-                              {t('ai_practice.minutes', { count: day.duration })}
+                              {exerciseDurationLabel(exercise, t('common.minutes_short'), t('exercises.library.flexible'))}
                             </p>
                           </div>
                           <Button
@@ -285,7 +291,8 @@ Format as JSON:
                           </div>
                         </div>
                       </div>
-                    ))}
+                    );
+                    })}
                   </div>
                 </div>
 

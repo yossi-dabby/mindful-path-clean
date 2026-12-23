@@ -10,6 +10,7 @@ import { Sparkles, Loader2, RefreshCw, Wind, Anchor, Brain, TrendingUp, Heart, T
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { normalizeExerciseRecommendations } from '@/components/utils/aiDataNormalizer';
+import { resolveRecommendedExercise } from './exerciseLocalization';
 import { useTranslation } from 'react-i18next';
 
 const MOOD_VALUES = ['anxious', 'stressed', 'sad', 'overwhelmed', 'angry', 'restless', 'neutral', 'energized'];
@@ -238,13 +239,9 @@ Provide recommendations with:
       const normalized = normalizeExerciseRecommendations(result.recommendations || []);
       return normalized
         .map((recommendation) => {
-          const requestedTitle = (recommendation.exercise_title || '').trim().toLocaleLowerCase();
-          const matchedExercise = recommendableExercises.find((exercise) => {
-            const title = (exercise.title || '').trim().toLocaleLowerCase();
-            return title === requestedTitle || title.includes(requestedTitle) || requestedTitle.includes(title);
-          });
+          const matchedExercise = resolveRecommendedExercise(recommendableExercises, recommendation.exercise_title);
           return matchedExercise
-            ? { ...recommendation, exercise_title: matchedExercise.title }
+            ? { ...recommendation, exercise_title: matchedExercise.title, exerciseId: matchedExercise.libraryId || matchedExercise.id }
             : null;
         })
         .filter(Boolean);
@@ -262,13 +259,6 @@ Provide recommendations with:
 
   const handleFeedback = (exerciseId, feedbackType, reason) => {
     feedbackMutation.mutate({ exerciseId, feedbackType, reason });
-  };
-
-  const getExerciseByTitle = (title) => {
-    return recommendableExercises.find((e) =>
-    (e.title || '').toLowerCase() === (title || '').toLowerCase() ||
-    (e.title || '').toLowerCase().includes((title || '').toLowerCase())
-    );
   };
 
   if (!isExpanded) {
@@ -426,7 +416,8 @@ Provide recommendations with:
         {Array.isArray(recommendations) && recommendations.length > 0 &&
         <div className="space-y-3">
             {recommendations.map((rec, index) => {
-            const exercise = getExerciseByTitle(rec.exercise_title);
+            const exercise = recommendableExercises.find(row => (row.libraryId || row.id) === rec.exerciseId);
+            if (!exercise) return null;
             const Icon = exercise ? categoryIcons[exercise.category] : Sparkles;
             const priorityColors = {
               high: 'bg-red-100 text-red-700 border-red-300',

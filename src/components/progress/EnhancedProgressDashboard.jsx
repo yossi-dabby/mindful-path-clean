@@ -128,7 +128,7 @@ export default function EnhancedProgressDashboard({ activity, moodEntries = [], 
             <div>
               <p className="text-muted-foreground text-xs font-medium sm:text-sm">{t('progress.dashboard.current_streak')}</p>
               <p className="text-2xl sm:text-3xl font-bold text-foreground">
-                <span data-testid="overview-streak">{overallStreak.current_streak}</span> {t('progress.dashboard.days')}
+                <span data-testid="overview-streak">{overallStreak.current_streak}</span> {t(overallStreak.current_streak === 1 ? 'progress_ui.common.day' : 'progress.dashboard.days')}
               </p>
             </div>
           </div>

@@ -65,7 +65,7 @@ export default function GoalsProgressTracker({ goals = [] }) {
                   {goal?.description && <p className="mb-3 line-clamp-2 text-sm text-muted-foreground">{goal.description}</p>}
                   <div className="mb-4 flex flex-wrap items-center gap-2">
                     <Badge className={cn('text-xs', categoryColors[goal?.category])}>{t(`progress_ui.goal_categories.${goal?.category}`, { defaultValue: goal?.category || '' })}</Badge>
-                    {daysLeft !== null && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3.5 w-3.5" />{daysLeft >= 0 ? t('progress_ui.goals.days_left', { count: daysLeft }) : t('progress_ui.goals.overdue')}</span>}
+                    {daysLeft !== null && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Calendar className="h-3.5 w-3.5" />{daysLeft >= 0 ? t(daysLeft === 1 ? 'progress_ui.goals.one_day_left' : 'progress_ui.goals.days_left', { count: daysLeft }) : t('progress_ui.goals.overdue')}</span>}
                   </div>
                 </div>
                 <div className="mb-3">

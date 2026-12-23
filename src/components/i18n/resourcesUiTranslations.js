@@ -1,6 +1,8 @@
 const languages = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 
 const rows = [
+['card.summary','Quick summary','תקציר קצר','Resumen breve','En bref','Kurzfassung','In breve','Resumo breve'],
+['card.language','Source language','שפת המקור','Idioma de la fuente','Langue de la source','Sprache der Quelle','Lingua della fonte','Idioma da fonte'],
 ['eyebrow','Verified guidance','מידע מקצועי מאומת','Orientación verificada','Conseils vérifiés','Geprüfte Informationen','Informazioni verificate','Informação verificada'],
 ['page_subtitle','Recent mental health guidance from official health organizations, published or updated within the last two years.','מידע עדכני לבריאות הנפש מגופי בריאות רשמיים, שפורסם או עודכן בשנתיים האחרונות.','Información reciente sobre salud mental de organismos sanitarios oficiales, publicada o actualizada en los últimos dos años.','Informations récentes sur la santé mentale provenant d’organismes officiels, publiées ou actualisées au cours des deux dernières années.','Aktuelle Informationen zur psychischen Gesundheit von offiziellen Gesundheitsstellen, veröffentlicht oder aktualisiert in den letzten zwei Jahren.','Informazioni recenti sulla salute mentale da enti sanitari ufficiali, pubblicate o aggiornate negli ultimi due anni.','Informação recente sobre saúde mental de entidades oficiais, publicada ou atualizada nos últimos dois anos.'],
 ['recent_badge','2024–2026','2024–2026','2024–2026','2024–2026','2024–2026','2024–2026','2024–2026'],

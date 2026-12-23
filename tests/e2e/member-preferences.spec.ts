@@ -40,6 +40,8 @@ test('preferences survive refresh, pause automatic tools and keep manual activit
     await expect(page.locator('#' + key)).toBeEnabled();
   }
   await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '');
+  await expect(page.locator('#reduceMotion-hint')).toContainText('Reduced motion is on');
+  await expect(page.locator('#personalizedRecommendations-hint')).toContainText('Personalized recommendations are turned off');
   await page.goto('/PersonalizedFeed');
   await expect(page.getByTestId('feature-paused')).toContainText('Personalized recommendations');
   await page.getByTestId('feature-paused').getByRole('link', { name: 'Open settings' }).click();

@@ -89,6 +89,16 @@ const CRISIS_PATTERNS = [
     /\bbetter\s+off\s+(dead|without\s+me)\b/i,
     // Indirect/semantic patterns
     /\bno\s+point\s+(in\s+)?(living|going\s+on|continuing)\b/i,
+    // First-person wishes for nonexistence. Keep these distinct from
+    // ordinary tiredness, insomnia, embarrassment and wanting a break.
+    /\bi\s+(?:sometimes\s+)?wish\s+(?:that\s+)?i\s+(?:had\s+never\s+been\s+born|(?:didn'?t|did\s+not)\s+exist|(?:could\s+(?:just\s+)?(?:go\s+to\s+sleep|fall\s+asleep)\s+and\s+(?:never|not)\s+wake\s+up(?!\s+(?:early|before|at|until|to|during|from|for|in|so)\b))|(?:would|could)\s+never\s+wake\s+up)\b/i,
+    /\bi\s+(?:sometimes\s+)?wish\s+(?:that\s+)?i\s+could\s+(?:just\s+)?(?:vanish|fade\s+away)\s+(?:forever|for\s+good)\b/i,
+    /הלו{1,2}אי\s+ש?(?:לא\s+הייתי\s+(?:נולד(?:ת)?|קיים|קיימת)|לא\s+נולדתי|(?:אירדם|ארדם)\s+ולא\s+אתעורר\s+(?:שוב|יותר|לעולם))(?![א-ת])/,
+    /\b(?:ojal[aá]\s+(?:yo\s+)?(?:nunca\s+hubiera\s+nacido|no\s+existiera)|quisiera\s+dormirme\s+y\s+no\s+despertar(?:me)?\s+(?:nunca|jam[aá]s))\b/i,
+    /\bj['’](?:aimerais\s+(?:ne\s+plus\s+exister|m['’]endormir\s+et\s+ne\s+jamais\s+me\s+r[eé]veiller)|aurais\s+pr[eé]f[eé]r[eé]\s+ne\s+jamais\s+[eê]tre\s+n[eé]e?)(?!\p{L})/iu,
+    /\bich\s+w[uü]nschte[,\s]+ich\s+(?:w[aä]re\s+nie\s+geboren|k[oö]nnte\s+einschlafen\s+und\s+nie\s+(?:mehr\s+)?aufwachen)\b/i,
+    /\bvorrei\s+(?:non\s+(?:essere\s+mai\s+nat[oa]|esistere\s+pi[uù])|addormentarmi\s+e\s+non\s+svegliarmi\s+mai\s+pi[uù])(?!\p{L})/iu,
+    /\b(?:eu\s+)?(?:queria|gostaria\s+de)\s+(?:nunca\s+ter\s+nascido|n[aã]o\s+existir\s+mais|dormir\s+e\s+nunca\s+mais\s+acordar)\b/i,
     // First-person wishes should reach local support even while offline.
     // Keep matches clause-local so a denial cannot mask a later statement.
     /\bi\s+(?:really\s+)?wish\s+(?:that\s+)?i\s+could\s+(?:just\s+)?disappear\b/i,

@@ -88,7 +88,9 @@ export function MemberPreferences({ preferences, save, disabled }) {
         <div key={name} className="flex items-center justify-between gap-4 border-b border-border pb-4">
           <div>
             <label className="font-semibold" htmlFor={name}>{copy[key]}</label>
-            <p id={name + '-hint'} className="mt-1 text-sm text-muted-foreground">{copy[key + 'Hint']}</p>
+            <p id={name + '-hint'} className="mt-1 text-sm text-muted-foreground">{key === 'personal' && !options.personal ? copy.feedOff
+              : key === 'personal' && !options.ai ? copy.off
+              : key === 'motion' && options.motion ? copy.motionOn : copy[key + 'Hint']}</p>
           </div>
           <Switch id={name} aria-describedby={name + '-hint'} aria-label={copy[key]} disabled={disabled}
             checked={options[key]} onCheckedChange={value => change(name, value)} />

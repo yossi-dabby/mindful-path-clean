@@ -408,6 +408,29 @@ test('Coach previews before a delayed read and waits for the new answer even wit
   await expect(preview.getByText(prompt, { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(preview.getByRole('status')).toBeInViewport({ ratio: 1 });
   await expect(input).toBeInViewport({ ratio: 1 });
+  // Simulate late reflow of older messages after the keyboard settles.
+  // WebKit does not anchor our scroll position when the transcript grows.
+  const log = page.getByTestId('coach-chat-messages');
+  await log.evaluate(el => {
+    el.style.overflowAnchor = 'none';
+    (el.firstElementChild as HTMLElement).style.paddingTop = '280px';
+  });
+  await expect(preview.getByText(prompt, { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(preview.getByRole('status')).toBeInViewport({ ratio: 1 });
+  // An explicit scroll up to read an older message must still be respected.
+  await log.evaluate(el => new Promise<void>(resolve => {
+    el.addEventListener('scroll', () => resolve(), { once: true });
+    el.scrollTop = 0;
+  }));
+  await expect(log.getByText(first, { exact: true })).toBeAttached();
+  await expect(preview).not.toBeInViewport();
+  await log.evaluate(el => new Promise<void>(resolve => {
+    (el.firstElementChild as HTMLElement).style.paddingTop = '';
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  await expect(log.getByText(first, { exact: true })).toBeInViewport();
+  await log.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(preview.getByRole('status')).toBeInViewport({ ratio: 1 });
   await page.evaluate(() => {
     const root = document.documentElement;
     root.dataset.nativeKeyboard = 'closed';

@@ -65,11 +65,14 @@ describe('exercise preview localization and responsive fixes', () => {
     expect(source).toContain('bg-gradient-to-l from-teal-100');
   });
 
-  it('opens breathing directly from the category tab without duplicate cards', () => {
+  it('offers a single breathing action independent of filters without duplicate cards', () => {
     const source = readFileSync(new URL('../../src/pages/Exercises.jsx', import.meta.url), 'utf8');
 
-    expect(source).toContain('onValueChange={handleCategoryChange}');
-    expect(source).toContain("if (category === 'breathing')");
+    expect(source).toContain('onValueChange={setSelectedCategory}');
+    expect(source).not.toContain("value: 'breathing'");
+    expect(source.match(/progress_ui\.activity\.breathing/g)).toHaveLength(1);
+    expect(source).toContain('aria-haspopup="dialog"');
+    expect(source).not.toContain("if (category === 'breathing')");
     expect(source).toContain('setShowBreathingTool(true)');
     expect(source).toContain('onClose={closeBreathingTool}');
     expect(source).toContain('onComplete={closeBreathingTool}');

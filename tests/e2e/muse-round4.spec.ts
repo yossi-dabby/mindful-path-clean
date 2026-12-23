@@ -44,6 +44,8 @@ test('a transient catalogue failure does not silently change the cards, duration
   await expect(page.getByRole('dialog')).toContainText('Completion');
   await expect(page.getByRole('dialog')).not.toContainText('Times Completed');
   await expect(page.getByRole('dialog', { name: 'Self-Compassion Break' }).getByTestId('exercise-duration')).toHaveText('3, 5 min');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   db.Exercise.reverse();
   await page.reload();
   await expect(grid.locator('h3')).toHaveCount(41);

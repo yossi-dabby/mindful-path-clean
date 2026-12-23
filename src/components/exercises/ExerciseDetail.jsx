@@ -230,6 +230,7 @@ export default function ExerciseDetail({ exercise, onClose, onComplete, onToggle
 
   return (
     <PremiumDialog
+      localEscape
       onClose={onClose}
       label={planner?.title || exercise.title || t('exercise_view.untitled')}
       className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 overflow-y-auto"

@@ -1,3 +1,4 @@
+import { practiceTime, practiceLabels } from '@/components/i18n/practiceLabels';
 import { serverInstant } from '@/lib/serverTime';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useMemo } from 'react';
@@ -82,8 +83,8 @@ export default function EnhancedProgressDashboard({ activity, moodEntries = [], 
     (moodTrendData.reduce((sum, d) => sum + d.mood, 0) / moodTrendData.length).toFixed(1) :
     '—';
 
-    const totalExercises = exercises.reduce((sum, e) => sum + (e.completed_count || 0), 0);
-    const totalExerciseTime = Math.round(exercises.reduce((sum, e) => sum + (e.total_time_practiced || 0), 0));
+    const totalExercises = totals.exercise;
+    const totalExerciseTime = exercises.reduce((sum, e) => sum + (e.total_time_practiced || 0), 0);
     const journalCount = totals.journal;
     const completedGoals = goals.filter((g) => g.status === 'completed').length;
     const activeGoals = goals.filter((g) => g.status === 'active').length;
@@ -104,7 +105,7 @@ export default function EnhancedProgressDashboard({ activity, moodEntries = [], 
       completedGoals,
       activeGoals
     };
-  }, [moodTrendData, exercises, totals.journal, goals]);
+  }, [moodTrendData, exercises, totals.exercise, totals.journal, goals]);
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -182,7 +183,9 @@ export default function EnhancedProgressDashboard({ activity, moodEntries = [], 
             <Dumbbell className="text-red-600 mb-2 mx-auto lucide lucide-dumbbell w-5 h-5 sm:w-6 sm:h-6" />
             <p className="text-red-600 text-2xl font-bold sm:text-3xl" data-testid="exercise-count">{metrics.totalExercises}</p>
             <p className="text-red-600 mt-1 text-xs sm:text-sm">{t('progress.tabs.exercises')}</p>
-            <p className="text-red-600 mt-1 text-xs">{metrics.totalExerciseTime} {t('common.minutes_short')}</p>
+            <p className="mt-1 text-sm text-foreground" data-testid="exercise-time" dir="auto">
+              {practiceTime({ total_time_practiced: metrics.totalExerciseTime, completed_count: metrics.totalExercises }, locale, t('common.minutes_short'))}
+            </p>
           </CardContent>
         </Card>
 
@@ -214,6 +217,11 @@ export default function EnhancedProgressDashboard({ activity, moodEntries = [], 
             </CardContent>
           </Card>
         ))}
+      </div>
+
+      <div className="space-y-1 text-sm text-muted-foreground">
+        {metrics.totalExercises > 0 && <p>{practiceLabels(locale).timing}</p>}
+        {totals.journal > totals.practices && <p>{practiceLabels(locale).history}</p>}
       </div>
 
       {/* Mood Trend Chart */}

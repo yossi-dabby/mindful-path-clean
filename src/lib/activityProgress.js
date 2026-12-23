@@ -1,3 +1,4 @@
+import { isSelfPractice } from './practiceIdentification.js';
 import { serverInstant } from './serverTime.js';
 import { localCalendarDate } from './localCalendarDate';
 import { normalizeGoals } from './goalProgress';
@@ -100,7 +101,7 @@ export function summarizeActivity({
     record(day, POINT_VALUES.mood_check, 'mood_check');
   }
   for (const entry of ThoughtJournal) {
-    if (entry.template_id === 'mindful-path-self-practice') totals.practices++;
+    if (isSelfPractice(entry)) totals.practices++;
     record(entry.created_date, POINT_VALUES.journal_entry, 'journal');
   }
   for (const game of MindGameActivity) {

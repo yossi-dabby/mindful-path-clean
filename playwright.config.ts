@@ -23,6 +23,7 @@ export default defineConfig({
         'e2e/store-readiness-shell.spec.ts',
         'e2e/auth-native-acceptance.spec.ts',
         'e2e/mobile-audit-remediation.spec.ts',
+        'e2e/practice-time-feed.spec.ts',
         'e2e/readiness-controls.spec.ts',
         'e2e/coach-active-responsive.spec.ts',
         'e2e/crisis-support-responsive.spec.ts',

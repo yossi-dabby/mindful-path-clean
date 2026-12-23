@@ -1,3 +1,4 @@
+import { playedMinutes } from '@/lib/exerciseProgress';
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -36,7 +37,7 @@ export default function AudioPlayer({ audioContent, onComplete, compact = false 
     const updateDuration = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
     const handleEnded = () => {
       setIsPlaying(false);
-      if (onComplete) onComplete();
+      if (onComplete) onComplete(playedMinutes(audio.played));
     };
 
     audio.addEventListener('timeupdate', updateTime);

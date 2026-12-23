@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -10,68 +10,36 @@ import { Link } from 'react-router-dom';
 import { createPageUrl } from '../../utils';
 import { motion } from 'framer-motion';
 import { normalizeFeedData, safeJoin, safeArray } from '@/components/utils/aiDataNormalizer';
-import PullToRefresh from '@/components/utils/PullToRefresh';
+import { useAuth } from '@/lib/AuthContext';
 import { getCurrentAppLocale } from '@/components/i18n/appLocale';
 
 export default function PersonalizedContentFeed({ userInterests = [], contentType = 'all', sortBy = 'relevance' }) {
   const { t, i18n } = useTranslation();
   const appLocale = getCurrentAppLocale(i18n);
-  const [feed, setFeed] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { user } = useAuth();
+  const ready = Boolean(user?.id && user?.email && Array.isArray(userInterests));
 
-  const { data: goals } = useQuery({
-    queryKey: ['goals'],
-    queryFn: () => base44.entities.Goal.filter({ status: 'active' }),
-    initialData: []
-  });
-
-  const { data: moodEntries } = useQuery({
-    queryKey: ['moodEntries'],
-    queryFn: () => base44.entities.MoodEntry.list('-date', 10),
-    initialData: []
-  });
-
-  const { data: journalEntries } = useQuery({
-    queryKey: ['thoughtJournals'],
-    queryFn: () => base44.entities.ThoughtJournal.list('-created_date', 10),
-    initialData: []
-  });
-
-  const { data: exercises } = useQuery({
-    queryKey: ['exercises'],
-    queryFn: () => base44.entities.Exercise.list(),
-    initialData: []
-  });
-
-  const { data: resources } = useQuery({
-    queryKey: ['resources', appLocale],
-    queryFn: () => base44.entities.Resource.filter(
-      { language: appLocale, status: 'active' },
-      '-publication_date',
-      100
-    ),
-    initialData: []
-  });
-
-  const { data: communityPosts } = useQuery({
-    queryKey: ['forumPosts'],
-    queryFn: () => base44.entities.ForumPost.list('-created_date', 20),
-    initialData: []
-  });
-
-  useEffect(() => {
-    generateFeed();
-  }, [goals, moodEntries, journalEntries, userInterests, resources, appLocale]);
-
-  const generateFeed = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const stripHtml = (html) => {
-        if (!html || typeof html !== 'string') return '';
-        return html.replace(/<[^>]*>/g, '');
-      };
+  // One snapshot per refresh. Never generate a recommendation from partially
+  // loaded personal history, or use a result belonging to a previous selection.
+  const query = useQuery({
+    queryKey: ['personalizedFeed', user?.id, appLocale, userInterests],
+    enabled: ready,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const owner = { created_by: user.email };
+      const { Goal, MoodEntry, ThoughtJournal, Exercise, Resource, ForumPost } = base44.entities;
+      const [goals, moodEntries, journalEntries, exercises, resources, communityPosts] = await Promise.all([
+        Goal.filter({ ...owner, status: 'active' }, '-created_date', 100, 0, ['title', 'category', 'description']),
+        MoodEntry.filter(owner, '-date', 10, 0, ['mood', 'emotions', 'triggers', 'activities']),
+        ThoughtJournal.filter(owner, '-created_date', 10, 0, ['emotions', 'cognitive_distortions', 'tags']),
+        Exercise.list(),
+        Resource.filter({ language: appLocale, status: 'active' }, '-publication_date', 100),
+        ForumPost.list('-created_date', 20),
+      ]);
+      signal.throwIfAborted();
 
       // Prepare context
       const goalsContext = goals.map(g => ({
@@ -173,18 +141,14 @@ Make it personal, warm, and encouraging. Reference their specific patterns and i
         throw new Error('Invalid response from AI - missing required fields');
       }
       
-      // Normalize the feed data to ensure all arrays are valid
-      const normalizedFeed = normalizeFeedData(response);
-      setFeed(normalizedFeed);
-    } catch (error) {
-      console.error('Failed to generate feed:', error.message, error.stack);
-      setError(error.message || 'Failed to generate personalized feed');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      signal.throwIfAborted();
+      return { feed: normalizeFeedData(response), exercises, resources, communityPosts };
+    },
+  });
+  const { feed, exercises, resources, communityPosts } = query.data || {};
+  const generateFeed = () => query.refetch({ cancelRefetch: false });
 
-  if (isLoading) {
+  if (!ready || query.isPending || query.isFetching) {
     return (
       <Card className="border-0 shadow-lg">
         <CardContent className="p-8 text-center">
@@ -195,7 +159,7 @@ Make it personal, warm, and encouraging. Reference their specific patterns and i
     );
   }
 
-  if (error) {
+  if (query.isError) {
     return (
       <Card className="border-0 shadow-lg border-2 border-red-200">
         <CardContent role="alert" className="p-6 text-center">
@@ -286,10 +250,6 @@ Make it personal, warm, and encouraging. Reference their specific patterns and i
   const highlightedPosts = filteredPosts.slice(0, 3);
 
   return (
-    <PullToRefresh
-      queryKeys={['goals', 'moodEntries', 'thoughtJournals', 'exercises', 'resources', 'forumPosts']}
-      onRefresh={generateFeed}
-    >
     <div className="space-y-4 min-w-0 [overflow-wrap:anywhere]">
       {/* Refresh Button */}
       <div className="flex justify-end mb-2">
@@ -297,7 +257,8 @@ Make it personal, warm, and encouraging. Reference their specific patterns and i
           onClick={generateFeed}
           variant="ghost"
           size="sm"
-          className="text-foreground hover:text-primary"
+          aria-label={t('tools_stage5.generate_feed')}
+          className="text-foreground hover:text-primary min-h-11 min-w-11"
          mobileLabelKey="refresh">
           <RefreshCw className="w-4 h-4" />
         </Button>
@@ -371,21 +332,21 @@ Make it personal, warm, and encouraging. Reference their specific patterns and i
                       </div>
                       <p className="text-xs text-muted-foreground mt-2">{rec.reason}</p>
                       {exercise && (
-                        <Link to={createPageUrl('Exercises')}>
-                          <Button variant="ghost" size="sm" className="mt-2 text-primary hover:text-primary min-h-11 p-0">
+                        <Button asChild variant="ghost" size="sm" className="mt-2 text-primary hover:text-primary min-h-11 p-0">
+                          <Link to={createPageUrl('Exercises')}>
                             {t('tools_stage5.try_exercise')}
-                          </Button>
-                        </Link>
+                          </Link>
+                        </Button>
                       )}
                     </div>
                   );
                 })}
               </div>
-              <Link to={createPageUrl('Exercises')}>
-                <Button variant="outline" size="sm" className="w-full mt-3">
+              <Button asChild variant="outline" size="sm" className="w-full mt-3 min-h-11">
+                <Link to={createPageUrl('Exercises')}>
                   {t('tools_stage5.browse_exercises')}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         </motion.div>
@@ -419,21 +380,21 @@ Make it personal, warm, and encouraging. Reference their specific patterns and i
                       </div>
                       <p className="text-xs text-muted-foreground mt-2">{rec.reason}</p>
                       {resource && (
-                        <a href={resource.url} target="_blank" rel="noopener noreferrer">
-                          <Button variant="ghost" size="sm" className="mt-2 text-primary hover:text-primary min-h-11 p-0">
+                        <Button asChild variant="ghost" size="sm" className="mt-2 text-primary hover:text-primary min-h-11 p-0">
+                          <a href={resource.url} target="_blank" rel="noopener noreferrer">
                             {t('tools_stage5.read_article')} <ExternalLink className="w-3 h-3 ml-1" />
-                          </Button>
-                        </a>
+                          </a>
+                        </Button>
                       )}
                     </div>
                   );
                 })}
               </div>
-              <Link to={createPageUrl('Resources')}>
-                <Button variant="outline" size="sm" className="w-full mt-3">
+              <Button asChild variant="outline" size="sm" className="w-full mt-3 min-h-11">
+                <Link to={createPageUrl('Resources')}>
                   {t('tools_stage5.explore_resources')}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         </motion.div>
@@ -478,16 +439,15 @@ Make it personal, warm, and encouraging. Reference their specific patterns and i
                   </div>
                 </div>
               )}
-              <Link to={createPageUrl('Community')}>
-                <Button variant="outline" size="sm" className="w-full mt-3">
+              <Button asChild variant="outline" size="sm" className="w-full mt-3 min-h-11">
+                <Link to={createPageUrl('Community')}>
                   {t('tools_stage5.join_community')}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         </motion.div>
       )}
     </div>
-    </PullToRefresh>
   );
 }

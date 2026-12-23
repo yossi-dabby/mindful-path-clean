@@ -82,12 +82,27 @@ for (const language of ['en', 'he']) test(`Interactive breathing contains focus 
   for (let i = 0; i < 18; i++) { await page.keyboard.press('Tab'); expect(await dialog.evaluate(e => e.contains(document.activeElement))).toBe(true); }
   for (const index of [0, 1, 5]) {
     await dialog.getByRole('tab').nth(index).click();
-    const paint = await page.getByTestId('breathing-countdown').evaluate(e => ({ color: getComputedStyle(e).color, gradient: getComputedStyle(e.parentElement!.parentElement!).backgroundImage }));
+    // The animated digit is replaced on phase changes. Read both styles
+    // in a single browser task from the stable circle after the new digit mounts.
+    const circle = dialog.getByTestId('breathing-circle');
+    const readPaint = () => circle.evaluate(root => {
+      const digit = root.querySelector('[data-testid="breathing-countdown"]');
+      const background = digit?.parentElement?.parentElement;
+      if (!digit || !background) return null;
+      return { color: getComputedStyle(digit).color, gradient: getComputedStyle(background).backgroundImage };
+    });
+    let paint: NonNullable<Awaited<ReturnType<typeof readPaint>>>;
+    await expect.poll(async () => {
+      const sample = await readPaint();
+      if (sample) paint = sample;
+      return sample?.gradient;
+    }).toMatch(/linear-gradient/);
+
     const rgb = (s: string) => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
     const L = (c: number[]) => c.map(x => x/255).map(x => x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4).reduce((s,x,i) => s+x*[.2126,.7152,.0722][i],0);
-    const stops = paint.gradient.match(/rgb\([^)]+\)/g)!;
+    const stops = paint!.gradient.match(/rgb\([^)]+\)/g)!;
     for (let n = 0; n <= 10; n++) {
-      const a=rgb(stops[0]), b=rgb(stops[1]), bg=a.map((x,i)=>x+(b[i]-x)*n/10), fg=L(rgb(paint.color)), back=L(bg);
+      const a=rgb(stops[0]), b=rgb(stops[1]), bg=a.map((x,i)=>x+(b[i]-x)*n/10), fg=L(rgb(paint!.color)), back=L(bg);
       expect((Math.max(fg,back)+.05)/(Math.min(fg,back)+.05)).toBeGreaterThanOrEqual(3);
     }
   }

@@ -104,14 +104,30 @@ export function installExerciseProgressAdapter(base44) {
   });
 }
 
+// A selected duration is only a target. Only a finished timer or the
+// played ranges of a recording can supply elapsed minutes.
+export function completionPatch(latest, minutes) {
+  const measured = typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0;
+  return {
+    completed_count: boundedNumber(latest?.completed_count) + 1,
+    ...(measured ? { total_time_practiced: boundedNumber(latest?.total_time_practiced) + minutes } : {}),
+    last_completed: new Date().toISOString(),
+  };
+}
+
+export function playedMinutes(played) {
+  let seconds = 0;
+  for (let i = 0; i < played?.length; i++) {
+    const span = played.end(i) - played.start(i);
+    if (Number.isFinite(span) && span > 0) seconds += span;
+  }
+  return seconds > 0 ? seconds / 60 : undefined;
+}
+
 // The breathing timer has no shared Exercise row. Keep the same private
 // aggregate as catalog exercises and never modify the catalog itself.
 export async function saveBreathingSession(entity, { exerciseId, minutes }) {
   const [latest] = await entity.filter({ exercise_id: exerciseId }, '-updated_date', 1);
-  const patch = {
-    completed_count: boundedNumber(latest?.completed_count) + 1,
-    total_time_practiced: boundedNumber(latest?.total_time_practiced) + boundedNumber(minutes),
-    last_completed: new Date().toISOString(),
-  };
+  const patch = completionPatch(latest, minutes);
   return latest ? entity.update(latest.id, patch) : entity.create({ exercise_id: exerciseId, ...patch });
 }

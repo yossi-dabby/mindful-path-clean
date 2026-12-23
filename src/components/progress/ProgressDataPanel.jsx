@@ -1,3 +1,4 @@
+import { progressReportLabels } from '../i18n/progressReportLabels';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, Share2, ShieldCheck, Trash2, TrendingUp } from 'lucide-react';
@@ -39,10 +40,17 @@ function createProgressFile(payload) {
   return { blob, filename, file: new File([blob], filename, { type: 'application/json' }) };
 }
 
-export default function ProgressDataPanel({ userId, moodEntries, journalEntries, goals, exercises }) {
-  const { i18n } = useTranslation();
+export default function ProgressDataPanel({ userId, totals, points, moodEntries, journalEntries, goals, exercises }) {
+  const { t, i18n } = useTranslation();
   const locale = getCurrentAppLocale(i18n);
   const copy = getProgressDataCopy(locale);
+  const report = progressReportLabels(locale);
+  const [generating, setGenerating] = useState(false);
+  const mounted = React.useRef(false);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const formattingLocale = getAppFormattingLocale(locale);
   const [wellbeing, setWellbeing] = useState(5);
   const [distress, setDistress] = useState(5);
@@ -88,6 +96,35 @@ export default function ProgressDataPanel({ userId, moodEntries, journalEntries,
   const resetExportConsent = () => {
     setExportConsent(false);
     setIncludeNarrative(false);
+  };
+
+  const downloadSummary = async () => {
+    if (!exportConsent || generating || !totals) return;
+    setGenerating(true);
+    setExportMessage('');
+    resetExportConsent();
+    try {
+      // Only aggregate counts and three scores reach the local PDF renderer.
+      const { progressPdf } = await import('./progressPdf');
+      if (!mounted.current) return;
+      const pdf = progressPdf({
+        locale, copy, report, latest, rows: [
+          [t('progress_ui.gamification.points'), points],
+          [report.checkins, totals.mood],
+          [t('home.journal_entries'), totals.journal],
+          [t('progress_ui.activity.practices'), totals.practices],
+          [report.sessions, totals.exercise],
+          [t('progress_ui.activity.games'), totals.games],
+          [report.completed, totals.goal],
+        ]
+      });
+      pdf.save('mindful-path-progress-' + new Date().toISOString().slice(0, 10) + '.pdf');
+      setExportMessage(copy.exportReady);
+    } catch {
+      if (mounted.current) setExportMessage(copy.exportFailed);
+    } finally {
+      if (mounted.current) setGenerating(false);
+    }
   };
 
   const downloadExport = () => {
@@ -179,6 +216,7 @@ export default function ProgressDataPanel({ userId, moodEntries, journalEntries,
             {copy.exportTitle}
           </CardTitle>
           <p className="text-sm leading-6 text-muted-foreground">{copy.exportDescription}</p>
+          <p className="text-sm leading-6 text-muted-foreground">{report.note}</p>
         </CardHeader>
         <CardContent className="space-y-4 p-4 pt-0 sm:p-6 sm:pt-0">
           <div className="rounded-xl border border-border bg-muted/40 p-4">
@@ -190,7 +228,7 @@ export default function ProgressDataPanel({ userId, moodEntries, journalEntries,
             <input
               type="checkbox"
               checked={includeNarrative}
-              onChange={(event) => setIncludeNarrative(event.target.checked)}
+              onChange={(event) => { setIncludeNarrative(event.target.checked); setExportConsent(false); }}
               className="mt-1 h-4 w-4 accent-primary"
             />
             <span><strong className="block">{copy.includeNarrative}</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">{copy.includeNarrativeHint}</span></span>
@@ -199,7 +237,7 @@ export default function ProgressDataPanel({ userId, moodEntries, journalEntries,
           <label className="flex min-h-11 items-start gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm text-foreground">
             <input
               type="checkbox"
-              checked={exportConsent}
+              disabled={generating} checked={exportConsent}
               onChange={(event) => setExportConsent(event.target.checked)}
               className="mt-1 h-4 w-4 accent-primary"
               data-testid="progress-export-consent"
@@ -207,12 +245,16 @@ export default function ProgressDataPanel({ userId, moodEntries, journalEntries,
             <span>{copy.exportConsent}</span>
           </label>
 
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Button type="button" disabled={!exportConsent} onClick={downloadExport} className="min-h-11 gap-2" data-testid="progress-export-download">
-              <Download className="h-4 w-4" aria-hidden="true" />{copy.download}
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Button type="button" disabled={!exportConsent || generating} onClick={downloadExport} className="h-auto min-h-11 whitespace-normal gap-2" data-testid="progress-export-download">
+              <Download className="h-4 w-4" aria-hidden="true" />{copy.download} · JSON
             </Button>
-            <Button type="button" disabled={!exportConsent} variant="outline" onClick={shareExport} className="min-h-11 gap-2">
-              <Share2 className="h-4 w-4" aria-hidden="true" />{copy.share}
+            <Button type="button" disabled={!exportConsent || generating || !totals} onClick={downloadSummary}
+              variant="outline" className="h-auto min-h-11 whitespace-normal gap-2" data-testid="progress-export-pdf">
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />{report.download}
+            </Button>
+            <Button type="button" disabled={!exportConsent || generating} variant="outline" onClick={shareExport} className="h-auto min-h-11 whitespace-normal gap-2">
+              <Share2 className="h-4 w-4" aria-hidden="true" />{copy.share} · JSON
             </Button>
           </div>
           {exportMessage && <p role="status" className="text-sm text-foreground">{exportMessage}</p>}

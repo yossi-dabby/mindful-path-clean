@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { reloadSlot } from '@/lib/reloadDraft';
 import { RestoreDraft } from '@/components/ui/ReloadDraft';
 import { journalDraftSession, readJournalDraft } from '@/lib/journalDraftSession';
@@ -27,6 +28,7 @@ import { useCrossTabInvalidation } from '../components/utils/useCrossTabInvalida
 const actionClass = 'min-h-11 rounded-2xl gap-2 text-sm font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2';
 
 export default function Journal() {
+  const { ai } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -188,14 +190,14 @@ export default function Journal() {
                   <BarChart2 className="h-4 w-4" />
                   {t('journal_ui.main.progress')}
                 </Button>
-                <Button onClick={() => setShowTrendsSummary(true)} variant="outline" className={actionClass}>
+                {ai && <Button onClick={() => setShowTrendsSummary(true)} variant="outline" className={actionClass}>
                   <Sparkles className="h-4 w-4" />
                   {t('journal.ai_insights')}
-                </Button>
-                <Button onClick={(event) => { promptTriggerRef.current = event.currentTarget; setShowAiPrompts(true); }} variant="outline" className={actionClass}>
+                </Button>}
+                {ai && <Button onClick={(event) => { promptTriggerRef.current = event.currentTarget; setShowAiPrompts(true); }} variant="outline" className={actionClass}>
                   <Sparkles className="h-4 w-4" />
                   {t('journal.ai_prompts')}
-                </Button>
+                </Button>}
                 <Button onClick={() => setShowReminderManager(true)} variant="outline" className={actionClass}>
                   <Bell className="h-4 w-4" />
                   {t('journal.reminders')}

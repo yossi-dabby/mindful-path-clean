@@ -1,3 +1,4 @@
+import { memberLabels } from '../i18n/memberLabels';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Clock, Lightbulb, Play, Star } from 'lucide-react';
@@ -6,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { formatMindGameDuration, getMindGameMetadata } from './mindGameMetadata';
 
 export default function GameInfoModal({ game, onClose, onPlay, returnFocusTo, transitioning }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   useEffect(() => {
     if (!game) return undefined;
@@ -49,10 +50,15 @@ export default function GameInfoModal({ game, onClose, onPlay, returnFocusTo, tr
         data-testid="mindgame-info-dialog"
       >
         <DialogHeader className="border-b border-border/70 bg-secondary/35 p-6 pe-16 text-start">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-foreground">
-            {technique || category}
+          <p data-testid="game-category" className="mb-1 text-xs font-semibold tracking-wider text-foreground">
+            {category}
           </p>
           <DialogTitle className="break-words text-xl font-bold text-foreground">{title}</DialogTitle>
+          {technique && technique !== category && (
+            <p className="break-words text-sm text-muted-foreground" data-testid="game-method">
+              {memberLabels(i18n.language).method} · {technique}
+            </p>
+          )}
           <DialogDescription className="flex items-center gap-1 text-xs text-foreground">
             <Clock className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
             <span dir="ltr">{duration}</span>

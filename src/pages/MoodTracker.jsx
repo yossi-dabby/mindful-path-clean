@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -24,13 +25,14 @@ const getLocalDateKey = (date = new Date()) => {
 };
 
 export default function MoodTracker() {
+  const { ai } = useMemberOptions();
   const { t } = useTranslation();
   const [showForm, setShowForm] = useState(false);
   const [editingEntry, setEditingEntry] = useState(null);
   const [dateRange, setDateRange] = useState(30);
 
   const requestedTab = new URLSearchParams(window.location.search).get('tab');
-  const [activeTab, setActiveTab] = useState(VALID_TABS.has(requestedTab) ? requestedTab : 'overview');
+  const [activeTab, setActiveTab] = useState(VALID_TABS.has(requestedTab) && (ai || requestedTab !== 'insights') ? requestedTab : 'overview');
 
   const {
     data: user,
@@ -131,7 +133,7 @@ export default function MoodTracker() {
               <TabsList aria-label={t('mood_tracker.tabs_aria')} className="grid h-auto min-h-14 w-full grid-cols-3 gap-1 rounded-2xl border border-border/60 bg-card/78 p-1.5 shadow-[var(--shadow-sm)] backdrop-blur-xl sm:inline-grid sm:w-auto">
                 <MoodTab value="overview" icon={TrendingUp} label={t('mood_tracker.tabs.overview')} />
                 <MoodTab value="calendar" icon={Calendar} label={t('mood_tracker.tabs.calendar')} />
-                <MoodTab value="insights" icon={Brain} label={t('mood_tracker.tabs.insights')} />
+                {ai && <MoodTab value="insights" icon={Brain} label={t('mood_tracker.tabs.insights')} />}
               </TabsList>
 
               <TabsContent value="overview" className="space-y-5 sm:space-y-6">
@@ -151,7 +153,7 @@ export default function MoodTracker() {
 
               <TabsContent value="insights">
                 <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-                  <MoodInsights entries={safeMoodEntries} />
+                  {ai && <MoodInsights entries={safeMoodEntries} />}
                 </motion.div>
               </TabsContent>
             </Tabs>

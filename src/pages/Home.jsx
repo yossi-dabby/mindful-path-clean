@@ -1,3 +1,5 @@
+import DailyReminder from '../components/home/DailyReminder';
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { displayName } from '@/lib/memberProfile';
 import { emitInvalidation } from '@/components/utils/crossTabSync';
 import { useActivityProgress } from '@/components/progress/useActivityProgress';
@@ -31,6 +33,7 @@ import { beginTimeToFirstValue, completeTimeToFirstValue } from '@/lib/timeToFir
 export default function Home() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const { personal } = useMemberOptions();
   const [user, setUser] = useState(null);
   const [showMoodCheckIn, setShowMoodCheckIn] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -52,7 +55,7 @@ export default function Home() {
     return () => { active = false; };
   }, []);
 
-  const { data: todayMood, isError: moodError, refetch: refetchMood } = useQuery({
+  const { data: todayMood, isLoading: moodPending, isError: moodError, refetch: refetchMood } = useQuery({
     queryKey: ['todayMood'],
     queryFn: async () => {
       const today = localCalendarDate();
@@ -92,10 +95,10 @@ export default function Home() {
       if (!todayFlow?.exercise_id) return null;
       return loadRecommendedExercise(base44, todayFlow.exercise_id);
     },
-    enabled: !!todayFlow?.exercise_id
+    enabled: personal && !!todayFlow?.exercise_id
   });
 
-  const todayExercise = todayExerciseData ? localizeExercise(todayExerciseData, i18n.resolvedLanguage || i18n.language) : null;
+  const todayExercise = personal && todayExerciseData ? localizeExercise(todayExerciseData, i18n.resolvedLanguage || i18n.language) : null;
 
   useEffect(() => {
     if (!showExercise || !todayExercise) return;
@@ -211,6 +214,9 @@ export default function Home() {
             }}>{t('common.retry')}</Button>
           </div>
         )}
+
+        {user && !showOnboarding && !moodPending && !flowLoading && !moodError && !flowError &&
+          !todayMood && !todayFlow?.check_in_completed && <DailyReminder onStart={handleStartCheckIn} />}
 
         {/* Stage B: one calm daily path with three primary choices */}
         <div className="mb-8">

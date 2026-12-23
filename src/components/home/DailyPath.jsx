@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React from 'react';
 import { Check, ChevronRight, Circle, HeartPulse, MessageCircle, Sparkles } from 'lucide-react';
@@ -11,6 +12,7 @@ export default function DailyPath({ checkInComplete, exerciseComplete, hasRecomm
   const isRtl = i18n.dir() === 'rtl';
   const Arrow = isRtl ? ({ className }) => <ChevronRight className={cn(className, 'rotate-180')} /> : ChevronRight;
 
+  const { ai } = useMemberOptions();
   const steps = [
     {
       key: 'checkin',
@@ -34,7 +36,7 @@ export default function DailyPath({ checkInComplete, exerciseComplete, hasRecomm
       busy: isRecommendationLoading,
       disabled: isRecommendationLoading || (!hasRecommendedExercise && exerciseComplete),
     },
-  ];
+  ].filter(step => ai || step.key !== 'coach');
 
   return (
     <section className="botanical-daily-path" data-testid="daily-path">
@@ -43,7 +45,7 @@ export default function DailyPath({ checkInComplete, exerciseComplete, hasRecomm
         <h2 className="mt-1 text-2xl font-bold tracking-tight text-foreground">{t('daily_path.title')}</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">{t('daily_path.description')}</p>
       </div>
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
+        <div className={cn('mt-4 grid gap-3', ai ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
           {steps.map(({ key, Icon, complete, onClick, disabled, busy, modeLabel }) => (
             <button
               type="button"

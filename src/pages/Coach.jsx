@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { useOffline } from '../components/media/ConnectionNotice.jsx';
 import { mediaLabel } from '../lib/mediaCopy.js';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
@@ -20,6 +21,7 @@ import CoachingChat from '../components/coaching/CoachingChat';
 import PersonalizedInsights from '../components/coaching/PersonalizedInsights';
 
 export default function Coach() {
+  const { personal } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const offline = useOffline();
   const navigate = useNavigate();
@@ -267,10 +269,10 @@ export default function Coach() {
 
         <div className="space-y-5 md:space-y-7">
             {/* Personalized Insights */}
-            <div>
+            {personal && <div>
               <h2 className="mb-4 flex items-center gap-2 text-xl font-bold text-foreground md:text-2xl">{t('coach.personalized_insights')}</h2>
               <PersonalizedInsights onStartSession={handleStartSession} />
-            </div>
+            </div>}
 
             <Tabs defaultValue="active" className="w-full">
               <TabsList className="grid min-h-[48px] w-full grid-cols-2 gap-1 rounded-[var(--radius-control)] border border-border/70 bg-[hsl(var(--card)/0.97)] p-1 text-muted-foreground shadow-[var(--shadow-sm)] backdrop-blur-xl sm:inline-grid sm:w-auto">

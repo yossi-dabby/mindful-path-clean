@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -148,7 +149,8 @@ export default function ReminderManager({ onClose }) {
 
 function ReminderForm({ reminder, onClose, onSuccess, t }) {
   const queryClient = useQueryClient();
-  const [formData, setFormData] = useState(reminder || { title: '', entry_type: 'any', frequency: 'daily', time: '09:00', message: '', active: true });
+  const { time } = useMemberOptions();
+  const [formData, setFormData] = useState(reminder || { title: '', entry_type: 'any', frequency: 'daily', time, message: '', active: true });
   const saveMutation = useMutation({
     mutationFn: (data) => reminder ? base44.entities.JournalReminder.update(reminder.id, data) : base44.entities.JournalReminder.create(data),
     onSuccess,

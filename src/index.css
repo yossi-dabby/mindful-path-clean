@@ -406,3 +406,18 @@ textarea:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+/* Only show a loading indicator for page imports that outlast a quick tap. */
+@keyframes reveal-route-wait { from { opacity: 0 } to { opacity: 1 } }
+.route-wait { animation: reveal-route-wait 100ms 160ms backwards; }
+html[data-reduce-motion] { scroll-behavior: auto !important; }
+html[data-reduce-motion] *,
+html[data-reduce-motion] *::before,
+html[data-reduce-motion] *::after {
+  animation-delay: 0s !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-delay: 0s !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

@@ -1,8 +1,11 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { mediaLabel } from '../lib/mediaCopy.js';
 import MediaPicker from '../components/media/MediaPicker.jsx';
 import ConnectionNotice, { offlineNow, useOffline } from '../components/media/ConnectionNotice.jsx';
 import { attachmentGrounding, inConversation, requireConversation } from '../lib/conversationScope.js';
 import { hideChatSessions } from '@/lib/chatDeletion';
+import { latestChatId } from '@/lib/resumeChat';
+import { memberLabels } from '@/components/i18n/memberLabels';
 import { createSessionLabels } from '@/lib/chatSessionLabels';
 import { useAuth } from '@/lib/AuthContext';
 import PendingChatMessages from '@/components/chat/PendingChatMessages';
@@ -405,6 +408,7 @@ function buildDeterministicFormRouterContext(route, sessionLanguage) {
 const MessageList = React.memo(ChatHistory);
 
 export default function Chat() {
+  const { personal } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const plannerCopy = getCopingPlannerCopy(i18n.resolvedLanguage || i18n.language);
   const location = useLocation();
@@ -2881,6 +2885,9 @@ export default function Chat() {
       });
     }
   });
+
+  const resumeId = useMemo(() => latestChatId(displayConversations, authenticatedUser),
+    [displayConversations, authenticatedUser]);
 
   const handleRenameConversation = (conversationId, title) =>
     conversationPreferenceMutation.mutateAsync({ conversationId, changes: { title } });
@@ -5682,6 +5689,14 @@ export default function Chat() {
                   <p data-testid="chat-welcome-copy" className="text-muted-foreground mb-2 sm:mb-5 text-xs leading-4 sm:text-sm sm:leading-relaxed">
                     {t('chat.welcome.message', "This is a safe, judgment-free space. Share what's on your mind, and let's work through it together.")}
                   </p>
+                  {resumeId && canUseChatAI && !conversationsError && !conversationsFetching && !showRiskPanel && (
+                    <Button type="button" variant="outline" data-testid="chat-resume-last"
+                      className="mb-2 min-h-11 h-auto w-full whitespace-normal rounded-xl"
+                      disabled={offline || isConversationLoading || isLoading || isUploadingFile}
+                      onClick={() => loadConversation(resumeId)}>
+                      {memberLabels(i18n.language).resume}
+                    </Button>
+                  )}
                   <Button
                     data-testid="chat-start-first-session"
                     onClick={startNewConversation} disabled={showRiskPanel || !canUseChatAI || isConversationInitializing} className="bg-primary text-primary-foreground px-5 min-h-[44px] text-sm font-semibold tracking-[0.005em] rounded-xl inline-flex items-center justify-center gap-2 whitespace-normal border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 shadow-[var(--shadow-md)] hover:bg-primary hover:shadow-[var(--shadow-lg)] active:bg-primary w-full sm:w-auto">
@@ -5693,7 +5708,7 @@ export default function Chat() {
               </div>
 
               {/* Suggestions own their spacing, so no empty strip remains. */}
-                  {canUseChatAI && <ErrorBoundary>
+                  {personal && canUseChatAI && <ErrorBoundary>
                     <ProactiveCheckIn className="mx-auto max-w-2xl p-4 md:p-6" onSendMessage={async (prompt) => {
                       const id = await startNewConversation();
                       if (id && id === currentConversationIdRef.current && !inputMessageRef.current) setInputMessage(prompt);
@@ -5710,7 +5725,7 @@ export default function Chat() {
               }
 
               {/* Insight Cards - Show if no flow active */}
-              {canUseChatAI && !hasPreview && messages.length === 0 && !showTherapyFlow &&
+              {personal && canUseChatAI && !hasPreview && messages.length === 0 && !showTherapyFlow &&
                     <ErrorBoundary>
                       <ProactiveCheckIn className="mx-auto max-w-3xl p-4 md:p-6" onSendMessage={(prompt) => setInputMessage(prompt)} />
                     </ErrorBoundary>

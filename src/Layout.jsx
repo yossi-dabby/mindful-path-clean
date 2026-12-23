@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { mediaLabel } from './lib/mediaCopy.js';
 import ThemeChromeSync from './components/layout/ThemeChromeSync';
 import { createPageTransitionVariants, pageTransitionDirection } from '@/lib/pageTransitions';
@@ -9,7 +10,7 @@ import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { LifeBuoy } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import BottomNav from './components/layout/BottomNav';
 import Sidebar from './components/layout/Sidebar';
 import AppContent from './components/layout/AppContent';
@@ -25,7 +26,13 @@ import {
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
   const { i18n } = useTranslation();
-  const prefersReducedMotion = useReducedMotion();
+  const { motion: reduceMotion } = useMemberOptions();
+  const prefersReducedMotion = useReducedMotion() || reduceMotion;
+  React.useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute('data-reduce-motion', reduceMotion);
+    return () => root.removeAttribute('data-reduce-motion');
+  }, [reduceMotion]);
   const isRtl = i18n.dir() === 'rtl';
   const routerNavigationType = useNavigationType();
   const navigationType = location.state?.tabBack ? 'POP' : routerNavigationType;
@@ -34,8 +41,8 @@ export default function Layout({ children, currentPageName }) {
   const [theme, setTheme] = React.useState('default');
   const [isOffline, setIsOffline] = React.useState(!navigator.onLine);
 
-  // AnimatePresence also passes the new direction to the exiting page.
-  const pageVariants = createPageTransitionVariants(prefersReducedMotion);
+  // Immediate replacement avoids an empty frame between two full-page fades.
+  const pageVariants = createPageTransitionVariants(prefersReducedMotion, true);
 
   // Track whether we pushed a sentinel history entry for an open overlay.
   // Using a sentinel push/pop pattern avoids calling history.go(1) from inside
@@ -231,7 +238,7 @@ export default function Layout({ children, currentPageName }) {
 
       {/* Main Content - Single scroll container with page transitions */}
       <AppContent currentPageName={currentPageName} headerAction={dockSupport && isMobile ? supportLink : null}>
-        <AnimatePresence mode="wait" initial={false} custom={transitionDirection}>
+        <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
           {/* min-h-full (not h-full): lets page content taller than the viewport
                  drive #app-scroll-container's scrollHeight. With h-full the wrapper
                  was capped at exactly 100dvh-padding and Safari/WebKit excluded
@@ -242,7 +249,6 @@ export default function Layout({ children, currentPageName }) {
               custom={transitionDirection}
               initial="initial"
               animate="animate"
-              exit="exit"
               className="app-page-transition w-full min-h-full"
               data-app-page-transition
               data-app-page-name={currentPageName}
@@ -256,7 +262,7 @@ export default function Layout({ children, currentPageName }) {
 
             {children}
           </motion.div>
-        </AnimatePresence>
+        </MotionConfig>
         {!dockSupport && supportLink}
       </AppContent>
 

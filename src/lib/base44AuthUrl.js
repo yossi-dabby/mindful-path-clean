@@ -41,3 +41,9 @@ export function resolveBase44AuthBaseUrl({
 }
 
 export { DEFAULT_BASE44_AUTH_BASE_URL };
+
+// This custom app domain serves Base44 session cookies. The public marketing
+// domain, native callbacks and arbitrary origins must never receive logout.
+export function resolveSessionOrigin(runtimeOrigin, authOrigin) {
+  return runtimeOrigin === 'https://app.mindful-path.me' ? runtimeOrigin : authOrigin;
+}

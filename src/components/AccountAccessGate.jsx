@@ -33,7 +33,7 @@ export default function AccountAccessGate({ children }) {
   // A transient background refresh failure must not erase an adult's in-flight
   // draft/recording. Initial entry is fail-closed; protected backend operations
   // independently check the current server record on every request.
-  if (query.data?.eligible && query.data.user_id === user?.id) return children;
+  if (query.data?.eligible && !query.data.deletion_pending && query.data.user_id === user?.id) return children;
   const deletionPending = query.data?.deletion_pending === true;
   const declined = query.data?.adult_status === 'declined';
   const accountLinks = (<div className="flex flex-wrap gap-4 text-sm">

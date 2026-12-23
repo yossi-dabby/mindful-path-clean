@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -70,6 +71,7 @@ function ResourceSkeleton() {
 }
 
 export default function Resources() {
+  const { ai, personal } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const language = (i18n.resolvedLanguage || i18n.language || 'en').split('-')[0];
   const [searchQuery, setSearchQuery] = useState('');
@@ -281,7 +283,7 @@ export default function Resources() {
           </div>
         </header>
 
-        {!isLoading && !isError && (
+        {ai && personal && !isLoading && !isError && (
           <AIResourceRecommendations
             resources={resources}
             onSaveResource={handleSaveToggle}

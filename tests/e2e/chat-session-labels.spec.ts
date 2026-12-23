@@ -28,3 +28,30 @@ test('session list distinguishes historical duplicates, keeps their IDs and skip
   await expect(page.getByRole('log')).toContainText('One small step is enough.');
   expect(selected).toBe('fixture-1');
 });
+
+test('resuming after refresh requires a click and ignores a newer deleted session', async ({ page }) => {
+  const { conversation, db } = await prepareChatStage2(page, { language: 'he' });
+  const rows = [1, 2, 3].map(day => ({
+    ...conversation, id: 'chat-' + day, updated_date: '2026-12-0' + day + 'T10:00:00Z',
+  }));
+  db.UserDeletedConversations.push({ agent_conversation_id: 'chat-3' });
+  const reads: string[] = [];
+  await page.route(/\/agents\/conversations(?:[/?]|$)/, route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() !== 'GET') return route.fallback();
+    const item = rows.find(row => url.pathname.endsWith('/' + row.id));
+    if (item) {
+      reads.push(item.id);
+      return route.fulfill({ json: item });
+    }
+    return route.fulfill({ json: url.searchParams.get('agent_name') === 'cbt_therapist' ? rows : [] });
+  });
+  await page.reload();
+  const resume = page.getByTestId('chat-resume-last');
+  await expect(resume).toBeEnabled();
+  expect(reads).toEqual([]);
+  await expect(page.getByTestId('chat-welcome')).not.toContainText('One small step');
+  await resume.click();
+  await expect(page.getByRole('log')).toContainText('One small step is enough.');
+  expect(reads[0]).toBe('chat-2');
+});

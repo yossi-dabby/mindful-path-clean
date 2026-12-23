@@ -10,6 +10,8 @@ export async function requestAccountAccess(input, userId) {
   const { data } = await base44.functions.invoke('accountAccess', input);
   if (data?.schema_version !== 1 || data.user_id !== userId || data.policy_version !== AGE_POLICY_VERSION ||
       !['pending', 'confirmed', 'declined'].includes(data.adult_status) ||
+      (data.deletion_pending !== undefined && typeof data.deletion_pending !== 'boolean') ||
+      (data.deletion_pending && data.eligible) ||
       typeof data.eligible !== 'boolean' || typeof data.forms_review_allowed !== 'boolean' ||
       data.eligible !== (data.adult_status === 'confirmed') || (data.forms_review_allowed && !data.eligible)) {
     throw new Error('ACCESS_UNAVAILABLE');

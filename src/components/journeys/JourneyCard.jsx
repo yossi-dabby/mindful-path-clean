@@ -1,12 +1,11 @@
+import JourneyFacts from './JourneyFacts';
 import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
   ArrowRight,
-  CalendarDays,
-  CheckCircle2,
   Footprints,
-  Gauge,
+  CheckCircle2,
   Loader2,
   PauseCircle,
   RotateCcw,
@@ -34,13 +33,6 @@ export default function JourneyCard({
   const isPaused = progress?.status === 'paused';
   const stepCount = Array.isArray(journey.steps) ? journey.steps.length : 0;
   const completionPercentage = getJourneyProgressPercentage(progress, stepCount);
-  const categoryLabel = t('journeys.categories.' + journey.category, {
-    defaultValue: t('journeys.categories.other'),
-  });
-  const difficultyLabel = t('journeys.difficulties.' + journey.difficulty, {
-    defaultValue: t('journeys.difficulties.beginner'),
-  });
-
   return (
     <Card
       className="group relative h-full overflow-hidden rounded-[26px] border border-border/70 bg-[hsl(var(--card)/0.97)] shadow-[0_20px_48px_rgba(42,103,91,0.12)] backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_62px_rgba(42,103,91,0.18)]"
@@ -50,10 +42,7 @@ export default function JourneyCard({
       <div className="pointer-events-none absolute -bottom-16 -start-16 h-36 w-36 rounded-full bg-teal-200/35 blur-3xl" />
 
       <CardContent className="relative flex h-full min-w-0 flex-col p-5 sm:p-6">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-          <span className="inline-flex min-h-8 items-center rounded-full border border-violet-700/10 bg-violet-50/90 px-3 py-1 text-xs font-bold text-violet-800">
-            {categoryLabel}
-          </span>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-2 empty:hidden">
           {isCompleted && (
             <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-emerald-700/10 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -75,23 +64,7 @@ export default function JourneyCard({
           {journey.description}
         </p>
 
-        <div className="mt-5 grid grid-cols-3 gap-2" aria-label={t('journeys.card.details_aria')}>
-          <div className="min-w-0 rounded-2xl border border-border bg-[hsl(var(--card)/0.97)] px-2 py-3 text-center">
-            <CalendarDays className="mx-auto h-4 w-4 text-primary" aria-hidden="true" />
-            <strong className="mt-1 block truncate text-sm text-primary">{journey.duration_days || 0}</strong>
-            <span className="block truncate text-[10px] font-medium text-muted-foreground">{t('journeys.card.days')}</span>
-          </div>
-          <div className="min-w-0 rounded-2xl border border-border bg-[hsl(var(--card)/0.97)] px-2 py-3 text-center">
-            <Footprints className="mx-auto h-4 w-4 text-primary" aria-hidden="true" />
-            <strong className="mt-1 block truncate text-sm text-primary">{stepCount}</strong>
-            <span className="block truncate text-[10px] font-medium text-muted-foreground">{t('journeys.card.steps')}</span>
-          </div>
-          <div className="min-w-0 rounded-2xl border border-border bg-[hsl(var(--card)/0.97)] px-2 py-3 text-center">
-            <Gauge className="mx-auto h-4 w-4 text-primary" aria-hidden="true" />
-            <strong className="mt-1 block truncate text-xs text-primary">{difficultyLabel}</strong>
-            <span className="block truncate text-[10px] font-medium text-muted-foreground">{t('journeys.card.level')}</span>
-          </div>
-        </div>
+        <JourneyFacts journey={journey} progress={progress} />
 
         {isStarted && (
           <div className="mt-5 rounded-2xl border border-border bg-emerald-50/70 p-3">

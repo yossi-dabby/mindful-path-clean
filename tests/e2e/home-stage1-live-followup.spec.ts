@@ -74,7 +74,7 @@ for (const language of ['en', 'he']) for (const theme of ['light', 'dark']) for 
 for (const language of ['en', 'he']) test(`Interactive breathing contains focus and contrasts every theme ${language}`, async ({ page }) => {
   await prepare(page, language);
   await page.getByTestId('daily-path-action').click();
-  const trigger = page.getByRole('tab', { name: language === 'he' ? 'נשימה' : 'Breathing', exact: true });
+  const trigger = page.getByRole('button', { name: language === 'he' ? 'התחלת תרגול נשימה' : 'Start breathing practice', exact: true });
   await trigger.click(); const dialog = page.getByRole('dialog');
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
   await expect(page.getByTestId('interactive-breathing-surface')).toHaveCSS('background-image', /linear-gradient/);
@@ -128,7 +128,7 @@ for (const language of ['en', 'he']) test(`Interactive breathing contains focus 
 test('Breathing closes when Escape arrives with initial dialog focus', async ({ page }) => {
   await prepare(page);
   await page.getByTestId('daily-path-action').click();
-  const trigger = page.getByRole('tab', { name: 'Breathing', exact: true });
+  const trigger = page.getByRole('button', { name: 'Start breathing practice', exact: true });
   await page.evaluate(() => {
     (window as any).__breathingEarlyEscapeSent = false;
     // Reproduce the CI timing window: focus can enter a newly mounted portal

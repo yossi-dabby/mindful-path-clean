@@ -41,7 +41,7 @@ export default function GameCard({ game, onClick, onInfo, index = 0, featured = 
           type="button"
           onClick={onClick}
           className="h-full w-full rounded-[24px] text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600"
-          aria-label={t('mind_games.premium.open_game_aria', { title })}
+          aria-label={[t('mind_games.premium.open_game_aria', { title }), categoryLabel].join(', ')}
           data-testid={game.testId}
         >
           <CardContent className="flex h-full flex-col p-5">

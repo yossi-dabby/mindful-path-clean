@@ -70,7 +70,7 @@ function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExe
                   </div>
                   {exercise.completed_count > 0 &&
                   <Badge variant="secondary" className="bg-green-100 text-green-700 mx-auto my-1 px-2 py-1 text-xs font-medium tracking-[0.01em] rounded-[var(--radius-chip)] inline-flex items-center border transition-colors focus:outline-none focus:ring-1 focus:ring-ring focus:ring-offset-1 border-border/60">
-                      ✓ {t('exercises.completed_times', { count: exercise.completed_count })}
+                      ✓ {exercise.completed_count === 1 ? t('progress_ui.activity.completed_once') : t('exercises.completed_times', { count: exercise.completed_count })}
                     </Badge>
                   }
                 </div>
@@ -99,9 +99,10 @@ function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExe
                 <div className="flex items-center justify-between text-xs text-muted-foreground pt-3 border-t border-border/60">
                   <div className="flex items-center gap-1">
                     <Clock className="w-3 h-3" />
-                    {exercise.duration_options?.length > 0 ?
-                    `${exercise.duration_options[0]}-${exercise.duration_options[exercise.duration_options.length - 1]} ${t('common.minutes_short')}` :
-                    t('exercises.library.flexible')}
+                    {exercise.duration_options?.length ? (
+                      <bdi>{exercise.duration_options.length === 1 ? exercise.duration_options[0]
+                        : [exercise.duration_options[0], exercise.duration_options.at(-1)].join('–')} {t('common.minutes_short')}</bdi>
+                    ) : t('exercises.library.flexible')}
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="bg-secondary/70 text-muted-foreground px-2 py-0.5 text-[11px] font-medium capitalize tracking-[0.01em] rounded-3xl inline-flex items-center border transition-colors focus:outline-none focus:ring-1 focus:ring-ring focus:ring-offset-1 border-border/70">

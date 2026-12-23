@@ -223,10 +223,16 @@ export function localizeExerciseCollection(exercises, requestedLocale) {
   return Array.from(groups.values(), combineRows);
 }
 
+// Search punctuation has no effect on identity or on the selected translation.
+const searchText = value => normalizeTitle(value).replace(/[-\s]+/g, ' ').trim();
+
 export function matchesExerciseSearch(exercise, query, plannerTitle) {
-  const needle = normalizeTitle(query);
-  return !needle || [plannerTitle, exercise.title, exercise.description, ...exercise.searchTitles, ...(exercise.tags || [])]
-    .some(text => typeof text === 'string' && normalizeTitle(text).includes(needle));
+  const needle = searchText(query);
+  if (!needle) return true;
+  const aliases = catalogEntry(exercise) === byKey.get('local-sleep-hygiene')
+    ? ['Sleep Wind-Down', 'Sleep Hygiene Routine'] : [];
+  return [plannerTitle, exercise.title, exercise.description, ...(exercise.searchTitles || []),
+    ...(exercise.tags || []), ...aliases].some(text => typeof text === 'string' && searchText(text).includes(needle));
 }
 
 export function hasExerciseLocale(exercise, requestedLocale) {

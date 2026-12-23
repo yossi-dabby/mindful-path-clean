@@ -48,6 +48,13 @@ test.describe('Premium mind games hub', () => {
   test('supports keyboard play, accessible information and Escape close', async ({ page }) => {
     await prepareMindGames(page, { width: 1440, height: 900 });
 
+    const cards = page.getByTestId('mindgames-grid').getByTestId(/mindgame-card-/);
+    await expect(cards).toHaveCount(29);
+    for (const card of await cards.all()) {
+      const label = await card.getAttribute('aria-label');
+      expect(label).toContain(await card.locator('h3').innerText());
+      expect(label).toContain(await card.getByTestId('game-category').innerText());
+    }
     const infoButton = page.getByTestId('mindgame-info-memory-match').last();
     const infoBox = await infoButton.boundingBox();
     expect(infoBox).not.toBeNull();

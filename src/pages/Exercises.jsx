@@ -70,7 +70,6 @@ export default function Exercises() {
   const queryClient = useQueryClient();
   const tabsListRef = useRef(null);
   const categoryScrollerRef = useRef(null);
-  const breathingTriggerRef = useRef(null);
 
   const { toast } = useToast();
   const { user, isAuthenticated } = useAuth();
@@ -118,8 +117,12 @@ export default function Exercises() {
     };
   }, [selectedCategory, appLocale, library.isPending, library.isError]);
 
-  const exercises = useMemo(() => localizeExerciseCollection(library.data?.rows, appLocale),
-    [library.data, appLocale]);
+  const exercises = useMemo(() => {
+    const collator = new Intl.Collator(appLocale, { numeric: true, sensitivity: 'base' });
+    const title = row => getExercisePlanner(row, appLocale)?.title || row.title || '';
+    return localizeExerciseCollection(library.data?.rows, appLocale).sort((a, b) =>
+      collator.compare(title(a), title(b)) || String(a.id).localeCompare(String(b.id), 'en'));
+  }, [library.data, appLocale]);
 
   useEffect(() => {
     if (!library.data) return;
@@ -162,7 +165,6 @@ export default function Exercises() {
 
   const categories = [
   { value: 'all', label: t('exercises.categories.all') },
-  { value: 'breathing', label: t('exercises.categories.breathing') },
   { value: 'grounding', label: t('exercises.categories.grounding') },
   { value: 'cognitive_restructuring', label: t('exercises.categories.cognitive') },
   { value: 'behavioral_activation', label: t('exercises.categories.behavioral') },
@@ -178,18 +180,6 @@ export default function Exercises() {
     setSelectedCategory('all');
   }, []);
 
-  const handleCategoryChange = useCallback((category) => {
-    setSelectedCategory(category);
-    if (category === 'breathing') {
-      // Radix tabs activate on pointer-down, before the browser's default focus.
-      // Focus the trigger before mounting the dialog so dismissal restores it.
-      breathingTriggerRef.current?.focus({ preventScroll: true });
-      setShowFavoritesOnly(false);
-      setSearchQuery('');
-      setShowBreathingTool(true);
-    }
-  }, []);
-
   const saveSession = useMutation({
     mutationFn: session => saveBreathingSession(base44.entities.UserExerciseProgress, session),
     onSuccess: () => {
@@ -201,7 +191,6 @@ export default function Exercises() {
 
   const closeBreathingTool = useCallback(() => {
     setShowBreathingTool(false);
-    setSelectedCategory('all');
   }, []);
 
 
@@ -229,6 +218,10 @@ export default function Exercises() {
       <div className="min-h-dvh w-full bg-transparent">
         <div className="mx-auto pb-32 p-4 md:p-8 md:pb-24 max-w-6xl w-full">
       <LibraryPageHeader title={t('exercises.page_title')} subtitle={t('exercises.page_subtitle_full')} onBack={() => navigate('/')} backLabel={t('exercises.go_back_aria')}>
+        <Button aria-haspopup="dialog" onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          setShowBreathingTool(true);
+        }} className="h-auto min-h-11 whitespace-normal"><Wind className="h-4 w-4" />{t('progress_ui.activity.breathing')}</Button>
         {ai && <Button variant="outline" onClick={() => setShowCoaching(true)} className="h-auto whitespace-normal"><Sparkles className="h-4 w-4" />{t('exercises.ai_plan')}</Button>}
         <Button variant={showFavoritesOnly ? 'secondary' : 'outline'} aria-pressed={showFavoritesOnly} onClick={() => setShowFavoritesOnly(!showFavoritesOnly)} className="h-auto whitespace-normal"><Star className="h-4 w-4" />{t('exercises.favorites')}{showFavoritesOnly && ` (${exercises.filter((e) => e.favorite).length})`}</Button>
       </LibraryPageHeader>
@@ -263,22 +256,11 @@ export default function Exercises() {
               className="overflow-x-auto px-6 lg:px-0"
               style={{ overscrollBehaviorX: 'contain', scrollbarWidth: 'thin' }}>
 
-        {/* Focus restoration must not activate the breathing modal. Keyboard
-            users explicitly activate categories with Enter or Space. */}
-        <Tabs activationMode="manual" value={selectedCategory} onValueChange={handleCategoryChange}>
+        <Tabs activationMode="manual" value={selectedCategory} onValueChange={setSelectedCategory}>
           <TabsList ref={tabsListRef} className="inline-flex w-max min-w-full">
             {categories.map((cat) =>
                 <TabsTrigger
                   key={cat.value}
-                  ref={cat.value === 'breathing' ? breathingTriggerRef : undefined}
-                  onKeyDown={cat.value === 'breathing' ? (event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      // Prevent the same key from clicking the newly focused
-                      // close button after the dialog opens.
-                      event.preventDefault();
-                      handleCategoryChange('breathing');
-                    }
-                  } : undefined}
                   value={cat.value} className="text-primary px-3 py-1 text-sm font-medium tracking-[0.003em] rounded-[calc(var(--radius-control)-2px)] inline-flex items-center justify-center min-h-[44px] md:min-h-0 ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 hover:bg-secondary/65 hover:text-foreground data-[state=active]:border data-[state=active]:border-primary/12 data-[state=active]:bg-[hsl(var(--card)/0.96)] data-[state=active]:text-primary data-[state=active]:shadow-[var(--shadow-sm)] whitespace-nowrap">
 
 

@@ -1,6 +1,6 @@
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -135,20 +135,33 @@ export default function JourneysPage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['journey_progress'] }),
   });
 
+  const starting = useRef(false);
+  const dismissedStart = useRef(false);
+  const closeDetail = () => {
+    dismissedStart.current = true;
+    setShowDetail(false);
+  };
   const handleStartJourney = async (journey) => {
+    if (starting.current || groupedJourneys.progressMap[journey.id] || !journey.steps?.length) return;
+    starting.current = true;
+    dismissedStart.current = false;
     setActionError('');
     try {
       const createdProgress = await startJourneyMutation.mutateAsync(journey);
+      if (dismissedStart.current) return;
       setSelectedJourney(journey);
       setSelectedProgress(createdProgress);
       setActiveTab('in-progress');
       setShowDetail(true);
     } catch {
       setActionError(t('journeys.premium.start_error'));
+    } finally {
+      starting.current = false;
     }
   };
 
   const openJourney = (journey, progress) => {
+    if (starting.current) return;
     setActionError('');
     setSelectedJourney(journey);
     setSelectedProgress(progress || null);
@@ -327,7 +340,7 @@ export default function JourneysPage() {
                     onStart={handleStartJourney}
                     onContinue={openJourney}
                     onView={openJourney}
-                    startingJourneyId={startJourneyMutation.variables?.id}
+                    startingJourneyId={startJourneyMutation.isPending ? startJourneyMutation.variables?.id : null}
                     onRestart={handleRestartJourney}
                     onRemove={handleRemoveJourney}
                     managingProgressId={manageJourneyMutation.variables?.progress?.id}
@@ -378,7 +391,7 @@ export default function JourneysPage() {
             <span>{t('journeys.premium.gentle_pace')}</span>
           </div>
 
-          <Dialog open={showDetail} onOpenChange={setShowDetail}>
+          <Dialog open={showDetail} onOpenChange={(open) => { if (!open) closeDetail(); }}>
             <DialogContent
               closeLabel={t('journeys.detail.close_aria')}
               className="max-h-[calc(100dvh-0.5rem)] w-full max-w-4xl overflow-hidden border-border/70 bg-[hsl(var(--card)/0.97)] p-0 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:rounded-[30px]"
@@ -388,7 +401,10 @@ export default function JourneysPage() {
                 <JourneyDetail
                   journey={selectedJourney}
                   progress={selectedProgress}
-                  onClose={() => setShowDetail(false)}
+                  onStart={handleStartJourney}
+                  starting={startJourneyMutation.isPending}
+                  startError={actionError}
+                  onClose={closeDetail}
                   onPlayGame={handlePlayGame}
                   onProgressChange={handleProgressChange}
                 />

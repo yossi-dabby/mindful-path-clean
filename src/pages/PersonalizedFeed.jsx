@@ -11,13 +11,9 @@ import { useTranslation } from 'react-i18next';
 
 export default function PersonalizedFeed() {
   const { t } = useTranslation();
-  const [userInterests, setUserInterests] = useState([]);
+  const [userInterests, setUserInterests] = useState(null);
   const [contentType, setContentType] = useState('all');
   const [sortBy, setSortBy] = useState('relevance');
-
-  const handlePreferencesChange = (interests) => {
-    setUserInterests(interests);
-  };
 
   const handleClearFilters = () => {
     setContentType('all');
@@ -27,7 +23,7 @@ export default function PersonalizedFeed() {
   const hasActiveFilters = contentType !== 'all' || sortBy !== 'relevance';
 
   return (
-    <PullToRefresh queryKeys={['personalizedFeed', 'feedContent']}>
+    <PullToRefresh queryKeys={['personalizedFeed']}>
       <div className="min-h-dvh p-4 md:p-8 pb-24 max-w-5xl mx-auto">
       {/* Header */}
       <motion.div 
@@ -57,7 +53,7 @@ export default function PersonalizedFeed() {
       </motion.div>
 
       {/* Preferences */}
-      <FeedPreferences onPreferencesChange={handlePreferencesChange} />
+      <FeedPreferences onPreferencesChange={setUserInterests} />
 
       {/* Filters */}
       <FeedFilters

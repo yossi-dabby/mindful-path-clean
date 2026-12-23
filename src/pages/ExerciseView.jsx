@@ -1,5 +1,8 @@
+import { practiceTime } from '@/components/i18n/practiceLabels';
 import { emitInvalidation } from '@/components/utils/crossTabSync';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
+import { saveLibraryCompletion } from '@/lib/exerciseLibrary';
+import { useAuth } from '@/lib/AuthContext';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
@@ -24,6 +27,7 @@ export default function ExerciseViewPage() {
   const exerciseId = pathId || searchParams.get('id') || searchParams.get('exerciseId');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [completed, setCompleted] = useState(false);
   const [showBreathingVisual, setShowBreathingVisual] = useState(false);
   const [selectedDuration, setSelectedDuration] = useState(null);
@@ -72,14 +76,8 @@ export default function ExerciseViewPage() {
   });
 
   const completeExerciseMutation = useMutation({
-    mutationFn: async () => {
-      const now = new Date().toISOString();
-      await base44.entities.Exercise.update(exerciseId, {
-        completed_count: (exercise.completed_count || 0) + 1,
-        total_time_practiced: (exercise.total_time_practiced || 0) + (selectedDuration || exercise.duration_minutes || 5),
-        last_completed: now
-      });
-    },
+    mutationFn: (minutes) =>
+      saveLibraryCompletion(base44.entities.UserExerciseProgress, user?.email, exerciseId, minutes),
     onSuccess: () => {
       setCompleted(true);
       queryClient.invalidateQueries({ queryKey: ['exercises'] });
@@ -99,7 +97,8 @@ export default function ExerciseViewPage() {
   };
 
   const handleBreathingComplete = () => {
-    completeExerciseMutation.mutate();
+    setShowBreathingVisual(false);
+    completeExerciseMutation.mutate(Number(selectedDuration));
   };
 
   if (exerciseId && isLoading) {
@@ -311,7 +310,7 @@ export default function ExerciseViewPage() {
                         <div key={audio.id} className="mb-4">
                           <AudioPlayer 
                             audioContent={audio} 
-                            onComplete={() => completeExerciseMutation.mutate()}
+                            onComplete={minutes => { if (!completed && !completeExerciseMutation.isPending) completeExerciseMutation.mutate(minutes); }}
                           />
                         </div>
                       ))}
@@ -456,8 +455,8 @@ export default function ExerciseViewPage() {
             )}
           </div>
 
-          {/* Progress Sidebar - Desktop */}
-          <div className="hidden lg:flex lg:flex-col gap-4 self-start sticky top-20">
+          {/* Progress below the exercise on small screens, alongside it on desktop */}
+          <div className="flex min-w-0 flex-col gap-4 self-start lg:sticky lg:top-20">
             <Card className="bg-card border-2 border-green-200">
               <CardHeader>
                 <CardTitle className="text-sm">{t('tools_stage5.progress')}</CardTitle>
@@ -469,7 +468,7 @@ export default function ExerciseViewPage() {
                     <p className="text-xs text-muted-foreground">{t('tools_stage5.times_completed')}</p>
                   </div>
                   <div>
-                    <p className="text-2xl font-bold text-blue-600">{exercise.total_time_practiced || 0}</p>
+                    <p className="break-words text-lg font-bold text-primary">{practiceTime(exercise, i18n.language)}</p>
                     <p className="text-xs text-muted-foreground">{t('tools_stage5.minutes_practiced')}</p>
                   </div>
                 </div>
@@ -487,7 +486,7 @@ export default function ExerciseViewPage() {
             </Card>
 
             {exercise.category !== 'breathing' && (
-              <div className="flex flex-col gap-3">
+              <div className="hidden lg:flex lg:flex-col gap-3">
                 {completed ? (
                   <div className="bg-green-100 border border-green-300 rounded-xl p-4 flex items-center justify-center gap-2 text-green-700 font-medium">
                     <CheckCircle className="w-5 h-5" />

@@ -1,3 +1,4 @@
+import { practiceTime } from '@/components/i18n/practiceLabels';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { measurePdfProtectedRanges, pdfPageSlices } from '@/lib/pdfPagination';
@@ -92,7 +93,7 @@ const buildExercisePdfHtml = ({ exercise, labels, language }) => {
 
   const progressItems = [
     `${labels.timesCompleted}: ${exercise.completed_count || 0}`,
-    `${labels.minutesPracticed}: ${exercise.total_time_practiced || 0}`,
+    `${labels.minutesPracticed}: ${practiceTime(exercise, language)}`,
     exercise.last_completed ? `${labels.lastPracticed}: ${new Date(exercise.last_completed).toLocaleDateString(language || undefined)}` : null,
   ].filter(Boolean);
 

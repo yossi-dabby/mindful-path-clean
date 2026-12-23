@@ -25,22 +25,25 @@ export default function FeedPreferences({ onPreferencesChange }) {
   const [saveError, setSaveError] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [selectedInterests, setSelectedInterests] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    loadPreferences();
-  }, []);
-
-  const loadPreferences = async () => {
-    try {
-      const user = await base44.auth.me();
-      const interests = user?.feed_preferences?.interests || [];
+    let active = true;
+    base44.auth.me().then(user => {
+      if (!active) return;
+      const saved = user?.feed_preferences?.interests;
+      const interests = INTEREST_AREAS.map(area => area.id)
+        .filter(id => Array.isArray(saved) && saved.includes(id));
       setSelectedInterests(interests);
-      onPreferencesChange?.(interests);
-    } catch (error) {
-      console.error('Failed to load preferences:', error);
-    }
-  };
+      onPreferencesChange(interests);
+    }).catch(() => {
+      if (!active) return;
+      setSaveError(true);
+      onPreferencesChange([]);
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [onPreferencesChange]);
 
   const toggleInterest = (interestId) => {
     setSelectedInterests(prev => {
@@ -73,6 +76,7 @@ export default function FeedPreferences({ onPreferencesChange }) {
       <CardContent className="p-4">
         <button
           onClick={() => setExpanded(!expanded)}
+          disabled={loading}
           aria-expanded={expanded}
           className="min-h-11 w-full flex items-center justify-between gap-2"
         >

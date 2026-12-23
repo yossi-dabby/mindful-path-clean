@@ -1,3 +1,4 @@
+import { practiceTime } from '@/components/i18n/practiceLabels';
 import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -81,11 +82,6 @@ function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExe
                 </div>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <ExerciseMediaBadge mediaType={exercise.media_type} />
-                  {exercise.completed_count > 0 &&
-                  <span className="text-xs text-muted-foreground font-medium">
-                    {exercise.total_time_practiced || 0} {t('common.minutes_short')}
-                  </span>
-                  }
                 </div>
                 <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{exercise.description || ''}</p>
 
@@ -122,7 +118,7 @@ function ExerciseLibrary({ exercises, categoryIcons, categoryColors, onSelectExe
                 <div className="mt-2.5">
                     <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
                       <span>{t('journeys.card.progress')}</span>
-                      <span>{exercise.total_time_practiced || 0} {t('common.minutes_short')}</span>
+                      <span>{practiceTime(exercise, i18n.language, t('common.minutes_short'))}</span>
                     </div>
                     <div className="w-full bg-secondary rounded-full h-1.5">
                       <div

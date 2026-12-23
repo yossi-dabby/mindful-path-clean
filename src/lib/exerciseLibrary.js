@@ -1,5 +1,5 @@
 import { activityFields, readMemberRows } from './memberActivity.js';
-import { mergeExerciseProgress } from './exerciseProgress.js';
+import { completionPatch, mergeExerciseProgress } from './exerciseProgress.js';
 
 // The adapter normally decorates catalog rows with progress. The library
 // joins the same private records to both built-in and remote rows itself.
@@ -25,11 +25,7 @@ async function updateProgress(entity, email, id, patch) {
 // Read only the target's own counter. Saving the displayed group total back
 // into one row would count all the other sessions again on the next refresh.
 export function saveLibraryCompletion(entity, email, id, minutes) {
-  return updateProgress(entity, email, id, latest => ({
-    completed_count: (Number(latest?.completed_count) || 0) + 1,
-    total_time_practiced: (Number(latest?.total_time_practiced) || 0) + (Number(minutes) || 0),
-    last_completed: new Date().toISOString(),
-  }));
+  return updateProgress(entity, email, id, latest => completionPatch(latest, minutes));
 }
 
 export async function saveLibraryFavorite(entity, email, exercise) {

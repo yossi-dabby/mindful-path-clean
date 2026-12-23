@@ -1,3 +1,5 @@
+import { practiceMarkState, changePracticeMark } from '@/lib/practiceIdentification';
+import { practiceLabels } from '@/components/i18n/practiceLabels';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { formatServerTime } from '@/lib/serverTime';
 import PrivateAttachmentMedia from '@/components/PrivateAttachmentMedia';
@@ -33,7 +35,7 @@ const journalPreviewText = (html) => {
 };
 const normalizeKey = (value = '') => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
-function ThoughtRecordCard({ entry, onEdit }) {
+function ThoughtRecordCard({ entry, ownerEmail, onEdit }) {
   const { ai } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -47,6 +49,18 @@ function ThoughtRecordCard({ entry, onEdit }) {
     defaultValue: t(`mood_tracker.taxonomy.emotions.${normalizeKey(emotion)}`, { defaultValue: emotion })
   });
   const localizeDistortion = (distortion) => t(`journal_ui.taxonomy.distortions.${normalizeKey(distortion)}`, { defaultValue: distortion });
+
+  const marked = practiceMarkState(entry, ownerEmail);
+  const marker = useMutation({
+    mutationFn: () => changePracticeMark(base44.entities.ThoughtJournal, entry.id, ownerEmail, !marked),
+    retry: false,
+    onSettled: () => {
+      // Re-read on ambiguous responses as well. Do not post a second write.
+      const keys = [['thoughtJournals'], ['memberActivity']];
+      emitInvalidation(keys);
+      return Promise.all(keys.map(queryKey => queryClient.invalidateQueries({ queryKey })));
+    },
+  });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.ThoughtJournal.delete(id),
@@ -94,11 +108,11 @@ function ThoughtRecordCard({ entry, onEdit }) {
           <div className="flex shrink-0 justify-end gap-1"><MoreActions deferActions>
             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" onClick={() => exportThoughtRecordPdf(entry)}
               aria-label={t('journal_ui.common.export_pdf')} mobileLabelKey="download"><Download className="h-4 w-4 text-primary" /></Button>
-            <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" onClick={(event) => onEdit(entry, event.currentTarget)}
+            <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" disabled={marker.isPending} onClick={(event) => onEdit(entry, event.currentTarget)}
               aria-label={t('journal_ui.common.edit_aria', { item: itemLabel })} mobileLabelKey="edit"><Edit className="h-4 w-4 text-blue-700" /></Button>
             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full text-red-600" onClick={() => {
               if (window.confirm(t('journal_ui.cards.delete_entry_confirm'))) deleteMutation.mutate(entry.id);
-            }} disabled={deleteMutation.isPending} aria-label={t('journal_ui.common.delete_aria', { item: itemLabel })} mobileLabelKey="delete">
+            }} disabled={deleteMutation.isPending || marker.isPending} aria-label={t('journal_ui.common.delete_aria', { item: itemLabel })} mobileLabelKey="delete">
               <Trash2 className="h-4 w-4" />
             </Button>
           </MoreActions></div>
@@ -147,6 +161,17 @@ function ThoughtRecordCard({ entry, onEdit }) {
 
         {expanded && (
           <div className="mt-4 space-y-4 border-t border-border pt-4 empty:hidden">
+            {marked !== null && (
+              <div className="space-y-2 rounded-xl bg-secondary/50 p-3">
+                <Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal"
+                  data-testid="practice-mark" disabled={marker.isPending || deleteMutation.isPending}
+                  onClick={() => marker.mutate()}>
+                  {marked ? practiceLabels(locale).undo : practiceLabels(locale).mark}
+                </Button>
+                <p className="text-sm text-muted-foreground">{practiceLabels(locale).note}</p>
+                {marker.isError && <p role="alert">{practiceLabels(locale).failed}</p>}
+              </div>
+            )}
             {/[^\s\u200B]/.test(journalPreviewText(entry.automatic_thoughts)) && (
               <RichSection title={t('journal_ui.cards.automatic_thoughts')} html={entry.automatic_thoughts} />
             )}

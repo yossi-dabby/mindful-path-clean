@@ -5,6 +5,7 @@ import { emitInvalidation } from '@/components/utils/crossTabSync';
 import { useActivityProgress } from '@/components/progress/useActivityProgress';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
+import { saveLibraryCompletion } from '@/lib/exerciseLibrary';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -149,11 +150,7 @@ export default function Home() {
   const handleExerciseComplete = async (duration) => {
     const completionKey = `${todayFlow?.id}:${todayExercise?.id}`;
     if (todayExercise && !todayFlow?.exercise_completed && savedCompletion.current !== completionKey) {
-      await base44.entities.Exercise.update(todayExercise.id, {
-        completed_count: (todayExercise.completed_count || 0) + 1,
-        last_completed: new Date().toISOString(),
-        total_time_practiced: (todayExercise.total_time_practiced || 0) + (duration || 0),
-      });
+      await saveLibraryCompletion(base44.entities.UserExerciseProgress, user?.email, todayExercise.id, duration);
       // Keep a successful progress write across a failed flow update/retry in
       // this dialog so clicking retry does not count the same practice twice.
       savedCompletion.current = completionKey;

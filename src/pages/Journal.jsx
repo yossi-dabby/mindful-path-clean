@@ -297,7 +297,7 @@ export default function Journal() {
                 queryClient.invalidateQueries({ queryKey: ['journalCount'] });
               }} />
             ) : (
-              <ThoughtRecordCard key={entry.id} entry={entry} onEdit={handleEdit} />
+              <ThoughtRecordCard key={entry.id} ownerEmail={userEmail} entry={entry} onEdit={handleEdit} />
             ))}
           </section>
         )}

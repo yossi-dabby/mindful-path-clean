@@ -112,6 +112,24 @@ test.describe('Premium journeys experience', () => {
     await expect(page.getByTestId('journeys-page')).toBeVisible({ timeout: 20_000 });
   });
 
+  test('starting from details creates one record and keeps that journey on reload', async ({ page }) => {
+    await prepareJourneys(page);
+    let attempts = 0;
+    page.on('request', req => {
+      if (req.method() === 'POST' && req.url().includes('/entities/UserJourneyProgress')) attempts++;
+    });
+    await page.getByTestId('journey-view-journey-calm').click();
+    const start = page.getByTestId('journey-detail-start');
+    await expect(start).toBeVisible();
+    await start.click();
+    await expect(page.getByTestId('journey-complete-0')).toBeVisible();
+    await expect(start).toHaveCount(0);
+    await page.reload();
+    await page.getByTestId('journeys-tab-in-progress').click();
+    await expect(page.getByTestId('journey-card-journey-calm')).toContainText('מסע לרוגע יציב');
+    expect(attempts).toBe(1);
+  });
+
   test('starts immediately unlocked and advances the open journey after completion', async ({ page }) => {
     await prepareJourneys(page);
 

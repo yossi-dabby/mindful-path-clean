@@ -106,3 +106,34 @@ test('one merged exercise exposes recordings owned by each original row', async 
   await detail.getByRole('tab', { name: /audio/i }).click();
   await expect(detail.getByText('QA guide')).toBeVisible();
 });
+
+test('order and search survive reordered rows and using the breathing tool', async ({ page }) => {
+  const { db, writes } = await preparePathStage3(page, { populated: false });
+  db.Exercise = [...remote, { id: 'z', title: 'ZZ practice', category: 'grounding' },
+    { id: 'a', title: 'AA practice', category: 'grounding' }];
+  db.UserExerciseProgress = [{ id: 'p', exercise_id: 'local-sleep-hygiene', completed_count: 1 }];
+  await page.goto('/Exercises');
+  const grid = page.getByTestId('exercise-library');
+  const names = grid.locator('h3');
+  await expect(names).toHaveCount(43);
+  await expect(grid).not.toContainText(/\b(\d+)\s*[-–]\s*\1 min/);
+  const order = await names.allTextContents();
+  db.Exercise.reverse();
+  await page.reload();
+  await expect(names).toHaveText(order);
+  for (const query of ['Sleep Wind-Down', 'sleep wind down', 'Sleep Wind‑Down']) {
+    await page.getByRole('textbox').fill(query);
+    await expect(names).toHaveCount(1);
+    await expect(grid).toContainText('Completed once');
+  }
+  await expect(grid).toContainText('Not timed');
+  await expect(page.getByRole('tab', { name: 'Breathing' })).toHaveCount(0);
+  const breathing = page.getByRole('button', { name: 'Start breathing practice' });
+  await breathing.click();
+  await expect(page.getByTestId('breathing-circle')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(breathing).toBeFocused();
+  await expect(page.getByRole('textbox')).toHaveValue('Sleep Wind‑Down');
+  await expect(names).toHaveCount(1);
+  expect(writes.filter(w => w.entity === 'UserExerciseProgress')).toEqual([]);
+});

@@ -89,7 +89,7 @@ export default function ExperientialGames() {
   const [infoGame, setInfoGame] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
-  const { trackGamePlay } = useMindGameTracking();
+  const { trackGamePlay, saveStatus, resetSaveStatus } = useMindGameTracking();
 
   useEffect(() => {
     const gameSlug = searchParams.get('game');
@@ -126,13 +126,14 @@ export default function ExperientialGames() {
   }, [activeGame, t, trackGamePlay]);
 
   const handleClose = useCallback(() => {
+    resetSaveStatus();
     setActiveGame(null);
     if (searchParams.has('game')) {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('game');
       setSearchParams(nextParams, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, resetSaveStatus]);
 
   useEffect(() => {
     if (!activeGame) return undefined;
@@ -312,6 +313,12 @@ export default function ExperientialGames() {
               <DialogDescription>
                 {activeGame ? t(`mind_games.premium.categories.${getMindGameMetadata(activeGame.id).group}`) : ''}
               </DialogDescription>
+              {activeGame && activeGame.id !== 'thought_quiz' && saveStatus !== 'idle' && (
+                <p role="status" className="text-sm font-medium text-foreground" data-testid="game-save-status">
+                  {t(saveStatus === 'success' ? 'progress_ui.activity.saved'
+                    : saveStatus === 'error' ? 'progress_ui.activity.save_error' : 'progress_ui.common.saving')}
+                </p>
+              )}
             </DialogHeader>
             <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6" style={{ overscrollBehavior: 'contain' }}>
               <MindGamesModalShell>

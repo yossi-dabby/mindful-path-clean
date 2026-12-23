@@ -41,7 +41,9 @@ export function useMindGameTracking() {
     onError: (_error, { game }) => {
       if (game.id !== 'thought_quiz') toast({ variant: 'destructive', title: t('progress_ui.activity.save_error') });
     },
-    onSuccess: () => {
+    onSuccess: (_saved, { game }) => {
+      // This exercise closes as soon as the member finishes, before the write returns.
+      if (game.id === 'check_the_facts') toast({ title: t('progress_ui.activity.saved') });
       queryClient.invalidateQueries({ queryKey: ['mindGameActivities'] });
       queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
       emitInvalidation([['memberActivity']]);
@@ -51,5 +53,6 @@ export function useMindGameTracking() {
   return {
     trackGamePlay: trackGamePlay.mutate,
     saveStatus: trackGamePlay.status,
+    resetSaveStatus: trackGamePlay.reset,
   };
 }

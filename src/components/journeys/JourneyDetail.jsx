@@ -24,6 +24,9 @@ export default function JourneyDetail({
   journey,
   progress,
   onClose,
+  onStart,
+  starting,
+  startError,
   onPlayGame,
   onProgressChange,
 }) {
@@ -296,6 +299,15 @@ export default function JourneyDetail({
       </div>
 
       <footer className="shrink-0 border-t border-border/70 bg-[hsl(var(--card)/0.97)] px-4 py-3 shadow-[0_-10px_30px_rgba(42,103,91,0.07)] backdrop-blur-xl sm:px-7" style={{ paddingBottom: 'calc(0.75rem + var(--sab,0px))' }}>
+        {!localProgress && onStart && (
+          <>
+            {startError && <p role="alert" className="mb-2 text-sm text-destructive">{startError}</p>}
+            <Button type="button" data-testid="journey-detail-start" className="mb-2 min-h-12 w-full rounded-2xl"
+              disabled={starting || !steps.length} onClick={() => onStart(journey)}>
+              {starting ? t('journeys.premium.starting') : t('journeys.card.start_journey')}
+            </Button>
+          </>
+        )}
         <Button type="button" onClick={onClose} variant="outline" className="min-h-12 w-full rounded-2xl border-border bg-[hsl(var(--card)/0.97)] text-primary hover:bg-secondary/70">
           {t('common.close')}
         </Button>

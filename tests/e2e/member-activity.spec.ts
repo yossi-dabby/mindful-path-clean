@@ -38,6 +38,7 @@ test('a short game is recorded once without the answer, a long abandoned game ea
   await dialog.getByRole('textbox').fill('private test');
   await dialog.getByRole('textbox').press('Enter');
   await expect.poll(() => db.MindGameActivity.length).toBe(1);
+  await expect(dialog.getByRole('status').filter({ hasText: 'Activity saved' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await page.goto('/Progress');
@@ -82,7 +83,7 @@ test('the breathing timer records one private session only when it finishes', as
       schedule(callback, delay === 1000 ? 10 : delay, ...args);
   });
   await page.goto('/Exercises');
-  const trigger = page.getByRole('tab', { name: /Breathing/i });
+  const trigger = page.getByRole('button', { name: 'Start breathing practice', exact: true });
   await trigger.click();
   await expect(page.getByTestId('breathing-circle')).toBeVisible();
   await page.keyboard.press('Escape');

@@ -97,7 +97,7 @@ test('Daily history pages through earlier dates and edits the selected historic 
 for (const language of ['en','he']) for (const size of [{width:320,height:568}, {width:333,height:597}, {width:390,height:844}, {width:844,height:390}, {width:768,height:1024}, {width:1440,height:900}]) for (const theme of ['light','dark']) {
   test(`Breathing selector stays in one row and circle clears controls ${language}/${theme}/${size.width}`, async ({ page }) => {
     await setup(page, language, theme, size.width, size.height); await page.goto('/Exercises');
-    await page.getByRole('tab', { name: language === 'he' ? 'נשימה' : 'Breathing', exact:true }).click();
+    await page.getByRole('button', { name: language === 'he' ? 'התחלת תרגול נשימה' : 'Start breathing practice', exact:true }).click();
     const surface = page.getByTestId('interactive-breathing-surface'), circle = page.getByTestId('breathing-circle');
     await expect(circle).toBeVisible();
     await expect(surface.locator('.interactive-breathing-practice')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

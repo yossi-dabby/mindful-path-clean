@@ -27,6 +27,27 @@
       "default": 0,
       "minimum": 0,
       "description": "Total minutes practiced by the current user"
+    },
+    "completion_history": {
+      "type": "array",
+      "description": "Known exercise completion times, keyed by the private running count. Older sessions without a recorded date are omitted.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "sequence",
+          "completed_at"
+        ]
+      }
     }
   },
   "required": [

@@ -26,7 +26,8 @@ describe('elapsed practice time', () => {
     const existing = { id: 'a', exercise_id: 'b', total_time_practiced: 6, completed_count: 2 };
     const entity = { filter: vi.fn(async () => [existing]), update: vi.fn() };
     await saveLibraryCompletion(entity, owner, 'b');
-    expect(entity.update).toHaveBeenCalledWith('a', { completed_count: 3, last_completed: expect.any(String) });
+    expect(entity.update).toHaveBeenCalledWith('a', { completed_count: 3, last_completed: expect.any(String),
+      completion_history: [{ sequence: 3, completed_at: expect.any(String) }] });
     for (const invalid of [0, -1, undefined, NaN, Infinity, {}, true]) {
       expect(completionPatch(existing, invalid)).not.toHaveProperty('total_time_practiced');
     }

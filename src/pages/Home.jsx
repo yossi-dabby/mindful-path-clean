@@ -236,6 +236,13 @@ export default function Home() {
           <Button variant="outline" className="h-auto shrink-0 whitespace-normal" disabled={!user?.email} onClick={() => setShowDailyRecords(true)} data-testid="open-daily-records">{t('home_practice.records.open')}</Button>
         </section>
 
+        {!activity.isLoading && !activity.isError && (
+          <Link to={createPageUrl('Progress')} className="mb-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring">
+            <span>{t('home.journal_entries')} <strong className="text-primary" data-testid="summary-journals">{activity.totals.journal}</strong></span>
+            <span>{t('progress_ui.activity.games')} <strong className="text-primary" data-testid="summary-games">{activity.totals.games}</strong></span>
+          </Link>
+        )}
+
           {/* Secondary Content - Progress Context */}
         <div className="hidden bg-secondary/70 text-emerald-200 p-4 rounded-[40px] space-y-5 border border-[rgba(125,173,160,0.24)] md:p-5 shadow-[0_20px_52px_rgba(68,108,96,0.08)] backdrop-blur-[10px]">
         

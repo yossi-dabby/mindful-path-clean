@@ -4,7 +4,7 @@ export const activityFields = {
   Goal: ['title', 'updated_date', 'target_date', 'status', 'progress', 'milestones', 'category'],
   MoodEntry: ['date'],
   ThoughtJournal: ['template_id'],
-  UserExerciseProgress: ['exercise_id', 'completed_count', 'total_time_practiced', 'last_completed', 'updated_date'],
+  UserExerciseProgress: ['exercise_id', 'completed_count', 'total_time_practiced', 'last_completed', 'completion_history', 'updated_date'],
   MindGameActivity: ['game_id', 'completed', 'attempts', 'success_rate'],
   UserStreak: ['streak_type', 'longest_streak'],
   UserPoints: ['total_points'],

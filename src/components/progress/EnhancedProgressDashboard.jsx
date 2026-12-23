@@ -151,7 +151,7 @@ export default function EnhancedProgressDashboard({ activity, moodEntries = [], 
             <div className="text-center min-w-0">
               <div className="flex items-center gap-1 justify-center">
                 <Sparkles className="w-4 h-4 text-primary" />
-                <span className="text-lg sm:text-xl font-bold whitespace-nowrap text-foreground">{t('progress.dashboard.level_prefix')}{userPoints.level}</span>
+                <span className="text-lg sm:text-xl font-bold whitespace-nowrap text-foreground">{userPoints.level}</span>
               </div>
               <p className="text-muted-foreground text-sm font-medium break-words">{t('progress.dashboard.level')}</p>
             </div>

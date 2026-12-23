@@ -64,6 +64,10 @@ test('journal practices, local exercises and games agree in both views in Hebrew
   await assertPathWidth(page);
   await page.getByRole('tab').nth(1).click();
   await expect(page.getByTestId('achievement-points')).toHaveText('665');
+  await page.goto('/Home');
+  await expect(page.getByTestId('summary-journals')).toHaveText('31');
+  await expect(page.getByTestId('summary-games')).toHaveText('1');
+  await expect(page.getByText('משחקים שהושלמו', { exact: false }).first()).toBeVisible();
   await assertPathWidth(page);
 });
 
@@ -87,6 +91,7 @@ test('the breathing timer records one private session only when it finishes', as
   await page.getByRole('button', { name: /^Start$/i }).click();
   await expect.poll(() => db.UserExerciseProgress.length, { timeout: 15000 }).toBe(1);
   expect(db.UserExerciseProgress[0]).toMatchObject({ exercise_id: 'breathing-box', completed_count: 1, total_time_practiced: 4 });
+  expect(db.UserExerciseProgress[0].completion_history).toEqual([{ sequence: 1, completed_at: db.UserExerciseProgress[0].last_completed }]);
   expect(writes.filter(w => w.entity === 'Exercise')).toEqual([]);
   await page.goto('/Progress');
   await expect(page.getByTestId('exercise-count')).toHaveText('1');

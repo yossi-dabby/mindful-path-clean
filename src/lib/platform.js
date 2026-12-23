@@ -1,3 +1,4 @@
+import { localPhotoKey } from './memberOptions.js';
 import { setReloadOwner } from './reloadDraft.js';
 import { presentAccountDeletionReceipt } from './accountDeletionReceipt.js';
 import { clearWellbeingOutcomes } from './progressDataTools.js';
@@ -75,6 +76,10 @@ export async function deleteAccount(userId) {
   // Remove only the confirmed account's local check-ins, never another
   // account's storage or ambiguous legacy records.
   clearWellbeingOutcomes(userId);
+  try {
+    localStorage.removeItem(localPhotoKey(userId));
+    localStorage.removeItem('mp:daily-dismissed:' + userId);
+  } catch { /* Device storage may be unavailable. */ }
   chatDraftSession.clear();
   coachDraftSession.clear();
   setReloadOwner(null);

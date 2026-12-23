@@ -103,3 +103,14 @@ test.describe('Premium mind games hub', () => {
     expect(box!.height).toBeLessThanOrEqual(viewport!.height + 1);
   });
 });
+
+test('word association keeps the same category and separately labels the technique', async ({ page }) => {
+  await prepareMindGames(page);
+  const card = page.getByTestId('mindgame-card-word-association').last();
+  const category = await card.getByTestId('game-category').innerText();
+  expect(category.trim()).not.toEqual('');
+  await page.getByTestId('mindgame-info-word-association').last().click();
+  const dialog = page.getByTestId('mindgame-info-dialog');
+  await expect(dialog.getByTestId('game-category')).toHaveText(category);
+  await expect(dialog.getByTestId('game-method')).toContainText('שיטת התרגול');
+});

@@ -1,4 +1,5 @@
 import { localCalendarDate } from '@/lib/localCalendarDate';
+import JourneyFacts from './JourneyFacts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -143,6 +144,7 @@ export default function JourneyDetail({
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-7 sm:py-6" style={{ overscrollBehavior: 'contain' }}>
+        <div className="mb-5"><JourneyFacts journey={journey} progress={localProgress} /></div>
         {Array.isArray(journey.outcomes) && journey.outcomes.length > 0 && (
           <section className="mb-6 rounded-[24px] border border-border/70 bg-secondary/35 p-5" aria-labelledby="journey-outcomes-title">
             <div className="mb-3 flex items-center gap-2">

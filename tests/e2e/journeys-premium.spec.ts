@@ -123,6 +123,9 @@ test.describe('Premium journeys experience', () => {
     await expect(card).not.toContainText('English source content');
     await expect(card).toContainText('התמודדות עם חרדה');
     await expect(card).toContainText('עדין');
+    await expect(card.getByTestId("journey-facts")).toContainText("מוקד המסע");
+    await expect(card.getByTestId("journey-facts")).toContainText("משך");
+    await expect(card.locator("time")).toHaveCount(0);
     await expect(card).not.toContainText('anxiety');
     await expect(card).not.toContainText('beginner');
 
@@ -134,6 +137,7 @@ test.describe('Premium journeys experience', () => {
 
     const dialog = page.getByTestId('journey-detail-dialog');
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId("journey-facts").locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
     await expect(page.getByTestId('journey-step-0')).toContainText('עוצרים ומתבוננים');
     await expect(page.getByTestId('journey-step-0')).not.toContainText('Pause and notice');
     await expect(page.getByTestId('journey-step-0')).toContainText('השלב הנוכחי');

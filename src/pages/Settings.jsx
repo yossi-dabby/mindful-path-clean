@@ -39,7 +39,9 @@ import {
   isPremiumSubscription
 } from '../components/subscription/subscriptionReadiness.js';
 import { getCurrentAppLocale } from '../components/i18n/appLocale.js';
-import { performLogout } from '@/lib/platform';
+import { useAuth } from '@/lib/AuthContext';
+import { readPhoto } from '@/lib/memberOptions';
+import { MemberPreferences, PhotoControl } from '../components/settings/MemberPreferences';
 import { createPageUrl } from '../utils';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -64,7 +66,9 @@ const cardClassName = 'settings-surface overflow-hidden border border-border/70 
 
 export default function Settings() {
   const { t, i18n } = useTranslation();
-  const reduceMotion = useReducedMotion();
+  const { applyPreferences, logout, user: account } = useAuth();
+  const [photo, setPhoto] = useState(() => readPhoto(account?.id));
+  const reduceMotion = useReducedMotion() || account?.preferences?.reduceMotion;
   const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [user, setUser] = useState(null);
@@ -109,12 +113,11 @@ export default function Settings() {
 
     setLoadError(false);
     base44.auth.me().then((userData) => {
-      if (!userData) {
-        base44.auth.redirectToLogin(window.location.pathname);
+      if (!active) return;
+      if (!userData || userData.id !== account?.id) {
+        window.location.replace('/login');
         return;
       }
-      if (!active) return;
-
       setUser(userData);
       setFullName(displayName(userData));
       setCurrentTheme(userData.preferences?.theme || 'default');
@@ -124,17 +127,37 @@ export default function Settings() {
 
     }).catch((error) => {
       if (!active) return;
-      if ([401,403].includes(error?.response?.status)) base44.auth.redirectToLogin(window.location.pathname);
+      if ([401,403].includes(error?.response?.status)) window.location.replace('/login');
       else setLoadError(true);
     });
 
     return () => {
       active = false;
     };
-  }, [loadAttempt]);
+  }, [loadAttempt, account?.id]);
+
+  useEffect(() => {
+    if (!user?.id || window.location.hash !== '#settings-notifications') return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById('settings-notifications')?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [user?.id]);
 
   const updateProfileMutation = useMutation({
-    mutationFn: (data) => data.preferences ? saveUserPreferences(data.preferences, user?.id) : saveDisplayName(base44.auth, saveUserPreferences, data.full_name, user?.id),
+    mutationFn: async (data) => {
+      if (!data.preferences) return saveDisplayName(base44.auth, saveUserPreferences, data.full_name, user?.id);
+      const updated = await saveUserPreferences(data.preferences, user?.id);
+      const keys = ['aiEnabled', 'personalizedRecommendations', 'reduceMotion', 'reminderTime']
+        .filter(key => Object.hasOwn(data.preferences, key));
+      if (!keys.length) return updated;
+      const matches = profile => profile?.id === user.id &&
+        keys.every(key => profile.preferences?.[key] === data.preferences[key]);
+      if (matches(updated)) return updated;
+      const verified = await base44.auth.me();
+      if (!matches(verified)) throw new Error('Preference not saved');
+      return verified;
+    },
     onMutate: async (data) => {
       setShowProfileSaved(false);
       const previousUser = user;
@@ -150,7 +173,8 @@ export default function Settings() {
       return { previousUser };
     },
     onSuccess: (updatedUser, variables) => {
-      if (updatedUser) setUser(updatedUser);
+      if (updatedUser?.id === user.id) setUser(updatedUser);
+      if (variables.preferences) applyPreferences(user.id, variables.preferences);
       if (variables && Object.prototype.hasOwnProperty.call(variables, 'full_name')) {
         setFullName(variables.full_name || '');
         setShowProfileSaved(true);
@@ -292,7 +316,7 @@ export default function Settings() {
 
             <div className="flex min-w-0 items-center gap-3 rounded-3xl border border-border/70 bg-[hsl(var(--card)/0.97)] p-3 shadow-lg shadow-teal-900/5 sm:min-w-[280px]">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-500 text-lg font-bold text-white shadow-lg shadow-teal-500/20">
-                {initials}
+                {photo ? <img src={photo} className="h-full w-full rounded-2xl" alt="" /> : initials}
               </div>
               <div className="min-w-0">
                 <p className="truncate font-bold text-foreground">{fullName || user.email}</p>
@@ -392,6 +416,7 @@ export default function Settings() {
                     </Button>
                   </div>
                 </form>
+                <PhotoControl userId={user.id} photo={photo} setPhoto={setPhoto} />
               </CardContent>
             </Card>
           </motion.section>
@@ -487,6 +512,7 @@ export default function Settings() {
           </motion.section>
 
           <motion.section id="settings-notifications" className="scroll-mt-36 sm:scroll-mt-8" {...sectionMotion}>
+            <MemberPreferences preferences={user.preferences} disabled={updateProfileMutation.isPending} save={savePreferences} />
             <NotificationSettings
               notifications={notifications}
               emailNotifications={emailNotifications}
@@ -510,7 +536,7 @@ export default function Settings() {
                 <div className="rounded-2xl border border-slate-200 bg-[hsl(var(--card)/0.97)] p-4">
                   <Button
                     type="button"
-                    onClick={performLogout}
+                    onClick={logout}
                     variant="outline"
                     className="min-h-[48px] w-full rounded-xl border-slate-300 text-muted-foreground hover:bg-slate-50"
                   >

@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { KeepDraft } from '../ui/ReloadDraft';
 import { activeOnly } from '@/lib/goalProgress';
 import MediaPicker from '../media/MediaPicker.jsx';
@@ -71,6 +72,7 @@ const cognitiveDistortions = [
 ];
 
 export default function ThoughtRecordForm({ slot, recovered, userId, entry, template, templates = [], onClose, initialSituation = '', returnFocusTo }) {
+  const { ai, personal } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const copy = getMobileUxCopy(i18n.resolvedLanguage || i18n.language);
   const recoveryCopy = getRuntimeRecoveryCopy(i18n.resolvedLanguage || i18n.language);
@@ -642,7 +644,7 @@ Provide:
           {step === 3 && (
             <div className="space-y-6">
               {/* AI Distortion Analysis */}
-              {formData.situation && formData.automatic_thoughts && !showDistortionAnalysis && (
+              {ai && formData.situation && formData.automatic_thoughts && !showDistortionAnalysis && (
                 <div className="bg-secondary/40 p-4 rounded-[var(--radius-control)] border border-border/70">
                   <div className="text-center">
                     <Brain className="w-12 h-12 text-amber-600 mx-auto mb-2" />
@@ -662,7 +664,7 @@ Provide:
                 </div>
               )}
 
-              {showDistortionAnalysis && (
+              {ai && showDistortionAnalysis && (
                 <AiDistortionAnalysis 
                   entry={formData}
                   onApplyDistortions={(distortions, reframe) => {
@@ -794,7 +796,7 @@ Provide:
             <div className="space-y-6">
               {analysisError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-foreground">{t('journal_ui.common.ai_error')}</p>}
               {/* AI Analysis Section */}
-              {!aiAnalysis && !isAnalyzing && (
+              {ai && !aiAnalysis && !isAnalyzing && (
                 <div className="bg-secondary/40 p-6 rounded-[var(--radius-card)] border border-border/70">
                   <div className="text-center">
                     <div className="w-16 h-16 rounded-full bg-primary/12 flex items-center justify-center mx-auto mb-3">
@@ -1073,11 +1075,11 @@ Provide:
                 <p className="text-sm text-muted-foreground">{t('journal_ui.form.saved_description')}</p>
               </div>
 
-              <AiJournalSuggestions 
+              {ai && personal && <AiJournalSuggestions
                 key={savedEntry.id}
                 entry={savedEntry}
                 onClose={onClose}
-              />
+              />}
             </div>
           )}
         </CardContent>

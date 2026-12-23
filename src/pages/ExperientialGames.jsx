@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -75,6 +76,7 @@ const gameComponents = {
 };
 
 export default function ExperientialGames() {
+  const { personal } = useMemberOptions();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -203,7 +205,7 @@ export default function ExperientialGames() {
           </div>
         </section>
 
-        <MindGameRecommendations onGameSelect={handleGameClick} onGameInfo={handleInfo} />
+        {personal && <MindGameRecommendations onGameSelect={handleGameClick} onGameInfo={handleInfo} />}
 
         <section aria-labelledby="all-games-title">
           <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { formatServerTime } from '@/lib/serverTime';
 import PrivateAttachmentMedia from '@/components/PrivateAttachmentMedia';
 import MoreActions from '@/components/ui/MoreActions';
@@ -33,6 +34,7 @@ const journalPreviewText = (html) => {
 const normalizeKey = (value = '') => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 function ThoughtRecordCard({ entry, onEdit }) {
+  const { ai } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const [showAiSuggestions, setShowAiSuggestions] = useState(false);
@@ -79,7 +81,7 @@ function ThoughtRecordCard({ entry, onEdit }) {
             <time className="mb-1 block text-sm text-muted-foreground" dateTime={entry.created_date}>{formattedDate}</time>
             {expanded ? (
               <RichSection title={t('journal_ui.form.situation_label')} html={entry.situation} />
-            ) : hasSummary ? (
+            ) : ai && hasSummary ? (
               <AiEntrySummary entry={entry} onSummaryGenerated={() => {
                 setHasSummary(true);
                 emitInvalidation([['thoughtJournals']]);
@@ -137,10 +139,10 @@ function ThoughtRecordCard({ entry, onEdit }) {
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             {expanded ? t('journal_ui.cards.show_less') : t('journal_ui.cards.show_full')}
           </Button>
-          <Button variant="ghost" onClick={() => setShowAiSuggestions((value) => !value)} aria-expanded={showAiSuggestions}
+          {ai && <Button variant="ghost" onClick={() => setShowAiSuggestions((value) => !value)} aria-expanded={showAiSuggestions}
             className="min-h-11 rounded-xl text-primary hover:bg-secondary/70 sm:w-auto">
             <Sparkles className="h-4 w-4" />{t('journal_ui.cards.ai_analysis')}
-          </Button>
+          </Button>}
         </div>
 
         {expanded && (
@@ -192,7 +194,7 @@ function ThoughtRecordCard({ entry, onEdit }) {
           </div>
         )}
 
-        {showAiSuggestions && <div className="mt-4 border-t border-border pt-4">
+        {ai && showAiSuggestions && <div className="mt-4 border-t border-border pt-4">
           <AiJournalSuggestions entry={entry} onClose={() => setShowAiSuggestions(false)} />
         </div>}
       </CardContent>

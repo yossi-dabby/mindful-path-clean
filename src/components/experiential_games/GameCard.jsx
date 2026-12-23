@@ -50,7 +50,7 @@ export default function GameCard({ game, onClick, onInfo, index = 0, featured = 
                 <Icon className="h-6 w-6" aria-hidden="true" />
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="rounded-full border border-teal-700/15 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800">
+                <span data-testid="game-category" className="rounded-full border border-teal-700/15 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800">
                   {categoryLabel}
                 </span>
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">

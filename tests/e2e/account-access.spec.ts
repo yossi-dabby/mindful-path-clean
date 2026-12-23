@@ -158,3 +158,46 @@ test('waiting for a verified account on entry and on return from support shows o
   }
   expect(state.calls.map(call => call.action)).toEqual(['status', 'status']);
 });
+
+test('new member following a video link cannot access the library before confirmation', async ({ page }) => {
+  const state = await setup(page);
+  await page.route(/\/entities\/User\/me(?:\?|$)/, route => route.fulfill({ json: {
+    id: 'test-user-123', email: 'new@example.com', role: 'user', onboarding_completed: false,
+  } }));
+  const media: string[] = [];
+  page.on('request', req => { if (/\/entities\/Video\b|media\.mindful-path\.me|\/functions\/.*video/i.test(req.url())) media.push(req.url()); });
+  await page.goto('/Videos');
+  await expect(page.getByRole('dialog', { name: 'Confirm your age' })).toBeVisible();
+  await expect(page.getByTestId('library-page-header')).toHaveCount(0);
+  expect(media).toEqual([]);
+  await page.getByRole('button', { name: "I'm 18 or Older", exact: true }).click();
+  await expect(page.getByTestId('library-page-header')).toBeVisible();
+  expect(state.adult_status).toBe('confirmed');
+  await expect(page.getByText(/Admin preview/i)).toHaveCount(0);
+});
+
+test('an inconsistent deletion and eligibility response cannot mount a protected page', async ({ page }) => {
+  await setup(page);
+  await page.route('**/api/apps/*/functions/accountAccess', route => route.fulfill({ json: {
+    schema_version: 1, user_id: 'test-user-123', policy_version: '2026-11-11',
+    adult_status: 'confirmed', eligible: true, deletion_pending: true, forms_review_allowed: true,
+  } }));
+  await page.goto('/Chat');
+  await expect(page.getByRole('alert')).toContainText('could not check');
+  await expect(page.getByTestId('chat-root')).toHaveCount(0);
+});
+
+test('newly confirmed ordinary member cannot open administration by direct navigation', async ({ page }) => {
+  const state = await setup(page);
+  state.adult_status = 'confirmed';
+  const privileged: string[] = [];
+  page.on('request', request => {
+    if (/\/functions\/adminFeatureFlags|\/entities\/KnowledgeChunk/.test(request.url())) privileged.push(request.url());
+  });
+  for (const path of ['/KnowledgeStudio', '/AdminFeatureFlags']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(0);
+  }
+  expect(privileged).toEqual([]);
+});

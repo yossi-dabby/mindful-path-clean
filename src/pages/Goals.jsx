@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { useAuth } from '@/lib/AuthContext';
 import { readAllGoals } from '@/lib/memberActivity';
 import { normalizeGoal, normalizeGoals, goalPatch, refreshGoals } from '@/lib/goalProgress';
@@ -29,6 +30,7 @@ import PullToRefresh from '../components/utils/PullToRefresh';
 import { useTranslation } from 'react-i18next';
 
 export default function Goals() {
+  const { ai, personal } = useMemberOptions();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
@@ -250,7 +252,7 @@ export default function Goals() {
             <Target className="w-4 h-4 md:w-5 md:h-5 md:mr-2" />
             <span className="inline">{t('goals.view_templates')}</span>
           </Button>
-          <Button
+          {ai && personal && <Button
                 onClick={() => setShowAiSuggestions(true)}
                 aria-label={t('goals.ai_suggestions')}
                 variant="outline" className="bg-primary text-primary-foreground px-3 text-sm font-medium tracking-[0.005em] rounded-[var(--radius-control)] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border/70 shadow-[var(--shadow-sm)] hover:bg-secondary/92 hover:text-foreground active:bg-secondary/96 h-8 min-h-[44px] md:min-h-0 md:text-base"
@@ -260,8 +262,8 @@ export default function Goals() {
 
             <Sparkles className="w-4 h-4 md:w-5 md:h-5 md:mr-2" />
             <span className="inline">{t('goals.ai_suggestions')}</span>
-          </Button>
-          <Button
+          </Button>}
+          {ai && <Button
                 onClick={() => navigate('/Chat?intent=goal_work')} className="bg-primary text-primary-foreground px-3 text-sm font-medium tracking-[0.005em] rounded-[var(--radius-control)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-8 min-h-[44px] md:min-h-0 md:text-base"
 
                 size="sm"
@@ -273,7 +275,7 @@ export default function Goals() {
 
             <Plus className="w-4 h-4 md:w-5 md:h-5 mr-1 md:mr-2" />
             {t('goals.new_goal')}
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -340,7 +342,7 @@ export default function Goals() {
                 <Target className="w-5 h-5 mr-2" />
                 {t('goals.browse_templates')}
               </Button>
-              <Button
+              {ai && personal && <Button
                   onClick={() => setShowAiSuggestions(true)}
                 aria-label={t('goals.ai_suggestions')}
                   variant="outline"
@@ -349,15 +351,15 @@ export default function Goals() {
 
                 <Sparkles className="w-5 h-5 mr-2" />
                 {t('goals.get_ai_suggestions')}
-              </Button>
-              <Button
+              </Button>}
+              {ai && <Button
                   onClick={() => navigate('/Chat?intent=goal_work')}
                   variant="outline"
                   className="h-auto min-h-12 whitespace-normal px-4 py-3 text-base w-full"
                   style={{ borderRadius: '32px' }}>
 
                 {t('goals.create_with_ai')}
-              </Button>
+              </Button>}
             </div>
           </CardContent>
         </Card> :
@@ -373,7 +375,7 @@ export default function Goals() {
             className="min-h-12 w-full rounded-2xl border border-border bg-card px-4 text-foreground shadow-sm focus-visible:ring-2 focus-visible:ring-primary"
           />
           {!matches.length && <p role="status" className="rounded-2xl bg-card p-4 text-foreground">{t('progress_ui.goals.no_matches')}</p>}
-          {!term && <GoalMotivation goals={activeGoals} />}
+          {ai && personal && !term && <GoalMotivation goals={activeGoals} />}
 
           {/* Calendar View */}
           {showCalendar &&
@@ -417,7 +419,7 @@ export default function Goals() {
             <div>
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h2 className="text-xl font-semibold text-foreground">{t('goals.active_goals')}</h2>
-                {activeGoals.length > 0 &&
+                {activeGoals.length > 0 && ai && personal &&
                 <Button
                   onClick={() => setShowAiSuggestions(true)}
                 aria-label={t('goals.ai_suggestions')}
@@ -435,7 +437,7 @@ export default function Goals() {
                 <div key={goal.id}>
                    <GoalCard goal={goal} onEdit={handleEdit} onDelete={deleteGoalMutation.mutate} isDeleting={deleteGoalMutation.isPending} />
                    <div className="flex flex-col md:flex-row gap-2 mt-2">
-                     <Button
+                     {ai && <Button
                       onClick={() => setShowBreakdown(goal)}
                       variant="outline"
                       size="sm" className="bg-primary text-primary-foreground px-3 text-xs font-medium tracking-[0.005em] rounded-2xl inline-flex items-center justify-center whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border/70 shadow-[var(--shadow-sm)] hover:bg-secondary/92 hover:text-foreground active:bg-secondary/96 h-8 min-h-[44px] md:min-h-0 gap-2 w-full md:w-auto">
@@ -443,8 +445,8 @@ export default function Goals() {
 
                        <Lightbulb className="w-4 h-4" />
                        {t('goals.break_down')}
-                     </Button>
-                     <Button
+                     </Button>}
+                     {ai && <Button
                       onClick={() => setShowCoaching(goal)}
                       variant="outline"
                       size="sm" className="bg-[hsl(var(--card)/0.88)] text-secondary-foreground px-3 text-xs font-medium tracking-[0.005em] rounded-2xl inline-flex items-center justify-center whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border/70 shadow-[var(--shadow-sm)] hover:bg-secondary/92 hover:text-foreground active:bg-secondary/96 h-8 min-h-[44px] md:min-h-0 gap-2 w-full md:w-auto"
@@ -453,7 +455,7 @@ export default function Goals() {
 
                        <Sparkles className="w-4 h-4" />
                        {t('goals.coach_button')}
-                     </Button>
+                     </Button>}
                    </div>
                  </div>
                 )}
@@ -484,7 +486,7 @@ export default function Goals() {
       {showForm && <GoalForm goal={editingGoal} prefilledData={prefilledGoal} onClose={handleClose} />}
 
       {/* AI Goal Suggestions */}
-      {showAiSuggestions &&
+      {ai && personal && showAiSuggestions &&
           <AiGoalSuggestions
             onSelectGoal={handleSelectAiGoal}
             onClose={() => setShowAiSuggestions(false)} />
@@ -492,7 +494,7 @@ export default function Goals() {
           }
 
       {/* AI Goal Breakdown */}
-      {showBreakdown &&
+      {ai && showBreakdown &&
           <AiGoalBreakdown
             goal={showBreakdown}
             onApplySteps={handleApplyBreakdown}
@@ -501,7 +503,7 @@ export default function Goals() {
           }
 
       {/* AI Goal Coaching */}
-      {showCoaching &&
+      {ai && showCoaching &&
           <AiGoalCoaching
             goal={showCoaching}
             onClose={() => setShowCoaching(null)} />

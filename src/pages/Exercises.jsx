@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { emitInvalidation } from '@/components/utils/crossTabSync';
 import { useToast } from '@/components/ui/use-toast';
 import { saveBreathingSession } from '@/lib/exerciseProgress';
@@ -54,6 +55,7 @@ const categoryColors = {
 };
 
 export default function Exercises() {
+  const { ai, personal } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const appLocale = getCurrentAppLocale(i18n);
   const navigate = useNavigate();
@@ -227,7 +229,7 @@ export default function Exercises() {
       <div className="min-h-dvh w-full bg-transparent">
         <div className="mx-auto pb-32 p-4 md:p-8 md:pb-24 max-w-6xl w-full">
       <LibraryPageHeader title={t('exercises.page_title')} subtitle={t('exercises.page_subtitle_full')} onBack={() => navigate('/')} backLabel={t('exercises.go_back_aria')}>
-        <Button variant="outline" onClick={() => setShowCoaching(true)} className="h-auto whitespace-normal"><Sparkles className="h-4 w-4" />{t('exercises.ai_plan')}</Button>
+        {ai && <Button variant="outline" onClick={() => setShowCoaching(true)} className="h-auto whitespace-normal"><Sparkles className="h-4 w-4" />{t('exercises.ai_plan')}</Button>}
         <Button variant={showFavoritesOnly ? 'secondary' : 'outline'} aria-pressed={showFavoritesOnly} onClick={() => setShowFavoritesOnly(!showFavoritesOnly)} className="h-auto whitespace-normal"><Star className="h-4 w-4" />{t('exercises.favorites')}{showFavoritesOnly && ` (${exercises.filter((e) => e.favorite).length})`}</Button>
       </LibraryPageHeader>
 
@@ -303,7 +305,7 @@ export default function Exercises() {
           }
 
       {/* AI Recommendations */}
-      {!showFavoritesOnly && !searchQuery && selectedCategory === 'all' &&
+      {ai && personal && !showFavoritesOnly && !searchQuery && selectedCategory === 'all' &&
           <div className="mb-6">
           <AiExerciseRecommendations
               exercises={exercises}
@@ -366,7 +368,7 @@ export default function Exercises() {
           }
 
         {/* AI Exercise Coaching */}
-        {showCoaching &&
+        {ai && showCoaching &&
           <AiExerciseCoaching
             exercises={exercises}
             onClose={() => setShowCoaching(false)}

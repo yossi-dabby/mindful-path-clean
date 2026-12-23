@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { goalPatch, milestonePercent, normalizeGoal, refreshGoals } from '@/lib/goalProgress';
 import { isGoalDateOverdue } from './goalDatePresentation';
 import React, { useState } from 'react';
@@ -30,6 +31,7 @@ const categoryColors = {
 };
 
 function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
+  const { ai } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const appLocale = getCurrentAppLocale(i18n);
   const formatGoalDate = (date, options) => new Intl.DateTimeFormat(appLocale, options).format(date);
@@ -455,7 +457,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
             <BookOpen className="w-4 h-4" />
             <span>{t(showJournalEntries ? 'goals.card.hide' : 'goals.card.show')} {t('goals.card.journal')}</span>
           </Button>
-          <Button
+          {ai && <Button
             variant="outline"
             onClick={() => setShowAiAdjustment(true)} className="bg-primary text-primary-foreground px-3 text-sm font-medium tracking-[0.005em] rounded-2xl justify-center whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border shadow-[var(--shadow-sm)] hover:text-foreground active:bg-secondary/96 h-8 min-h-[44px] md:min-h-0 flex items-center gap-1.5 border-border hover:bg-primary/90"
 
@@ -463,7 +465,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
 
             <Sparkles className="w-4 h-4" />
             <span>{t('goals.card.ai_adjust')}</span>
-          </Button>
+          </Button>}
           <Button
             variant="outline"
             onClick={() => setShowReminders(true)} className="bg-primary text-primary-foreground px-3 text-sm font-medium tracking-[0.005em] rounded-2xl justify-center whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border/70 shadow-[var(--shadow-sm)] hover:bg-secondary/92 hover:text-foreground active:bg-secondary/96 h-8 min-h-[44px] md:min-h-0 flex items-center gap-1.5"

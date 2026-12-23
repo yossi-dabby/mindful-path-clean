@@ -63,3 +63,21 @@ test('Progress renders Hebrew and RTL', async ({ page }) => {
   await page.getByRole('tab', { name: /תרגילים/ }).click();
   await expect(page.getByText('פעילות בתרגילים')).toBeVisible();
 });
+
+test('PDF requires fresh consent and generates a local Hebrew summary', async ({ page }) => {
+  await prepare(page, 'he');
+  const downloadButton = page.getByTestId('progress-export-pdf');
+  const consent = page.getByTestId('progress-export-consent');
+  await expect(downloadButton).toBeDisabled();
+  await consent.check();
+  const download = page.waitForEvent('download');
+  await downloadButton.click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^mindful-path-progress-[0-9-]+\.pdf$/);
+  const { readFile } = await import('node:fs/promises');
+  const bytes = await readFile(await file.path());
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(bytes.length).toBeGreaterThan(5000);
+  await expect(consent).not.toBeChecked();
+  await expect(page.getByTestId('progress-export-download')).toBeDisabled();
+});

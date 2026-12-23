@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '../../utils';
@@ -12,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { gamesCatalog } from '@/components/experiential_games/mindGamesContent';
 
 export default function QuickActions() {
+  const { ai, personal } = useMemberOptions();
   const { t } = useTranslation();
   const [activeVideo, setActiveVideo] = useState(null);
   const [showRecommendations, setShowRecommendations] = useState(false);
@@ -112,7 +114,7 @@ export default function QuickActions() {
       <h2 className="text-emerald-600 mb-4 text-lg font-semibold truncate">{t('quick_actions.title')}</h2>
       <div className="rounded-3xl grid grid-cols-2 md:grid-cols-3 gap-4 w-full overflow-x-hidden">
         {/* AI Recommendations Card */}
-        <div className="relative min-w-0 rounded-lg">
+        {ai && personal && <div className="relative min-w-0 rounded-lg">
           <Card
             className="group h-full overflow-hidden rounded-[20px] border border-border/60 bg-[hsl(var(--card)/0.94)] text-card-foreground shadow-[var(--shadow-md)] backdrop-blur-[10px] transition-all hover:shadow-[var(--shadow-lg)]"
             style={{ borderColor: 'rgba(118, 170, 156, 0.34)', background: 'linear-gradient(180deg, rgba(255,252,248,0.99) 0%, rgba(227,244,238,0.96) 100%)', boxShadow: '0 24px 56px rgba(68, 108, 96, 0.16), 0 10px 22px rgba(68, 108, 96, 0.08)' }}
@@ -148,7 +150,7 @@ export default function QuickActions() {
                 </button>
               </CardContent>
             </Card>
-        </div>
+        </div>}
 
         <StarterPathQuickAction onWatchVideo={() => setShowStarterPathVideo(true)} />
 
@@ -299,7 +301,7 @@ export default function QuickActions() {
       }
 
       {/* AI Recommendations Modal */}
-      <Dialog open={showRecommendations} onOpenChange={setShowRecommendations}>
+      <Dialog open={ai && personal && showRecommendations} onOpenChange={setShowRecommendations}>
         <DialogContent
           closeLabel={t('recommendations.premium.close_aria')}
           className="max-h-[calc(100dvh-2rem)] max-w-3xl overflow-y-auto rounded-t-[28px] p-4 sm:max-h-[calc(100dvh-4rem)] sm:rounded-[28px] sm:p-6"

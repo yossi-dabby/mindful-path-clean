@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import NavigationTracker from '@/lib/NavigationTracker'
+import FeatureAvailability from './components/settings/FeatureAvailability';
 import { LocalDayProvider } from '@/lib/LocalDayProvider'
 import RouteMetadata from '@/components/seo/RouteMetadata'
 import AccessibilityManager from '@/components/accessibility/AccessibilityManager'
@@ -41,8 +42,7 @@ const PageLoadingFallback = () => { const {t}=useTranslation();return (
     role="status"
     aria-live="polite"
     aria-label={t('stage6.loading')}
-    className="fixed inset-0 flex items-center justify-center"
-    style={{ background: 'rgb(var(--bg, 248 248 246))' }}
+    className="route-wait flex min-h-64 items-center justify-center"
   >
     <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin" aria-hidden="true" />
   </div>
@@ -87,7 +87,11 @@ const StartupErrorScreen = ({ message, onRetry }) => {
 };
 
 const LayoutWrapper = ({ children, currentPageName }) => Layout ?
-  <Layout currentPageName={currentPageName}>{children}</Layout>
+  <Layout currentPageName={currentPageName}>
+    <Suspense fallback={<PageLoadingFallback />}>
+      <FeatureAvailability page={currentPageName}>{children}</FeatureAvailability>
+    </Suspense>
+  </Layout>
   : <>{children}</>;
 
 const AuthenticatedApp = () => {

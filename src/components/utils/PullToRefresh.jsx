@@ -1,5 +1,5 @@
 import { getMobileUxCopy } from '@/lib/mobileUxCopy';
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useLayoutEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { MOBILE_HEADER_HEIGHT } from '../layout/MobileHeader';
@@ -27,8 +27,8 @@ export default function PullToRefresh({ children, queryKeys = [], onRefresh }) {
   const PULL_START_SLOP = 12;
   const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
 
-  // Cache the scroll container reference once on mount
-  useEffect(() => {
+  // Initialize the scroll target and gesture listeners before the first visible frame.
+  useLayoutEffect(() => {
     mainElRef.current = document.getElementById('app-scroll-container') || document.querySelector('main');
     isTouchDeviceRef.current =
       typeof window !== 'undefined' &&
@@ -111,7 +111,7 @@ export default function PullToRefresh({ children, queryKeys = [], onRefresh }) {
     pullDistanceRef.current = clampedDistance;
     setIsPulling(true);
     setPullDistance(clampedDistance);
-    // preventDefault requires a non-passive listener (registered via useEffect below)
+    // preventDefault requires a non-passive listener (registered via useLayoutEffect below)
     e.preventDefault();
   }, [findTrackedTouch, resetPullState]);
 
@@ -167,7 +167,7 @@ export default function PullToRefresh({ children, queryKeys = [], onRefresh }) {
     resetPullState();
   }, [resetPullState]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mainEl = mainElRef.current;
     if (!mainEl) return undefined;
 
@@ -187,7 +187,7 @@ export default function PullToRefresh({ children, queryKeys = [], onRefresh }) {
   // without triggering browser warnings about passive event listeners.
   // Capture `el` at setup time so the cleanup removes listeners from the same
   // element they were added to, even if containerRef.current changes later.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 

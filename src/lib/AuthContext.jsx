@@ -1,3 +1,4 @@
+import { performLogout } from './platform';
 import { setReloadOwner } from './reloadDraft.js';
 import { journalDraftSession } from './journalDraftSession.js';
 import { chatDraftSession, coachDraftSession } from '@/lib/chatDraftSession';
@@ -115,13 +116,9 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     authGeneration.current++;
     setQueryCacheOwner(null);
-    chatDraftSession.clear();
-    coachDraftSession.clear();
-    setReloadOwner(null);
-    journalDraftSession.clear();
     setUser(null);
     setIsAuthenticated(false);
-    base44.auth.logout(new URL('/login', window.location.href).href);
+    performLogout();
   };
 
   return (
@@ -133,6 +130,9 @@ export const AuthProvider = ({ children }) => {
       authError,
       appPublicSettings,
       logout,
+      applyPreferences: (id, patch) => setUser(previous => previous && previous.id === id
+        ? { ...previous, preferences: { ...previous.preferences, ...patch } }
+        : previous),
       checkAppState: checkAuth
     }}>
       {children}

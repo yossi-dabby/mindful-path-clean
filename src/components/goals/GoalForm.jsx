@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { emitEntityChange } from '@/components/utils/crossTabSync';
 import { goalPatch, refreshGoals, normalizeGoal } from '@/lib/goalProgress';
 import { localCalendarDate } from '@/lib/localCalendarDate';
@@ -20,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 const CATEGORY_VALUES = ['behavioral', 'emotional', 'social', 'cognitive', 'lifestyle'];
 
 export default function GoalForm({ goal, prefilledData, onClose }) {
+  const { ai } = useMemberOptions();
   const { t } = useTranslation();
   const categories = CATEGORY_VALUES.map((value) => ({ value, label: t(`goals.form.categories.${value}`) }));
   const [currentTab, setCurrentTab] = useState('basic');
@@ -312,7 +314,7 @@ ${t('goals.form.ai_prompt_request')}`,
                   </div>
                 )}
 
-                <Button
+                {ai && <Button
                   type="button"
                   onClick={generateSmartSuggestions}
                   disabled={!formData.title || aiSuggesting}
@@ -327,7 +329,7 @@ ${t('goals.form.ai_prompt_request')}`,
                       {t('goals.form.generate')}
                     </>
                   )}
-                </Button>
+                </Button>}
               </div>
             </TabsContent>
 

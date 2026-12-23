@@ -3,7 +3,7 @@ import { createClient } from '@base44/sdk';
 import { appParams } from '@/lib/app-params';
 import { normalizeEntityList } from '@/lib/entityListNormalizer';
 import { installExerciseProgressAdapter } from '@/lib/exerciseProgress';
-import { resolveBase44AuthBaseUrl } from '@/lib/base44AuthUrl';
+import { resolveBase44AuthBaseUrl, resolveSessionOrigin } from '@/lib/base44AuthUrl';
 
 const { appId, token, functionsVersion } = appParams;
 
@@ -15,14 +15,33 @@ const AUTH_BASE_URL = resolveBase44AuthBaseUrl({
   runtimeOrigin: typeof window !== 'undefined' ? window.location.origin : undefined,
 });
 
-//Create a client with authentication required
+const sessionOrigin = resolveSessionOrigin(
+  typeof window !== 'undefined' ? window.location.origin : undefined, AUTH_BASE_URL,
+);
 export const base44 = createClient({
   appId: appId || undefined,
   token,
   functionsVersion,
   requiresAuth: false,
-  appBaseUrl: AUTH_BASE_URL,
+  appBaseUrl: sessionOrigin,
 });
+
+// Keep the provider callback on the registered OAuth host. The active client
+// must sign out on the host that set the session cookie. Only construct this
+// redirect-only SDK client when a member chooses a provider on the custom host.
+if (sessionOrigin !== AUTH_BASE_URL) {
+  base44.auth.loginWithProvider = (provider, returnTo) => {
+    const redirectClient = createClient({
+      appId: appId || undefined, appBaseUrl: AUTH_BASE_URL, requiresAuth: false,
+      analytics: { enabled: false },
+    });
+    try {
+      return redirectClient.auth.loginWithProvider(provider, returnTo);
+    } finally {
+      redirectClient.cleanup();
+    }
+  };
+}
 
 // Prevent /api/apps/null/analytics/track/batch requests when appId is missing or falsy.
 // cleanup() stops the heartbeat processor and the internal batch flush loop.

@@ -1,3 +1,4 @@
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import { useAuth } from '@/lib/AuthContext';
 import { withTimeout } from '@/lib/promiseTimeout';
@@ -71,6 +72,7 @@ const DAY_STRUCTURE = [
 
 
 export default function StarterPath() {
+  const { personal } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const copy = getStage11Copy(i18n.resolvedLanguage || i18n.language);
   const [step, setStep] = useState('loading'); // loading, intro, exercise, complete
@@ -95,11 +97,11 @@ export default function StarterPath() {
     retry: false,
   });
   const starterPath = pathQuery.data;
-  const userPreferences = normalizeStarterPreferences(starterPath?.personalization || user?.starter_path_preferences);
+  const userPreferences = personal ? normalizeStarterPreferences(starterPath?.personalization || user?.starter_path_preferences) : {};
 
   const { data: userContext, isFetching: contextFetching } = useQuery({
     queryKey: ['userContext', ownerId],
-    enabled: Boolean(ownerId && starterPath && !starterPathNeedsSetup(starterPath)),
+    enabled: Boolean(personal && ownerId && starterPath && !starterPathNeedsSetup(starterPath)),
     queryFn: async () => {
       const [recentMoods, recentJournals] = await Promise.all([
         withTimeout(base44.entities.MoodEntry.list('-created_date', 7), 10_000),
@@ -134,7 +136,7 @@ export default function StarterPath() {
   // Generate daily content with AI
   const generateContentMutation = useMutation({
     mutationFn: async () => {
-      const { recentMoods, recentJournals } = userContext;
+      const { recentMoods, recentJournals } = personal ? userContext : { recentMoods: [], recentJournals: [] };
 
       // Build context string
       let contextStr = "User context:\n";

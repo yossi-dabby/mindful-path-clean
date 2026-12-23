@@ -5518,6 +5518,22 @@ export default function Chat() {
     setIsConsentResolved(true);
   };
 
+  // An active chat has a fixed height. Its optional recovery control belongs
+  // in the scroll area so the keyboard never squeezes out the last message.
+  const draftControl = canUseChatAI && !showRiskPanel && !deletingActive && !variantProfileBlocked && (
+    <ChatTextRecovery
+      key={currentConversationId ? 'saved:' + currentConversationId : 'new'}
+      listRef={messagesContainerRef} slot={reloadDraft} language={i18n.language} text={inputMessage}
+      disabled={isConversationLoading || isConversationInitializing || isUploadingFile}
+      restore={value => {
+        if (currentConversationIdRef.current !== currentConversationId || inputMessageRef.current ||
+            riskPanelOpenRef.current || !mountedRef.current) return false;
+        setInputMessage(value);
+        return true;
+      }}
+    />
+  );
+
   const s2DebugBadgeBuildSha = isS2DebugEnabled()
     ? s2V8TraceCollectorRef.current.getSnapshot().build.sha
     : null;
@@ -5896,6 +5912,7 @@ export default function Chat() {
                 </div>
               }
               {currentConversationData?.session_summary && <SessionSummary conversation={currentConversationData} />}
+              {draftControl}
             </div>
             }
         </div>
@@ -5961,19 +5978,7 @@ export default function Chat() {
                   {isLoading && !isConversationInitializing && !isUploadingFile && canUseChatAI && !showRiskPanel && messages.length > 0 && (
                     <p data-chat-queue-hint className="px-1 text-xs leading-5 text-primary">{t('chat_stage.queue_hint')}</p>
                   )}
-                  {canUseChatAI && !showRiskPanel && !deletingActive && (
-                    <ChatTextRecovery
-                      key={currentConversationId ? 'saved:' + currentConversationId : 'new'}
-                      slot={reloadDraft} language={i18n.language} text={inputMessage}
-                      disabled={isConversationLoading || isConversationInitializing || isUploadingFile}
-                      restore={value => {
-                        if (currentConversationIdRef.current !== currentConversationId || inputMessageRef.current ||
-                            riskPanelOpenRef.current || !mountedRef.current) return false;
-                        setInputMessage(value);
-                        return true;
-                      }}
-                    />
-                  )}
+                  {!currentConversationId && !hasPreview && draftControl}
                   <div data-testid="chat-composer-row" className="flex min-w-0 items-end gap-2">
                     <Textarea
                       value={inputMessage}

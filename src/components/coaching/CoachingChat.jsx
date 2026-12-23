@@ -564,10 +564,18 @@ export default function CoachingChat({ session, memory, onBack }) {
 
         {/* Action Plan Panel - drawer on mobile, side panel on desktop */}
         {!wideActionPlan ? (
-          <Drawer open={showActionPanel} onOpenChange={setShowActionPanel} shouldScaleBackground={false}>
+          <Drawer autoFocus open={showActionPanel} onOpenChange={setShowActionPanel} shouldScaleBackground={false}>
             <DrawerContent data-testid="coach-action-drawer" dir={i18n.dir()} className="mt-0 bg-card"
               style={{ bottom: 'max(0px, calc(100dvh - var(--coach-visible-height) - var(--coach-visual-top,0px)))', paddingBottom: 'var(--sab,0px)' }}
               aria-describedby={undefined}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || event.defaultPrevented) return;
+                const dialogs = document.querySelectorAll('[role="dialog"][data-state="open"]');
+                if (dialogs[dialogs.length - 1] !== event.currentTarget) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setShowActionPanel(false);
+              }}
               onCloseAutoFocus={(event) => { event.preventDefault(); actionPlanButtonRef.current?.focus({ preventScroll: true }); }}>
               <DrawerHeader className="sr-only">
                 <DrawerTitle>{t('coach.action_plan.title')}</DrawerTitle>

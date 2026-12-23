@@ -94,7 +94,8 @@ describe('shared member progress', () => {
     const entity = { filter: vi.fn().mockResolvedValue([{ id: 'row', completed_count: 1, total_time_practiced: 3 }]),
       update: vi.fn().mockRejectedValue(new Error('offline')), create: vi.fn() };
     await expect(saveBreathingSession(entity, { exerciseId: 'breathing-box', minutes: 4 })).rejects.toThrow('offline');
-    expect(entity.update).toHaveBeenCalledWith('row', { completed_count: 2, total_time_practiced: 7, last_completed: expect.any(String) });
+    expect(entity.update).toHaveBeenCalledWith('row', { completed_count: 2, total_time_practiced: 7, last_completed: expect.any(String),
+      completion_history: [{ sequence: 2, completed_at: expect.any(String) }] });
     expect(entity.update).toHaveBeenCalledTimes(1);
     expect(entity.create).not.toHaveBeenCalled();
   });

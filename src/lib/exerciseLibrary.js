@@ -1,5 +1,5 @@
 import { activityFields, readMemberRows } from './memberActivity.js';
-import { completionPatch, mergeExerciseProgress } from './exerciseProgress.js';
+import { completionPatch, mergeExerciseProgress, queueProgressWrite } from './exerciseProgress.js';
 
 // The adapter normally decorates catalog rows with progress. The library
 // joins the same private records to both built-in and remote rows itself.
@@ -7,7 +7,7 @@ export async function loadExerciseLibrary(entities, email, mergeExercises, signa
   const catalogEntity = entities.Exercise;
   const [catalog, progress] = await Promise.all([
     (catalogEntity.listCatalog?.() ?? catalogEntity.list()).catch(() => null),
-    readMemberRows(entities.UserExerciseProgress, email, [...activityFields.UserExerciseProgress, 'favorite'], signal),
+    readMemberRows(entities.UserExerciseProgress, email, [...activityFields.UserExerciseProgress.filter(field => field !== 'completion_history'), 'favorite'], signal),
   ]);
   const partial = !Array.isArray(catalog);
   const rows = mergeExercises(partial ? [] : catalog).filter(row => row?.id && row.category !== 'breathing');
@@ -25,13 +25,13 @@ async function updateProgress(entity, email, id, patch) {
 // Read only the target's own counter. Saving the displayed group total back
 // into one row would count all the other sessions again on the next refresh.
 export function saveLibraryCompletion(entity, email, id, minutes) {
-  return updateProgress(entity, email, id, latest => completionPatch(latest, minutes));
+  return queueProgressWrite(id, () => updateProgress(entity, email, id, latest => completionPatch(latest, minutes)));
 }
 
 export async function saveLibraryFavorite(entity, email, exercise) {
   const ids = exercise.favorite ? exercise.favoriteIds : [exercise.id];
   for (const id of ids) {
-    await updateProgress(entity, email, id, () => ({ favorite: !exercise.favorite }));
+    await queueProgressWrite(id, () => updateProgress(entity, email, id, () => ({ favorite: !exercise.favorite })));
   }
 }
 

@@ -112,3 +112,23 @@ test('a failed input does not invoke AI and one retry recovers', async ({ page }
   await expect(page.getByText('Recovered',{exact:true})).toBeVisible();
   expect(calls).toBe(1);
 });
+
+test('two dated sessions on the same exercise survive refresh in both streak and weekly points', async ({ page }) => {
+  const { db } = await preparePathStage3(page, { populated: false });
+  await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
+  db.Exercise = [{ id: 'sample', title: 'Sample exercise', category: 'mindfulness', duration_minutes: 8, instructions: 'QA' }];
+  db.UserExerciseProgress = [{ id: 'progress', exercise_id: 'sample', completed_count: 1, last_completed: '2026-12-22T12:00:00Z' }];
+  await page.goto('/ExerciseView?id=sample');
+  await page.getByRole('button', { name: 'Mark as Complete' }).first().click();
+  await expect.poll(() => db.UserExerciseProgress[0].completed_count).toBe(2);
+  await page.goto('/Progress');
+  for (let i = 0; i < 2; i++) {
+    if (i) await page.reload();
+    await expect(page.getByTestId('overview-streak')).toHaveText('2');
+    await expect(page.getByTestId('overview-points')).toHaveText('30');
+    await page.getByRole('tab').nth(1).click();
+    await expect(page.getByText('Weekly points: 30', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Older sessions may have missing dates/)).toBeVisible();
+    await assertPathWidth(page);
+  }
+});

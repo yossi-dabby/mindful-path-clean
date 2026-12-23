@@ -2,7 +2,7 @@ import { isSelfPractice } from './practiceIdentification.js';
 import { serverInstant } from './serverTime.js';
 import { localCalendarDate } from './localCalendarDate';
 import { normalizeGoals } from './goalProgress';
-import { mergeExerciseProgress } from './exerciseProgress';
+import { knownCompletions, latestProgressByExercise, mergeExerciseProgress } from './exerciseProgress';
 
 export const POINT_VALUES = { mood_check: 10, journal_entry: 20, exercise_complete: 15, goal_complete: 50, game: 15 };
 export const LEVEL_THRESHOLDS = [0, 100, 250, 500, 1000, 2000, 3500, 5500, 8000, 12000];
@@ -110,13 +110,14 @@ export function summarizeActivity({
     totals.games++;
     record(game.created_date, POINT_VALUES.game);
   }
-  const ids = [...new Set(UserExerciseProgress.map(row => row.exercise_id).filter(Boolean))];
-  const exercises = mergeExerciseProgress(ids.map(id => ({ id })), UserExerciseProgress);
+  const latest = latestProgressByExercise(UserExerciseProgress);
+  const exercises = mergeExerciseProgress([...latest.keys()].map(id => ({ id })), latest);
   for (const exercise of exercises) {
     if (exercise.completed_count < 1) continue;
     totals.exercise += Math.floor(exercise.completed_count);
-    // The aggregate has only one known date, not a dated history of every session.
-    record(exercise.last_completed, POINT_VALUES.exercise_complete, 'exercise');
+    for (const { completed_at } of knownCompletions(latest.get(exercise.id))) {
+      record(completed_at, POINT_VALUES.exercise_complete, 'exercise');
+    }
   }
   const streaks = Object.entries(dates).map(([type, days]) => streakFor(type, days, today, UserStreak));
   const badges = badgesFor(Badge, { ...totals, streak: streaks[0].longest_streak });

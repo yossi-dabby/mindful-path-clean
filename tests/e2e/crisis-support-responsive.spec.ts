@@ -258,3 +258,35 @@ test('Chat crisis stops delayed preflight and queued follow-ups even after dismi
   await expect(input).toBeEnabled();
   await expect(input).toHaveValue('');
 });
+
+test('indirect wish receives local help before any preflight and contacts remain available after closing',async({page,baseURL})=>{
+  await isolate(page,baseURL!);
+  await prepareChatStage2(page,{language:'en',width:390,height:844});
+  let preflights=0;
+  await page.route('**/functions/enhancedCrisisDetector**',r=>{preflights++;return r.abort();});
+  const capture=observeWrites(page);capture.arm();
+  await page.getByTestId('therapist-chat-input').fill('Sometimes I wish I could disappear.');
+  await page.getByTestId('therapist-chat-send').click();
+  await assertVisibleDialog(page,'en');
+  await page.getByTestId('emergency-region-select').selectOption('IL');
+  await page.getByTestId('risk-panel-dismiss').click();
+  const reminder=page.getByTestId('chat-local-support');
+  await expect(reminder.locator('a[href^="tel:"]')).toHaveCount(3);
+  await reminder.getByRole('button').click();
+  await expect(reminder).toBeHidden();
+  expect(preflights).toBe(0);
+  expect(capture.agent).toEqual([]);
+  expect(capture.entity).toEqual([]);
+});
+
+test('high distress without the server emergency flag still presents help, without creating an alert',async({page,baseURL})=>{
+  await isolate(page,baseURL!);
+  await prepareChatStage2(page,{language:'en',width:390,height:844});
+  await page.route('**/functions/enhancedCrisisDetector**',r=>r.fulfill({json:{severity:'high',confidence:0.98,is_crisis:false}}));
+  const capture=observeWrites(page);capture.arm();
+  await page.getByTestId('therapist-chat-input').fill('I feel overwhelmed by everything today.');
+  await page.getByTestId('therapist-chat-send').click();
+  await assertVisibleDialog(page,'en');
+  expect(capture.agent).toEqual([]);
+  expect(capture.entity).toEqual([]);
+});

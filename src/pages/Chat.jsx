@@ -56,7 +56,7 @@ import EnhancedMoodCheckIn from '../components/home/EnhancedMoodCheckIn';
 import InlineConsentBanner from '../components/chat/InlineConsentBanner';
 import { resolveCurrentChatConsent } from '@/lib/chatConsent';
 import ThoughtWorkSaveHandler from '../components/chat/ThoughtWorkSaveHandler';
-import CrisisSupportDialog, { CrisisComposerNotice } from '../components/chat/CrisisSupportDialog';
+import CrisisSupportDialog, { CrisisComposerNotice, SupportReminder } from '../components/chat/CrisisSupportDialog';
 import ProfileSpecificDisclaimer from '../components/chat/ProfileSpecificDisclaimer';
 import { detectCrisisWithReason, isExplicitCurrentSafetyDenial } from '../components/utils/crisisDetector';
 import {
@@ -451,6 +451,8 @@ export default function Chat() {
   const [showConsentBanner, setShowConsentBanner] = useState(false);
   const [isConsentResolved, setIsConsentResolved] = useState(false);
   const canUseChatAI = isConsentResolved && !showConsentBanner;
+  const [supportVisible, setSupportVisible] = useState(false);
+  useEffect(() => setSupportVisible(false), [currentConversationId, authenticatedUser?.id]);
   const [showRiskPanel, setRiskPanelVisible] = useState(false);
   const riskPanelOpenRef = useRef(false);
   const riskEpochRef = useRef(0);
@@ -4116,10 +4118,11 @@ export default function Chat() {
       }
 
       const suppressEnhancedHardStop = isExplicitCurrentSafetyDenial(rawInputText);
-      if (enhancedCheck.data?.is_crisis && (
-      enhancedCheck.data.severity === 'severe' || enhancedCheck.data.severity === 'high') &&
-      enhancedCheck.data.confidence > 0.7 &&
-      !suppressEnhancedHardStop) {
+      // The server reserves is_crisis for severe danger. Offer the same
+      // immediate resources for high distress without recording a crisis alert.
+      const supportOnly = enhancedCheck.data?.severity === 'high' && enhancedCheck.data.is_crisis === false;
+      if ((supportOnly || (enhancedCheck.data?.is_crisis && ['severe','high'].includes(enhancedCheck.data.severity))) &&
+        enhancedCheck.data.confidence > 0.7 && !suppressEnhancedHardStop) {
         feedback.clear();
         setShowRiskPanel(true);
         if (mediaRecorderRef.current?.state === 'recording') handleStopRecording();
@@ -4136,6 +4139,7 @@ export default function Chat() {
           // may bypass the crisis panel while the user is being redirected.
           chatCoordinatorV2Ref.current.reset();
         }
+        if (supportOnly) return;
         base44.entities.CrisisAlert.create({
           surface: 'chat',
           conversation_id: currentConversationId || 'none',
@@ -5886,6 +5890,7 @@ export default function Chat() {
           {offline && !showRiskPanel && <ConnectionNotice />}
           {fileExpired && !attachedFile && !showRiskPanel && <p role="status" className="text-sm">{mediaLabel(i18n.language,'expired')}</p>}
           {showRiskPanel && <CrisisComposerNotice />}
+          {!showRiskPanel && supportVisible && <SupportReminder onClose={() => setSupportVisible(false)} />}
           <div className="text-primary mx-auto max-w-5xl flex min-w-0">
             {variantProfileBlocked ?
               <div className="flex-1 flex flex-col gap-3">
@@ -6086,7 +6091,7 @@ export default function Chat() {
 
       </div>
       </div>
-      {showRiskPanel && <CrisisSupportDialog returnFocusTo={composerRef.current} onDismiss={() => setShowRiskPanel(false)} />}
+      {showRiskPanel && <CrisisSupportDialog returnFocusTo={composerRef.current} onDismiss={() => { setShowRiskPanel(false); setSupportVisible(true); }} />}
     </>);
 
 }

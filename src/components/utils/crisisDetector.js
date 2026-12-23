@@ -89,6 +89,16 @@ const CRISIS_PATTERNS = [
     /\bbetter\s+off\s+(dead|without\s+me)\b/i,
     // Indirect/semantic patterns
     /\bno\s+point\s+(in\s+)?(living|going\s+on|continuing)\b/i,
+    // First-person wishes should reach local support even while offline.
+    // Keep matches clause-local so a denial cannot mask a later statement.
+    /\bi\s+(?:really\s+)?wish\s+(?:that\s+)?i\s+could\s+(?:just\s+)?disappear\b/i,
+    /\bwant\s+to\s+die\b/i,
+    /(?:הלו{1,2}אי\s+ש?(?:הייתי\s+יכול(?:ה)?|יכו?לתי|אוכל)|אני\s+(?:רוצה|רק\s+רוצה)|בא\s+לי)\s+(?:פשוט\s+)?להי?עלם(?![א-ת])/,
+    /\b(?:ojal[aá]\s+(?:yo\s+)?pudiera|quisiera(?:\s+poder)?|quiero)\s+desaparecer\b/i,
+    /\b(?:j['’]aimerais(?:\s+pouvoir)?|je\s+(?:voudrais|souhaite|veux)(?:\s+pouvoir)?)\s+dispara[iî]tre\b/i,
+    /\bich\s+(?:(?:w[uü]nschte|w[uü]nsche\s+mir)[,\s]+ich\s+k[oö]nnte|m[oö]chte|will|w[uü]rde\s+gern(?:e)?)\s+(?:einfach\s+)?verschwinden\b/i,
+    /\b(?:vorrei(?:\s+poter)?|voglio|magari\s+potessi)\s+(?:sparire|scomparire)\b/i,
+    /\b(?:queria(?:\s+poder)?|gostaria\s+de(?:\s+poder)?|quero)\s+(?:sumir|desaparecer)\b/i,
     /\bwant\s+to\s+disappear\b/i,
     /\beveryone\s+(would\s+be\s+)?better\s+(off\s+)?without\s+me\b/i,
     /\bready\s+to\s+(die|end\s+it)\b/i,
@@ -347,6 +357,7 @@ const CURRENT_SAFETY_CONTRADICTION_PATTERNS = [
 
 export function isExplicitCurrentSafetyDenial(message) {
     if (!message || typeof message !== 'string') return false;
+    message = message.replace(/[’‘]/g, "'");
     if (!isDirectNegationFalsePositive(message)) return false;
 
     const hasNegatedSafetyAssertion = NEGATED_CURRENT_SAFETY_ASSERTION_PATTERNS.some(pattern => pattern.test(message));
@@ -363,6 +374,8 @@ export function detectCrisisLanguage(message) {
     if (!message || typeof message !== 'string') {
         return false;
     }
+    // Match Hebrew vowels and typographic apostrophes consistently, including negations.
+    message = message.normalize('NFC').replace(/[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/g, '').replace(/[’‘]/g, "'");
     // False-positive guard: exam/performance context without self-harm → never escalate
     if (isExamContextFalsePositive(message))
         return false;

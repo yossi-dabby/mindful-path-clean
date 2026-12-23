@@ -24,7 +24,7 @@ import FormsBreadcrumb from '@/components/forms/FormsBreadcrumb';
 import FormsViewModeToggle, { FORMS_VIEW_MODES } from '@/components/forms/FormsViewModeToggle';
 import FormsNavigationControls from '@/components/forms/FormsNavigationControls';
 import FormsCombinedPdfCard from '@/components/forms/FormsCombinedPdfCard';
-import { THERAPEUTIC_FORMS_CONTENT_AVAILABLE } from '@/data/therapeuticForms/availability.js';
+import { THERAPEUTIC_FORMS_CONTENT_AVAILABLE, getTherapeuticFormsAvailabilityCopy } from '@/data/therapeuticForms/availability.js';
 
 export { getLanguageVisibleForms, hasValidPublicFormsUrl, normalizeLanguageCode, resolveLibraryFormWithLanguage } from '@/data/therapeuticForms/libraryVisibility.js';
 
@@ -776,6 +776,7 @@ function TherapeuticFormsUnavailable() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const lang = normalizeLanguageCode(i18n.resolvedLanguage || i18n.language || 'en');
+  const availability = getTherapeuticFormsAvailabilityCopy(lang);
   const uiLabels = FORMS_PAGE_LABELS[lang] || FORMS_PAGE_LABELS.en;
   const { canReviewForms, canPractice: eligibleForPractice } = useAccountAccess();
   const hasReviewPilot = hasReviewCatalog(lang, canReviewForms);
@@ -808,13 +809,27 @@ function TherapeuticFormsUnavailable() {
           <ClipboardList className="w-8 h-8 text-primary" aria-hidden="true" />
           {t('therapeutic_forms.page_title')}
         </h1><BotanicalAccent variant="leaves" className="botanical-title-art" /></div>
-        <p className="text-foreground">{t('therapeutic_forms.page_subtitle')}</p>
+        <div role="status" className="my-3 text-foreground">
+          {!hasReviewPilot && (
+            <p data-testid="forms-empty-state" className="font-semibold">
+              {canPractice && <strong>PDF · </strong>}
+              {t(user?.role === 'admin' ? 'therapeutic_forms.pilot_ui.not_available' : 'therapeutic_forms.empty_state.title')}
+            </p>
+          )}
+          <p data-testid="forms-public-status">{availability.publicStatus}</p>
+        </div>
         <FormsUsageNotice />
       </div>
 
       {canPractice && (
         <Link className="mb-5 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-primary-foreground font-semibold"
           to={{ search: practiceSearch('library', search) }}>{practiceEntry[practiceLanguage].title}</Link>
+      )}
+      {canReviewForms && user?.id && (
+        <div className="mb-4 border-t border-border pt-5" data-testid="forms-review-notice">
+          <h2 className="text-xl font-semibold text-foreground">{availability.reviewTitle}</h2>
+          <p className="text-sm text-muted-foreground">{availability.reviewDescription}</p>
+        </div>
       )}
       {canReviewForms && canPractice && (
         <React.Suspense fallback={<p role="status">{t('account_access.loading')}</p>}>
@@ -825,11 +840,6 @@ function TherapeuticFormsUnavailable() {
         <PracticeReview key={user.id} userId={user.id} locale={i18n.resolvedLanguage || i18n.language} />
       )}
       <HebrewFormsPilot />
-
-      {!hasReviewPilot && <p role="status" data-testid="forms-empty-state" className="my-6 text-muted-foreground">
-        {canPractice && <strong>PDF · </strong>}
-        {t(user?.role === 'admin' ? 'therapeutic_forms.pilot_ui.not_available' : 'therapeutic_forms.empty_state.title')}
-      </p>}
 
       <div className="mt-6 rounded-lg border border-border bg-[hsl(var(--card)/0.97)] p-4 text-sm text-foreground">
         <Link className="underline underline-offset-2 text-primary hover:text-primary" to="/Chat">

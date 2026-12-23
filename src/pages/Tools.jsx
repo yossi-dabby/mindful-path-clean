@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BookOpenCheck, Brain, ChevronRight, Dumbbell, Gamepad2, Library, PlaySquare, Route, Sprout, Target } from 'lucide-react';
 import { createPageUrl } from '../utils';
 import { Card } from '@/components/ui/card';
+import { THERAPEUTIC_FORMS_CONTENT_AVAILABLE, getTherapeuticFormsAvailabilityCopy } from '@/data/therapeuticForms/availability.js';
 import { hasFormsForTools } from '@/data/therapeuticForms/libraryVisibility.js';
 import { useAccountAccess } from '@/lib/accountAccess';
 import { practiceLocale } from '@/components/forms/practiceReviewPack';
@@ -17,12 +18,13 @@ export default function Tools() {
   const language = i18n.resolvedLanguage || i18n.language;
   const entry = canPractice && practiceEntry[practiceLocale(language)];
   const showForms = hasFormsForTools(language, canReviewForms);
+  const pendingForms = THERAPEUTIC_FORMS_CONTENT_AVAILABLE ? null : getTherapeuticFormsAvailabilityCopy(language);
   const isRtl = i18n.dir() === 'rtl';
   const Arrow = isRtl ? ({ className }) => <ChevronRight className={cn(className, 'rotate-180')} /> : ChevronRight;
   const items = [
   { key: 'exercises', path: 'Exercises', Icon: Dumbbell, art: 'progress' },
-  ...(entry ? [{ key: 'practice', path: 'TherapeuticForms', search: practiceSearch(), Icon: Sprout, art: 'leaves', entry }] : []),
-  ...(showForms ? [{ key: 'forms', path: 'TherapeuticForms', Icon: BookOpenCheck, art: 'sprout' }] : []),
+  ...(entry ? [{ key: 'practice', path: 'TherapeuticForms', search: practiceSearch(), Icon: Sprout, art: 'leaves', entry, description: pendingForms?.practiceIntro }] : []),
+  ...(showForms ? [{ key: 'forms', path: 'TherapeuticForms', Icon: BookOpenCheck, art: 'sprout', description: pendingForms?.reviewDescription }] : []),
   { key: 'videos', path: 'Videos', Icon: PlaySquare, art: 'leaves' },
   { key: 'games', path: 'ExperientialGames', Icon: Gamepad2, art: 'sprout' },
   { key: 'journeys', path: 'Journeys', Icon: Route, art: 'route' },
@@ -42,8 +44,8 @@ export default function Tools() {
         </div>
       </header>
       <section className="botanical-tools-grid mt-5" aria-label={t('tools_hub.title')}>
-        {items.map(({ key, path, Icon, art, titleKey, fromTools, search, entry: practice }) =>
-        <Link key={key} to={createPageUrl(path) + (search || '')} state={fromTools ? { fromTools: true } : undefined} className="botanical-tool-link group" aria-labelledby={`tool-${key}`}>
+        {items.map(({ key, path, Icon, art, titleKey, fromTools, search, description, entry: practice }) =>
+        <Link key={key} to={createPageUrl(path) + (search || '')} state={fromTools ? { fromTools: true } : undefined} className="botanical-tool-link group" aria-labelledby={`tool-${key}`} aria-describedby={description ? `tool-info-${key}` : undefined}>
             <Card className="botanical-tool-card" data-tool={key}>
               <span className="botanical-tool-art" aria-hidden="true">
                 <BotanicalAccent variant={art} />
@@ -52,7 +54,7 @@ export default function Tools() {
                 <span className="botanical-tool-icon" aria-hidden="true"><Icon strokeWidth={1.4} /></span>
                 <h2 id={`tool-${key}`} className="botanical-tool-title">{practice?.title || t(titleKey || `tools_hub.${key}`)}</h2>
               </div>
-              <p className="botanical-tool-description">{practice?.intro || t(`tools_hub.descriptions.${key}`)}</p>
+              <p id={`tool-info-${key}`} className="botanical-tool-description">{description || practice?.intro || t(`tools_hub.descriptions.${key}`)}</p>
               <span className="botanical-open">{t('tools_hub.open')}<Arrow className="h-4 w-4" /></span>
             </Card>
           </Link>

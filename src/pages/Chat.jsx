@@ -4,6 +4,7 @@ import MediaPicker from '../components/media/MediaPicker.jsx';
 import ConnectionNotice, { offlineNow, useOffline } from '../components/media/ConnectionNotice.jsx';
 import { attachmentGrounding, inConversation, requireConversation } from '../lib/conversationScope.js';
 import { hideChatSessions } from '@/lib/chatDeletion';
+import { reloadSlot } from '@/lib/reloadDraft';
 import { latestChatId } from '@/lib/resumeChat';
 import { memberLabels } from '@/components/i18n/memberLabels';
 import { createSessionLabels } from '@/lib/chatSessionLabels';
@@ -3383,6 +3384,28 @@ export default function Chat() {
     }
   };
 
+  // Only the latest eligible thread with explicit consent on this draft.
+  const recoveryChecked = useRef(false);
+  useEffect(() => {
+    if (recoveryChecked.current || !canUseChatAI || conversationsFetching || !conversations) return;
+    recoveryChecked.current = true;
+    if (performance.getEntriesByType('navigation')[0]?.type !== 'reload' ||
+        location.search || location.state || !resumeId || conversationsError || offline ||
+        currentConversationId || conversationSelectionRef.current || showRiskPanel || variantProfileBlocked ||
+        hasPreview || isLoading || isConversationInitializing || isConversationLoading || attachedFile ||
+        inputMessageRef.current || reloadDraft.has()) return;
+    const target = reloadSlot(authenticatedUser?.id, 'chat:thread:' + encodeURIComponent(resumeId));
+    if (!target.has()) return;
+    const revision = riskEpochRef.current;
+    target.read().then(saved => {
+      if (saved?.auto !== true || saved.requestId !== 'composer' || !saved.text?.trim() ||
+          !mountedRef.current || riskEpochRef.current !== revision || riskPanelOpenRef.current ||
+          currentConversationIdRef.current || inputMessageRef.current || conversationSelectionRef.current ||
+          isLoadingRef.current || !target.has()) return;
+      void loadConversation(resumeId);
+    }).catch(() => { /* Manual resume remains available. */ });
+  }, [canUseChatAI, conversationsFetching, conversations, resumeId, currentConversationId]);
+
   const selectionRevision = useRef(0);
   const checkingAttachment = useRef(false);
   const handleFileSelect = async (e) => {
@@ -5520,7 +5543,7 @@ export default function Chat() {
 
   // An active chat has a fixed height. Its optional recovery control belongs
   // in the scroll area so the keyboard never squeezes out the last message.
-  const draftControl = canUseChatAI && !showRiskPanel && !deletingActive && !variantProfileBlocked && (
+  const draftControl = !hasPreview && canUseChatAI && !showRiskPanel && !deletingActive && !variantProfileBlocked && (
     <ChatTextRecovery
       key={currentConversationId ? 'saved:' + currentConversationId : 'new'}
       listRef={messagesContainerRef} slot={reloadDraft} language={i18n.language} text={inputMessage}

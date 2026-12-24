@@ -181,6 +181,9 @@ test('caption retry leaves the movie open and language or off survives a change 
   await expect(page.locator('video')).toBeVisible();
   await expect(menu).toHaveValue('de');
   await expect(page.locator('video')).toHaveCSS('aspect-ratio', '9 / 16');
+  const rate = () => page.locator('video').evaluate((v: HTMLVideoElement) => v.playbackRate);
+  await expect.poll(rate).toBeCloseTo(0.95, 4);
+  await expect(page.locator('video')).toHaveJSProperty('preservesPitch', true);
   await expect(page.locator('video track[srclang=de]')).toHaveCount(1);
   const band = page.locator('.mp-caption');
   await expect(band).toBeVisible();
@@ -201,7 +204,9 @@ test('caption retry leaves the movie open and language or off survives a change 
   await expect.poll(() => band.evaluate(el => el.getBoundingClientRect().top >=
     el.parentElement!.querySelector('video')!.getBoundingClientRect().bottom)).toBe(true);
   await expect(page.locator('body')).not.toContainText('English only');
+  expect(await rate()).toBeCloseTo(0.95, 4);
   await page.goto('/VideoPlayer?film=MP09');
+  await expect.poll(rate).toBe(1);
   await expect(menu).toHaveValue('de');
   await expect(page.locator('video track[srclang=de]')).toHaveCount(1);
   await menu.selectOption('');

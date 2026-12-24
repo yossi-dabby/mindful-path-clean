@@ -153,6 +153,11 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
       <video aria-label={item?.title || ui.title} poster={poster}
         onLoadedMetadata={event => {
           const video = event.currentTarget;
+          // Change the initial speed only. Captions and resume use the original media timeline.
+          const rate = item?.playbackRate ?? 1;
+          video.defaultPlaybackRate = rate;
+          if (rate !== 1 && 'preservesPitch' in video) video.preservesPitch = true;
+          video.playbackRate = rate;
           if (video.preload === 'metadata' && video.paused) setWaiting(false);
           const fraction = position.current ?? resume;
           restoring.current = null;

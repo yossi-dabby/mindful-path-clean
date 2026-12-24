@@ -8,6 +8,7 @@ export const fold = text => String(text || '').normalize('NFKD').replace(/\p{M}/
 const identity = text => fold(text).replace(/[^a-z0-9]/g, '').replace(/mp4$/, '');
 
 // Index by permanent CB / MP number, never by the localized title.
+const slowerFilms = new Set(['CB01', 'CB02', 'CB03', 'CB04', 'CB08', 'CB10', 'CB14', 'CB17']);
 const topics = [1,1,3,2,2,2,2,2,2,1,3,1,3,3,3,1,3];
 const deeper = [1,7,5,2,8,16,10,4,6,14,13,5,9,15,3,17,11,16,11,12,16,
   12,12,16,7,16,17,16, 10,8,6,8,5,4,16, 3,13,17,14,11,3,13, 17,4,11,5,12,16,7, 2,16,12,8,1,16,4];
@@ -31,10 +32,14 @@ export function libraryCatalog(language) {
     title: ui.titles[i], english: videoLibraryCopy.en.titles[i], action, step: ui.steps[i],
     story: ui.descriptions[i], related: 'CB' + two(deeper[i]),
   }));
-  const originals = libraryMetadata.originals.map(({ file, duration }, i) => ({
-    id: 'CB' + two(i + 1), file, duration, topic: topics[i], related: 'MP' + two(related[i]),
-    title: ui.older[i], english: videoLibraryCopy.en.older[i],
-  }));
+  const originals = libraryMetadata.originals.map(({ file, duration }, i) => {
+    const id = 'CB' + two(i + 1);
+    return {
+      id, file, duration, topic: topics[i], related: 'MP' + two(related[i]),
+      title: ui.older[i], english: videoLibraryCopy.en.older[i],
+      playbackRate: slowerFilms.has(id) ? 0.95 : 1,
+    };
+  });
   const items = [...episodes, ...originals];
   return { ui, locale, episodes, originals, items, byId: new Map(items.map(item => [item.id, item])) };
 }

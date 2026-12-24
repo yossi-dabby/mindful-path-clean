@@ -16,6 +16,9 @@ describe('Member video catalog', () => {
     for (const n of [1,2,3,4,5,6,7,8]) expect(episodes.filter(item => item.series === n)).toHaveLength(7);
     expect(episodes.every(item => item.step && item.story && item.action.page && item.duration === ([36, 37, 38].includes(item.number) ? 144 : 180))).toBe(true);
     expect(originals).toHaveLength(17);
+    const slower = ['CB01', 'CB02', 'CB03', 'CB04', 'CB08', 'CB10', 'CB14', 'CB17'];
+    expect(items.filter(item => item.playbackRate === 0.95).map(item => item.id)).toEqual(slower);
+    expect(items.filter(item => (item.playbackRate ?? 1) === 1)).toHaveLength(65);
     expect(ui.total).toContain('73');
     expect(ui.topics.map((name, i) => originals.filter(item => item.topic === i + 1 &&
       matches(item, name, ui)).length)).toEqual([5, 6, 6]);

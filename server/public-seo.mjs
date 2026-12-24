@@ -1,5 +1,6 @@
 // The information site is the verified public hostname during the staged rollout.
 // Never derive a canonical URL from Host, forwarded headers or user input.
+import { LEGACY_APP_PATHS } from './app-paths.mjs';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { getIntroductionCopy } from './introduction/copy.mjs';
 import { FILM_ASSETS } from './introduction/film.mjs';
@@ -117,9 +118,21 @@ export function renderDiscoverySitemap() {
 export function renderDiscoveryRobots(host) {
   const canonical = isPublicCrawlerHost(host);
   const legacy = isLegacyInformationHost(host);
-  const lines = ['User-agent: *', 'Disallow: /'];
-  // Scope discovery to exact public document URLs, never the private SPA.
-  // Robots rules are not access controls; the API and app auth boundaries remain.
+  const lines = ['User-agent: *'];
+  // Only the migrated public hosts serve a fixed allowlist of documents and
+  // assets, with no SPA fallback. First-match crawlers treat a blanket deny
+  // as final even when a more specific public URL is explicitly allowed.
+  if (canonical && PUBLIC_SITE_MODE === 'apex-redirect') {
+    const privatePaths = new Set([
+      '/api', '/auth', '/oauth', '/login', '/register', '/forgot-password', '/reset-password',
+      '/native-auth-callback', '/admin', '/private', '/assets', '/functions', '/library-v1',
+      ...LEGACY_APP_PATHS, ...LEGACY_APP_PATHS.map(path => path.toLowerCase()),
+    ]);
+    for (const path of privatePaths) lines.push('Disallow: ' + path);
+    lines.push('Allow: /film/', 'Allow: /');
+  } else {
+    lines.push('Disallow: /');
+  }
   if (canonical || legacy) {
     for (const path of DISCOVERY_PATHS) {
       if ((['/', '/features', '/tour'].includes(path) || isKnowledgePath(path) || isTrustPath(path)) && !canonical) continue;

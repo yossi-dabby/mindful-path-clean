@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
 import { request as httpRequest } from 'node:http';
 import { createAppServer } from '../../server/index.mjs';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, publicLegalUrl } from '../../src/lib/publicLegalUrls.js';
@@ -252,6 +253,13 @@ describe('accessible public policy and commercial documents',()=>{
       expect(html).toContain('href="#main"');
       expect(html).toContain(c.skip);
       expect(html).toContain('href="https://info.mindful-path.me/?lang='+lang+'"');
+      const { window } = new JSDOM(html);
+      const back = window.document.querySelector('footer > a');
+      expect(back.href).toBe('https://info.mindful-path.me/?lang=' + lang);
+      expect(back.textContent).toBe(getLegalCopy(lang).common.back);
+      expect(window.document.querySelector('footer a[href="https://info.mindful-path.me/tour?lang=' + lang + '"]')).toBeTruthy();
+      if (path === '/about') expect(window.document.querySelector('main a[href="https://app.mindful-path.me/login"]').textContent).toBe(c.open);
+      window.close();
       const labels=[...html.matchAll(/<nav aria-label="([^"]+)">/g)].map(m=>m[1]);
       expect(labels.length).toBeGreaterThanOrEqual(2);
       expect(new Set(labels).size).toBe(labels.length);

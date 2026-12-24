@@ -8,45 +8,8 @@ import {
   CANONICAL_PUBLIC_ORIGIN, WWW_HOST,
 } from './public-site-mode.mjs';
 
-// Exact registered app paths as of PR74, plus separately registered routes.
-// Keep this list narrow and regression-test it against the app route registry.
-// Authentication state and the app's own route authorization remain unchanged.
-export const LEGACY_APP_PATHS = Object.freeze([
-  "/AdvancedAnalytics",
-  "/Chat",
-  "/Coach",
-  "/CoachingAnalytics",
-  "/Community",
-  "/CrisisAlerts",
-  "/ExerciseView",
-  "/Exercises",
-  "/ExperientialGames",
-  "/GoalCoach",
-  "/Goals",
-  "/Home",
-  "/Journal",
-  "/JournalDashboard",
-  "/Journeys",
-  "/MoodTracker",
-  "/MyPath",
-  "/PersonalizedFeed",
-  "/PlaylistDetail",
-  "/Playlists",
-  "/Progress",
-  "/Resources",
-  "/Settings",
-  "/StarterPath",
-  "/TestSetupGuide",
-  "/ThoughtCoach",
-  "/VideoPlayer",
-  "/Videos",
-  "/TherapeuticForms",
-  "/Tools",
-  "/KnowledgeStudio",
-  "/AdminFeatureFlags",
-  "/TherapistTraining",
-  "/pdf-viewer"
-]);
+import { LEGACY_APP_PATHS } from './app-paths.mjs';
+export { LEGACY_APP_PATHS };
 const byLowerPath = new Map(LEGACY_APP_PATHS.map(path => [path.toLowerCase(), path]));
 const authPaths = new Set(['/login', '/register', '/forgot-password']);
 const associationPaths = new Set(['/.well-known/assetlinks.json', '/.well-known/apple-app-site-association', '/apple-app-site-association']);

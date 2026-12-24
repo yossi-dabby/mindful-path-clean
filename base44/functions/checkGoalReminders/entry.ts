@@ -44,7 +44,7 @@ function wallStamp(parts) {
 // Keep recurrence on the local calendar rather than adding a fixed 24 hours.
 // A monthly reminder clamps to the last valid day instead of skipping February.
 // In a DST gap, select the next matching-offset wall time after the gap.
-function nextSendDate(frequency, now, zone) {
+function nextSendDate(frequency, now, zone, missed = 0) {
   const parts = localParts(now, zone);
   const wall = new Date(wallStamp(parts));
   if (frequency === 'monthly') {
@@ -54,7 +54,7 @@ function nextSendDate(frequency, now, zone) {
     const last = new Date(Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() + 1, 0)).getUTCDate();
     wall.setUTCDate(Math.min(day, last));
   } else {
-    wall.setUTCDate(wall.getUTCDate() + (frequency === 'weekly' ? 7 : 1));
+    wall.setUTCDate(wall.getUTCDate() + (frequency === 'weekly' ? 7 : 1 + missed));
   }
   const target = wall.getTime();
   const offsets = new Set([-DAY, 0, DAY].map(delta => {
@@ -157,7 +157,13 @@ export default async function(req) {
         if (!fresh || fields.some(key => fresh[key] !== reminder[key])) continue;
         const updates = { last_sent: now.toISOString() };
         if (reminder.frequency === 'once') updates.active = false;
-        else updates.next_send_date = nextSendDate(reminder.frequency, now, zone);
+        else if (reminder.reminder_type === 'custom' && reminder.frequency === 'daily') {
+          // An interval job can run hours late. Anchor tomorrow to the chosen
+          // wall time, skipping missed days without drifting to the job hour.
+          const scheduled = new Date(reminder.next_send_date);
+          const missed = Math.round((dateStamp(today) - dateStamp(dayKey(scheduled, zone))) / DAY);
+          updates.next_send_date = nextSendDate('daily', scheduled, zone, missed);
+        } else updates.next_send_date = nextSendDate(reminder.frequency, now, zone);
 
         if (reminder.notification_method === 'email' || reminder.notification_method === 'both') {
           await sendBusinessEmail(base44, { to: goalOwner, subject, body: message });

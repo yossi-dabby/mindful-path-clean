@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { getGoalReminderCopy, prepareGoalReminder, localReminderInput } from '@/lib/goalReminderForm';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,6 +37,7 @@ const FREQUENCY_OPTIONS = [
 export default function ReminderSettings({ goal, onClose }) {
   const { t, i18n } = useTranslation();
   const copy = getGoalReminderCopy(i18n.resolvedLanguage || i18n.language);
+  const { time } = useMemberOptions();
   const [formError, setFormError] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newReminder, setNewReminder] = useState({
@@ -130,6 +132,18 @@ export default function ReminderSettings({ goal, onClose }) {
     }
   });
 
+  const dailyPractice = () => {
+    const next = new Date();
+    const [hour, minute] = time.split(':').map(Number);
+    next.setHours(hour, minute, 0, 0);
+    if (next.getTime() <= Date.now()) next.setDate(next.getDate() + 1);
+    setFormError(false);
+    createReminder.reset();
+    setNewReminder({ reminder_type: 'custom', custom_message: copy.dailyLabel, frequency: 'daily',
+      notification_method: 'in_app', scheduled_local: localReminderInput(next), days_before: 3 });
+    setShowAddForm(true);
+  };
+
   const handleAddReminder = () => {
     try {
       const reminderData = prepareGoalReminder(newReminder, goal);
@@ -200,6 +214,11 @@ export default function ReminderSettings({ goal, onClose }) {
                           {reminder.reminder_type === 'custom' && 
                             reminder.custom_message?.substring(0, 50)}
                         </p>
+                        {reminder.reminder_type === 'custom' && Number.isFinite(Date.parse(reminder.next_send_date)) && (
+                          <p className="text-sm" data-testid="goal-schedule">
+                            {frequencies.find(option => option.value === reminder.frequency)?.label} · <bdi>{new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(reminder.next_send_date))}</bdi>
+                          </p>
+                        )}
                         {reminder.last_sent && (
                           <p className="text-xs text-gray-400 mt-1">
                             {t('path_ui.last_sent')}: {new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(reminder.last_sent))}
@@ -210,7 +229,7 @@ export default function ReminderSettings({ goal, onClose }) {
                         <Switch
                           aria-label={`${t('path_ui.reminders')}: ${getReminderTypeLabel(reminder.reminder_type)}`}
                           checked={reminder.active}
-                          disabled={toggleReminder.isPending || deleteReminder.isPending}
+                          disabled={createReminder.isPending || toggleReminder.isPending || deleteReminder.isPending}
                           onCheckedChange={(active) => 
                             toggleReminder.mutate({ id: reminder.id, active })
                           }
@@ -218,7 +237,7 @@ export default function ReminderSettings({ goal, onClose }) {
                         <Button
                           variant="ghost"
                           size="icon"
-                          disabled={toggleReminder.isPending || deleteReminder.isPending}
+                          disabled={createReminder.isPending || toggleReminder.isPending || deleteReminder.isPending}
                           onClick={() => {
                             if (confirm(t('path_ui.delete_confirm'))) {
                               deleteReminder.mutate(reminder.id);
@@ -235,6 +254,10 @@ export default function ReminderSettings({ goal, onClose }) {
               )}
 
               {!showAddForm ? (
+                <div className="grid gap-2">
+                <Button variant="outline" type="button" onClick={dailyPractice} disabled={createReminder.isPending}>
+                  <Bell className="h-4 w-4" />{copy.dailyLabel}
+                </Button>
                 <Button
                   variant="outline"
                   onClick={() => setShowAddForm(true)}
@@ -243,6 +266,7 @@ export default function ReminderSettings({ goal, onClose }) {
                   <Plus className="w-4 h-4 mr-2" />
                   {t('path_ui.add')}
                 </Button>
+                </div>
               ) : (
                 <div className="border rounded-lg p-4 space-y-4 bg-secondary/50">
                   <div className="space-y-2">
@@ -306,7 +330,7 @@ export default function ReminderSettings({ goal, onClose }) {
                         }
                       />
                       <Label htmlFor="goal-reminder-time">{copy.schedule}</Label>
-                      <Input id="goal-reminder-time" type="datetime-local" min={localReminderInput(new Date())}
+                      <Input id="goal-reminder-time" type="datetime-local" min={localReminderInput(new Date(Date.now() + 60000))}
                         value={newReminder.scheduled_local || ''}
                         onChange={e => setNewReminder({ ...newReminder, scheduled_local: e.target.value })} />
                       <p className="text-xs text-muted-foreground">{copy.scheduleNote}</p>
@@ -350,7 +374,13 @@ export default function ReminderSettings({ goal, onClose }) {
                     </Button>
                     <Button
                       variant="outline"
-                      onClick={() => setShowAddForm(false)}
+                      disabled={createReminder.isPending}
+                      onClick={() => {
+                        setShowAddForm(false);
+                        setFormError(false);
+                        createReminder.reset();
+                        setNewReminder({ reminder_type: 'goal_deadline', days_before: 3, notification_method: 'both', frequency: 'once', active: true });
+                      }}
                     >
                       {t('goals.form.cancel')}
                     </Button>

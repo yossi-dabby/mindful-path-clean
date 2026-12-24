@@ -1,3 +1,4 @@
+import { localGreeting } from '@/lib/localGreeting';
 import DailyReminder from '../components/home/DailyReminder';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { displayName } from '@/lib/memberProfile';
@@ -174,12 +175,16 @@ export default function Home() {
     setShowReflection(true);
   };
 
-  const greeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return t('home.greeting.morning');
-    if (hour < 18) return t('home.greeting.afternoon');
-    return t('home.greeting.evening');
-  };
+  const [hour, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const refresh = () => setHour(new Date().getHours());
+    const timer = setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
 
   return (
     <PullToRefresh queryKeys={['memberActivity', 'recentGoals', 'recentJournals', 'todayFlow', 'todayMood', 'todayExercise']}>
@@ -190,7 +195,7 @@ export default function Home() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <h1 className="text-foreground mb-3 text-2xl font-semibold md:text-3xl [overflow-wrap:anywhere]">
-                {greeting()}{displayName(user) ? `, ${displayName(user).split(' ')[0]}` : ''}
+                {localGreeting(hour, i18n.resolvedLanguage || i18n.language, t)}{displayName(user) ? `, ${displayName(user).split(' ')[0]}` : ''}
               </h1>
               <div className="bg-secondary/70 text-secondary-foreground px-3 py-1 text-xs font-medium rounded-full inline-flex items-center gap-2 border border-border/60">
                 <Sparkles className="w-3.5 h-3.5" />

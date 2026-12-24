@@ -405,6 +405,15 @@ test('Coach previews before a delayed read and waits for the new answer even wit
     root.style.setProperty('--app-viewport-height', '162px');
     root.style.setProperty('--safe-area-inset-top', '27px');
   });
+  // On mobile WebKit, an immediate cross-orientation resize can leave the
+  // old portrait layout in IntersectionObserver until the first paint.
+  // Capture that paint without scrolling any element or changing the DOM.
+  if (test.info().project.use.browserName === 'webkit') {
+    await test.info().attach('coach-landscape-keyboard', {
+      body: await page.screenshot({ scale: 'css' }), contentType: 'image/png',
+    });
+  }
+  await expect(page.getByTestId('coach-chat')).toHaveCSS('flex-direction', 'row');
   await expect(preview.getByText(prompt, { exact: true })).toBeInViewport({ ratio: 1 });
   await expect(preview.getByRole('status')).toBeInViewport({ ratio: 1 });
   await expect(input).toBeInViewport({ ratio: 1 });

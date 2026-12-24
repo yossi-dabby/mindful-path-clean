@@ -30,7 +30,7 @@
     "test:e2e:android": "playwright test -c playwright.android.config.ts",
     "test:e2e:android:matrix": "playwright test -c playwright.android.matrix.config.ts",
     "test:e2e:ios:matrix": "playwright test -c playwright.ios.matrix.config.ts",
-    "android:build": "npm run build && npx cap sync android",
+    "android:build": "npm run build -- --sourcemap=false && npx cap sync android",
     "android:open": "npx cap open android",
     "android:run": "npx cap run android",
     "ios:build": "npm run build && npx cap sync ios",

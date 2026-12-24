@@ -15,6 +15,8 @@ import { playhead, two } from './catalog';
 import { useBookmarks, useCatalog, useLibraryState, useCovers } from './useLibrary';
 import { Save, SavedError } from './LibraryControls';
 import PilotPlayer from './PilotPlayer';
+import { showAppLink } from './preview';
+import { AppPlayerLink } from './PreviewPlayer';
 import { openLibrary } from './pilot';
 import css from './library.module.css';
 
@@ -93,7 +95,7 @@ export default function MemberPlayer({ id, user }) {
   const bookmarks = useBookmarks(user, ui.mine);
   const poster = useCovers(user.id, item?.series);
   const checkpoint = useCheckpoint(user, id);
-  const open = useCallback((signal, options) => openLibrary(signal, id, options), [id]);
+  const open = useCallback((signal, options) => openLibrary(signal, id, { ...options, viewerId: user.id }), [id, user.id]);
   const [add, setAdd] = useState(false);
   const from = /^(series=[1-8]|view=(saved|more(?:&topic=[1-3])?|episodes(?:&filter=[1-8])?))$/.test(navigation?.from) ? navigation.from : '';
   const back = <Link className={css.link} to={createPageUrl('Videos', from)}>
@@ -116,6 +118,7 @@ export default function MemberPlayer({ id, user }) {
   return <div className={css.root} dir={locale === 'he' ? 'rtl' : 'ltr'} lang={locale}>
     <div className={css.nav}>{back}{item.series && <Link className={css.link}
       to={createPageUrl('Videos', 'series=' + item.series)}>{ui.season} {two(item.series)}</Link>}</div>
+    {showAppLink(window.location.origin) && <AppPlayerLink id={id} viewerId={user.id} locale={locale} />}
     <div className={item.series ? css.player : css.vertical}>
       <div>
         {history.isLoading ? <p role="status">{t('videos.loading')}</p> :

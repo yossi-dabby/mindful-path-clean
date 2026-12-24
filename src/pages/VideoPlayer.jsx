@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 
+import { PreviewGate } from '@/components/video/PreviewPlayer';
 import MemberPlayer from '@/components/video/MemberPlayer';
 import PilotPlayer from '@/components/video/PilotPlayer';
 import { isPilotAdmin, pilotLabels } from '@/components/video/pilot';
@@ -20,20 +21,25 @@ export default function VideoPlayer() {
   const auth = useAuth();
   const { i18n, t } = useTranslation();
   const navigate = useNavigate();
-  const { search, pathname } = useLocation();
+  const { search, pathname, hash } = useLocation();
   const params = new URLSearchParams(search);
   useEffect(() => {
     const query = new URLSearchParams(search);
     if (!query.has('videoUrl') && !query.has('title')) return;
     if (!query.has('film') && query.get('pilot') !== 'mp01') return;
     const clean = query.get('pilot') === 'mp01' ? 'pilot=mp01' : new URLSearchParams({ film: query.get('film') });
-    navigate({ pathname, search: '?' + clean }, { replace: true });
-  }, [search, pathname, navigate]);
+    const fromPreview = query.has('fromPreview') && query.get('pilot') !== 'mp01';
+    if (fromPreview) clean.set('fromPreview', '1');
+    navigate({ pathname, search: '?' + clean, hash: fromPreview ? hash : '' }, { replace: true });
+  }, [search, pathname, hash, navigate]);
   if (params.get('pilot') !== 'mp01') {
     if (!params.has('film')) return <LibraryVideoPlayer />;
     const id = params.get('film');
     if (!auth.isAuthenticated || !auth.user?.id || !auth.user.email || auth.user.mp_account_deletion_pending) return null;
-    return <MemberPlayer key={auth.user.id + ':' + id} id={id} user={auth.user} />;
+    const player = <MemberPlayer key={auth.user.id + ':' + id} id={id} user={auth.user} />;
+    return params.has('fromPreview')
+      ? <PreviewGate id={id} viewerId={auth.user.id}>{player}</PreviewGate>
+      : player;
   }
   const back = () => navigate(createPageUrl('Videos'));
   return (

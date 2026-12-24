@@ -36,7 +36,7 @@ const ttl = 480;
 const asset = /^\/MP01-v1\.(mp4|(?:he|es|fr|de|it|pt)\.vtt)$/;
 const keyFor = id => host + '/_private/' + id;
 
-async function authorize(bearer, library) {
+async function authorize(bearer, library, viewer = null) {
   if (!/^Bearer [^\s,]{8,8192}$/.test(bearer || '')) return 401;
   const headers = { Authorization: bearer, 'X-App-Id': appId, 'Base44-App-Id': appId, 'Content-Type': 'application/json' };
   async function lookup(path, init = {}) {
@@ -49,6 +49,7 @@ async function authorize(bearer, library) {
   }
   const me = await lookup('/entities/User/me');
   if (!me?.id) return 401;
+  if (viewer !== null && me.id !== viewer) return 403;
   if ((!library && me.role !== 'admin') || me.mp_account_deletion_pending) return 403;
   const grant = await lookup('/functions/accountAccess', { method: 'POST', body: '{"action":"status"}' });
   return grant?.schema_version === 1 && grant.user_id === me.id && grant.policy_version === '2026-11-11'
@@ -74,13 +75,18 @@ export default {
     const key = library ? libraryKey(path) : asset.test(path) && path.slice(1);
     if (!session && !key) return reply(404);
     const cookie = library ? '__Host-mplibrary' : '__Host-mp01';
-    if (!origins.has(origin)) return reply(403);
+    // Project previews are read-only, bearer-only and never share a media session.
+    const preview = library && !session && [
+      'https://preview--mindful-path-75aeaf7d.base44.app',
+      'https://preview-sandbox--69504b725a07f5aa75aeaf7d.base44.app',
+    ].includes(origin);
+    if (!preview && !origins.has(origin)) return reply(403);
     headers.set('Access-Control-Allow-Origin', origin);
-    headers.set('Access-Control-Allow-Credentials', 'true');
+    if (!preview) headers.set('Access-Control-Allow-Credentials', 'true');
     headers.set('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges');
     if (method === 'OPTIONS') {
-      headers.set('Access-Control-Allow-Methods', 'POST, DELETE, GET, HEAD, OPTIONS');
-      headers.set('Access-Control-Allow-Headers', 'Authorization, Range');
+      headers.set('Access-Control-Allow-Methods', preview ? 'GET, HEAD, OPTIONS' : 'POST, DELETE, GET, HEAD, OPTIONS');
+      headers.set('Access-Control-Allow-Headers', preview ? 'Authorization, Range, X-MP-Viewer' : 'Authorization, Range');
       headers.set('Access-Control-Max-Age', '600');
       return reply(204);
     }
@@ -107,9 +113,11 @@ export default {
         return reply(204);
       }
       if (!['GET','HEAD'].includes(method)) return reply(405);
+      const viewer = preview ? request.headers.get('X-MP-Viewer') : null;
+      if (preview && (!viewer || !bearer || id)) return reply(401);
       if (bearer) {
         // WebViews that block cookies fetch blobs with their current app credentials.
-        const status = await authorize(bearer, library);
+        const status = await authorize(bearer, library, viewer);
         if (status !== 200) return reply(status);
       } else {
         const hit = id && await caches.default.match(keyFor(cookie + '/' + id));

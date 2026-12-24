@@ -157,3 +157,52 @@ describe('Registered library access', () => {
     expect(bucket.head).not.toHaveBeenCalled();
   });
 });
+
+describe('Project preview media access', () => {
+  const path = '/library-v1/MP56.mp4';
+  const previews = [
+    'https://preview--mindful-path-75aeaf7d.base44.app',
+    'https://preview-sandbox--69504b725a07f5aa75aeaf7d.base44.app',
+  ];
+  it.each(previews)('limits %s to member reads with matching credentials', async Origin => {
+    const { run, bucket } = prepare({ ...me, role: 'user' });
+    const headers = { Origin, ...auth, 'X-MP-Viewer': me.id };
+    const preflight = await run(path, { Origin }, 'OPTIONS');
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe(Origin);
+    expect(preflight.headers.get('Access-Control-Allow-Methods')).toBe('GET, HEAD, OPTIONS');
+    expect(preflight.headers.get('Access-Control-Allow-Headers')).toContain('X-MP-Viewer');
+    expect(preflight.headers.has('Access-Control-Allow-Credentials')).toBe(false);
+    for (const asset of [movie, '/session', '/library-v1/session']) {
+      for (const method of ['OPTIONS','GET','POST','DELETE']) expect((await run(asset, headers, method)).status).toBe(403);
+    }
+    expect((await run(path, { Origin, ...auth })).status).toBe(401);
+    expect((await run(path, { Origin, 'X-MP-Viewer': me.id })).status).toBe(401);
+    expect((await run(path, { ...headers, Cookie: '__Host-mplibrary=' + crypto.randomUUID() })).status).toBe(401);
+    expect((await run(path, { ...headers, 'X-MP-Viewer': 'another-account' })).status).toBe(403);
+    expect((await run(path, headers, 'POST')).status).toBe(405);
+    expect(bucket.head).not.toHaveBeenCalled();
+    for (const asset of [path, '/library-v1/CB17.mp4', '/library-v1/MP01.he.vtt', '/library-v1/covers0.json']) {
+      expect((await run(asset, headers, 'HEAD')).status).toBe(200);
+      const response = await run(asset, { ...headers, Range: 'bytes=0-2' });
+      expect(response.status).toBe(206);
+      expect(response.headers.has('Set-Cookie')).toBe(false);
+      expect(await response.text()).toBe('012');
+    }
+  });
+  it('does not trust shared domains, suffixes, unconfirmed adults or pending deletions', async () => {
+    const { run, bucket } = prepare();
+    for (const Origin of ['https://mindful-path-75aeaf7d.base44.app', 'https://app.base44.com',
+      previews[0] + '.example.org', 'https://preview--other.base44.app', 'null']) {
+      const r = await run(path, { Origin, ...auth, 'X-MP-Viewer': me.id });
+      expect(r.status).toBe(403);
+      expect(r.headers.has('Access-Control-Allow-Origin')).toBe(false);
+    }
+    expect(bucket.head).not.toHaveBeenCalled();
+    for (const fields of [{ adult_status: 'pending' }, { deletion_pending: true }, { user_id: 'other' }]) {
+      const denied = prepare(me, { ...grant, ...fields });
+      expect((await denied.run(path, { Origin: previews[0], ...auth, 'X-MP-Viewer': me.id })).status).toBe(403);
+      expect(denied.bucket.head).not.toHaveBeenCalled();
+    }
+  });
+});

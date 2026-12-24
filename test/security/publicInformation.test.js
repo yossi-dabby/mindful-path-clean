@@ -44,32 +44,32 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(html).toContain(`<html lang="${lang}" dir="${lang === 'he' ? 'rtl' : 'ltr'}">`);
     expect(html).toContain('<h1 id="intro-heading">');
     const policy = response.headers.get('content-security-policy');
-    expect(html.match(/<video\b/g)).toHaveLength(3);
-    for (const id of ['what-is-mindful-path', 'app-tour', 'watch']) {
+    expect(html.match(/<video\b/g)).toHaveLength(5);
+    for (const id of ["what-is-mindful-path","thought-journal","friend","app-tour","watch"]) {
       expect(html).toContain(`href="#${id}"`);
       expect(html).toContain(`id="${id}"`);
       expect(html).toContain(`id="${id}-title"`);
     }
-    expect(html.match(/controls playsinline preload="none"/g)).toHaveLength(3);
-    expect(html.match(/kind="captions"/g)).toHaveLength(3);
+    expect(html.match(/controls playsinline preload="none"/g)).toHaveLength(5);
+    expect(html.match(/kind="captions"/g)).toHaveLength(5);
     expect(html).not.toContain('autoplay');
     expect(policy).toContain("media-src 'self'");
     const subtitles = [...html.matchAll(/<track kind="subtitles" src="([^"]+)" srclang="([^"]+)" label="([^"]+)" default>/g)];
-    expect(subtitles).toHaveLength(lang === 'en' ? 0 : 3);
-    expect(html.match(/<track kind="captions" [^>]+srclang="en" label="English">/g)).toHaveLength(3);
-    const movies = ['what-is-mindful-path', 'app-tour', 'a-moment-to-pause'];
+    expect(subtitles).toHaveLength(lang === 'en' ? 0 : 5);
+    expect(html.match(/<track kind="captions" [^>]+srclang="en" label="English">/g)).toHaveLength(5);
+    const movies = ['info-01', 'info-02', 'info-03', 'info-04', 'info-05'];
     for (const [index, [, path, language, label]] of subtitles.entries()) {
       expect(language).toBe(lang);
       expect(label).toBeTruthy();
-      expect(path).toBe(`/film/${movies[index]}-${lang}-v2.vtt`);
-      expect(html).toContain(`src="/film/${movies[index]}-en-v2.mp4"`);
+      expect(path).toBe(`/film/${movies[index]}-${lang}-v3.vtt`);
+      expect(html).toContain(`src="/film/${movies[index]}-en-v3.mp4"`);
       const res = await informationRequest(path);
       expect(res.status).toBe(200);
       expect(res.headers.get('content-type')).toContain('text/vtt');
       expect(res.headers.get('set-cookie')).toBeNull();
       const blocks = (await res.text()).trim().split(/\r?\n\r?\n/);
       expect(blocks.shift()).toBe('WEBVTT');
-      expect(blocks).toHaveLength([20,35,11][index]);
+      expect(blocks).toHaveLength([[11,13,14,15,13,12,16],[11,15,16,16,15,15,17],[11,13,13,12,13,13,16],[10,15,15,15,15,15,16],[15,18,17,16,18,17,20]][index][['he','es','fr','de','it','pt'].indexOf(lang)]);
       let previous = 0;
       const seconds = time => time.split(':').reduce((sum, n) => 60*sum + Number(n), 0);
       for (const block of blocks) {
@@ -78,7 +78,7 @@ describe('public information HTTP access without a session or JavaScript', () =>
         const [start,end] = time.split(' line:')[0].split(' --> ').map(seconds);
         expect(start).toBeGreaterThanOrEqual(previous);
         expect(end).toBeGreaterThan(start);
-        expect(end).toBeLessThanOrEqual([70.624,112.896,34.358][index]);
+        expect(end).toBeLessThanOrEqual([62.5,75,62.5,75.834,87.5][index]);
         expect(lines.length).toBeGreaterThan(0);
         expect(lines.length).toBeLessThanOrEqual(2);
         expect(lines.every(line => line.length <= 42 && line.trim())).toBe(true);
@@ -101,9 +101,11 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(verifyAdmin).not.toHaveBeenCalled();
   });
   it.each([
-    '/film/what-is-mindful-path-en-v2',
-    '/film/app-tour-en-v2',
-    '/film/a-moment-to-pause-en-v2',
+    '/film/info-01-en-v3',
+    '/film/info-02-en-v3',
+    '/film/info-03-en-v3',
+    '/film/info-04-en-v3',
+    '/film/info-05-en-v3',
   ])('serves %s, captions and poster with seeking and no session', async (base) => {
     const html = renderPublicInformation('/', 'en');
     for (const [ext, type] of [['mp4','video/mp4'],['webp','image/webp'],['vtt','text/vtt']]) {

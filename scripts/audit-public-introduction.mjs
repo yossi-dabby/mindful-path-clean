@@ -15,9 +15,11 @@ await mkdir(dir,{recursive:true});
 const results=[];
 
 const films = [
-  { id:'what-is-mindful-path', seconds:70.624, cues:37, translated:20, seek:32.4 },
-  { id:'app-tour', seconds:112.896, cues:64, translated:35, seek:63.6 },
-  { id:'watch', seconds:34.358, cues:19, translated:11, seek:15.6 },
+  { id:'what-is-mindful-path', seconds:62.5, cues:[11,13,14,15,13,12,16], seek:31.23 },
+  { id:'thought-journal', seconds:75, cues:[11,15,16,16,15,15,17], seek:39.23 },
+  { id:'friend', seconds:62.5, cues:[11,13,13,12,13,13,16], seek:33.23 },
+  { id:'app-tour', seconds:75.834, cues:[10,15,15,15,15,15,16], seek:37.23 },
+  { id:'watch', seconds:87.5, cues:[15,18,17,16,18,17,20], seek:43.23 },
 ];
 
 // Use the runner's branded Chrome for H.264/AAC playback. The bundled
@@ -35,8 +37,8 @@ async function auditFilmPlayback() {
       try {
         await page.route('**/*', r => r.request().url().startsWith(origin+'/') ? r.continue() : r.abort());
         await page.goto(origin+'/?lang='+lang);
-        for (const {id, seconds, cues:english, translated, seek} of films) {
-          const cues = lang === 'en' ? english : translated;
+        for (const {id, seconds, cues:counts, seek} of films) {
+          const cues = counts[['he','es','fr','de','it','pt','en'].indexOf(lang)];
           const player = page.locator('#'+id+' video');
           await player.scrollIntoViewIfNeeded();
           await player.evaluate((v,lang) => {
@@ -54,10 +56,8 @@ async function auditFilmPlayback() {
             return { language:t.language, mode:t.mode, matches:subtitles === transcript };
           });
           assert.equal(track.language, lang);
-          if (lang !== 'en') {
-            assert.equal(track.mode, 'showing');
-            assert.equal(track.matches, true);
-          }
+          assert.equal(track.matches, true);
+          if (lang !== 'en') assert.equal(track.mode, 'showing');
           const info = await player.evaluate((v,seek) => {
             v.pause();
             const info = { width:v.videoWidth, height:v.videoHeight, duration:v.duration, rate:v.playbackRate, error:v.error?.code||0 };
@@ -116,7 +116,10 @@ try {
        assert.equal(await page.locator('video').count(),films.length);
        assert.deepEqual(filmRequests,[], 'No video download before playback');
        assert.equal(await page.locator('.hero + #what-is-mindful-path video').count(),1);
-       assert.equal(await page.locator('#tools #app-tour video').count(),1);
+       assert.equal(await page.locator('section:has(.purpose-grid) + #thought-journal video').count(),1);
+       assert.equal(await page.locator('#tools .grid + #friend video').count(),1);
+       assert.equal(await page.locator('#tools .compact-grid + #app-tour video').count(),1);
+       assert.equal(await page.locator('#watch + section .start-teaser').count(),1);
        for (const {id} of films) {
          await page.locator('a[href="#'+id+'"]').click();
          await page.waitForURL(origin+'/?lang='+lang+'#'+id,{timeout:10000});

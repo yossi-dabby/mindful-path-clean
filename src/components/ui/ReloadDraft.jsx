@@ -12,12 +12,16 @@ const labels = {
 };
 const copy = language => labels[normalizeAppLocale(language, 'en')];
 
-export function KeepDraft({ slot, language, value, restored, disabled }) {
+export function KeepDraft({ slot, language, value, restored, disabled, empty = false, children, onDisable }) {
   const [enabled, setEnabled] = useState(!!restored);
   const [status, setStatus] = useState(null);
   const text = copy(language);
   useEffect(() => {
     if (!enabled || disabled) return;
+    if (empty) {
+      if (status !== null) { setEnabled(false); setStatus(null); }
+      return;
+    }
     let active = true;
     const expiry = setTimeout(() => {
       slot.clear(value.requestId);
@@ -31,16 +35,17 @@ export function KeepDraft({ slot, language, value, restored, disabled }) {
       if (active) { slot.clear(value.requestId); setStatus(2); }
     });
     return () => { active = false; clearTimeout(expiry); };
-  }, [enabled, disabled, slot, value]);
+  }, [enabled, disabled, slot, value, empty]);
 
   return <div className="w-full text-sm print:hidden">
     <label className="inline-flex min-h-11 items-center gap-2">
       <input type="checkbox" checked={enabled} disabled={disabled} onChange={event => {
         setEnabled(event.target.checked);
-        if (!event.target.checked) { slot.clear(value.requestId); setStatus(null); }
+        if (!event.target.checked) { onDisable?.(); slot.clear(value.requestId); setStatus(null); }
       }} />
       {text[0]}
     </label>
+    {enabled && children}
     {enabled && status && <p role="status">{text[status]}</p>}
   </div>;
 }

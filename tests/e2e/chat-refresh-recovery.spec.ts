@@ -158,7 +158,16 @@ test('legacy messages without stable IDs do not cause repeated background refres
   const state = await prepareChatStage2(page, { width });
   state.conversation.messages.forEach(message => { delete (message as any).id; });
   await openStage2Conversation(page, width);
-  await page.waitForLoadState('networkidle');
+  // A previous document-level networkidle can predate the SPA selection.
+  // The SDK subscription and query both read the opened conversation.
+  // Require a quiet interval here too, so a refresh loop during startup fails.
+  const detailReads = () => state.requests.filter(request =>
+    request.startsWith('GET ') && detail.test(request.slice(4))).length;
+  await expect.poll(async () => {
+    const before = detailReads();
+    await page.waitForTimeout(500);
+    return before > 0 && before === detailReads();
+  }).toBe(true);
   let reads = 0;
   await page.route(detail, route => { reads++; return route.fulfill({ json: state.conversation }); });
   await refresh(page);

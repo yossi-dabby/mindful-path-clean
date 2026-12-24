@@ -49,7 +49,10 @@ function useCheckpoint(user, id) {
   return { failed, onTime, retry: () => submit(failed) };
 }
 
-const actions = { Journal: 'journal.title_default', ThoughtCoach: 'thought_coach.title',
+const actions = {
+  MoodTracker: 'mood_tracker.page_title', Goals: 'goals.title', Home: 'home_practice.checkin_title',
+  Tools: 'tools_hub.title', Resources: 'resources.page_title', Exercises: 'tools_hub.exercises',
+  ExperientialGames: 'mind_games.games.worry_time.title', Journal: 'journal.title_default', ThoughtCoach: 'thought_coach.title',
   GoalCoach: 'goal_coach_wizard.title', StarterPath: 'video_library.starter' };
 
 function PracticeAction({ item, ui, locale }) {
@@ -70,7 +73,8 @@ function PracticeAction({ item, ui, locale }) {
   return <aside className={css.practice}>
     <BotanicalAccent className="botanical-title-art" />
     <h2>{ui.practice}</h2><p>{item.step}</p>
-    <Link className={css.primary} to={createPageUrl(page, practice ? 'practice=' + practice : undefined)}>
+    <Link className={css.primary} state={page === 'Exercises' ? { videoExperiment: true } : page === 'Home' ? { videoCheckIn: true } : undefined}
+      to={createPageUrl(page, practice ? 'practice=' + practice : page === 'ExperientialGames' ? 'game=worry-time' : undefined)}>
       {practice ? title : t(actions[page])}<ChevronRight className={css.arrow} /></Link>
   </aside>;
 }
@@ -87,7 +91,7 @@ export default function MemberPlayer({ id, user }) {
   const checkpoint = useCheckpoint(user, id);
   const open = useCallback((signal, options) => openLibrary(signal, id, options), [id]);
   const [add, setAdd] = useState(false);
-  const from = /^(series=[1-3]|view=(saved|more(?:&topic=[1-3])?|episodes(?:&filter=[1-3])?))$/.test(navigation?.from) ? navigation.from : '';
+  const from = /^(series=[1-8]|view=(saved|more(?:&topic=[1-3])?|episodes(?:&filter=[1-8])?))$/.test(navigation?.from) ? navigation.from : '';
   const back = <Link className={css.link} to={createPageUrl('Videos', from)}>
     <ChevronRight className={css.back} />{t('video_player.back_to_library')}</Link>;
   useEffect(() => { getScrollContainer().scrollTop = 0; }, [id]);

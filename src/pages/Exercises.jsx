@@ -60,7 +60,8 @@ export default function Exercises() {
   const appLocale = getCurrentAppLocale(i18n);
   const navigate = useNavigate();
   const location = useLocation();
-  const initialPracticeId = useRef(practiceExerciseId(location.state?.practiceTopic));
+  const initialPracticeId = useRef(location.state?.videoExperiment === true
+    ? 'local-behavioral-experiment' : practiceExerciseId(location.state?.practiceTopic));
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');

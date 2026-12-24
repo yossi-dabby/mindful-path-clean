@@ -9,7 +9,8 @@ const identity = text => fold(text).replace(/[^a-z0-9]/g, '').replace(/mp4$/, ''
 
 // Index by permanent CB / MP number, never by the localized title.
 const topics = [1,1,3,2,2,2,2,2,2,1,3,1,3,3,3,1,3];
-const deeper = [1,7,5,2,8,16,10,4,6,14,13,5,9,15,3,17,11,16,11,12,16];
+const deeper = [1,7,5,2,8,16,10,4,6,14,13,5,9,15,3,17,11,16,11,12,16,
+  12,12,16,7,16,17,16, 10,8,6,8,5,4,16, 3,13,17,14,11,3,13, 17,4,11,5,12,16,7, 2,16,12,8,1,16,4];
 const related = [1,4,15,8,12,9,2,5,13,7,17,20,11,10,14,21,16];
 
 export function playhead(item, record) {
@@ -22,7 +23,7 @@ export function libraryCatalog(language) {
   const locale = normalizeAppLocale(language, 'en');
   const ui = videoLibraryCopy[locale];
   const episodes = libraryMetadata.targets.map((action, i) => ({
-    id: 'MP' + two(i + 1), number: i + 1, series: 1 + Math.floor(i / 7), duration: 180,
+    id: 'MP' + two(i + 1), number: i + 1, series: 1 + Math.floor(i / 7), duration: i >= 35 && i <= 37 ? 144 : 180,
     title: ui.titles[i], english: videoLibraryCopy.en.titles[i], action, step: ui.steps[i],
     story: ui.descriptions[i], related: 'CB' + two(deeper[i]),
   }));

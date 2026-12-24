@@ -39,24 +39,24 @@ async function member(page: Page, language = 'en') {
     const url = new URL(req.url());
     expect(req.headers().authorization).toBe('Bearer synthetic-test-only');
     expect(url.search).toBe('');
-    if (/^\/library-v1\/covers[0-3]\.json$/.test(url.pathname)) return route.fulfill({ json: {}, headers });
+    if (/^\/library-v1\/covers[0-9]\.json$/.test(url.pathname)) return route.fulfill({ json: {}, headers });
     media.push(url.pathname);
     return route.fulfill({ status: 403, headers });
   });
   return { rows, media };
 }
 
-test('a member sees 3 series of 7, resumes only their own progress and can find all 17 originals', async ({ page }) => {
+test('a member sees 8 series of 7, resumes only their own progress and can find all 17 originals', async ({ page }) => {
   const { media } = await member(page);
   await page.goto('/Videos');
-  await expect(page.locator('a[href*="series="]')).toHaveCount(3);
+  await expect(page.locator('a[href*="series="]')).toHaveCount(8);
   await expect(page.locator('a[href$="film=MP08"]')).toContainText('Continue watching');
   await expect(page.locator('a[href*="pilot="],a[href*="videoUrl="]')).toHaveCount(0);
   await page.locator('a[href$="series=2"]').click();
   await expect(page.locator('article[data-film]')).toHaveCount(7);
   await expect(page.locator('[data-film=MP08]')).toContainText('01:30');
   await page.goto('/Videos?view=episodes');
-  await expect(page.locator('article[data-film]')).toHaveCount(21);
+  await expect(page.locator('article[data-film]')).toHaveCount(56);
   await page.locator('a[href$="filter=3"]').click();
   await expect(page.locator('article[data-film]')).toHaveCount(7);
   await page.locator('a[href$="view=more"]').click();
@@ -91,7 +91,7 @@ test('saving is opt-in, survives reload and removes only the selected link', asy
 
 test('only a requested film opens, rejects arbitrary IDs and keeps retry inside the library', async ({ page }) => {
   const { media } = await member(page);
-  await page.goto('/VideoPlayer?film=MP22&videoUrl=fake');
+  await page.goto('/VideoPlayer?film=MP57&videoUrl=fake');
   await expect(page.getByRole('alert')).toBeVisible();
   expect(media).toEqual([]);
   await page.goto('/Videos?view=more');
@@ -113,7 +113,7 @@ test('the hero, card and list agree on MP21 and topics open in context', async (
   rows.VideoProgress.push({ id: 'last', video_id: 'MP21', progress: 4, created_by: 'test@example.com',
     last_watched_at: '2026-12-01' });
   await page.goto('/Videos');
-  await expect(page.getByText(/38 סרטונים/)).toBeVisible();
+  await expect(page.getByText(/73 סרטונים/)).toBeVisible();
   const hero = page.locator('section').filter({ has: page.locator('a[href$="film=MP21"]') });
   await expect(hero).toContainText('00:07 / 03:00');
   await expect(hero.locator('[style*="width: 4%"]')).toHaveCount(1);
@@ -208,3 +208,31 @@ test('caption retry leaves the movie open and language or off survives a change 
     ...['de', 'he', 'es', 'fr', 'it', 'pt'].map(code => '/library-v1/CB04.' + code + '.vtt'),
     '/library-v1/MP09.de.vtt']);
 });
+
+test('later series keep real runtimes, return context and the worry game', async ({ page }) => {
+  await member(page);
+  await page.goto('/Videos?series=6');
+  await expect(page.locator('article[data-film]')).toHaveCount(7);
+  await expect(page.locator('[data-film=MP36]')).toContainText('02:24');
+  await expect(page.getByText(/19:12/)).toBeVisible();
+  await page.goto('/Videos?series=8');
+  await page.locator('[data-film=MP56] a').click();
+  await expect(page.locator('a[href$="film=MP55"]')).toBeVisible();
+  await expect(page.locator('a[href$="film=MP57"]')).toHaveCount(0);
+  await expect(page.locator('a[href$="series=8"]').first()).toBeVisible();
+  await page.goto('/VideoPlayer?film=MP38');
+  await expect(page.locator('a[href$="game=worry-time"]')).toBeVisible();
+});
+
+for (const language of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
+  test('series eight fits the viewport and opens the final episode in ' + language, async ({ page }) => {
+    await member(page, language);
+    await page.goto('/Videos?series=8');
+    await expect(page.locator('[data-film=MP56]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await page.locator('[data-film=MP56] a').click();
+    await expect(page.locator('[data-testid="library-page-header"] h1')).toBeVisible();
+    await expect(page.locator('a[href$="film=MP55"]')).toBeVisible();
+    await expect(page.locator('a[href$="film=MP57"]')).toHaveCount(0);
+  });
+}

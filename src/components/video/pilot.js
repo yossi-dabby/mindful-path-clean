@@ -1,3 +1,4 @@
+import { memberHeaders, validFilm } from './preview.js';
 const server = 'https://media.mindful-path.me';
 const options = { cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' };
 export const captions = { he: 'עברית', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
@@ -78,26 +79,26 @@ export async function openPilot(signal, options) {
 
 const library = server + '/library-v1';
 
-export async function loadCovers(group, signal) {
+export async function loadCovers(group, signal, viewerId) {
   if (![0, 1, 2, 3, 4, 5, 6, 7, 8, 9].includes(group)) throw Error('INVALID_ART');
   const token = window.localStorage.getItem('base44_access_token');
   if (!token) throw Error('SIGN_IN');
   const response = await fetch(library + '/covers' + group + '.json', {
-    ...options, headers: { Authorization: 'Bearer ' + token }, credentials: 'omit', signal
+    ...options, headers: memberHeaders(token, viewerId), credentials: 'omit', signal
   });
   if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) throw Error('UNAVAILABLE');
   return response.json();
 }
 
 export function openLibrary(signal, id, options) {
-  if (!/^(MP(0[1-9]|[1-4][0-9]|5[0-6])|CB(0[1-9]|1[0-7]))$/.test(id)) throw Error('UNKNOWN_VIDEO');
+  if (!validFilm(id)) throw Error('UNKNOWN_VIDEO');
   return openMedia(signal, id, options);
 }
 
-async function openMedia(signal, id, { buffered = false, onFailure } = {}) {
+async function openMedia(signal, id, { buffered = false, onFailure, viewerId } = {}) {
   const token = window.localStorage.getItem('base44_access_token');
   if (!token) throw Error('SIGN_IN');
-  const headers = { Authorization: 'Bearer ' + token };
+  const headers = id ? memberHeaders(token, viewerId) : { Authorization: 'Bearer ' + token };
   const root = id ? library : server;
   const path = root + '/' + (id || 'MP01-v1');
   const video = path + '.mp4';

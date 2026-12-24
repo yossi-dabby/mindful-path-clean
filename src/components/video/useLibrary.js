@@ -14,7 +14,7 @@ export const fallback = '/art/botanical/garden-path-v2.webp';
 export function useCovers(userId, group) {
   const result = useQuery({
     queryKey: ['videoCovers', userId, group],
-    queryFn: ({ signal }) => loadCovers(group, signal),
+    queryFn: ({ signal }) => loadCovers(group, signal, userId),
     enabled: !!userId && Number.isInteger(group),
     staleTime: 10 * 60 * 1000, retry: false,
   });

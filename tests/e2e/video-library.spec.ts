@@ -270,3 +270,21 @@ test('paused seeks persist on reload in both directions without losing watched p
     await expect.poll(position).toBeCloseTo(target, 3);
   }
 });
+
+test('a preview handoff stops before media on a mismatch and opens the same film for the matching member', async ({ page }) => {
+  const { media } = await member(page);
+  await page.goto('/VideoPlayer?film=MP08&fromPreview=1');
+  await expect(page.getByText(/Sign in to the same account/)).toBeVisible();
+  const fragment = await page.evaluate(async () => {
+    const nonce = '01234567-89ab-4cde-8abc-0123456789ab';
+    const bytes = new TextEncoder().encode(JSON.stringify(['viewer-v1', nonce, 'MP08', 'test-user-123']));
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return '#' + nonce + '.' + Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+  });
+  await page.goto('/VideoPlayer?film=MP09&fromPreview=1' + fragment);
+  await expect(page.getByText(/Sign in to the same account/)).toBeVisible();
+  expect(media).toEqual([]);
+  await page.goto('/VideoPlayer?film=MP08&fromPreview=1' + fragment);
+  await expect.poll(() => media.includes('/library-v1/MP08.mp4')).toBe(true);
+  await expect(page.locator('a[href*="media.mindful-path.me"]')).toHaveCount(0);
+});

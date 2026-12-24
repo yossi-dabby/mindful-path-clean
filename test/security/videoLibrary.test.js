@@ -8,15 +8,15 @@ describe('Member video catalog', () => {
   it.each(['en','he','es','fr','de','it','pt'])('provides the complete collection in %s', lang => {
     const { items, ui, byId, episodes, originals, locale } = libraryCatalog(lang);
     expect(locale).toBe(lang);
-    expect(byId.size).toBe(38);
+    expect(byId.size).toBe(73);
     expect(items.every(item => item.title?.trim() && item.duration > 0)).toBe(true);
-    expect(ui.covers).toHaveLength(3);
-    expect(new Set(episodes.map(item => item.story)).size).toBe(21);
+    expect(ui.covers).toHaveLength(8);
+    expect(new Set(episodes.map(item => item.story)).size).toBe(56);
     expect(episodes.filter(item => matches(item, ui.episode + ' 15', ui)).map(item => item.id)).toEqual(['MP15']);
-    for (const n of [1,2,3]) expect(episodes.filter(item => item.series === n)).toHaveLength(7);
-    expect(episodes.every(item => item.step && item.story && item.action.page && item.duration === 180)).toBe(true);
+    for (const n of [1,2,3,4,5,6,7,8]) expect(episodes.filter(item => item.series === n)).toHaveLength(7);
+    expect(episodes.every(item => item.step && item.story && item.action.page && item.duration === ([36, 37, 38].includes(item.number) ? 144 : 180))).toBe(true);
     expect(originals).toHaveLength(17);
-    expect(ui.total).toContain('38');
+    expect(ui.total).toContain('73');
     expect(ui.topics.map((name, i) => originals.filter(item => item.topic === i + 1 &&
       matches(item, name, ui)).length)).toEqual([5, 6, 6]);
     for (const item of items) {
@@ -74,7 +74,9 @@ describe('Member video catalog', () => {
     expect(() => openLibrary(signal, 'MP01?v=1')).toThrow('UNKNOWN_VIDEO');
     await expect(openLibrary(signal, 'MP01')).rejects.toThrow('SIGN_IN');
     await expect(loadCovers(0, signal)).rejects.toThrow('SIGN_IN');
-    await expect(loadCovers(4, signal)).rejects.toThrow('INVALID_ART');
+    expect(() => openLibrary(signal, 'MP57')).toThrow('UNKNOWN_VIDEO');
+    await expect(openLibrary(signal, 'MP56')).rejects.toThrow('SIGN_IN');
+    await expect(loadCovers(10, signal)).rejects.toThrow('INVALID_ART');
     expect(fetch).not.toHaveBeenCalled();
   });
   it('uses a bearer only in headers for cookie-restricted players and revokes URLs on exit', async () => {

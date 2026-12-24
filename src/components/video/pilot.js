@@ -79,7 +79,7 @@ export async function openPilot(signal, options) {
 const library = server + '/library-v1';
 
 export async function loadCovers(group, signal) {
-  if (![0, 1, 2, 3].includes(group)) throw Error('INVALID_ART');
+  if (![0, 1, 2, 3, 4, 5, 6, 7, 8, 9].includes(group)) throw Error('INVALID_ART');
   const token = window.localStorage.getItem('base44_access_token');
   if (!token) throw Error('SIGN_IN');
   const response = await fetch(library + '/covers' + group + '.json', {
@@ -90,7 +90,7 @@ export async function loadCovers(group, signal) {
 }
 
 export function openLibrary(signal, id, options) {
-  if (!/^(MP(0[1-9]|1[0-9]|2[01])|CB(0[1-9]|1[0-7]))$/.test(id)) throw Error('UNKNOWN_VIDEO');
+  if (!/^(MP(0[1-9]|[1-4][0-9]|5[0-6])|CB(0[1-9]|1[0-7]))$/.test(id)) throw Error('UNKNOWN_VIDEO');
   return openMedia(signal, id, options);
 }
 

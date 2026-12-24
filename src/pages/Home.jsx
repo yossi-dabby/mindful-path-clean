@@ -9,7 +9,7 @@ import { saveLibraryCompletion } from '@/lib/exerciseLibrary';
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { createPageUrl } from '../utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -36,7 +36,8 @@ export default function Home() {
   const navigate = useNavigate();
   const { personal } = useMemberOptions();
   const [user, setUser] = useState(null);
-  const [showMoodCheckIn, setShowMoodCheckIn] = useState(false);
+  const location = useLocation();
+  const [showMoodCheckIn, setShowMoodCheckIn] = useState(location.state?.videoCheckIn === true);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showReflection, setShowReflection] = useState(false);
   const [showDailyRecords, setShowDailyRecords] = useState(false);

@@ -16,7 +16,12 @@ import { Save, SavedError, Track, Watched } from '@/components/video/LibraryCont
 import balance from '@/components/forms/selfPractice/balance.webp';
 import css from '@/components/video/library.module.css';
 
-const seasons = [1, 2, 3];
+const topics = [1, 2, 3];
+const seasons = [1, 2, 3, 4, 5, 6, 7, 8];
+
+function seriesTime(ui, rows) {
+  return ui.duration.split(' · ')[0] + ' · ' + stamp(rows.reduce((sum, row) => sum + row.duration, 0));
+}
 const library = query => createPageUrl('Videos', query);
 const movie = id => createPageUrl('VideoPlayer', 'film=' + id);
 
@@ -40,7 +45,7 @@ function CollectionCard({ n, rows, ui, state, cover, topic = false }) {
     <span className={css.cardText}>
       <strong>{label}</strong>
       <span className={css.small}><Clapperboard size={15} />{topic
-        ? <>{ui.subtitleLanguages} · <bdi>{stamp(rows.reduce((sum, v) => sum + v.duration, 0))}</bdi></> : ui.duration}</span>
+        ? <>{ui.subtitleLanguages} · <bdi>{stamp(rows.reduce((sum, v) => sum + v.duration, 0))}</bdi></> : seriesTime(ui, rows)}</span>
       <span className={css.bottom}>
         <span className={css.grow}>{count === rows.length ? <Watched ui={ui} /> : percent > 0
           ? <>{topic ? ui.continue : ui.episode + ' ' + two(current.number)} · <bdi>{elapsed}</bdi></>
@@ -91,13 +96,16 @@ function VideoLibrary({ user, preview }) {
   const view = params.get('view');
   const archive = view === 'more', saved = view === 'saved', list = view === 'episodes';
   const requested = Number(params.get('topic'));
-  const topic = archive && seasons.includes(requested) ? requested : null;
+  const topic = archive && topics.includes(requested) ? requested : null;
   const term = search.trim();
   const home = !term && !series && !archive && !saved;
   const group = series ? episodes.filter(ep => ep.series === series) : episodes;
   const resume = suggested(home && !list ? items : group, state);
   const active = resume.series || state.get(resume.id)?.progress > 0 ? resume : suggested(group, state);
   const cover = useCovers(user.id, (home && (!list || active.number === 1)) || (series && !term) ? 0 : null);
+  // Keep covers0 intact for older app builds.
+  const additional = useCovers(user.id, (home && !list) || (series > 3 && !term) ? 9 : null);
+  const seasonArt = n => (n > 3 ? additional : cover)('cover' + n);
   const picture = useCovers(user.id, active.number > 1 && !series && home ? active.series : null);
   const current = state.get(active.id);
   const { percent: playing, elapsed } = playhead(active, current);
@@ -137,12 +145,12 @@ function VideoLibrary({ user, preview }) {
         {t('tools_stage5.load_error')} <button className={css.link} onClick={() => result.refetch()}>{t('tools_stage5.retry')}</button></p>)}
       {(home || (Boolean(series) && !term)) && <section className={css.hero}>
         <div className={css.art}>
-          {active.topic ? <TopicArt film={active.id} /> : <img alt="" src={series ? cover('cover' + series) : active.number === 1 ? cover('hero0') : picture(active.number)} />}
+          {active.topic ? <TopicArt film={active.id} /> : <img alt="" src={series ? seasonArt(series) : active.number === 1 ? cover('hero0') : picture(active.number)} />}
           <span className={css.badge}>{active.topic ? ui.subtitleLanguages : ui.season + ' ' + two(active.series)}</span>
         </div>
         <div className={css.intro}>
           <div className={css.kicker}>{playing ? <Clock size={17} /> : <Sprout size={17} />}
-            {series ? ui.duration : active.topic ? ui.topics[active.topic - 1] : (playing ? ui.continue : current?.completed ? ui.again : active.number === 1 ? ui.start : ui.next)
+            {series ? seriesTime(ui, group) : active.topic ? ui.topics[active.topic - 1] : (playing ? ui.continue : current?.completed ? ui.again : active.number === 1 ? ui.start : ui.next)
               + ' · ' + ui.episode + ' ' + two(active.number)}</div>
           <h2>{series ? ui.covers[series - 1] : active.title}</h2>
           <p>{series ? ui.stories[series - 1] : active.topic ? ui.more : active.story}</p>
@@ -164,14 +172,14 @@ function VideoLibrary({ user, preview }) {
       </div>
       {archive && !term && <div className={css.filters}>
         <Link aria-current={!topic ? 'page' : undefined} to={library('view=more')}>{ui.seeAll}</Link>
-        {seasons.map(n => <Link key={n} aria-current={topic === n ? 'page' : undefined}
+        {topics.map(n => <Link key={n} aria-current={topic === n ? 'page' : undefined}
           to={library('view=more&topic=' + n)}>{ui.topics[n - 1]}</Link>)}
       </div>}
       {home && list && <div className={css.filters}>{[0, ...seasons].map(n =>
         <Link key={n} aria-current={filter === n ? 'page' : undefined} to={library('view=episodes&filter=' + n)}>
           {n ? ui.season + ' ' + two(n) : ui.all}</Link>)}</div>}
       {home && !list ? <div className={css.cards}>{seasons.map(n => <CollectionCard key={n} n={n}
-        rows={episodes.filter(v => v.series === n)} ui={ui} state={state} cover={cover('cover' + n)} />)}</div>
+        rows={episodes.filter(v => v.series === n)} ui={ui} state={state} cover={seasonArt(n)} />)}</div>
         : <div className={css.rows}>{show.map(row)}
           {!show.length && !otherVideos.length && !waitingForVideos && !(term && videos.isError) &&
             <p role="status">{saved && !term ? bookmarks.disabled ? t('videos.loading') : ui.empty
@@ -181,7 +189,7 @@ function VideoLibrary({ user, preview }) {
         <div className={css.head}><h2>{ui.more}</h2>
           <Link className={css.link} to={library('view=more')}>{ui.seeAll}<ChevronRight className={css.arrow} /></Link>
         </div>
-        <div className={css.cards}>{seasons.map(n => <CollectionCard key={n} topic n={n}
+        <div className={css.cards}>{topics.map(n => <CollectionCard key={n} topic n={n}
           rows={topicRows(n)} state={state} ui={ui} />)}</div>
       </section>}
       {home && preview && <Link className={css.link} to={createPageUrl('VideoPlayer', 'pilot=mp01')}>

@@ -27,8 +27,8 @@ test('admin preview starts through the private service and handles denial', asyn
   const covers: string[] = [];
   await page.route('https://media.mindful-path.me/**', route => {
     const request = route.request();
-    if (request.url() === 'https://media.mindful-path.me/library-v1/covers0.json' && request.method() === 'GET') {
-      covers.push(request.headers().authorization);
+    if (['covers0.json', 'covers9.json'].some(file => request.url() === 'https://media.mindful-path.me/library-v1/' + file) && request.method() === 'GET') {
+      covers.push(new URL(request.url()).pathname + ' ' + request.headers().authorization);
       return route.fulfill({ json: {}, headers: { 'Access-Control-Allow-Origin': '*' } });
     }
     requests.push(request.url());
@@ -37,7 +37,10 @@ test('admin preview starts through the private service and handles denial', asyn
   await page.goto('/Videos');
   const preview = page.locator('a[href$="pilot=mp01"]');
   await expect(preview).toBeVisible();
-  await expect.poll(() => covers).toEqual(['Bearer synthetic-test-only']);
+  await expect.poll(() => [...covers].sort()).toEqual([
+    '/library-v1/covers0.json Bearer synthetic-test-only',
+    '/library-v1/covers9.json Bearer synthetic-test-only',
+  ]);
   expect(requests).toHaveLength(0);
   await preview.click();
   await expect(page.getByRole('alert')).toContainText('Video unavailable');

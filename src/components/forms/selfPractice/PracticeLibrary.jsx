@@ -1,3 +1,4 @@
+import { catalogEvidence } from '@/lib/catalogEvidence';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlarmClock, CheckCircle2, Clock, Clock3, Cloud, Compass, Footprints, Hand, Heart, HeartHandshake, Layers, LayoutGrid, Leaf, Lightbulb, ListOrdered, MessageCircle, MessageCircleQuestion, Moon, Pause, Pencil, RefreshCw, RotateCcw, Route, Smartphone, Smile, Sprout, Star, TreeDeciduous, Umbrella, Waypoints } from 'lucide-react';
@@ -96,7 +97,7 @@ export default function PracticeLibrary({ user, locale, topic, backButton }) {
     : null;
   return (
     <section ref={root} className={ui.root + ' ' + shelf.library} tabIndex={-1} lang={language} dir={language === 'he' ? 'rtl' : 'ltr'}
-      aria-label={entry.title} data-testid="self-practice-library">
+      aria-label={entry.title} data-testid="self-practice-library" {...catalogEvidence('practice', language, copy.cards.map(card => [card.id, card.title]))}>
       {!selected ? (
         <>
           {backButton}

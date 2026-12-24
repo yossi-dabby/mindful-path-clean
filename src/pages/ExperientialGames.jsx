@@ -1,3 +1,4 @@
+import { catalogEvidence } from '@/lib/catalogEvidence';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -77,7 +78,7 @@ const gameComponents = {
 
 export default function ExperientialGames() {
   const { personal } = useMemberOptions();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const gameOpener = useRef(null);
@@ -168,7 +169,8 @@ export default function ExperientialGames() {
   return (
     <div
       className="min-h-dvh overflow-x-hidden bg-transparent"
-      data-testid="mindgames-hub"
+      data-testid="mindgames-hub" {...catalogEvidence('games', i18n.resolvedLanguage || i18n.language,
+        gamesCatalog.map(game => [game.slug, game.titleKey ? t(game.titleKey) : game.title]))}
     >
       <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(2rem+var(--sab,0px))] pt-4 sm:px-6 sm:pt-6">
         <section className="relative mb-8 overflow-hidden rounded-[30px] border border-border/70 bg-[hsl(var(--card)/0.97)] p-5 shadow-[0_24px_60px_rgba(42,103,91,0.13)] backdrop-blur-xl sm:p-8">

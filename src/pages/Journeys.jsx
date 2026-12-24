@@ -1,3 +1,4 @@
+import { catalogEvidence } from '@/lib/catalogEvidence';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useMemo, useRef, useState } from 'react';
@@ -82,7 +83,8 @@ export default function JourneysPage() {
 
   const rawJourneys = journeysQuery.data || [];
   const journeys = useMemo(
-    () => localizeJourneys(rawJourneys, i18n.resolvedLanguage || i18n.language),
+    () => localizeJourneys(rawJourneys, i18n.resolvedLanguage || i18n.language)
+      .sort((a, b) => String(a.id).localeCompare(String(b.id), 'en')),
     [rawJourneys, i18n.resolvedLanguage, i18n.language]
   );
   const progressList = progressQuery.data || [];
@@ -239,7 +241,8 @@ export default function JourneysPage() {
     <PullToRefresh queryKeys={['journeys', 'journey_progress']}>
       <div
         className="min-h-dvh overflow-x-hidden bg-transparent"
-        data-testid="journeys-page"
+        data-testid="journeys-page" {...catalogEvidence(hasLoadError ? 'error' : isLoading ? 'loading' : 'active', i18n.resolvedLanguage || i18n.language,
+          journeys.map(row => [row.id, row.title]))}
       >
         <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(2rem+var(--sab,0px))] pt-4 sm:px-6 sm:pt-6">
           <section className="relative mb-6 overflow-hidden rounded-[30px] border border-border/70 bg-[hsl(var(--card)/0.97)] p-5 shadow-[0_24px_60px_rgba(42,103,91,0.13)] backdrop-blur-xl sm:p-8">

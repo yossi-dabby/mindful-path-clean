@@ -1,3 +1,4 @@
+import { catalogEvidence } from '@/lib/catalogEvidence';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { emitInvalidation } from '@/components/utils/crossTabSync';
 import { useToast } from '@/components/ui/use-toast';
@@ -299,7 +300,8 @@ export default function Exercises() {
         </div>
           }
 
-      <h2 className="mb-4 text-lg font-semibold text-foreground" data-testid="exercise-grid-count">
+      <h2 className="mb-4 text-lg font-semibold text-foreground" data-testid="exercise-grid-count" {...catalogEvidence(library.isError || library.data?.stale ? 'stale' : library.data?.partial ? 'local' : 'merged', appLocale,
+          exercises.map(row => [row.libraryId || row.id, getExercisePlanner(row, appLocale)?.title || row.title]))}>
         {t('exercises.page_title')} <bdi>({filteredExercises.length}/{exercises.length})</bdi>
       </h2>
       {/* Exercises Grid */}

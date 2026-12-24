@@ -1,3 +1,4 @@
+import { catalogEvidence } from '@/lib/catalogEvidence';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React from 'react';
 import { Link } from 'react-router-dom';
@@ -34,7 +35,8 @@ export default function Tools() {
 
 
   return (
-    <main className="page-container mx-auto min-h-[100dvh] max-w-5xl px-4 pb-28 pt-6" dir={isRtl ? 'rtl' : 'ltr'}>
+    <main {...catalogEvidence('tools', language,
+      items.map(item => [item.key, item.entry?.title || t(item.titleKey || `tools_hub.${item.key}`)]))} className="page-container mx-auto min-h-[100dvh] max-w-5xl px-4 pb-28 pt-6" dir={isRtl ? 'rtl' : 'ltr'}>
       <header className="botanical-hero rounded-[32px] border border-border/60 bg-card/95 p-6 shadow-[var(--shadow-md)]">
         <BotanicalAccent variant="leaves" className="botanical-hero-art" />
         <div className="botanical-hero-copy">

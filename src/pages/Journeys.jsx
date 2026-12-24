@@ -277,6 +277,9 @@ export default function JourneysPage() {
                 </p>
               </div>
 
+              {isLoading && <div aria-hidden="true" className="grid grid-cols-3 gap-2">
+                {[0, 1, 2].map(index => <div key={index} className="h-[72px] min-w-[78px] rounded-2xl bg-secondary/70" />)}
+              </div>}
               {!isLoading && !hasLoadError && (
                 <div className="grid grid-cols-3 gap-2" aria-label={t('journeys.premium.summary_aria')}>
                   {[

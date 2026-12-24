@@ -154,6 +154,13 @@ export default function ReminderSettings({ goal, onClose }) {
     }
   };
 
+  const deadlineText = (key, count) => {
+    if (count === 1 && (i18n.resolvedLanguage || i18n.language)?.split('-')[0] === 'en') {
+      return key === 'before_goal' ? '1 day before deadline' : '1 day before milestone';
+    }
+    return t('path_ui.' + key, { count });
+  };
+
   const getReminderTypeLabel = (type) => {
     return reminderTypes.find(option => option.value === type)?.label || type;
   };
@@ -206,9 +213,9 @@ export default function ReminderSettings({ goal, onClose }) {
                         </div>
                         <p className="text-sm text-muted-foreground">
                           {reminder.reminder_type === 'goal_deadline' && 
-                            t('path_ui.before_goal', { count: reminder.days_before })}
+                            deadlineText('before_goal', reminder.days_before)}
                           {reminder.reminder_type === 'milestone_deadline' && 
-                            t('path_ui.before_milestone', { count: reminder.days_before })}
+                            deadlineText('before_milestone', reminder.days_before)}
                           {reminder.reminder_type === 'weekly_checkin' && 
                             t('path_ui.weekly')}
                           {reminder.reminder_type === 'custom' && 

@@ -5744,6 +5744,9 @@ export default function Chat() {
                   <p data-testid="chat-welcome-copy" className="text-muted-foreground mb-2 sm:mb-5 text-xs leading-4 sm:text-sm sm:leading-relaxed">
                     {t('chat.welcome.message', "This is a safe, judgment-free space. Share what's on your mind, and let's work through it together.")}
                   </p>
+                  {(!isConsentResolved || (canUseChatAI && conversationsFetching && !resumeId)) && !showRiskPanel && (
+                    <div aria-hidden="true" className="mb-2 h-11 w-full rounded-xl bg-secondary/60" />
+                  )}
                   {resumeId && canUseChatAI && !conversationsError && !showRiskPanel && (
                     <Button type="button" variant="outline" data-testid="chat-resume-last"
                       className="mb-2 min-h-11 h-auto w-full whitespace-normal rounded-xl"

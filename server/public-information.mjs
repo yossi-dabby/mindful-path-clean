@@ -7,6 +7,7 @@ import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATH
 import { DISCOVERY_PATHS, PUBLIC_DISCOVERY_ORIGIN, isPublicInformationHost, publicSeoHead } from './public-seo.mjs';
 import { renderIntroduction } from './introduction/render.mjs';
 import { hasIntroFilm } from './introduction/film.mjs';
+import { getTourCopy } from './introduction/tour-copy.mjs';
 import { getIntroductionCopy } from './introduction/copy.mjs';
 import { isTrustPath } from './introduction/trust-copy.mjs';
 import { isKnowledgePath, isArticlePath, articleLanguage } from './introduction/knowledge/catalog.mjs';
@@ -55,7 +56,7 @@ export function renderPublicInformation(pathname, language = 'en') {
       + section(commerce.howTitle, paragraph(commerce.how));
     body += policyLinks
       + section(copy.businessDetails.title, copy.businessDetails.paragraphs.map(paragraph).join(''))
-      + `<p><a href="https://app.mindful-path.me/login">${escapeHtml(copy.common.back)}</a></p>`;
+      + `<p><a href="https://app.mindful-path.me/login">${escapeHtml(c.open)}</a></p>`;
   } else if (pathname === '/privacy' || pathname === '/terms') {
     const document = pathname === '/privacy' ? copy.privacy : copy.terms;
     title = document.title;
@@ -85,11 +86,12 @@ export function renderPublicInformation(pathname, language = 'en') {
   const labels = [copy.common.privacy, copy.common.terms, copy.common.contact, ui.account_delete_title, ui.data_delete_title];
   const aboutLink = `<a href="/about?lang=${lang}"${pathname === '/about' ? ' aria-current="page"' : ''}>${escapeHtml(ui.about_title)}</a>`;
   const commerceLinks = PUBLIC_COMMERCIAL_PATHS.map((path) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(path === '/pricing' ? commerce.pricing : commerce.refunds)}</a>`).join('');
-  const navigation = aboutLink + commerceLinks + PUBLIC_INFORMATION_PATHS.map((path, i) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(labels[i])}</a>`).join('');
+  const tourLink = `<a href="${PUBLIC_DISCOVERY_ORIGIN}/tour?lang=${lang}">${escapeHtml(getTourCopy(lang).nav)}</a>`;
+  const navigation = tourLink + aboutLink + commerceLinks + PUBLIC_INFORMATION_PATHS.map((path, i) => `<a href="${path}?lang=${lang}"${path === pathname ? ' aria-current="page"' : ''}>${escapeHtml(labels[i])}</a>`).join('');
   const languages = INFORMATION_LANGUAGES.map((l) => `<a lang="${l}" href="${pathname}?lang=${l}"${l === lang ? ' aria-current="true"' : ''}>${languageNames[l]}</a>`).join('');
   return `<!doctype html><html lang="${lang}" dir="${copy.direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${publicSeoHead({ pathname, language: lang, pageTitle: title, copy, ui, commerce })}<style>
     .notice{padding:12px 20px;background:#fff4d5;border:1px solid #b8943b;border-radius:12px;margin-block:24px}.price{font-size:2rem;font-weight:700}*{box-sizing:border-box}body{margin:0;color:#193b38;background:#eff5f1;font-family:system-ui,sans-serif;line-height:1.8}.legal-document{max-width:850px;margin:32px auto;padding:32px;background:#fff;border:1px solid #ccdcd3;border-radius:20px}.legal-skip{position:absolute;top:8px;inset-inline-start:8px;transform:translateY(-180%);padding:10px;background:#fff;border:2px solid #193b38;z-index:10}.legal-skip:focus{transform:none}main:focus{outline:none}h1{font-size:2rem;line-height:1.3;overflow-wrap:anywhere}h2{font-size:1.2rem;margin:0 0 10px;overflow-wrap:anywhere}section{margin:28px 0}a{color:#1f6259;overflow-wrap:anywhere}nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0}nav a{display:inline-flex;align-items:center;min-height:44px}a:focus-visible{outline:3px solid #318376;outline-offset:4px}[aria-current]{font-weight:700}header,footer{border-block-end:1px solid #ccdcd3}footer{border-block-start:1px solid #ccdcd3;border-block-end:0}p,li{overflow-wrap:anywhere}li{margin-block:8px}@media(max-width:600px){.legal-document{margin:12px;padding:20px}h1{font-size:1.7rem}}
-    ${POLICY_NAV_CSS}</style></head><body><a class="legal-skip" href="#main">${escapeHtml(c.skip)}</a><div class="legal-document"><header><a href="${PUBLIC_DISCOVERY_ORIGIN}/?lang=${lang}"><strong>Mindful Path</strong></a><nav aria-label="${escapeHtml(c.language)}">${languages}</nav>${policyNavigation(copy, commerce, escapeHtml, pathname)}</header><main id="main" tabindex="-1"><h1>${escapeHtml(title)}</h1>${body}</main><footer><nav aria-label="${escapeHtml(c.infoNav)}">${navigation}</nav><p>${emailLink}</p><a href="https://app.mindful-path.me">${escapeHtml(copy.common.back)}</a></footer></div></body></html>`;
+    ${POLICY_NAV_CSS}</style></head><body><a class="legal-skip" href="#main">${escapeHtml(c.skip)}</a><div class="legal-document"><header><a href="${PUBLIC_DISCOVERY_ORIGIN}/?lang=${lang}"><strong>Mindful Path</strong></a><nav aria-label="${escapeHtml(c.language)}">${languages}</nav>${policyNavigation(copy, commerce, escapeHtml, pathname)}</header><main id="main" tabindex="-1"><h1>${escapeHtml(title)}</h1>${body}</main><footer><nav aria-label="${escapeHtml(c.infoNav)}">${navigation}</nav><p>${emailLink}</p><a href="${PUBLIC_DISCOVERY_ORIGIN}/?lang=${lang}">${escapeHtml(copy.common.back)}</a></footer></div></body></html>`;
 }
 
 // Public documents contain only release-owned, deterministic content. The cache

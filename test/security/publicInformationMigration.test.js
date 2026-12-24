@@ -166,6 +166,20 @@ describe('phase 7C — guarded public host migration', () => {
     expect((await send('invalid',apex,'/')).body).toContain('PRIVATE SHELL FIXTURE');
   });
 
+  it('lets first-match crawlers reach the entire public sitemap and films but excludes app routes', async () => {
+    for (const host of [apex, old, www]) {
+      const { body } = await send('final', host, '/robots.txt');
+      const rules = [...body.matchAll(/^(Allow|Disallow): (.+)$/gm)];
+      const allowed = path => rules.find(([, , prefix]) => path.startsWith(prefix))?.[1] === 'Allow';
+      for (const [, url] of mapping) expect(allowed(url.slice(apexOrigin.length)), url).toBe(true);
+      for (const path of ['/', '/tour', '/film/info-01-en-v3.mp4', '/sitemap.xml']) expect(allowed(path)).toBe(true);
+      for (const path of [...modes.final.migration.LEGACY_APP_PATHS, '/api/user', '/login', '/native-auth-callback', '/library-v1/MP01.mp4']) {
+        expect(allowed(path), path).toBe(false);
+        expect(allowed(path.toLowerCase()), path).toBe(false);
+      }
+    }
+  });
+
   it('preserves normal app and Railway legacy routing and never moves native callbacks or association claims', async () => {
     for(const host of [app,legacy,'info.mindful-path.me.evil.test']){
       for(const path of ['/','/login','/native-auth-callback','/assets/private-bundle.js','/.well-known/assetlinks.json']){

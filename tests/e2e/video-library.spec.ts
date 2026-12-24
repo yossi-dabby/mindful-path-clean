@@ -21,7 +21,11 @@ async function member(page: Page, language = 'en') {
     const req = route.request();
     const [name, id] = new URL(req.url()).pathname.split('/entities/')[1].split('/');
     const values = rows[name];
-    if (req.method() === 'GET') return route.fulfill({ json: values });
+    if (req.method() === 'GET') {
+      const query = JSON.parse(new URL(req.url()).searchParams.get('q') || '{}');
+      return route.fulfill({ json: name === 'VideoProgress'
+        ? values.filter(row => Object.keys(query).every(key => row[key] === query[key])) : values });
+    }
     if (req.method() === 'DELETE') {
       rows[name] = values.filter(row => row.id !== id);
       return route.fulfill({ json: {} });
@@ -236,3 +240,28 @@ for (const language of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
     await expect(page.locator('a[href$="film=MP57"]')).toHaveCount(0);
   });
 }
+
+test('paused seeks persist on reload in both directions without losing watched progress', async ({ page }) => {
+  const { rows } = await member(page);
+  await page.route('https://media.mindful-path.me/**', route => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (route.request().url().endsWith('.mp4')) {
+      return route.fulfill({ headers, contentType: 'video/mp4', path: 'tests/fixtures/stage5/sample.webm' });
+    }
+    return route.fulfill({ headers, json: {} });
+  });
+  await page.goto('/VideoPlayer?film=MP08');
+  const video = page.locator('video');
+  const position = () => video.evaluate((v: HTMLVideoElement) => v.paused && !v.seeking ? v.currentTime / v.duration : -1);
+  await expect.poll(position).toBeCloseTo(0.5, 2);
+  const row = rows.VideoProgress[0];
+  expect(row.resume_fraction).toBeUndefined();
+  for (const target of [0.753, 0.213, 0]) {
+    await video.evaluate((v: HTMLVideoElement, fraction) => { v.currentTime = v.duration * fraction; }, target);
+    await expect.poll(() => row.resume_fraction ?? -1).toBeCloseTo(target, 3);
+    expect(row.progress).toBe(75);
+    await page.reload();
+    await expect.poll(position).toBeCloseTo(target, 3);
+  }
+});

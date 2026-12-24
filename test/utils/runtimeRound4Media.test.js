@@ -19,6 +19,25 @@ const fixture = (initial = []) => {
 afterEach(()=>vi.useRealTimers());
 
 describe('video progress and background lifecycle',()=>{
+  it('stores the last paused seek independently of peak progress, even near the end', async () => {
+    const f = fixture([{ progress: 55 }]);
+    const { created_by: ownerEmail, video_id: videoId } = f.rows[0];
+    const seek = resumeFraction => saveVideoProgress(f.entity, {
+      ownerEmail, videoId, resumeFraction, pausedSeek: true, progress: Math.floor(resumeFraction * 100),
+    });
+    await Promise.all([seek(0.98), seek(0.32), seek(0.321)]);
+    expect(f.rows[0]).toMatchObject({ completed: false, progress: 98, resume_fraction: 0.321 });
+    await seek(0);
+    expect(f.rows[0]).toMatchObject({ completed: false, progress: 98, resume_fraction: 0 });
+  });
+  it('keeps a completed flag when seeking back and resets the playhead at the end', async () => {
+    const f = fixture([{ completed: true, progress: 100 }]);
+    const { created_by: ownerEmail, video_id: videoId } = f.rows[0];
+    await saveVideoProgress(f.entity, { ownerEmail, videoId, progress: 24, resumeFraction: 0.24, pausedSeek: true });
+    expect(f.rows[0]).toMatchObject({ completed: true, progress: 100, resume_fraction: 0.24 });
+    await saveVideoProgress(f.entity, { ownerEmail, videoId, progress: 100, completed: true, resumeFraction: 1 });
+    expect(f.rows[0]).toMatchObject({ completed: true, progress: 100, resume_fraction: 0 });
+  });
   it('does not lower saved progress or clear completed on a replay',async()=>{
     const f=fixture([{progress:100,completed:true}]);
     await f.save(5);expect(f.entity.update).not.toHaveBeenCalled();expect(f.rows[0]).toMatchObject({progress:100,completed:true});

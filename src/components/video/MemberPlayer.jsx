@@ -42,9 +42,13 @@ function useCheckpoint(user, id) {
   }, [client, user.email, user.id, id]);
   const onTime = (video, kind) => {
     const progress = kind === 'end' ? 100 : videoPercent(video.currentTime, video.duration);
-    if (!progress || progress <= last.current || (kind === 'tick' && progress - last.current < 5)) return;
+    if (progress === null || (kind === 'tick' && Math.abs(progress - last.current) < 5)) return;
+    if (kind !== 'end' && ((video.seeking && kind !== 'seek') || video.ended || video.readyState === 0)) return;
     last.current = progress;
-    submit({ progress, completed: kind === 'end' });
+    submit({
+      progress, completed: kind === 'end', pausedSeek: kind === 'seek',
+      resumeFraction: kind === 'end' ? 0 : Math.min(1, Math.max(0, video.currentTime / video.duration)),
+    });
   };
   return { failed, onTime, retry: () => submit(failed) };
 }

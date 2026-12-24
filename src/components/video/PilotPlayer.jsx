@@ -17,6 +17,7 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
   const [waiting, setWaiting] = useState(true);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackAttempt, setTrackAttempt] = useState(0);
+  const restoring = useRef(null);
   const position = useRef(null);
   const [source, setSource] = useState(null);
   const [cue, setCue] = useState('');
@@ -58,6 +59,11 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
     return () => {
       // The element may be detached before React receives its final pause event.
       if (!video.paused && !video.seeking) checkpoint.current?.(video, 'pause');
+      // A route change can detach the element before a paused seek finishes.
+      if (video.paused && video.seeking && !video.ended &&
+          (restoring.current === null || Math.abs(video.currentTime - restoring.current) >= 0.01)) {
+        checkpoint.current?.(video, 'seek');
+      }
       stop();
     };
   }, [source, error]);
@@ -149,7 +155,11 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
           const video = event.currentTarget;
           if (video.preload === 'metadata' && video.paused) setWaiting(false);
           const fraction = position.current ?? resume;
-          if (fraction > 0 && fraction < 1 && Number.isFinite(video.duration)) video.currentTime = video.duration * fraction;
+          restoring.current = null;
+          if (fraction > 0 && fraction < 1 && Number.isFinite(video.duration)) {
+            restoring.current = video.duration * fraction;
+            video.currentTime = restoring.current;
+          }
         }}
         onTimeUpdate={event => {
           const video = event.currentTarget;
@@ -162,7 +172,15 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
         onWaiting={() => setWaiting(true)}
         onPlaying={() => setWaiting(false)}
         onLoadedData={() => setWaiting(false)}
-        onSeeked={() => setWaiting(false)}
+        onSeeked={event => {
+          setWaiting(false);
+          const video = event.currentTarget;
+          const target = restoring.current;
+          restoring.current = null;
+          // Loading a saved position must not rewrite watch history.
+          if (target !== null && Math.abs(video.currentTime - target) < 0.01) return;
+          if (video.paused && !video.ended && !video.seeking) onTime?.(video, 'seek');
+        }}
         onCanPlay={() => {
           setWaiting(false);
           const seconds = ((performance.now() - started.current) / 1000).toFixed(1);

@@ -13,6 +13,12 @@
       "default": 0,
       "description": "Percentage watched (0-100)"
     },
+    "resume_fraction": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Last playback position as a fraction of duration, independent of maximum progress"
+    },
     "completed": {
       "type": "boolean",
       "default": false,

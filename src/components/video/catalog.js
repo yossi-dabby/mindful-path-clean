@@ -14,6 +14,10 @@ const deeper = [1,7,5,2,8,16,10,4,6,14,13,5,9,15,3,17,11,16,11,12,16,
 const related = [1,4,15,8,12,9,2,5,13,7,17,20,11,10,14,21,16];
 
 export function playhead(item, record) {
+  const saved = record?.resume_fraction;
+  if (Number.isFinite(saved) && saved >= 0 && saved < 1) {
+    return { percent: saved * 100, fraction: saved, elapsed: stamp(item.duration * saved) };
+  }
   const percent = record && !record.completed && Number.isFinite(record.progress)
     ? Math.max(0, Math.min(100, record.progress)) : 0;
   return { percent, fraction: percent / 100, elapsed: stamp(item.duration * percent / 100) };
@@ -65,7 +69,7 @@ export function progressMap(rows, email, aliases = new Map()) {
     const time = Date.parse(row.last_watched_at) || 0;
     if (!previous || (completed && !previous.completed) ||
         (completed === previous.completed && (progress > previous.progress || (progress === previous.progress && time > previous.time)))) {
-      state.set(id, { progress, completed, time });
+      state.set(id, { progress, completed, time, resume_fraction: row.resume_fraction });
     }
   }
   return state;

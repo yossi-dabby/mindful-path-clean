@@ -81,7 +81,20 @@ describe('actual goal reminder handler: calendar and ownership',()=>{
   it('retains a local daily hour across the New York spring DST change',async()=>{
     const h=setup({date:'2026-03-07T14:00:00Z',reminder:{time_zone:'America/New_York',reminder_type:'custom',frequency:'daily',custom_message:'synthetic',next_send_date:'2026-03-07T13:00:00Z'}});
     expect((await h.run()).body.remindersSent).toBe(1);
-    expect(h.entities.GoalReminder.update).toHaveBeenCalledWith('r',expect.objectContaining({next_send_date:'2026-03-08T13:00:00.000Z'}));
+    expect(h.entities.GoalReminder.update).toHaveBeenCalledWith('r',expect.objectContaining({next_send_date:'2026-03-08T12:00:00.000Z'}));
+  });
+  it('skips missed runs without shifting a daily in-app reminder to the worker time', async () => {
+    const h = setup({date:'2026-12-24T13:30:00Z',reminder:{reminder_type:'custom',frequency:'daily',
+      notification_method:'in_app',custom_message:'Daily practice', next_send_date:'2026-12-20T07:00:00Z'}});
+    h.entities.GoalReminder.update.mockImplementation(async (_, data) => {
+      const [row] = await h.entities.GoalReminder.filter();
+      Object.assign(row,data);
+    });
+    expect((await h.run()).body.remindersSent).toBe(1);
+    expect(h.entities.GoalReminder.update).toHaveBeenCalledWith('r',expect.objectContaining({next_send_date:'2026-12-25T07:00:00.000Z'}));
+    expect((await h.run()).body.remindersSent).toBe(0);
+    expect(h.send).not.toHaveBeenCalled();
+    expect(h.entities.ProactiveReminder.create).toHaveBeenCalledTimes(1);
   });
   it('reports provider failures without exposing message content or claiming success',async()=>{
     const h=setup();h.send.mockRejectedValueOnce(new Error('SYNTHETIC_PRIVATE_TOKEN'));

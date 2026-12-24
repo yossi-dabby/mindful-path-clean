@@ -43,10 +43,14 @@ const copy = {
     "Não foi possível carregar os lembretes."
   ]
 };
+const dailyLabels = {
+  en: 'Daily practice', he: 'תרגול יומי', es: 'Práctica diaria', fr: 'Pratique quotidienne',
+  de: 'Tägliche Übung', it: 'Pratica quotidiana', pt: 'Prática diária',
+};
 export function getGoalReminderCopy(locale) {
   const values = copy[String(locale || 'en').toLowerCase().split(/[-_]/)[0]] || copy.en;
   const [schedule,scheduleNote,saveError,loadError] = values;
-  return {schedule,scheduleNote,saveError,loadError};
+  return {schedule,scheduleNote,saveError,loadError, dailyLabel: dailyLabels[String(locale || 'en').toLowerCase().split(/[-_]/)[0]] || dailyLabels.en};
 }
 export function localReminderInput(value) {
   return localCalendarDate(value)+'T'+String(value.getHours()).padStart(2,'0')+':'+String(value.getMinutes()).padStart(2,'0');

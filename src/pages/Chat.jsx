@@ -5543,7 +5543,7 @@ export default function Chat() {
 
   // An active chat has a fixed height. Its optional recovery control belongs
   // in the scroll area so the keyboard never squeezes out the last message.
-  const draftControl = canUseChatAI && !showRiskPanel && !deletingActive && !variantProfileBlocked && (
+  const draftControl = !hasPreview && canUseChatAI && !showRiskPanel && !deletingActive && !variantProfileBlocked && (
     <ChatTextRecovery
       key={currentConversationId ? 'saved:' + currentConversationId : 'new'}
       listRef={messagesContainerRef} slot={reloadDraft} language={i18n.language} text={inputMessage}

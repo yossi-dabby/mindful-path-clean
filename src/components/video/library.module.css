@@ -101,6 +101,7 @@
 .bottom { margin-top: auto; justify-content: space-between; }
 .cardText .bottom { padding-block-start: 12px; }
 .blocks { display: flex; margin-block: 5px; gap: 3px; }
+.pendingProgress { display: block; width: min(100%, 8rem); height: .85rem; margin-block: .45rem; background: var(--edge); border-radius: .3rem; }
 .track { display: block; flex: 1; height: 5px; background: #7c98883b; border-radius: 4px; overflow: clip; }
 .track span { display: block; height: 100%; background: var(--accent); }
 .arrow,.back { width: 20px; }

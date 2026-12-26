@@ -372,3 +372,60 @@ test('MP36 waits through a mood read failure and opens a new check-in after a su
   await expect(page.locator('#home-checkin-notes')).toHaveValue('');
   await expect(page.locator('#home-checkin-energy')).toHaveValue('moderate');
 });
+
+test('a cold video library does not recommend the first film before progress arrives', async ({ page }) => {
+  test.setTimeout(60000);
+  const { rows, media } = await member(page, 'he');
+  Object.assign(rows.VideoProgress[0], { video_id: 'MP39', progress: 75, resume_fraction: 0 });
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/entities\/VideoProgress(?:[/?]|$)/, async route => {
+    await wait;
+    await route.fallback();
+  });
+  const hero = page.locator('section a[href*="film="]');
+  const request = page.waitForRequest(/\/entities\/VideoProgress(?:[/?]|$)/);
+  await page.goto('/Videos');
+  await request;
+  try {
+    const season = page.locator('a[href$="series=6"]');
+    await expect(season).toBeVisible();
+    await expect(hero).toHaveCount(0);
+    await expect(season).toHaveAttribute('aria-busy', 'true');
+    await season.click();
+    const episode = page.locator('[data-film=MP39]');
+    await expect(episode).toBeVisible();
+    await expect(hero).toHaveCount(0);
+    await expect(episode).toHaveAttribute('aria-busy', 'true');
+    await expect(episode.locator('a')).toHaveAttribute('href', /film=MP39$/);
+  } finally {
+    release();
+  }
+  await expect(hero).toHaveAttribute('href', /film=MP39$/);
+  const episode = page.locator('[data-film=MP39]');
+  await expect(episode).not.toHaveAttribute('aria-busy', 'true');
+  await expect(episode).toContainText('00:00');
+  await expect(episode.locator('[style*="width: 75%"]')).toHaveCount(1);
+  expect(media).toEqual([]);
+});
+
+test('a failed first history read offers a retry, never a default resume action', async ({ page }) => {
+  const { rows, media } = await member(page);
+  let failed = true;
+  await page.route(/\/entities\/VideoProgress(?:[/?]|$)/, route => failed
+    ? route.fulfill({ status: 503, json: { message: 'Synthetic failure' } })
+    : route.fallback());
+  await page.goto('/Videos');
+  const retry = page.getByRole('alert').getByRole('button', { name: 'Try again', exact: true });
+  await expect(retry).toBeVisible({ timeout: 15000 });
+  const hero = page.locator('section a[href*="film="]');
+  await expect(hero).toHaveCount(0);
+  await expect(page.locator('a[href$="series=2"]')).toBeVisible();
+  failed = false;
+  await retry.click();
+  await expect(hero).toHaveAttribute('href', /film=MP08$/);
+  rows.VideoProgress = [];
+  await page.reload();
+  await expect(hero).toHaveAttribute('href', /film=MP01$/);
+  expect(media).toEqual([]);
+});

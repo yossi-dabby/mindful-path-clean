@@ -34,12 +34,16 @@ function TopicArt({ topic, film }) {
   </span>;
 }
 
-function CollectionCard({ n, rows, ui, state, cover, topic = false }) {
+function PendingProgress() {
+  return <span className={css.pendingProgress} aria-hidden="true" />;
+}
+
+function CollectionCard({ n, rows, ui, state, cover, topic = false, pending }) {
   const count = rows.filter(v => state.get(v.id)?.completed).length;
   const current = suggested(rows, state);
   const { percent, elapsed } = playhead(current, state.get(current.id));
   const label = topic ? ui.topics[n - 1] : ui.covers[n - 1];
-  return <Link className={css.card} to={library(topic ? 'view=more&topic=' + n : 'series=' + n)}>
+  return <Link className={css.card} aria-busy={pending} to={library(topic ? 'view=more&topic=' + n : 'series=' + n)}>
     <span className={css.cover}>{topic ? <TopicArt topic={n} /> : <img src={cover} alt="" />}
       <span className={css.badge}>{topic ? rows.length + ' ' + ui.videos : ui.season + ' ' + two(n)}</span></span>
     <span className={css.cardText}>
@@ -47,23 +51,24 @@ function CollectionCard({ n, rows, ui, state, cover, topic = false }) {
       <span className={css.small}><Clapperboard size={15} />{topic
         ? <>{ui.subtitleLanguages} · <bdi>{stamp(rows.reduce((sum, v) => sum + v.duration, 0))}</bdi></> : seriesTime(ui, rows)}</span>
       <span className={css.bottom}>
-        <span className={css.grow}>{count === rows.length ? <Watched ui={ui} /> : percent > 0
+        <span className={css.grow}>{pending ? <PendingProgress /> : <>
+          {count === rows.length ? <Watched ui={ui} /> : percent > 0
           ? <>{topic ? ui.continue : ui.episode + ' ' + two(current.number)} · <bdi>{elapsed}</bdi></>
           : count ? <bdi>{count} / {rows.length}</bdi> : ui.ready}
           <span className={css.blocks}>{rows.map(row => <Track key={row.id}
             progress={state.get(row.id)?.completed ? 100 : state.get(row.id)?.progress} />)}</span>
-        </span>
+        </>}</span>
         <ChevronRight className={css.arrow} />
       </span>
     </span>
   </Link>;
 }
 
-function Row({ item, ui, state, bookmarks, user, add, from }) {
+function Row({ item, ui, state, bookmarks, user, add, from, pending }) {
   const current = state.get(item.id);
   const cover = useCovers(user.id, item.series);
   const { percent, elapsed } = playhead(item, current);
-  return <article className={css.row} data-film={item.id}>
+  return <article className={css.row} data-film={item.id} aria-busy={pending}>
     <Link className={css.item} to={movie(item.id)} state={{ from }}>
       <span className={css.thumb}>{item.series ? <img loading="lazy" src={cover(item.number)} alt="" />
         : <TopicArt film={item.id} />}<bdi>{stamp(item.duration)}</bdi></span>
@@ -72,7 +77,7 @@ function Row({ item, ui, state, bookmarks, user, add, from }) {
           ? ui.season + ' ' + two(item.series) + ' · ' + ui.episode + ' ' + two(item.number)
           : ui.topics[item.topic - 1] + ' · ' + ui.subtitleLanguages}</span>
         <strong>{item.title}</strong>
-        {current?.completed ? <Watched ui={ui} /> : percent > 0 &&
+        {pending ? <PendingProgress /> : current?.completed ? <Watched ui={ui} /> : percent > 0 &&
           <><bdi>{elapsed}</bdi><Track progress={percent} /></>}
       </span>
     </Link>
@@ -119,9 +124,15 @@ function VideoLibrary({ user, preview }) {
   const show = home && list && seasons.includes(filter) ? filtered.filter(v => v.series === filter) : filtered;
   const otherVideos = home || term ? extras.filter(row => !term || matches(row, term, ui)) : [];
   const waitingForVideos = (home || term) && videos.isLoading;
+  // An empty cache is not an empty viewing history. Keep direct navigation
+  // available, but never offer the first film as a provisional resume target.
+  const pending = history.isLoading;
+  const pendingOriginals = pending || videos.isLoading;
+  const showHero = home || (Boolean(series) && !term);
+  const pendingHero = pending || (home && !list && videos.isLoading);
   const heading = term ? ui.results : saved ? ui.mine : archive ? (topic ? ui.topics[topic - 1] : ui.more) : series || list ? ui.episodes : ui.our;
   function row(item) {
-    return <Row key={item.id} {...{ item, ui, state, bookmarks, user, from }} add={setSelected} />;
+    return <Row key={item.id} pending={item.topic ? pendingOriginals : pending} {...{ item, ui, state, bookmarks, user, from }} add={setSelected} />;
   }
   return <PullToRefresh queryKeys={['videos', 'allVideoProgress', 'videoBookmarks', 'videoCovers']}>
     <div className={css.root} dir={locale === 'he' ? 'rtl' : 'ltr'} lang={locale}>
@@ -140,10 +151,14 @@ function VideoLibrary({ user, preview }) {
       {!home && <Link className={css.link} onClick={() => setSearch('')} to={library()}>
         <ChevronRight className={css.back} />{t('video_player.back_to_library')}</Link>}
       <SavedError bookmarks={bookmarks} />
-      {waitingForVideos && <p role="status">{t('videos.loading')}</p>}
+      {waitingForVideos && !(showHero && pendingHero) && <p role="status">{t('videos.loading')}</p>}
       {[history, videos].map((result, i) => result.isError && <p role="alert" key={i}>
         {t('tools_stage5.load_error')} <button className={css.link} onClick={() => result.refetch()}>{t('tools_stage5.retry')}</button></p>)}
-      {(home || (Boolean(series) && !term)) && <section className={css.hero}>
+      {showHero && pendingHero && <section className={css.hero} aria-busy="true">
+        <div className={css.art} aria-hidden="true"><img src={series ? seasonArt(series) : balance} alt="" /></div>
+        <div className={css.intro}><p role="status">{t('videos.loading')}</p><PendingProgress /></div>
+      </section>}
+      {showHero && !pendingHero && !history.isLoadingError && <section className={css.hero}>
         <div className={css.art}>
           {active.topic ? <TopicArt film={active.id} /> : <img alt="" src={series ? seasonArt(series) : active.number === 1 ? cover('hero0') : picture(active.number)} />}
           <span className={css.badge}>{active.topic ? ui.subtitleLanguages : ui.season + ' ' + two(active.series)}</span>
@@ -179,7 +194,7 @@ function VideoLibrary({ user, preview }) {
         <Link key={n} aria-current={filter === n ? 'page' : undefined} to={library('view=episodes&filter=' + n)}>
           {n ? ui.season + ' ' + two(n) : ui.all}</Link>)}</div>}
       {home && !list ? <div className={css.cards}>{seasons.map(n => <CollectionCard key={n} n={n}
-        rows={episodes.filter(v => v.series === n)} ui={ui} state={state} cover={seasonArt(n)} />)}</div>
+        rows={episodes.filter(v => v.series === n)} pending={pending} ui={ui} state={state} cover={seasonArt(n)} />)}</div>
         : <div className={css.rows}>{show.map(row)}
           {!show.length && !otherVideos.length && !waitingForVideos && !(term && videos.isError) &&
             <p role="status">{saved && !term ? bookmarks.disabled ? t('videos.loading') : ui.empty
@@ -190,7 +205,7 @@ function VideoLibrary({ user, preview }) {
           <Link className={css.link} to={library('view=more')}>{ui.seeAll}<ChevronRight className={css.arrow} /></Link>
         </div>
         <div className={css.cards}>{topics.map(n => <CollectionCard key={n} topic n={n}
-          rows={topicRows(n)} state={state} ui={ui} />)}</div>
+          rows={topicRows(n)} pending={pendingOriginals} state={state} ui={ui} />)}</div>
       </section>}
       {home && preview && <Link className={css.link} to={createPageUrl('VideoPlayer', 'pilot=mp01')}>
         <Play size={16} />{pilot.preview} · 01 · {pilot.title}</Link>}

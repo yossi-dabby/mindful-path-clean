@@ -83,6 +83,43 @@ describe('actual goal reminder handler: calendar and ownership',()=>{
     expect((await h.run()).body.remindersSent).toBe(1);
     expect(h.entities.GoalReminder.update).toHaveBeenCalledWith('r',expect.objectContaining({next_send_date:'2026-03-08T12:00:00.000Z'}));
   });
+  it.each([
+    ['UTC', '2026-12-23T23:00:00Z', '2026-12-24T04:02:00Z', '2026-12-24T23:00:00.000Z'],
+    ['Asia/Jerusalem', '2026-12-20T21:00:00Z', '2026-12-23T22:02:00Z', '2026-12-24T21:00:00.000Z'],
+    ['America/New_York', '2026-03-08T04:00:00Z', '2026-03-08T08:02:00Z', '2026-03-09T03:00:00.000Z'],
+    ['America/New_York', '2026-11-01T03:00:00Z', '2026-11-01T09:02:00Z', '2026-11-02T04:00:00.000Z'],
+    ['UTC', '2026-12-23T23:00:00Z', '2026-12-24T23:00:00Z', '2026-12-25T23:00:00.000Z'],
+  ])('reschedules the next future daily occurrence in %s after %s delivered at %s', async (time_zone, next_send_date, date, expected) => {
+    const h = setup({ date, reminder: { reminder_type: 'custom', frequency: 'daily', custom_message: 'Practice', time_zone, next_send_date } });
+    expect((await h.run()).body.remindersSent).toBe(1);
+    expect(h.entities.GoalReminder.update).toHaveBeenCalledWith('r', expect.objectContaining({ next_send_date: expected }));
+  });
+  it('delivers distinct daily slots only once even when the earlier one ran after midnight', async () => {
+    const h = setup({ date: '2026-12-24T04:02:00Z', reminder: {
+      time_zone: 'UTC', reminder_type: 'custom', frequency: 'daily', custom_message: 'Practice',
+      next_send_date: '2026-12-23T23:00:00Z',
+    } });
+    const [row] = await h.entities.GoalReminder.filter();
+    h.entities.GoalReminder.update.mockImplementation(async (_, data) => Object.assign(row, data));
+    expect((await h.run()).body.remindersSent).toBe(1);
+    vi.setSystemTime(new Date('2026-12-24T22:59:59Z'));
+    expect((await h.run()).body.remindersSent).toBe(0);
+    vi.setSystemTime(new Date('2026-12-24T23:00:00Z'));
+    expect((await h.run()).body.remindersSent).toBe(1);
+    expect((await h.run()).body.remindersSent).toBe(0);
+    expect(row.next_send_date).toBe('2026-12-25T23:00:00.000Z');
+    expect(h.send).toHaveBeenCalledTimes(2);
+    expect(h.entities.ProactiveReminder.create).toHaveBeenCalledTimes(2);
+  });
+  it('does not dispatch a stale daily slot already covered by last_sent', async () => {
+    const h = setup({ date: '2026-12-24T04:02:00Z', reminder: {
+      time_zone: 'UTC', reminder_type: 'custom', frequency: 'daily', custom_message: 'Practice',
+      next_send_date: '2026-12-23T23:00:00Z', last_sent: '2026-12-23T23:02:00Z',
+    } });
+    expect((await h.run()).body.remindersSent).toBe(0);
+    expect(h.send).not.toHaveBeenCalled();
+    expect(h.entities.ProactiveReminder.create).not.toHaveBeenCalled();
+  });
   it('skips missed runs without shifting a daily in-app reminder to the worker time', async () => {
     const h = setup({date:'2026-12-24T13:30:00Z',reminder:{reminder_type:'custom',frequency:'daily',
       notification_method:'in_app',custom_message:'Daily practice', next_send_date:'2026-12-20T07:00:00Z'}});

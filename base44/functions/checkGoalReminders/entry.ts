@@ -99,7 +99,9 @@ export default async function(req) {
         const today = dayKey(now, zone);
         const lastSent = reminder.last_sent ? new Date(reminder.last_sent) : null;
         if (lastSent && !Number.isFinite(lastSent.getTime())) throw new Error('REMINDER_DATE_INVALID');
-        if (lastSent && dayKey(lastSent, zone) === today) continue;
+        const customDaily = reminder.reminder_type === 'custom' && reminder.frequency === 'daily';
+        // A late dispatch can share a local date with the next distinct slot.
+        if (lastSent && !customDaily && dayKey(lastSent, zone) === today) continue;
         if (!METHODS.has(reminder.notification_method) || !FREQUENCIES.has(reminder.frequency)) continue;
         // Service-role reads do not enforce the caller's row-level permissions.
         // A reminder may never send to the owner of a different user's goal.
@@ -136,6 +138,7 @@ export default async function(req) {
           }
         } else if (reminder.reminder_type === 'custom' && typeof reminder.custom_message === 'string' && reminder.custom_message.trim()) {
           const scheduled = Date.parse(reminder.next_send_date || '');
+          if (customDaily && lastSent && scheduled <= lastSent.getTime()) continue;
           if (Number.isFinite(scheduled) && now.getTime() >= scheduled) {
             shouldSend = true;
             subject = `🎯 Goal Reminder: ${goal.title}`;
@@ -157,12 +160,14 @@ export default async function(req) {
         if (!fresh || fields.some(key => fresh[key] !== reminder[key])) continue;
         const updates = { last_sent: now.toISOString() };
         if (reminder.frequency === 'once') updates.active = false;
-        else if (reminder.reminder_type === 'custom' && reminder.frequency === 'daily') {
-          // An interval job can run hours late. Anchor tomorrow to the chosen
-          // wall time, skipping missed days without drifting to the job hour.
+        else if (customDaily) {
+          // Start with today's local slot if delivery crossed midnight. Advance
+          // again only if that slot has passed, always using the original hour.
           const scheduled = new Date(reminder.next_send_date);
-          const missed = Math.round((dateStamp(today) - dateStamp(dayKey(scheduled, zone))) / DAY);
-          updates.next_send_date = nextSendDate('daily', scheduled, zone, missed);
+          const days = Math.round((dateStamp(today) - dateStamp(dayKey(scheduled, zone))) / DAY);
+          const next = nextSendDate('daily', scheduled, zone, Math.max(0, days - 1));
+          updates.next_send_date = Date.parse(next) > now.getTime()
+            ? next : nextSendDate('daily', scheduled, zone, days);
         } else updates.next_send_date = nextSendDate(reminder.frequency, now, zone);
 
         if (reminder.notification_method === 'email' || reminder.notification_method === 'both') {

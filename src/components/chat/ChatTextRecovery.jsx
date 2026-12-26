@@ -34,6 +34,8 @@ export default function ChatTextRecovery({ listRef, slot, language, text, restor
     slot.read().then(draft => {
       if (active && draft?.auto === true && draft.requestId === 'composer' &&
           typeof draft.text === 'string' && draft.text.trim() && restoreRef.current(draft.text)) {
+        // KeepDraft immediately re-saves the restored text with this flag.
+        setAuto(true);
         setOffer(false);
       }
     }).catch(() => { /* Keep manual recovery available. */ });

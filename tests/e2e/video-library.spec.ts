@@ -288,3 +288,66 @@ test('a preview handoff stops before media on a mismatch and opens the same film
   await expect.poll(() => media.includes('/library-v1/MP08.mp4')).toBe(true);
   await expect(page.locator('a[href*="media.mindful-path.me"]')).toHaveCount(0);
 });
+
+test('MP36 waits for the saved mood and preserves unedited fields on submission', async ({ page }) => {
+  await member(page);
+  const saved = { id: 'today', mood: 'good', energy_level: 'high', stress_level: 2, notes: 'Synthetic mood note' };
+  const writes: { path: string, data: unknown }[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/entities\/MoodEntry(?:[/?]|$)/, async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (req.method() === 'GET') {
+      const { date } = JSON.parse(url.searchParams.get('q') || '{}');
+      if (!date) return route.fallback();
+      await gate;
+      return route.fulfill({ json: [{ ...saved, date }] });
+    }
+    writes.push({ path: url.pathname, data: req.postDataJSON() });
+    return route.fulfill({ json: { ...saved, ...req.postDataJSON() } });
+  });
+  await page.goto('/VideoPlayer?film=MP36');
+  const reading = page.waitForRequest(req => {
+    const url = new URL(req.url());
+    return url.pathname.endsWith('/entities/MoodEntry') && !!JSON.parse(url.searchParams.get('q') || '{}').date;
+  });
+  await page.locator('aside a[href="/Home"]').click();
+  await reading;
+  const notes = page.locator('#home-checkin-notes');
+  try {
+    await expect(page.getByTestId('daily-path')).toBeAttached();
+    expect(await notes.count()).toBe(0);
+  } finally {
+    release();
+  }
+  await expect(notes).toHaveValue(saved.notes);
+  await expect(page.locator('#home-checkin-energy')).toHaveValue('high');
+  await expect(page.locator('#home-checkin-stress')).toHaveValue('2');
+  const dialog = page.getByRole('dialog').filter({ has: notes });
+  await dialog.getByRole('button', { name: 'Okay', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save check-in', exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0].path).toMatch(/\/MoodEntry\/today$/);
+  expect(writes[0].data).toMatchObject({ mood: 'okay', notes: saved.notes, energy_level: 'high', stress_level: 2 });
+});
+
+test('MP36 waits through a mood read failure and opens a new check-in after a successful empty retry', async ({ page }) => {
+  await member(page);
+  let failed = true;
+  await page.route(/\/entities\/MoodEntry(?:[/?]|$)/, route => {
+    const url = new URL(route.request().url());
+    if (!JSON.parse(url.searchParams.get('q') || '{}').date) return route.fallback();
+    return failed ? route.fulfill({ status: 503, json: { message: 'Synthetic failure' } }) : route.fulfill({ json: [] });
+  });
+  await page.goto('/VideoPlayer?film=MP36');
+  await page.locator('aside a[href="/Home"]').click();
+  const retry = page.getByRole('alert').filter({ hasText: 'Some of your activity could not be loaded' })
+    .getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('#home-checkin-notes')).toHaveCount(0);
+  failed = false;
+  await retry.click();
+  await expect(page.locator('#home-checkin-notes')).toHaveValue('');
+  await expect(page.locator('#home-checkin-energy')).toHaveValue('moderate');
+});

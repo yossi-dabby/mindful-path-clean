@@ -38,7 +38,8 @@ export default function Home() {
   const { personal } = useMemberOptions();
   const [user, setUser] = useState(null);
   const location = useLocation();
-  const [showMoodCheckIn, setShowMoodCheckIn] = useState(location.state?.videoCheckIn === true);
+  const fromVideo = location.state?.videoCheckIn === true;
+  const [checkInStatus, setCheckInStatus] = useState(fromVideo ? 'waiting' : 'closed');
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showReflection, setShowReflection] = useState(false);
   const [showDailyRecords, setShowDailyRecords] = useState(false);
@@ -58,8 +59,12 @@ export default function Home() {
     return () => { active = false; };
   }, []);
 
-  const { data: todayMood, isLoading: moodPending, isError: moodError, refetch: refetchMood } = useQuery({
+  const {
+    data: todayMood, isLoading: moodPending, isError: moodError, refetch: refetchMood,
+    isSuccess: moodReady, fetchStatus: moodFetchStatus,
+  } = useQuery({
     queryKey: ['todayMood'],
+    refetchOnMount: fromVideo ? 'always' : true,
     queryFn: async () => {
       const today = localCalendarDate();
       const moods = await base44.entities.MoodEntry.filter({ date: today }, '-created_date', 1);
@@ -68,6 +73,14 @@ export default function Home() {
     staleTime: 1000 * 60 * 5,
     refetchOnWindowFocus: false
   });
+
+  // The form initializes its fields once. Wait for a successful read (including
+  // an empty day), then keep edits mounted through any background refetch.
+  useEffect(() => {
+    if (checkInStatus === 'waiting' && moodReady && moodFetchStatus === 'idle') {
+      setCheckInStatus('open');
+    }
+  }, [checkInStatus, moodReady, moodFetchStatus]);
 
   const activity = useActivityProgress();
   const { isError: goalsError, refetch: refetchGoals } = activity.goalsQuery;
@@ -136,7 +149,7 @@ export default function Home() {
       locale: i18n.language || 'en',
       restart: true,
     });
-    setShowMoodCheckIn(true);
+    setCheckInStatus('waiting');
   };
 
   const handleStartExercise = () => {
@@ -365,11 +378,11 @@ export default function Home() {
           <QuickActions />
         </div>
 
-      {showDailyRecords && <DailyRecordsDialog userKey={user?.id || user?.email} onClose={() => setShowDailyRecords(false)} onEditCheckIn={() => setShowMoodCheckIn(true)} />}
+      {showDailyRecords && <DailyRecordsDialog userKey={user?.id || user?.email} onClose={() => setShowDailyRecords(false)} onEditCheckIn={() => setCheckInStatus('waiting')} />}
 
       {/* Mood Check-in Modal */}
-      {showMoodCheckIn &&
-          <HomeDailyCheckIn initialMood={todayMood} onClose={() => setShowMoodCheckIn(false)} />
+      {checkInStatus === 'open' &&
+          <HomeDailyCheckIn initialMood={todayMood} onClose={() => setCheckInStatus('closed')} />
           }
 
       {/* Exercise Modal */}

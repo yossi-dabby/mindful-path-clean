@@ -83,3 +83,23 @@ export function prepareGoalReminder(draft, goal, now = new Date()) {
   } else if (type !== 'weekly_checkin') throw new Error('REMINDER_TYPE_INVALID');
   return result;
 }
+
+
+// Daily reminders recur at a wall-clock time. Their next dates and UTC offsets
+// can differ when a previous occurrence is pending or daylight saving changes.
+export function hasActiveDailyDuplicate(reminders, candidate) {
+  if (candidate?.reminder_type !== 'custom' || candidate.frequency !== 'daily') return false;
+  const message = candidate.custom_message?.trim();
+  const next = Date.parse(candidate.next_send_date);
+  if (!message || !Number.isFinite(next)) return false;
+  const zone = candidate.time_zone || 'UTC';
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  const time = clock.format(next);
+  return reminders.some(row => row.active === true && (!candidate.id || row.id !== candidate.id) &&
+    row.goal_id === candidate.goal_id && row.reminder_type === 'custom' && row.frequency === 'daily' &&
+    row.notification_method === candidate.notification_method && row.custom_message?.trim() === message &&
+    (row.time_zone || 'UTC') === zone && Number.isFinite(Date.parse(row.next_send_date)) &&
+    clock.format(Date.parse(row.next_send_date)) === time);
+}

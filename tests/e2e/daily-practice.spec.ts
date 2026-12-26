@@ -52,3 +52,56 @@ test('Daily practice shortcut and custom daily reminders use the same schedule',
   await page.getByRole('switch', { name: /Custom/ }).click();
   await expect.poll(() => db.GoalReminder[0].active).toBe(false);
 });
+
+test('Daily practice rejects a matching active reminder after reload but accepts a different time', async ({ page }) => {
+  test.setTimeout(60000);
+  const { db, writes } = await preparePathStage3(page);
+  const open = () => page.getByRole('button', { name: 'Reminders', exact: true }).first().click();
+  const shortcut = page.getByRole('button', { name: 'Daily practice', exact: true });
+  const time = page.locator('#goal-reminder-time');
+  const create = page.getByRole('button', { name: 'Create reminder', exact: true });
+  const saves = () => writes.filter(w => w.entity === 'GoalReminder' && w.method === 'POST');
+  await page.goto('/Goals');
+  await open();
+  await shortcut.click();
+  await time.fill('2038-04-08T11:15');
+  await create.click();
+  await expect(shortcut).toBeVisible();
+  await expect.poll(saves).toHaveLength(1);
+  await page.reload();
+  await open();
+  await expect(page.getByTestId('goal-schedule')).toHaveCount(1);
+  await shortcut.click();
+  await time.fill('2038-04-08T11:15');
+  await create.click();
+  await expect(page.getByRole('alert').filter({ hasText: /already active/i })).toBeVisible();
+  expect(saves()).toHaveLength(1);
+  expect(db.GoalReminder).toHaveLength(1);
+  await expect(time).toHaveValue('2038-04-08T11:15');
+  await time.fill('2038-04-08T12:15');
+  await create.click();
+  await expect(shortcut).toBeVisible();
+  await expect.poll(saves).toHaveLength(2);
+  await expect(page.getByTestId('goal-schedule')).toHaveCount(2);
+});
+
+test('a paused daily duplicate cannot be reactivated while the original is active in Hebrew', async ({ page }) => {
+  test.setTimeout(60000);
+  const { db, writes } = await preparePathStage3(page, { language: 'he' });
+  const reminder = {
+    goal_id: 'qa-active', frequency: 'daily', reminder_type: 'custom', notification_method: 'in_app',
+    custom_message: 'תרגול יומי', next_send_date: '2038-04-08T10:15:00Z', time_zone: 'Asia/Jerusalem',
+  };
+  db.GoalReminder.push({ ...reminder, id: 'first', active: true }, { ...reminder, id: 'second', active: false });
+  await page.goto('/Goals');
+  await page.getByRole('button', { name: 'תזכורות', exact: true }).first().click();
+  const switches = page.getByRole('switch', { name: /מותאם אישית/ });
+  await switches.nth(1).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'כבר יש תזכורת יומית' })).toBeVisible();
+  await expect(switches.nth(1)).not.toBeChecked();
+  expect(writes.filter(w => w.entity === 'GoalReminder')).toHaveLength(0);
+  await switches.first().click();
+  await expect.poll(() => db.GoalReminder[0].active).toBe(false);
+  await switches.nth(1).click();
+  await expect.poll(() => db.GoalReminder.map(r => r.active)).toEqual([false, true]);
+});

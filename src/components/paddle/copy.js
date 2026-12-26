@@ -1,0 +1,16 @@
+// Shared billing terms only. Do not advertise additional benefits until approved.
+const translations = {
+  en: ['Choose your plan','Monthly','Yearly','Subscribe','Manage billing','Account','View plans','Payments by Paddle','Manage your subscription','View invoices','Advanced Analytics','We could not load billing. Please try again.','Try again','Welcome','Checking subscription status…','Subscription active','No active plan confirmed','View account','Plans'],
+  he: ['בחירת מסלול','חודשי','שנתי','הצטרפות','ניהול המנוי','החשבון שלי','לכל המסלולים','תשלום באמצעות Paddle','ניהול המנוי','צפייה בחשבוניות','ניתוח נתונים מתקדם','לא הצלחנו לטעון את פרטי המנוי. אפשר לנסות שוב.','ניסיון חוזר','ברוכים הבאים','בודקים את מצב המנוי…','המנוי פעיל','טרם התקבל אישור למנוי פעיל','לחשבון שלי','מסלולים'],
+  es: ['Elige tu plan','Mensual','Anual','Suscribirme','Gestionar pagos','Cuenta','Ver planes','Pagos con Paddle','Gestionar la suscripción','Ver facturas','Análisis avanzado','No se pudo cargar la información.','Reintentar','Te damos la bienvenida','Comprobando la suscripción…','Suscripción activa','Sin plan activo confirmado','Ver cuenta','Planes'],
+  fr: ['Choisissez votre formule','Mensuel','Annuel','Souscrire','Gérer la facturation','Compte','Voir les formules','Paiements via Paddle','Gérer son abonnement','Voir ses factures','Analyses avancées','Impossible de charger les informations.','Réessayer','Bienvenue','Vérification en cours…','Abonnement actif','Aucune formule active confirmée','Voir mon compte','Formules'],
+  de: ['Tarif wählen','Monatlich','Jährlich','Abonnieren','Zahlungen verwalten','Konto','Tarife ansehen','Zahlung über Paddle','Abo verwalten','Rechnungen ansehen','Erweiterte Analysen','Abrechnungsdaten nicht verfügbar.','Erneut versuchen','Willkommen','Abo wird geprüft…','Abo aktiv','Kein aktives Abo bestätigt','Zum Konto','Tarife'],
+  it: ['Scegli il piano','Mensile','Annuale','Abbonati','Gestisci pagamenti','Account','Vedi piani','Pagamenti con Paddle','Gestisci abbonamento','Vedi fatture','Analisi avanzate','Dati di fatturazione non disponibili.','Riprova','Benvenuto','Verifica in corso…','Abbonamento attivo','Nessun piano attivo confermato','Vedi account','Piani'],
+  pt: ['Escolha o plano','Mensal','Anual','Subscrever','Gerir pagamentos','Conta','Ver planos','Pagamentos via Paddle','Gerir subscrição','Ver faturas','Análise avançada','Não foi possível obter os dados.','Tentar de novo','Boas-vindas','A verificar a subscrição…','Subscrição ativa','Sem plano ativo confirmado','Ver conta','Planos'],
+};
+export function billingCopy(locale) {
+  const [choose, month, year, subscribe, manage, account, view, payments, subscription, invoices, analytics,
+    failed, retry, welcome, checking, active, pending, profile, plans] = translations[locale] || translations.en;
+  return { choose, month, year, subscribe, manage, account, view, payments, subscription, invoices, analytics,
+    failed, retry, welcome, checking, active, pending, profile, plans };
+}

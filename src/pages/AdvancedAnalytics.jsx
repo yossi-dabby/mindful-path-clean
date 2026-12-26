@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Activity, Brain, Target, Download, ArrowLeft } from 'lucide-react';
+import { paddleWeb, callBilling } from '@/components/paddle/paddleClient';
 import PremiumBadge from '@/components/subscription/PremiumBadge';
 import PremiumPaywall from '@/components/subscription/PremiumPaywall';
 import { isPremiumSubscription } from '@/components/subscription/subscriptionReadiness';
@@ -32,7 +33,12 @@ export default function AdvancedAnalytics() {
     queryFn: async () => (await base44.entities.Subscription.filter({ created_by: user.email }, '-updated_date', 1))[0] || null,
     staleTime: 30000, refetchInterval: 30000, refetchOnWindowFocus: true,
   });
-  const isPremium = !subscriptionQuery.isError && isPremiumSubscription(subscriptionQuery.data, now.getTime());
+  const paddleStatus = useQuery({
+    queryKey: ['paddle', 'access', user?.id], enabled: paddleWeb && Boolean(user?.id),
+    queryFn: () => callBilling('status'), retry: false, refetchInterval: 30000, refetchOnWindowFocus: true,
+  });
+  const isPremium = (!subscriptionQuery.isError && isPremiumSubscription(subscriptionQuery.data, now.getTime())) ||
+    (paddleWeb && !paddleStatus.isError && paddleStatus.data?.analytics === true);
   const dataQuery = usePersonalAnalytics(user, windowRange, isPremium);
   const analytics = useMemo(() => calculatePersonalAnalytics({ ...dataQuery.data, window: windowRange }), [dataQuery.data, windowRange.start, windowRange.end]);
   useEffect(() => {
@@ -55,7 +61,7 @@ export default function AdvancedAnalytics() {
     document.body.appendChild(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const panel = { unlocked: isPremium, onUnlock: () => setShowPaywall(true), unlockLabel: t('advanced_analytics.go_premium') };
+  const panel = { unlocked: isPremium, onUnlock: () => paddleWeb ? window.location.assign('/plans') : setShowPaywall(true), unlockLabel: t('advanced_analytics.go_premium') };
   const busy = subscriptionQuery.isPending || (isPremium && dataQuery.isPending);
   const error = subscriptionQuery.isError || (isPremium && dataQuery.isError);
   const chartProps = { empty: copy.empty, locale };

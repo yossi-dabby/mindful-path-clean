@@ -1,0 +1,52 @@
+.mp-billing {
+  --ink: #173f3e; --green: #146251;
+  background: radial-gradient(ellipse at 68% 0, #e3f2e9, transparent 58%), #faf9f4;
+  color: var(--ink); min-height: 100dvh; text-align: center;
+  padding: max(26px, env(safe-area-inset-top)) 5vw 5rem;
+}
+.mp-billing header, .mp-plans { max-width: 1080px; margin-inline: auto; }
+.mp-billing header, .mp-billing header a, .mp-action, .mp-secure, .mp-plans li {
+  display:flex; align-items:center; gap:10px;
+}
+.mp-billing header { justify-content:space-between; margin-bottom:clamp(2rem,6vh,6rem); }
+.mp-billing a { font-weight:600; color:inherit; text-decoration:underline; text-underline-offset:5px; }
+.mp-billing header a:first-child { text-decoration:none; font-size:1.2rem; }
+.mp-billing h1, .mp-billing h2 { font-weight:600; letter-spacing:-.03em; line-height:1.18; }
+.mp-billing h1 { font-size:clamp(2rem,4vw,3.8rem); margin-bottom:1.6rem; text-wrap:balance; }
+.mp-billing button { font:inherit; font-weight:600; cursor:pointer; min-height:46px; }
+.mp-billing button:disabled { opacity:.65; cursor:wait; }
+.mp-billing :focus-visible { outline:3px solid #cf8b3d; outline-offset:4px; }
+.mp-period { display:inline-flex; padding:5px; background:#dfeae2; border-radius:40px; margin-bottom:2.5rem; }
+.mp-period button {padding:0 1.5rem; border-radius:36px; min-width:110px;}
+.mp-period button[aria-pressed=true] { background:white; box-shadow:0 3px 10px #173f3e18; }
+.mp-plans { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; text-align:start; }
+.mp-plans article { display:flex; flex-direction:column; padding:clamp(20px,2.3vw,36px); border-radius:26px;
+  border:1px solid #d6e3dc; background:white; box-shadow:0 12px 30px #19393409; }
+.mp-plans article[data-plan=Pro] { background:#164941; color:#fff; border-color:#164941; }
+.mp-symbol {color:#23554b; background:#e9f3e9; padding:13px; border-radius:50%; align-self:flex-start;}
+[data-plan=Pro] .mp-symbol {background:#d1efd9;}
+[data-plan=Advanced] .mp-symbol {background:#fcebd0; color:#784020;}
+.mp-plans h2 { margin:24px 0 8px; font-size:1.6rem; }
+.mp-price { font-size:clamp(1.55rem,2.6vw,2.45rem); font-weight:700; overflow-wrap:anywhere; }
+.mp-price small {font-size:.9rem; font-weight:500; opacity:.85;}
+.mp-plans ul {flex:1; border-top:1px solid #93b3aa77; padding-top:16px; margin:20px 0 28px; list-style:none;}
+.mp-plans li {padding-block:6px;}
+.mp-plans li svg {flex-shrink:0;}
+.mp-action {justify-content:center; color:white; background:var(--green); padding:12px 18px; border-radius:14px; margin-inline:auto; }
+.mp-plans .mp-action {width:100%;}
+[data-plan=Pro] .mp-action {background:#d1efd9; color:#133e33;}
+.mp-action:hover {filter:brightness(1.12);}
+.mp-secure { justify-content:center; font-size:.92rem; margin:2rem auto; }
+.mp-status {max-width:620px; margin:auto; padding:36px; background:white; border-radius:26px;display:grid; gap:25px;}
+.mp-status h1 {margin-bottom:0;}
+@media (max-width:800px) {
+  .mp-plans { grid-template-columns:1fr; max-width:470px; }
+  .mp-plans article {padding:24px;}
+  .mp-billing header {gap:8px; flex-wrap:wrap;}
+  .mp-billing header a:first-child {font-size:1rem;}
+  .mp-period button {min-width:0; padding:0 1.2rem;}
+}
+/* Ignore global heading and muted small-text colors on the dark plan card. */
+.mp-billing :is(h1,h2,small,p,li) {color:inherit;}
+.mp-plans article[data-plan=Pro] small {opacity:1;}
+.mp-status p {color:var(--ink);}

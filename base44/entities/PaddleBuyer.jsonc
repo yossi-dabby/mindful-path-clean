@@ -1,0 +1,30 @@
+{
+  "name": "PaddleBuyer",
+  "type": "object",
+  "properties": {
+    "environment": {
+      "type": "string",
+      "enum": [
+        "live",
+        "sandbox"
+      ]
+    },
+    "owner_user_id": {
+      "type": "string"
+    },
+    "customer_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "environment",
+    "owner_user_id",
+    "customer_id"
+  ],
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

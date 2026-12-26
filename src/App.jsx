@@ -33,6 +33,8 @@ import React, { lazy, Suspense } from 'react';
 const KnowledgeStudio = lazy(() => import('./pages/KnowledgeStudio'));
 const AdminFeatureFlags = lazy(() => import('./pages/AdminFeatureFlags'));
 const TherapistTraining = lazy(() => import('./pages/TherapistTraining'));
+import { paddleWeb } from './components/paddle/paddleClient';
+const PaddlePage = lazy(() => import('./components/paddle/PaddlePage'));
 const PdfViewer = lazy(() => import('./pages/PdfViewer'));
 
 /** Fallback shown while a lazy-loaded page chunk is being fetched.
@@ -137,6 +139,9 @@ const AuthenticatedApp = () => {
           {/* Every app route is gated by ProtectedRoute: unauthenticated users
               are redirected to /login instead of hitting an external firewall. */}
           <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
+            {paddleWeb && ['plans', 'welcome', 'billing'].map(view => (
+              <Route key={view} path={'/' + view} element={<PaddlePage key={view} view={view} />} />
+            ))}
             <Route path="/" element={
               <LayoutWrapper currentPageName={mainPageKey}>
                 <MainPage key={user?.id} />

@@ -48,6 +48,11 @@ describe('Member video catalog', () => {
     expect(playhead(catalog.byId.get('MP08'), { progress: 75, resume_fraction }))
       .toEqual({ percent: 75, fraction, elapsed });
   });
+  it('keeps exact whole-second labels on legacy records without a resume position', () => {
+    expect(playhead(catalog.byId.get('MP08'), { progress: 35 })).toEqual({
+      percent: 35, fraction: 0.35, elapsed: '01:03',
+    });
+  });
   it('preserves a completed replay position without marking the episode unfinished', () => {
     expect(playhead(catalog.byId.get('MP08'), { progress: 100, completed: true, resume_fraction: 0.25 }))
       .toEqual({ percent: 0, fraction: 0.25, elapsed: '00:45' });

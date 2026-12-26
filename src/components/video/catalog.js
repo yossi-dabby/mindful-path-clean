@@ -19,8 +19,10 @@ export function playhead(item, record) {
   const percent = record && !record.completed && Number.isFinite(record.progress)
     ? Math.max(0, Math.min(100, record.progress)) : 0;
   // A backward seek changes the resume point, including zero, but not the watched bar.
-  const fraction = Number.isFinite(saved) && saved >= 0 && saved < 1 ? saved : percent / 100;
-  return { percent, fraction, elapsed: stamp(item.duration * fraction) };
+  if (Number.isFinite(saved) && saved >= 0 && saved < 1) {
+    return { percent, fraction: saved, elapsed: stamp(item.duration * saved) };
+  }
+  return { percent, fraction: percent / 100, elapsed: stamp(item.duration * percent / 100) };
 }
 
 export function libraryCatalog(language) {

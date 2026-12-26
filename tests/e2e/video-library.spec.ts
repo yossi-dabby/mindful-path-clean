@@ -246,6 +246,27 @@ for (const language of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
   });
 }
 
+test('a backward seek keeps the watched bar on the library, collection and episode', async ({ page }) => {
+  const { rows } = await member(page);
+  const row = rows.VideoProgress[0];
+  Object.assign(row, { progress: 75, resume_fraction: 0.21 });
+  await page.goto('/Videos');
+  const hero = page.locator('section').filter({ has: page.locator('a[href$="film=MP08"]') });
+  const collection = page.locator('a[href$="series=2"]');
+  for (const card of [hero, collection]) {
+    await expect(card).toContainText('00:37');
+    await expect(card.locator('[style*="width: 75%"]')).toHaveCount(1);
+  }
+  await collection.click();
+  const episode = page.locator('[data-film=MP08]');
+  await expect(episode).toContainText('00:37');
+  await expect(episode.locator('[style*="width: 75%"]')).toHaveCount(1);
+  row.resume_fraction = 0;
+  await page.reload();
+  await expect(episode).toContainText('00:00');
+  await expect(episode.locator('[style*="width: 75%"]')).toHaveCount(1);
+});
+
 test('paused seeks persist on reload in both directions without losing watched progress', async ({ page }) => {
   const { rows } = await member(page);
   await page.route('https://media.mindful-path.me/**', route => {

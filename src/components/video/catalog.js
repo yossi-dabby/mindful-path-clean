@@ -16,11 +16,12 @@ const related = [1,4,15,8,12,9,2,5,13,7,17,20,11,10,14,21,16];
 
 export function playhead(item, record) {
   const saved = record?.resume_fraction;
-  if (Number.isFinite(saved) && saved >= 0 && saved < 1) {
-    return { percent: saved * 100, fraction: saved, elapsed: stamp(item.duration * saved) };
-  }
   const percent = record && !record.completed && Number.isFinite(record.progress)
     ? Math.max(0, Math.min(100, record.progress)) : 0;
+  // A backward seek changes the resume point, including zero, but not the watched bar.
+  if (Number.isFinite(saved) && saved >= 0 && saved < 1) {
+    return { percent, fraction: saved, elapsed: stamp(item.duration * saved) };
+  }
   return { percent, fraction: percent / 100, elapsed: stamp(item.duration * percent / 100) };
 }
 

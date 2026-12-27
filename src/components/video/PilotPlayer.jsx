@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { pauseVideoOnBackground } from '../../lib/videoLifecycle';
 import { LoaderCircle } from 'lucide-react';
 import { videoLibraryCopy } from '../i18n/videoLibraryCopy';
-import { captionPreference, captions, openPilot, pilotLabels, rememberCaption } from './pilot';
+import { captionPreference, availableCaptions, openPilot, pilotLabels, rememberCaption } from './pilot';
 
 function Loading({ children }) {
   return <p className="flex items-center justify-center gap-2 p-3 text-sm" role="status">
@@ -13,7 +13,8 @@ function Loading({ children }) {
 export default function PilotPlayer({ locale, viewerId, open = openPilot, item, poster, onTime, resume = 0 }) {
   const ui = pilotLabels(locale);
   const portrait = Boolean(item?.topic);
-  const [language, setLanguage] = useState(() => captionPreference(viewerId, ui.initial));
+  const captions = availableCaptions(item?.id);
+  const [language, setLanguage] = useState(() => captionPreference(viewerId, ui.initial, item?.id));
   const [waiting, setWaiting] = useState(true);
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackAttempt, setTrackAttempt] = useState(0);
@@ -136,7 +137,7 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
       element.track.mode = 'disabled';
       element.remove();
     };
-  }, [language, source, error, trackAttempt, portrait]);
+  }, [language, source, error, trackAttempt, portrait, captions]);
 
   const retry = () => {
     started.current = performance.now();
@@ -209,7 +210,7 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
           <output dir="ltr" className="text-xs tabular-nums">{source.progressive ? 'Stream' : 'Full'} · {ready} s</output>}
         <label className="flex max-w-full flex-wrap items-center gap-3">{ui.label}
           <select value={language} onChange={e => {
-            rememberCaption(viewerId, e.target.value);
+            rememberCaption(viewerId, e.target.value, item?.id);
             setLanguage(e.target.value);
           }}
             className="min-h-11 rounded-xl border border-border bg-background px-3 text-base">

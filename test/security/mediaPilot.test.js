@@ -85,7 +85,20 @@ describe('Registered library access', () => {
   const member = { ...me, role: 'user' };
   const root = '/library-v1/';
   const path = root + 'MP21.mp4';
-  it('maps exactly 73 films, 438 subtitles and ten art bundles to their private keys', async () => {
+  it('gates tutorials, captions and artwork before touching R2 and supports member seeking', async () => {
+    const denied = prepare(member, { ...grant, eligible: false });
+    for (const name of ['TC08.mp4', 'TC08.en.vtt', 'TC08.he.vtt', 'covers10.json']) {
+      expect((await denied.run(root + name)).status).toBe(401);
+      expect((await denied.run(root + name, auth)).status).toBe(403);
+    }
+    expect(denied.bucket.head).not.toHaveBeenCalled();
+    const { run } = prepare(member);
+    const part = await run(root + 'TC08.mp4', { ...auth, Range: 'bytes=2-5' });
+    expect(part.status).toBe(206);
+    expect(await part.text()).toBe('2345');
+    expect(part.headers.get('Cache-Control')).toContain('no-store');
+  });
+  it('maps exactly 83 films, 508 subtitles and eleven art bundles to their private keys', async () => {
     const { libraryCatalog } = await import('../../src/components/video/catalog.js');
     const { items } = libraryCatalog('en');
     const { run, bucket } = prepare(member);
@@ -94,8 +107,9 @@ describe('Registered library access', () => {
       files.set(item.id + '.mp4', item.file && 'legacy-cbt/' + item.file);
       for (const lang of ['he', 'es', 'fr', 'de', 'it', 'pt']) files.set(item.id + '.' + lang + '.vtt', null);
     }
-    for (let i = 0; i < 10; i++) files.set('covers' + i + '.json', null);
-    expect(files.size).toBe(521);
+    for (let i = 1; i <= 10; i++) files.set('TC' + String(i).padStart(2, '0') + '.en.vtt', null);
+    for (let i = 0; i <= 10; i++) files.set('covers' + i + '.json', null);
+    expect(files.size).toBe(602);
     for (const [name, legacy] of files) {
       const response = await run(root + name, { ...auth, Origin: 'https://localhost' }, 'HEAD');
       expect(response.status, name).toBe(200);
@@ -133,11 +147,11 @@ describe('Registered library access', () => {
   });
   it('rejects anonymous, cross-site, invalid or non-catalog objects before storage', async () => {
     const { run, bucket } = prepare(member);
-    for (const name of ['MP00.mp4','MP57.mp4','MP99.mp4','MP01.en.vtt','CB18.mp4','CB00.he.vtt','CB18.fr.vtt','CB01.en.vtt','CB01.HE.vtt','CB01.he.vtt?x=1','CB00.mp4','covers10.json',
+    for (const name of ['MP00.mp4','MP57.mp4','MP99.mp4','MP01.en.vtt','CB18.mp4','CB00.he.vtt','CB18.fr.vtt','CB01.en.vtt','CB01.HE.vtt','CB01.he.vtt?x=1','CB00.mp4','covers11.json','TC00.mp4','TC11.mp4','TC1.mp4','TC08.xx.vtt','TC08.en.vtt?x=1',
       'MP01.mp4?x=1','legacy-cbt/CB01.mp4','MP01-v1.mp4','%2FMP01.mp4']) {
       expect((await run(root + name, auth)).status, name).toBe(404);
     }
-    for (const name of ['MP01.he.vtt','MP21.mp4','MP22.mp4','MP56.mp4','MP56.pt.vtt','covers9.json','CB01.mp4','CB01.he.vtt','CB17.pt.vtt','covers2.json']) {
+    for (const name of ['MP01.he.vtt','MP21.mp4','MP22.mp4','MP56.mp4','MP56.pt.vtt','covers9.json','TC10.mp4','TC01.en.vtt','covers10.json','CB01.mp4','CB01.he.vtt','CB17.pt.vtt','covers2.json']) {
       expect((await run(root + name)).status).toBe(401);
       expect((await run(root + name, { ...auth, Origin: 'https://elsewhere.invalid' })).status).toBe(403);
     }

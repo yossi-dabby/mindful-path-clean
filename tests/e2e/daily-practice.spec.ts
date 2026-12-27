@@ -105,3 +105,80 @@ test('a paused daily duplicate cannot be reactivated while the original is activ
   await switches.nth(1).click();
   await expect.poll(() => db.GoalReminder.map(r => r.active)).toEqual([false, true]);
 });
+
+test.describe('a matching daily reminder is off', () => {
+  test.use({ timezoneId: 'Asia/Jerusalem' });
+  for (const language of ['en', 'he']) {
+    test('cancel, revalidate and reactivate the same reminder after reload in ' + language, async ({ page }) => {
+      test.setTimeout(60000);
+      const { db, writes } = await preparePathStage3(page, { language });
+      const english = language === 'en';
+      const label = english ? 'Daily practice' : 'תרגול יומי';
+      const original = {
+        id: 'paused', goal_id: 'qa-active', frequency: 'daily', reminder_type: 'custom',
+        notification_method: 'in_app', custom_message: label, active: false,
+        time_zone: 'Asia/Jerusalem', next_send_date: '2026-12-25T07:00:00.000Z',
+        last_sent: '2026-12-24T07:05:00.000Z',
+      };
+      db.GoalReminder.push({ ...original });
+      const changes = () => writes.filter(w => w.entity === 'GoalReminder');
+      const open = () => page.getByRole('button', { name: english ? 'Reminders' : 'תזכורות', exact: true }).first().click();
+      const shortcut = page.getByRole('button', { name: label, exact: true });
+      const time = page.locator('#goal-reminder-time');
+      const submit = page.getByTestId('goal-reminder-submit');
+      const confirm = page.getByRole('button', { name: english ? 'Reactivate' : 'הפעלה מחדש', exact: true });
+      const request = async () => {
+        await shortcut.click();
+        await time.fill('2038-01-15T09:00');
+        await submit.click();
+        await expect(page.getByRole('alert').filter({ hasText: english ? /reminder is off/ : /כבויה/ })).toBeVisible();
+        await expect(confirm).toBeEnabled();
+        expect(changes()).toHaveLength(0);
+      };
+      await page.goto('/Goals');
+      await open();
+      await request();
+      await page.getByTestId('goal-reminder-cancel').click();
+      expect(db.GoalReminder).toEqual([original]);
+      await page.reload();
+      await open();
+      await request();
+      await time.fill('2038-01-15T10:00');
+      await expect(confirm).toHaveCount(0);
+      await time.fill('2038-01-15T09:00');
+      await submit.click();
+      await confirm.click();
+      await expect(shortcut).toBeVisible();
+      expect(changes()).toHaveLength(1);
+      expect(changes()[0].method).not.toBe('POST');
+      const expected = { ...original, active: true, next_send_date: '2038-01-15T07:00:00.000Z' };
+      expect(db.GoalReminder).toEqual([expected]);
+      await page.reload();
+      await open();
+      await expect(page.getByTestId('goal-schedule')).toHaveCount(1);
+      await expect(page.getByRole('switch', { name: english ? /Custom/ : /מותאם אישית/ })).toBeChecked();
+      expect(db.GoalReminder).toEqual([expected]);
+    });
+  }
+
+  test('a replacement row cannot inherit prior consent', async ({ page }) => {
+    const { db, writes } = await preparePathStage3(page);
+    db.GoalReminder.push({
+      id: 'old', goal_id: 'qa-active', frequency: 'daily', reminder_type: 'custom', active: false,
+      notification_method: 'in_app', custom_message: 'Daily practice', time_zone: 'Asia/Jerusalem',
+      next_send_date: '2026-12-25T07:00:00.000Z',
+    });
+    await page.goto('/Goals');
+    await page.getByRole('button', { name: 'Reminders', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Daily practice', exact: true }).click();
+    await page.locator('#goal-reminder-time').fill('2038-01-15T09:00');
+    await page.getByTestId('goal-reminder-submit').click();
+    const confirm = page.getByRole('button', { name: 'Reactivate', exact: true });
+    await expect(confirm).toBeEnabled();
+    db.GoalReminder[0].id = 'replacement';
+    await confirm.click();
+    await expect(page.getByRole('alert').filter({ hasText: /could not save/i })).toBeVisible();
+    expect(writes.filter(w => w.entity === 'GoalReminder')).toHaveLength(0);
+    expect(db.GoalReminder[0].active).toBe(false);
+  });
+});

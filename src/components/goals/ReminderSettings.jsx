@@ -3,7 +3,7 @@ import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
-import { getGoalReminderCopy, hasActiveDailyDuplicate, prepareGoalReminder, localReminderInput } from '@/lib/goalReminderForm';
+import { getGoalReminderCopy, dailyReminderConflict, prepareGoalReminder, localReminderInput } from '@/lib/goalReminderForm';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,26 +34,30 @@ const FREQUENCY_OPTIONS = [
   { value: 'monthly', label: 'Monthly' },
 ];
 
+const initialDraft = {
+  reminder_type: 'goal_deadline', days_before: 3, notification_method: 'both', frequency: 'once', active: true
+};
+
 export default function ReminderSettings({ goal, onClose }) {
   const { t, i18n } = useTranslation();
   const copy = getGoalReminderCopy(i18n.resolvedLanguage || i18n.language);
   const { time } = useMemberOptions();
   const [formError, setFormError] = useState(false);
-  const [duplicate, setDuplicate] = useState(false);
+  const [conflict, setConflict] = useState(null);
   const [checking, setChecking] = useState(false);
   const saving = useRef(false);
   const [showAddForm, setShowAddForm] = useState(false);
-  const [newReminder, setDraft] = useState({
-    reminder_type: 'goal_deadline',
-    days_before: 3,
-    notification_method: 'both',
-    frequency: 'once',
-    active: true
-  });
+  const [newReminder, setDraft] = useState(initialDraft);
 
   const setNewReminder = (draft) => {
-    setDuplicate(false);
+    setConflict(null);
     setDraft(draft);
+  };
+
+  const closeDraft = () => {
+    setFormError(false);
+    setShowAddForm(false);
+    setNewReminder(initialDraft);
   };
 
   const reminderTypes = REMINDER_TYPE_OPTIONS.map(option => ({ ...option, label: t(`path_ui.${option.value === 'goal_deadline' ? 'deadline' : option.value}`) }));
@@ -81,17 +85,7 @@ export default function ReminderSettings({ goal, onClose }) {
       }, ...old]);
       return { previousReminders };
     },
-    onSuccess: () => {
-      setFormError(false);
-      setShowAddForm(false);
-      setNewReminder({
-        reminder_type: 'goal_deadline',
-        days_before: 3,
-        notification_method: 'both',
-        frequency: 'once',
-        active: true
-      });
-    },
+    onSuccess: closeDraft,
     onError: (_error, _variables, context) => {
       if (context?.previousReminders) {
         queryClient.setQueryData(['goalReminders', goal.id], context.previousReminders);
@@ -103,12 +97,12 @@ export default function ReminderSettings({ goal, onClose }) {
   });
 
   const toggleReminder = useMutation({
-    mutationFn: ({ id, active }) => base44.entities.GoalReminder.update(id, { active }),
-    onMutate: async ({ id, active }) => {
+    mutationFn: ({ id, ...changes }) => base44.entities.GoalReminder.update(id, changes),
+    onMutate: async ({ id, ...changes }) => {
       await queryClient.cancelQueries({ queryKey: ['goalReminders', goal.id] });
       const previousReminders = queryClient.getQueryData(['goalReminders', goal.id]);
       queryClient.setQueryData(['goalReminders', goal.id], (old = []) =>
-        old.map((reminder) => reminder.id === id ? { ...reminder, active } : reminder)
+        old.map((reminder) => reminder.id === id ? { ...reminder, ...changes } : reminder)
       );
       return { previousReminders };
     },
@@ -144,13 +138,18 @@ export default function ReminderSettings({ goal, onClose }) {
 
   // Check the latest goal-scoped list before any optimistic insertion or activation.
   // Do not silently merge, delete or reactivate a user's existing reminder.
-  const saveActive = async (data) => {
+  const saveActive = async (data, confirmedId = null) => {
     if (saving.current || busy) return;
     saving.current = true;
     setFormError(false);
-    setDuplicate(false);
+    setConflict(null);
     try {
-      if (data.reminder_type === 'custom' && data.frequency === 'daily') {
+      const daily = data.reminder_type === 'custom' && data.frequency === 'daily';
+      if (confirmedId && (!daily || data.id)) {
+        setFormError(true);
+        return;
+      }
+      if (daily) {
         setChecking(true);
         const { data: current } = await refetch({ throwOnError: true });
         const candidate = data.id ? current.find(row => row.id === data.id) : { ...data, goal_id: goal.id };
@@ -158,8 +157,26 @@ export default function ReminderSettings({ goal, onClose }) {
           setFormError(true);
           return;
         }
-        if (hasActiveDailyDuplicate(current, candidate)) {
-          setDuplicate(true);
+        const match = dailyReminderConflict(current, candidate);
+        if (match?.kind === 'active') {
+          setConflict(match);
+          return;
+        }
+        if (confirmedId) {
+          // Re-check the exact row after consent. Never create on a stale confirmation.
+          if (match?.kind !== 'paused' || match.id !== confirmedId ||
+              Date.parse(candidate.next_send_date) <= Date.now()) {
+            setFormError(true);
+            return;
+          }
+          await toggleReminder.mutateAsync({
+            id: confirmedId, active: true, next_send_date: candidate.next_send_date
+          });
+          closeDraft();
+          return;
+        }
+        if (match) {
+          setConflict(match);
           return;
         }
       }
@@ -188,9 +205,9 @@ export default function ReminderSettings({ goal, onClose }) {
   const handleAddReminder = () => {
     try {
       const reminderData = prepareGoalReminder(newReminder, goal);
-      saveActive(reminderData);
+      saveActive(reminderData, conflict?.kind === 'paused' ? conflict.id : null);
     } catch {
-      setDuplicate(false);
+      setConflict(null);
       setFormError(true);
     }
   };
@@ -212,8 +229,11 @@ export default function ReminderSettings({ goal, onClose }) {
     return <><Mail className="w-3 h-3" /><AppWindow className="w-3 h-3" /></>;
   };
 
-  const duplicateAlert = duplicate && (
-    <p role="alert" className="text-sm text-destructive">{t('path_ui.duplicate_daily_reminder')}</p>
+  const duplicateAlert = conflict && (
+    <p role="alert" className="text-sm font-medium">
+      {conflict.kind === 'active' ? t('path_ui.duplicate_daily_reminder') :
+        conflict.kind === 'paused' ? copy.reactivatePrompt : copy.multiplePaused}
+    </p>
   );
 
   return (
@@ -284,7 +304,7 @@ export default function ReminderSettings({ goal, onClose }) {
                           checked={reminder.active}
                           disabled={busy}
                           onCheckedChange={(active) => {
-                            setDuplicate(false);
+                            setConflict(null);
                             if (active) saveActive(reminder);
                             else toggleReminder.mutate({ id: reminder.id, active: false });
                           }}
@@ -295,7 +315,7 @@ export default function ReminderSettings({ goal, onClose }) {
                           disabled={busy}
                           onClick={() => {
                             if (confirm(t('path_ui.delete_confirm'))) {
-                              setDuplicate(false);
+                              setConflict(null);
                               deleteReminder.mutate(reminder.id);
                             }
                           }}
@@ -317,7 +337,7 @@ export default function ReminderSettings({ goal, onClose }) {
                 <Button
                   variant="outline"
                   disabled={busy}
-                  onClick={() => { setDuplicate(false); setShowAddForm(true); }}
+                  onClick={() => { setConflict(null); setShowAddForm(true); }}
                   className="w-full"
                  mobileLabelKey="add">
                   <Plus className="w-4 h-4 mr-2" />
@@ -421,23 +441,26 @@ export default function ReminderSettings({ goal, onClose }) {
                   )}
 
                   {duplicateAlert}
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
+                      type="button"
+                      data-testid="goal-reminder-submit"
                       onClick={handleAddReminder}
-                      disabled={busy}
-                      className="min-w-0 flex-1"
+                      disabled={busy || conflict?.kind === 'multiple'}
+                      className="h-auto min-w-0 flex-1 whitespace-normal"
                     >
                       <Check className="w-4 h-4 mr-2" />
-                      {t('path_ui.create')}
+                      {conflict?.kind === 'paused' ? copy.reactivate : t('path_ui.create')}
                     </Button>
                     <Button
                       variant="outline"
+                      type="button"
+                      data-testid="goal-reminder-cancel"
                       disabled={busy}
                       onClick={() => {
-                        setShowAddForm(false);
-                        setFormError(false);
+                        closeDraft();
                         createReminder.reset();
-                        setNewReminder({ reminder_type: 'goal_deadline', days_before: 3, notification_method: 'both', frequency: 'once', active: true });
+                        toggleReminder.reset();
                       }}
                     >
                       {t('goals.form.cancel')}

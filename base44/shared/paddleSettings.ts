@@ -1,6 +1,7 @@
 export type Env = (name: string) => string | undefined;
-export const names = ['Starter', 'Pro', 'Advanced'] as const;
-export type Tier = typeof names[number];
+const futureNames = ['Starter', 'Pro', 'Advanced'] as const;
+export type Tier = 'Premium' | typeof futureNames[number];
+export type Plan = { name: Tier; productId: string; priceId: { month: string; year?: string } };
 export type Mode = 'live' | 'sandbox';
 
 export function required(read: Env, key: string) {
@@ -21,22 +22,28 @@ export function settings(read: Env) {
   const { environment } = credentials(read);
   const token = required(read, 'PADDLE_CLIENT_TOKEN');
   if (!token.startsWith(environment === 'live' ? 'live_' : 'test_')) throw new Error('Wrong Paddle token environment');
+  // The multi-tier prototype is never a valid live catalog. Ignore all
+  // legacy tier identifiers when resolving the monthly launch offer.
+  const mode = read('PADDLE_CATALOG')?.trim() || 'premium';
+  const prototype = mode === 'sandbox-tiers' && environment === 'sandbox';
+  if (!prototype && mode !== 'premium') throw new Error('Invalid Paddle catalog for environment');
+  const names: readonly Tier[] = prototype ? futureNames : ['Premium'];
   const ids = new Set<string>();
-  const catalog = names.map(name => {
+  const catalog: Plan[] = names.map(name => {
     const field = (suffix: string) => {
       const id = required(read, 'PADDLE_' + name.toUpperCase() + '_' + suffix);
-      if (ids.has(id) || !new RegExp('^' + (suffix === 'PRODUCT' ? 'pro' : 'pri') + '_[a-z0-9]{26}$').test(id)) {
-        throw new Error('Invalid or duplicate Paddle catalog id');
-      }
+      const format = suffix === 'PRODUCT' ? /^pro_[a-z0-9]{26}$/ : /^pri_[a-z0-9]{26}$/;
+      if (ids.has(id) || !format.test(id)) throw new Error('Invalid or duplicate Paddle catalog id');
       ids.add(id);
       return id;
     };
-    return { name, productId: field('PRODUCT'), priceId: { month: field('MONTH'), year: field('YEAR') } };
+    return { name, productId: field('PRODUCT'),
+      priceId: { month: field('MONTH'), ...(prototype && { year: field('YEAR') }) } };
   });
-  const tiers = required(read, 'PADDLE_ANALYTICS_TIERS');
+  const tiers = prototype ? required(read, 'PADDLE_ANALYTICS_TIERS') : 'Premium';
   const analytics = tiers === 'none' ? [] : tiers.split(',').map(n => n.trim());
   if (analytics.some(name => !names.some(n => n === name))) throw new Error('Invalid Paddle entitlement mapping');
-  return { environment, token, catalog, analytics };
+  return { environment, token, catalog, analytics, mode };
 }
 export type Settings = ReturnType<typeof settings>;
 

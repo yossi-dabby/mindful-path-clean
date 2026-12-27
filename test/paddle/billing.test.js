@@ -6,14 +6,14 @@ import { settings, countryCode } from '../../base44/shared/paddleSettings.ts';
 import { resolveAccount, grantsAccess } from '../../base44/shared/paddleMirror.ts';
 import { readFileSync } from 'node:fs';
 
-function setup() {
-  const vars = { PADDLE_ENABLED: 'true', PADDLE_ENVIRONMENT: 'sandbox',
+function setup(mode = 'sandbox-tiers') {
+  const vars = { PADDLE_CATALOG: mode, PADDLE_ENABLED: 'true', PADDLE_ENVIRONMENT: 'sandbox',
     PADDLE_CLIENT_TOKEN: 'test_' + randomBytes(10).toString('hex'),
     PADDLE_API_KEY: 'pdl_sdbx_apikey_' + randomBytes(12).toString('hex'),
     PADDLE_WEBHOOK_SECRET: randomBytes(32).toString('hex'), PADDLE_ANALYTICS_TIERS: 'Pro,Advanced',
     PADDLE_COUNTRY_HEADER: 'cf-ipcountry' };
   let next = 1;
-  for (const tier of ['STARTER','PRO','ADVANCED']) for (const suffix of ['PRODUCT','MONTH','YEAR']) {
+  for (const tier of ['STARTER','PRO','ADVANCED','PREMIUM']) for (const suffix of ['PRODUCT','MONTH','YEAR']) {
     vars['PADDLE_' + tier + '_' + suffix] = (suffix === 'PRODUCT' ? 'pro_' : 'pri_') + String(next++).padStart(26, '0');
   }
   const read = name => vars[name];
@@ -54,7 +54,7 @@ function setup() {
       headers:{'cf-ipcountry':'US'}, body:JSON.stringify({action,...other}) }), deps);
   }
   const tier = cfg.catalog[0];
-  const price = t => ({ id:t.priceId.month, product_id:t.productId, unit_price:{ currency_code:'USD', amount:'1000' },
+  const price = t => ({ id:t.priceId.month, product_id:t.productId, unit_price:{ currency_code:'USD', amount:t.name==='Premium'?'999':'1000' },
     quantity:{ minimum:1, maximum:1 }, billing_cycle:{interval:'month',frequency:1} });
   const item = t => ({price:price(t), quantity:1, status:'active', recurring:true});
   const customer = { id:'ctm_demo', email:member.email, status:'active' };
@@ -174,5 +174,102 @@ describe('Paddle billing', () => {
     expect(create).toHaveBeenCalledWith({email:member.email});
     expect(tx).toHaveBeenCalledWith(expect.objectContaining({customerId:customer.id,items:[{priceId,quantity:1}]}));
     expect(db.PaddleCheckout.rows.size).toBe(1);
+  });
+});
+
+function launch() {
+  const ctx = setup('premium');
+  const [plan] = ctx.cfg.catalog;
+  const price = {id:plan.priceId.month,productId:plan.productId,status:'active',billingCycle:{interval:'month',frequency:1},
+    trialPeriod:null,quantity:{minimum:1,maximum:1},unitPrice:{amount:'999',currencyCode:'USD'},unitPriceOverrides:[]};
+  const get = vi.spyOn(ctx.paddle.prices,'get').mockResolvedValue(price);
+  const quote = {priceId:price.id,interval:'month',formattedTotal:'₪ 36.12',currencyCode:'ILS'};
+  return {...ctx,price,get,quote};
+}
+
+describe('Monthly Premium launch',()=>{
+  it('ignores all prototype settings and requires only the monthly Premium identifiers',()=>{
+    const {vars,read,cfg}=setup('premium');
+    expect(cfg.analytics).toEqual(['Premium']);
+    expect(cfg.catalog).toEqual([{name:'Premium',productId:vars.PADDLE_PREMIUM_PRODUCT,priceId:{month:vars.PADDLE_PREMIUM_MONTH}}]);
+    for (const key of Object.keys(vars)) if (/^PADDLE_(STARTER|PRO_|ADVANCED|ANALYTICS|CATALOG|PREMIUM_YEAR)/.test(key)) delete vars[key];
+    expect(settings(read)).toEqual(cfg);
+    delete vars.PADDLE_PREMIUM_MONTH;
+    expect(()=>settings(read)).toThrow(/PREMIUM_MONTH/);
+  });
+  it('refuses multi-tier mode in Live even with all six prototype prices populated',()=>{
+    const {vars,read}=setup('premium');
+    vars.PADDLE_ENVIRONMENT='live';
+    vars.PADDLE_CLIENT_TOKEN='live_'+randomBytes(10).toString('hex');
+    vars.PADDLE_API_KEY='pdl_live_apikey_'+randomBytes(12).toString('hex');
+    expect(settings(read).catalog.map(plan=>plan.name)).toEqual(['Premium']);
+    for (const value of ['sandbox-tiers','tiers','Premium','annual']) {
+      vars.PADDLE_CATALOG=value;
+      expect(()=>settings(read)).toThrow(/catalog/);
+    }
+  });
+  it('exposes only Premium and refuses annual, unknown or multiple units before checkout',async()=>{
+    const {call,cfg,vars,quote,get,paddle}=launch();
+    const preview=vi.spyOn(paddle.pricingPreview,'preview').mockRejectedValue(new Error('unexpected preview'));
+    const response=await (await call('config')).json();
+    expect(response.catalog).toEqual([{...cfg.catalog[0],analytics:true}]);
+    expect(response.mode).toBe('premium');
+    expect(response).not.toHaveProperty('apiKey');
+    expect(get).toHaveBeenCalledWith(vars.PADDLE_PREMIUM_MONTH);
+    for (const invalid of [{interval:'year'},{priceId:vars.PADDLE_PREMIUM_YEAR},{priceId:vars.PADDLE_STARTER_MONTH},
+      {priceId:vars.PADDLE_PRO_MONTH},{priceId:vars.PADDLE_ADVANCED_YEAR},{quantity:2},{quantity:0},{priceId:undefined}]) {
+      expect((await call('checkout',{...quote,...invalid})).status).toBe(400);
+    }
+    expect(preview).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['inactive',{status:'archived'}], ['wrong product',{productId:'pro_other'}],
+    ['trial',{trialPeriod:{interval:'day',frequency:7}}], ['annual',{billingCycle:{interval:'year',frequency:1}}],
+    ['every other month',{billingCycle:{interval:'month',frequency:2}}],
+    ['wrong amount',{unitPrice:{amount:'1000',currencyCode:'USD'}}],
+    ['wrong currency',{unitPrice:{amount:'999',currencyCode:'EUR'}}],
+    ['manual override',{unitPriceOverrides:[{countryCodes:['US']}]}],
+    ['variable quantity',{quantity:{minimum:1,maximum:2}}],
+  ])('blocks a changed catalog before rendering or creating a checkout (%s)',async(_,change)=>{
+    const {get,price,call,quote}=launch();
+    get.mockResolvedValue({...price,...change});
+    for (const action of ['config','checkout']) {
+      const response=await call(action,quote);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({error:'OFFER_MISMATCH'});
+    }
+  });
+  it('checks the offer again on a resumed payment link and blocks trials', async()=>{
+    const {db,paddle,member,price,customer,call}=launch();
+    const resume='txn_'+'a'.repeat(26);
+    await db.PaddleCheckout.upsert([{owner_user_id:member.id,environment:'sandbox',customer_id:customer.id,
+      transaction_id:resume,product_id:price.productId,price_id:price.id}],{key:['environment','transaction_id']});
+    const tx={id:resume,customerId:customer.id,status:'ready',items:[{price,quantity:1}]};
+    const get=vi.spyOn(paddle.transactions,'get').mockResolvedValue(tx);
+    expect((await call('config',{resume})).status).toBe(200);
+    get.mockResolvedValue({...tx,items:[{price:{...price,trialPeriod:{interval:'day',frequency:7}},quantity:1}]});
+    expect((await call('config',{resume})).status).toBe(403);
+  });
+  it('keeps the localized total and grants Premium analytics only after signed fulfillment',async()=>{
+    const {call,paddle,price,quote,customer,deliverOk,account,tx,sub}=launch();
+    const line={price,quantity:1,formattedTotals:{total:quote.formattedTotal}};
+    vi.spyOn(paddle.pricingPreview,'preview').mockResolvedValue({currencyCode:quote.currencyCode,details:{lineItems:[line]}});
+    vi.spyOn(paddle.customers,'create').mockResolvedValue(customer);
+    const create=vi.spyOn(paddle.transactions,'create').mockResolvedValue({
+      id:tx.id,customerId:customer.id,items:[{price,quantity:1}],currencyCode:quote.currencyCode});
+    expect((await call('checkout',{...quote,formattedTotal:'$9.99'})).status).toBe(409);
+    expect(create).not.toHaveBeenCalled();
+    expect((await call('checkout',quote)).status).toBe(200);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({items:[{priceId:price.id,quantity:1}],currencyCode:'ILS'}));
+    expect((await account()).analytics).toBe(false);
+    await deliverOk('customer.created',customer,1);
+    await deliverOk('subscription.created',sub,2);
+    await deliverOk('transaction.completed',{...tx,currency_code:'ILS'},3);
+    expect(await account()).toMatchObject({tiers:['Premium'],analytics:true,canManage:true});
+    expect((await call('checkout',quote)).status).toBe(409);
+    await deliverOk('subscription.updated',{...sub,scheduled_change:{action:'cancel',effective_at:'2027-01-01T00:00:00Z'}},4);
+    expect((await account()).analytics).toBe(true);
+    await deliverOk('subscription.canceled',{...sub,status:'canceled'},5);
+    expect(await account()).toMatchObject({tiers:[],analytics:false});
   });
 });

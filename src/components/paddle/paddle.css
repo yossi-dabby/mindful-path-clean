@@ -50,3 +50,30 @@
 .mp-billing :is(h1,h2,small,p,li) {color:inherit;}
 .mp-plans article[data-plan=Pro] small {opacity:1;}
 .mp-status p {color:var(--ink);}
+
+.mp-premium {
+  background:#fff; border-radius:28px; overflow:hidden; display:grid; grid-template-columns:55% 45%;
+  max-width:960px; margin-inline:auto; text-align:start; border:1px solid #d6e3dc;
+  box-shadow:0 16px 46px #1939340d;
+}
+.mp-premium img {width:100%; height:100%; min-height:0; object-fit:cover; object-position:center 72%;}
+.mp-offer {padding:clamp(28px, 4vw, 48px); min-width:0;}
+.mp-offer h1 {font-size:clamp(1.75rem, 3.15vw, 2.45rem); margin:0 0 12px;}
+.mp-offer .mp-price {color:var(--green); line-height:1.25;}
+.mp-offer .mp-price small {font-size:1rem;}
+.mp-offer section {border-top:1px solid #d6e3dc; padding-top:22px; margin:22px 0;}
+.mp-offer h2 {font-size:1.1rem; letter-spacing:normal; margin-bottom:12px;}
+.mp-offer li {display:flex; align-items:center; gap:10px; margin-block:8px;}
+.mp-offer li svg {color:var(--green); flex-shrink:0;}
+.mp-offer p {font-size:.94rem; margin:0 0 16px; line-height:1.5;}
+.mp-offer .mp-action {width:100%;}
+.mp-offer .mp-secure {margin:14px 0 0; color:#47655c; font-size:.88rem;}
+.mp-policies {display:flex; flex-wrap:wrap; justify-content:center; gap:12px 24px; margin-top:26px; font-size:.87rem;}
+@media (max-width:800px) {
+  .mp-premium {grid-template-columns:minmax(0,1fr); max-width:480px;}
+  .mp-premium img {grid-row:1; height:clamp(90px,15dvh,152px);}
+  .mp-offer {padding:24px 20px;}
+  .mp-offer h1 {font-size:clamp(1.4rem,6.8vw,1.85rem);}
+  .mp-offer section {padding-top:16px; margin:16px 0;}
+  .mp-policies {gap:12px 16px; margin-top:20px;}
+}

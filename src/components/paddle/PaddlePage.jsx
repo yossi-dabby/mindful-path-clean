@@ -6,12 +6,45 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { GrowingShieldMark } from '../brand/AppBrand';
 import { getCurrentAppLocale } from '../i18n/appLocale';
-import { billingCopy } from './copy';
-import { callBilling, loadCheckout, openCheckout, paymentLink, previewPrices } from './paddleClient';
+import { getLegalCopy } from '../legal/legalContent';
+import { getCommercialCopy } from '../legal/commercialContent';
+import { billingCopy, premiumCopy } from './copy';
+import { callBilling, loadCheckout, openCheckout, paymentLink, previewPrices, supportedCatalog } from './paddleClient';
 import './paddle.css';
 
 const symbols = { Starter: Sprout, Pro: Leaf, Advanced: Trees };
-function Plans({ config, c }) {
+
+function PremiumOffer({ c, locale, quote, busy, subscribe }) {
+  const { period, renewal, features } = premiumCopy(locale);
+  const { common } = getLegalCopy(locale);
+  const { refunds, policies } = getCommercialCopy(locale);
+  return <>
+    <article className="mp-premium" data-plan="Premium">
+      <div className="mp-offer">
+        <h1><bdi>Mindful Path Premium</bdi></h1>
+        <div className="mp-price" aria-live="polite" aria-busy={!quote}>
+          <bdi dir="auto">{quote?.formattedTotal || '…'}</bdi> <small>{period}</small>
+        </div>
+        <section>
+          <h2>{c.analytics}</h2>
+          <ul>{features.map(feature =>
+            <li key={feature}><Check size={17} aria-hidden/>{feature}</li>)}</ul>
+        </section>
+        <p>{renewal}</p>
+        <button className="mp-action" disabled={!quote || busy} aria-label={c.subscribe + ' · Mindful Path Premium'}
+          onClick={() => subscribe(quote)}>{c.subscribe}<ArrowUpRight size={18} aria-hidden /></button>
+        <div className="mp-secure"><ShieldCheck size={17} aria-hidden/>{c.payments}</div>
+      </div>
+      <img src="/art/botanical/garden-path-v2.webp" alt="" />
+    </article>
+    <nav className="mp-policies" aria-label={policies}>
+      {Object.entries({ terms: common.terms, privacy: common.privacy, refunds }).map(([path, title]) =>
+        <a key={path} href={'https://mindful-path.me/' + path + '?lang=' + locale}>{title}</a>)}
+    </nav>
+  </>;
+}
+
+function Plans({ config, c, locale }) {
   const [interval, change] = useState('month');
   const [sdk, setSdk] = useState(null);
   const [quotes, setQuotes] = useState(null);
@@ -43,7 +76,11 @@ function Plans({ config, c }) {
     try { await openCheckout(sdk, quote); }
     catch { release(); setFailed(true); }
   }
-  if (failed) return <Problem c={c} />;
+  if (failed || !supportedCatalog(config)) return <Problem c={c} />;
+  if (config.mode === 'premium') {
+    return <PremiumOffer c={c} locale={locale} quote={quotes?.find(q => q.name === 'Premium' && q.interval === 'month')}
+      busy={busy} subscribe={subscribe} />;
+  }
   return <>
     <h1>{c.choose}</h1>
     <div className="mp-period" role="group" aria-label={c.choose}>
@@ -100,7 +137,7 @@ export default function PaddlePage({ view }) {
   return <main className="mp-billing" lang={locale} dir={locale === 'he' ? 'rtl' : 'ltr'}>
     <header><Link to="/"><GrowingShieldMark size={35}/>Mindful Path</Link><Link to="/Settings">{c.account}</Link></header>
     {isError || failed ? <Problem c={c}/> : isPending ? <p role="status">{c.checking}</p> :
-      plans && !data.hasSubscription && !data.blocked ? <Plans config={data} c={c}/> :
+      plans && !data.hasSubscription && !data.blocked ? <Plans config={data} c={c} locale={locale}/> :
         <section className="mp-status">
           <h1>{welcome ? c.welcome : c.account}</h1>
           <p role="status">{data.tiers.length ? c.active + ' · ' + data.tiers.join(', ') :

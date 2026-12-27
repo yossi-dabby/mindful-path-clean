@@ -1,5 +1,5 @@
-import type { Paddle, CountryCode } from 'npm:@paddle/paddle-node-sdk@3.13.0';
-import { countryCode, validCountry, required, settings, type Env, type Mode } from './paddleSettings.ts';
+import type { Paddle, CountryCode, Price } from 'npm:@paddle/paddle-node-sdk@3.13.0';
+import { countryCode, validCountry, required, settings, type Env, type Mode, type Plan } from './paddleSettings.ts';
 import { mirror, resolveAccount, type Store } from './paddleMirror.ts';
 
 type Member = { id: string; email: string; disabled?: boolean | null; mp_adult_policy?: string; mp_account_deletion_pending?: boolean };
@@ -29,6 +29,17 @@ export async function webhook(request: Request, deps: Dependencies) {
   }
 }
 
+// Check the original catalog amount in cents, independent of the formatted
+// localized total. Automatic currency conversion and applicable tax still apply.
+function premiumPrice(plan: Plan, price: Price | null) {
+  return price?.id === plan.priceId.month && price.productId === plan.productId &&
+    price.status === 'active' && price.billingCycle?.interval === 'month' &&
+    price.billingCycle.frequency === 1 && price.trialPeriod === null &&
+    price.unitPrice?.amount === '999' && price.unitPrice.currencyCode === 'USD' &&
+    price.unitPriceOverrides?.length === 0 &&
+    price.quantity?.minimum === 1 && price.quantity.maximum === 1;
+}
+
 export async function billing(request: Request, deps: Dependencies & {
   authenticate: () => Promise<Member | null>; otherAccess: (id: string, email: string) => Promise<boolean>;
 }) {
@@ -45,6 +56,7 @@ export async function billing(request: Request, deps: Dependencies & {
   let cfg;
   try { cfg = settings(deps.read); } catch { return error(503, 'PADDLE_CONFIGURATION_INVALID'); }
   const { environment, catalog } = cfg;
+  const premium = cfg.mode === 'premium' ? catalog[0] : null;
   const country = countryCode(request.headers, deps.read);
   try {
     const db = deps.store();
@@ -54,6 +66,10 @@ export async function billing(request: Request, deps: Dependencies & {
     if (input.action === 'status') return reply(200, state);
     if (input.action === 'config') {
       const blocked = await deps.otherAccess(member.id, member.email);
+      if (premium && !blocked && !account.hasSubscription &&
+          !premiumPrice(premium, await deps.sdk().paddle.prices.get(premium.priceId.month))) {
+        return error(409, 'OFFER_MISMATCH');
+      }
       // Paddle.js automatically opens a _ptxn link on initialization.
       // Authorize the reference before returning the browser configuration.
       if (input.resume !== undefined) {
@@ -64,11 +80,12 @@ export async function billing(request: Request, deps: Dependencies & {
         const tx = await deps.sdk().paddle.transactions.get(input.resume);
         if (tx.customerId !== start.customer_id || !['draft','ready'].includes(tx.status) ||
             tx.items.length !== 1 || tx.items[0].price?.id !== start.price_id || tx.items[0].quantity !== 1 ||
+            (premium && !premiumPrice(premium, tx.items[0].price)) ||
             !catalog.some(t => t.productId === start.product_id && Object.values(t.priceId).includes(String(start.price_id)))) {
           return error(403, 'INVALID_PAYMENT_LINK');
         }
       }
-      return reply(200, { ...state, blocked, resume: input.resume,
+      return reply(200, { ...state, blocked, mode: cfg.mode, resume: input.resume,
         catalog: catalog.map(t => ({ ...t, analytics: cfg.analytics.includes(t.name) })), token: cfg.token, environment, ...(country && { countryCode: country }) });
     }
     const { paddle } = deps.sdk();
@@ -84,9 +101,15 @@ export async function billing(request: Request, deps: Dependencies & {
     if (input.action !== 'checkout') return error(400, 'INVALID_ACTION');
     if (account.hasSubscription || await deps.otherAccess(member.id, member.email)) return error(409, 'ALREADY_SUBSCRIBED');
     const interval = input.interval;
-    if (interval !== 'month' && interval !== 'year') return error(400, 'INVALID_INTERVAL');
+    if (interval !== 'month' && (premium || interval !== 'year')) return error(400, 'INVALID_INTERVAL');
+    if (typeof input.priceId !== 'string' || (input.quantity !== undefined && input.quantity !== 1)) {
+      return error(400, 'INVALID_PRICE');
+    }
     const tier = catalog.find(t => t.priceId[interval as 'month' | 'year'] === input.priceId);
     if (!tier) return error(400, 'INVALID_PRICE');
+    if (premium && !premiumPrice(premium, await paddle.prices.get(premium.priceId.month))) {
+      return error(409, 'OFFER_MISMATCH');
+    }
     const items = [{ priceId: input.priceId, quantity: 1 }];
     // The IP fallback is resolved in the browser by PricePreview. Revalidate
     // that country and the exact quote with Paddle before reserving a checkout.
@@ -94,7 +117,7 @@ export async function billing(request: Request, deps: Dependencies & {
     if (!resolved) return error(409, 'LOCATION_REQUIRED');
     const preview = await paddle.pricingPreview.preview({ items, address: { countryCode: resolved as CountryCode } });
     const line = preview.details.lineItems[0];
-    if (!line || line.price.id !== input.priceId || line.price.productId !== tier.productId ||
+    if (!line || (premium && line.price.trialPeriod !== null) || line.price.id !== input.priceId || line.price.productId !== tier.productId ||
         line.price.billingCycle?.interval !== interval || line.price.billingCycle?.frequency !== 1 ||
         line.price.status !== 'active' || line.quantity !== 1 || line.formattedTotals.total !== input.formattedTotal ||
         preview.currencyCode !== input.currencyCode) return error(409, 'QUOTE_CHANGED');
@@ -111,7 +134,8 @@ export async function billing(request: Request, deps: Dependencies & {
     }
     const tx = await paddle.transactions.create({ items, customerId: customer.id, currencyCode: preview.currencyCode,
       collectionMode: 'automatic' });
-    if (tx.customerId !== customer.id || tx.items.length !== 1 || tx.items[0].price?.id !== input.priceId ||
+    if ((premium && !premiumPrice(premium, tx.items[0]?.price)) ||
+        tx.customerId !== customer.id || tx.items.length !== 1 || tx.items[0].price?.id !== input.priceId ||
         tx.items[0].quantity !== 1 || tx.currencyCode !== preview.currencyCode) return error(502, 'TRANSACTION_MISMATCH');
     await db.PaddleCheckout.upsert([{ environment, owner_user_id: member.id, customer_id: customer.id,
       transaction_id: tx.id, price_id: input.priceId, product_id: tier.productId }], { key: ['environment', 'transaction_id'] });

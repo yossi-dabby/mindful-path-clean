@@ -23,7 +23,17 @@ export function paymentLink() {
   if (references.length !== 1 || !/^txn_[a-z0-9]{26}$/.test(references[0])) throw new Error('INVALID_PAYMENT_LINK');
   return references[0];
 }
+export function supportedCatalog({ mode, environment, catalog }) {
+  if (!Array.isArray(catalog) || !catalog.every(t => t?.productId && t.priceId?.month)) return false;
+  if (mode === 'premium') {
+    return catalog.length === 1 && catalog[0].name === 'Premium' && catalog[0].analytics === true &&
+      Object.keys(catalog[0].priceId).length === 1;
+  }
+  return mode === 'sandbox-tiers' && environment === 'sandbox' && catalog.length === 3 &&
+    ['Starter', 'Pro', 'Advanced'].every(name => catalog.some(t => t.name === name && t.priceId.year));
+}
 export async function loadCheckout(config, eventCallback) {
+  if (!supportedCatalog(config)) throw new Error('INVALID_CATALOG');
   const environment = paddleEnvironment(config);
   if (environment === 'production' && window.location.origin !== 'https://app.mindful-path.me') {
     throw new Error('INVALID_LIVE_CHECKOUT_ORIGIN');
@@ -37,6 +47,9 @@ export async function loadCheckout(config, eventCallback) {
 }
 
 export async function previewPrices(sdk, config, interval) {
+  if (!supportedCatalog(config) || (interval !== 'month' && !(config.mode === 'sandbox-tiers' && interval === 'year'))) {
+    throw new Error('INVALID_CATALOG');
+  }
   const items = config.catalog.map(tier => ({ priceId: tier.priceId[interval], quantity: 1 }));
   const country = config.countryCode;
   const address = /^[A-Z]{2}$/.test(country) && !['XX', 'ZZ'].includes(country) ? { countryCode: country } : null;
@@ -47,6 +60,7 @@ export async function previewPrices(sdk, config, interval) {
     const line = data.details.lineItems.find(item => item.price.id === priceId);
     if (!line || line.quantity !== 1 || line.price.productId !== tier.productId ||
         line.price.billingCycle?.interval !== interval || line.price.billingCycle.frequency !== 1 ||
+        (config.mode === 'premium' && line.price.trialPeriod !== null) ||
         !line.formattedTotals?.total) throw new Error('INVALID_QUOTE');
     const resolved = address?.countryCode || data.address?.countryCode;
     return { name: tier.name, priceId, interval, formattedTotal: line.formattedTotals.total,

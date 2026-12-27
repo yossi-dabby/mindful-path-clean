@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 
-export default function PersonalizationSetup({ onComplete, initialPreferences, isPending = false, error = '', backLink }) {
+export default function PersonalizationSetup({ onComplete, initialPreferences, isPending = false, error = '', backLink, welcome }) {
   const { t } = useTranslation();
   const [step, setStep] = useState(1);
   const [selectedConcerns, setSelectedConcerns] = useState(() => initialPreferences?.concerns || []);
@@ -70,6 +70,7 @@ export default function PersonalizationSetup({ onComplete, initialPreferences, i
         }}>
           <CardContent className="p-6 sm:p-8">
             {backLink}
+            {step === 1 && welcome}
             {/* Progress Indicator */}
             <div className="flex items-center gap-2 mb-6">
               {[1, 2].map((s) => (

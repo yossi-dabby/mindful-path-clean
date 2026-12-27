@@ -37,3 +37,12 @@ The member library has a separate ten-lesson guide at /Videos?view=tutorials. It
 Keep the source masters with their selectable tracks in private storage. For the app, use fast-start MP4 copies with the original 1080p video and English audio, without embedded tracks. Place the 10 MP4s, the 70 UTF-8 WebVTT files (TC01.en.vtt through TC10.pt.vtt, languages en, he, es, fr, de, it and pt), and covers10.json under the existing private library-v1/ prefix. The cover sheet uses TC01 through TC10 and intro as keys. Each value is a WebP image in base64. Do not upload the ZIP or masters to a public path.
 
 Stage the 81 objects, then deploy the allowlist change to the existing Worker before releasing the app. Retain the current deployment for rollback. Check anonymous rejection, member playback and seeking, seven subtitle choices and Off, back navigation, separate TC08 and MP08 progress, and the old catalog. Roll back application and Worker versions as needed without deleting user progress or media.
+
+### First week with Cora
+
+The Starter Path uses the existing eligible-member stream and caption controls on demand.
+W00 introduces setup, W01–W07 follow the seven path activities, and W08 is an optional
+closing film after day seven. All nine have English audio and selectable en/he/es/fr/de/it/pt
+captions. Voice speed is already applied in the source. Playback is 1×. Watching or skipping
+does not submit a response, complete a day or create a separate tracking record. The
+eight-series catalog and the ten standalone tutorials keep their original identifiers.

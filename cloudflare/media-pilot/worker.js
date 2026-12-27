@@ -24,6 +24,7 @@ const originals = [
   'Tame Your Worries.mp4',
 ];
 function libraryKey(path) {
+  if (/^\/library-v1\/W0[0-8]\.(?:mp4|(?:en|he|es|fr|de|it|pt)\.vtt)$/.test(path)) return path.slice(1);
   if (/^\/library-v1\/(?:TC(?:0[1-9]|10)\.(?:mp4|(?:en|he|es|fr|de|it|pt)\.vtt)|covers10\.json)$/.test(path)) return path.slice(1);
   const film = /^\/library-v1\/CB(0[1-9]|1[0-7])\.mp4$/.exec(path);
   if (film) return 'legacy-cbt/' + originals[Number(film[1]) - 1];

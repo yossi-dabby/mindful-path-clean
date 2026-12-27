@@ -2,8 +2,9 @@ import { memberHeaders, validFilm } from './preview.js';
 const server = 'https://media.mindful-path.me';
 const options = { cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' };
 export const captions = { he: 'עברית', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
+const isWeekFilm = id => typeof id === 'string' && /^W0[0-8]$/.test(id);
 const tutorialCaptions = { en: 'English', ...captions };
-export const availableCaptions = id => id?.startsWith('TC') ? tutorialCaptions : captions;
+export const availableCaptions = id => (id?.startsWith('TC') || isWeekFilm(id)) ? tutorialCaptions : captions;
 const captionKey = viewerId => 'mp:caption-language:v1:' + viewerId;
 export function captionPreference(viewerId, fallback, id) {
   if (!viewerId) return fallback;
@@ -93,7 +94,7 @@ export async function loadCovers(group, signal, viewerId) {
 }
 
 export function openLibrary(signal, id, options) {
-  if (!validFilm(id)) throw Error('UNKNOWN_VIDEO');
+  if (!validFilm(id) && !isWeekFilm(id)) throw Error('UNKNOWN_VIDEO');
   return openMedia(signal, id, options);
 }
 

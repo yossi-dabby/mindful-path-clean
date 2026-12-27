@@ -87,7 +87,7 @@ describe('Registered library access', () => {
   const path = root + 'MP21.mp4';
   it('gates tutorials, captions and artwork before touching R2 and supports member seeking', async () => {
     const denied = prepare(member, { ...grant, eligible: false });
-    for (const name of ['TC08.mp4', 'TC08.en.vtt', 'TC08.he.vtt', 'covers10.json']) {
+    for (const name of ['W00.mp4', 'W07.he.vtt', 'W08.mp4', 'W08.en.vtt', 'TC08.mp4', 'TC08.en.vtt', 'TC08.he.vtt', 'covers10.json']) {
       expect((await denied.run(root + name)).status).toBe(401);
       expect((await denied.run(root + name, auth)).status).toBe(403);
     }
@@ -98,7 +98,7 @@ describe('Registered library access', () => {
     expect(await part.text()).toBe('2345');
     expect(part.headers.get('Cache-Control')).toContain('no-store');
   });
-  it('maps exactly 83 films, 508 subtitles and eleven art bundles to their private keys', async () => {
+  it('maps exactly 92 films, 571 subtitles and eleven art bundles to their private keys', async () => {
     const { libraryCatalog } = await import('../../src/components/video/catalog.js');
     const { items } = libraryCatalog('en');
     const { run, bucket } = prepare(member);
@@ -109,7 +109,11 @@ describe('Registered library access', () => {
     }
     for (let i = 1; i <= 10; i++) files.set('TC' + String(i).padStart(2, '0') + '.en.vtt', null);
     for (let i = 0; i <= 10; i++) files.set('covers' + i + '.json', null);
-    expect(files.size).toBe(602);
+    for (let i = 0; i <= 8; i++) {
+      files.set('W0' + i + '.mp4', null);
+      for (const lang of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) files.set('W0' + i + '.' + lang + '.vtt', null);
+    }
+    expect(files.size).toBe(674);
     for (const [name, legacy] of files) {
       const response = await run(root + name, { ...auth, Origin: 'https://localhost' }, 'HEAD');
       expect(response.status, name).toBe(200);
@@ -147,7 +151,7 @@ describe('Registered library access', () => {
   });
   it('rejects anonymous, cross-site, invalid or non-catalog objects before storage', async () => {
     const { run, bucket } = prepare(member);
-    for (const name of ['MP00.mp4','MP57.mp4','MP99.mp4','MP01.en.vtt','CB18.mp4','CB00.he.vtt','CB18.fr.vtt','CB01.en.vtt','CB01.HE.vtt','CB01.he.vtt?x=1','CB00.mp4','covers11.json','TC00.mp4','TC11.mp4','TC1.mp4','TC08.xx.vtt','TC08.en.vtt?x=1',
+    for (const name of ['W09.mp4','W00.en.vtt?x=1','W1.mp4','W08.xx.vtt','W10.mp4','MP00.mp4','MP57.mp4','MP99.mp4','MP01.en.vtt','CB18.mp4','CB00.he.vtt','CB18.fr.vtt','CB01.en.vtt','CB01.HE.vtt','CB01.he.vtt?x=1','CB00.mp4','covers11.json','TC00.mp4','TC11.mp4','TC1.mp4','TC08.xx.vtt','TC08.en.vtt?x=1',
       'MP01.mp4?x=1','legacy-cbt/CB01.mp4','MP01-v1.mp4','%2FMP01.mp4']) {
       expect((await run(root + name, auth)).status, name).toBe(404);
     }

@@ -15,9 +15,10 @@ export function normalizeStarterPreferences(value) {
   return { concerns: selectedConcerns, goals: selectedGoals };
 }
 
-export async function readStarterPath(entity) {
-  const rows = await withTimeout(entity.list('-created_date', 2), 12_000);
-  if (!Array.isArray(rows) || rows.some(row => !row?.id)) throw new Error('STARTER_PATH_UNAVAILABLE');
+export async function readStarterPath(entity, email) {
+  if (!email) throw new Error('AUTH_REQUIRED');
+  const rows = await withTimeout(entity.filter({ created_by: email }, '-created_date', 2), 12_000);
+  if (!Array.isArray(rows) || rows.some(row => !row?.id || (row.created_by && row.created_by !== email))) throw new Error('STARTER_PATH_UNAVAILABLE');
   return rows[0] || null;
 }
 
@@ -27,11 +28,29 @@ export function starterPathNeedsSetup(path) {
 
 export function starterPathDay(path) {
   const day = path?.current_day;
-  return Number.isInteger(day) && day >= 1 && day <= 7 ? day : null;
+  if (!Number.isInteger(day) || day < 1 || day > 7) return null;
+  // A newly initialized path with an empty answer map has no completed days.
+  // Preserve older records that predate the map or carry a saved completion.
+  if (!path.completed && !path.last_completed_date && path.day_exercises &&
+      !Object.values(path.day_exercises).some(answer => String(answer ?? '').trim())) return 1;
+  return day;
 }
 
-export function startStarterPath(entity, ownerId, value, isCurrent = () => true) {
-  if (!ownerId) return Promise.reject(new Error('AUTH_REQUIRED'));
+export function starterPathProgress(path, today = localCalendarDate()) {
+  const next = starterPathDay(path);
+  if (!next) return { day: null, completedDays: 0, finishedToday: false };
+  // The saved counter points to the next activity as soon as a response is
+  // saved. Until the next local day, keep the completed activity on screen.
+  const finishedToday = !path.completed && next > 1 && path.last_completed_date === today;
+  return {
+    day: finishedToday ? next - 1 : next,
+    completedDays: path.completed ? 7 : next - 1,
+    finishedToday,
+  };
+}
+
+export function startStarterPath(entity, { id: ownerId, email }, value, isCurrent = () => true) {
+  if (!ownerId || !email) return Promise.reject(new Error('AUTH_REQUIRED'));
   if (pending.has(ownerId)) return pending.get(ownerId);
   const personalization = normalizeStarterPreferences(value);
   if (!personalization.concerns.length || !personalization.goals.length) {
@@ -39,7 +58,7 @@ export function startStarterPath(entity, ownerId, value, isCurrent = () => true)
   }
   const job = (async () => {
     if (!isCurrent()) throw new Error('AUTH_REQUIRED');
-    const current = await readStarterPath(entity);
+    const current = await readStarterPath(entity, email);
     if (!isCurrent()) throw new Error('AUTH_REQUIRED');
     // An earlier submission may have committed before its response was lost.
     // Reuse an existing path rather than creating another or resetting it.

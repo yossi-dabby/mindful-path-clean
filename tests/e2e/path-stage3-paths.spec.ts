@@ -24,8 +24,23 @@ for (const language of ['en', 'he']) for (const width of [360, 768, 1440]) {
     await expect(setup.getByRole('button', { pressed: true })).toHaveCount(1);
     await page.screenshot({ path: info.outputPath('starter-personalization.png') });
     await setup.getByRole('button', { name: language === 'he' ? 'התחילו את המסלול שלי' : 'Start My Path', exact: true }).click();
-    await page.getByTestId('starter-path-begin').click();
+    const path = page.getByTestId('starter-path-page');
+    const begin = path.getByTestId('starter-path-begin');
+    await expect(begin).toBeVisible();
+    await expect(path.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+    await expect(path.locator('h1')).toContainText(language === 'he' ? 'יום 1 מתוך 7' : 'Day 1 of 7');
+    if (language === 'he') {
+      // The provider mock deliberately returns English in every field.
+      await expect(path).toContainText('נבחר רגע קטן מהיום');
+      await expect(path).not.toContainText('QA sample content');
+    }
+    await begin.click();
     await expect(page.getByTestId('starter-path-example')).toBeVisible();
+    if (language === 'he') {
+      await expect(path.getByTestId('starter-path-example')).toContainText('שלחתי הודעה');
+      await expect(path).not.toContainText('QA sample content');
+    }
+    expect(state.db.StarterPath[0]).toMatchObject({ current_day: 1, day_exercises: {} });
     await page.getByRole('textbox').fill('QA practice response only');
     await assertPathWidth(page);
     await page.getByRole('button', { name: language === 'he' ? 'השלימו יום 1' : 'Complete Day 1', exact: true }).click();
@@ -34,7 +49,7 @@ for (const language of ['en', 'he']) for (const width of [360, 768, 1440]) {
     await expect(completion).toBeVisible();
     await expect(completion).toBeFocused();
     const summary = page.getByTestId('starter-path-completion');
-    await expect(summary.getByText('QA sample content', { exact: true })).toBeVisible();
+    await expect(summary.getByText(language === 'he' ? 'במהלך היום נסו לתת שם לרגש ולשים לב למחשבה שליוותה אותו.' : 'QA sample content', { exact: true })).toBeVisible();
     await expect(summary.getByText(language === 'he' ? 'חזרו מחר ליום 2' : 'Come back tomorrow for Day 2', { exact: true })).toBeVisible();
     await expect.poll(() => summary.evaluate(el => {
       const bounds = el.getBoundingClientRect();
@@ -44,7 +59,9 @@ for (const language of ['en', 'he']) for (const width of [360, 768, 1440]) {
     })).toBe(true);
     await page.screenshot({ path: info.outputPath('starter-complete.png') });
     await page.reload();
-    await expect(page.getByTestId('starter-path-begin')).toBeVisible();
+    await expect(completion).toBeVisible();
+    await expect(page.getByTestId('starter-path-begin')).toHaveCount(0);
+    expect(state.writes.filter(write => write.entity === 'StarterPath')).toHaveLength(2);
     await expect(setup).toHaveCount(0);
     // Returning today keeps today's activity, even though the exercise counter advanced.
     await expect(page.getByTestId('cora-week')).toContainText(language === 'he' ? 'איך אני מרגיש עכשיו?' : 'How do I feel right now?');

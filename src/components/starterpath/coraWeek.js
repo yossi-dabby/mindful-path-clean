@@ -1,7 +1,6 @@
 import { normalizeAppLocale } from '../i18n/appLocale.js';
 import { tutorialCatalog } from '../video/tutorials.js';
-import { starterPathDay } from '../../lib/starterPathLifecycle.js';
-import { localCalendarDate } from '../../lib/localCalendarDate.js';
+import { starterPathProgress } from '../../lib/starterPathLifecycle.js';
 
 // W00 and W08 bookend the seven daily activities. Neither advances the path.
 const lessons = [null, 1, 2, 3, 4, 5, 7, 8, null];
@@ -15,12 +14,10 @@ const labels = {
   pt: ['Primeira semana com Cora', 'Um momento por dia', 'Como me sinto agora?', 'O que aconteceu logo antes?', 'Um momento em duas frases', 'Um pensamento ou um fato?', 'Pedir uma ideia para um dia corrido', 'Um pequeno passo para amanhã', 'O que levar para a próxima semana?', 'Uma flor amarela'],
 };
 
-export function coraDay(path, today = localCalendarDate()) {
-  const day = starterPathDay(path);
-  if (!day) return null;
-  if (path.completed) return day === 7 ? 8 : null;
-  // The existing exercise advances current_day immediately on save.
-  return day > 1 && path.last_completed_date === today ? day - 1 : day;
+export function coraDay(path, today) {
+  const { day } = starterPathProgress(path, today);
+  if (path?.completed) return day === 7 ? 8 : null;
+  return day;
 }
 
 export function coraLesson(index, language) {

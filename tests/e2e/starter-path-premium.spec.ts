@@ -134,3 +134,39 @@ test('Cora loads only on request and a denied movie leaves the exercise usable',
   await page.getByTestId('starter-path-begin').click();
   await expect(page.getByTestId('starter-path-example')).toBeVisible();
 });
+
+
+test('Hebrew path shows day one without prior work, then day two only with saved progress', async ({ page }) => {
+  await prepareStarterPath(page);
+  const row = { id: 'legacy', created_by: 'test@example.com', current_day: 2, day_exercises: {}, completed: false };
+  const writes: string[] = [];
+  await page.route('**/entities/StarterPath**', route => {
+    const request = route.request();
+    if (request.method() !== 'GET') writes.push(request.method());
+    return route.fulfill({ json: [row] });
+  });
+  await page.route('**/integration-endpoints/Core/InvokeLLM**', route => route.fulfill({ json: {
+    introduction: 'Today we will notice our thoughts.', main_prompt: 'Name a thought.',
+    guidance: 'Take a minute.', example: 'I will be late.',
+  } }));
+  await page.goto('/StarterPath');
+  const path = page.getByTestId('starter-path-page');
+  await expect(path.locator('h1')).toContainText('יום 1 מתוך 7', { timeout: 20000 });
+  await expect(path.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  await expect(path.getByTestId('cora-week')).toContainText('איך אני מרגיש עכשיו?');
+  await path.getByTestId('starter-path-begin').click();
+  await expect(path.getByRole('textbox')).toBeVisible();
+  await page.reload();
+  await expect(path.locator('h1')).toContainText('יום 1 מתוך 7');
+  Object.assign(row, { day_exercises: { 1: 'QA saved' }, last_completed_date: '2025-01-01' });
+  await page.reload();
+  await expect(path.locator('h1')).toContainText('יום 2 מתוך 7');
+  await expect(path.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+  await expect(path.getByTestId('cora-week')).toContainText('מה קרה לפני כן?');
+  await expect(path).toContainText('מחשבה חולפת');
+  await expect(path).not.toContainText('Today we will');
+  await path.getByTestId('starter-path-begin').click();
+  await expect(path.getByTestId('starter-path-example')).toContainText('תור ארוך');
+  await expect(path).not.toContainText('Name a thought');
+  expect(writes).toEqual([]);
+});

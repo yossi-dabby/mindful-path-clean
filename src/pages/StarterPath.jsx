@@ -1,8 +1,11 @@
+import { normalizeAppLocale } from '@/components/i18n/appLocale';
+import { useLocalDay } from '@/lib/LocalDayProvider';
+import { starterLanguageInstruction, localizedExercise, localizedTakeaway } from '@/lib/starterPathLanguage';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import { useAuth } from '@/lib/AuthContext';
 import { withTimeout } from '@/lib/promiseTimeout';
-import { readStarterPath, startStarterPath, starterPathNeedsSetup, starterPathDay, normalizeStarterPreferences, validateStarterExercise } from '@/lib/starterPathLifecycle';
+import { readStarterPath, startStarterPath, starterPathNeedsSetup, starterPathProgress, normalizeStarterPreferences } from '@/lib/starterPathLifecycle';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -76,12 +79,15 @@ const DAY_STRUCTURE = [
 export default function StarterPath() {
   const { personal } = useMemberOptions();
   const { t, i18n } = useTranslation();
-  const copy = getStage11Copy(i18n.resolvedLanguage || i18n.language);
-  const [step, setStep] = useState('loading'); // loading, intro, exercise, complete
-  const [userResponse, setUserResponse] = useState('');
-  const [generatedContent, setGeneratedContent] = useState(null);
+  const locale = normalizeAppLocale(i18n.resolvedLanguage || i18n.language, 'en');
+  const copy = getStage11Copy(locale);
+  const languageInstruction = starterLanguageInstruction(locale);
+  const today = useLocalDay();
+  const [draft, setDraft] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const { user, isAuthenticated } = useAuth();
   const ownerId = isAuthenticated ? user?.id : null;
+  const pathKey = ['starterPath', ownerId];
   const mounted = useRef(false);
   const ownerRef = useRef(ownerId);
   ownerRef.current = ownerId;
@@ -92,22 +98,29 @@ export default function StarterPath() {
   // Fetching progress must not set local component state. A cached null
   // still represents a new user who can start, even after navigating away.
   const pathQuery = useQuery({
-    queryKey: ['starterPath'],
-    queryFn: () => readStarterPath(base44.entities.StarterPath),
+    queryKey: pathKey,
+    queryFn: () => readStarterPath(base44.entities.StarterPath, user.email),
     enabled: Boolean(ownerId),
     refetchOnMount: 'always',
     retry: false,
   });
   const starterPath = pathQuery.data;
+  const { day, completedDays, finishedToday } = starterPathProgress(starterPath, today);
+  const currentDay = day || 1;
+  const complete = Boolean(starterPath?.completed || finishedToday);
+  const activity = JSON.stringify([ownerId, starterPath?.id, currentDay]);
+  const editing = draft?.activity === activity && draft.open;
+  const userResponse = editing ? draft.text : '';
+  const dayStructure = DAY_STRUCTURE[currentDay - 1];
   const userPreferences = personal ? normalizeStarterPreferences(starterPath?.personalization || user?.starter_path_preferences) : {};
 
   const { data: userContext, isFetching: contextFetching } = useQuery({
-    queryKey: ['userContext', ownerId],
-    enabled: Boolean(personal && ownerId && starterPath && !starterPathNeedsSetup(starterPath)),
+    queryKey: ['starterPathContext', ownerId],
+    enabled: Boolean(personal && ownerId && day && !complete),
     queryFn: async () => {
       const [recentMoods, recentJournals] = await Promise.all([
-        withTimeout(base44.entities.MoodEntry.list('-created_date', 7), 10_000),
-        withTimeout(base44.entities.ThoughtJournal.list('-created_date', 5), 10_000),
+        withTimeout(base44.entities.MoodEntry.filter({ created_by: user.email }, '-created_date', 7), 10_000),
+        withTimeout(base44.entities.ThoughtJournal.filter({ created_by: user.email }, '-created_date', 5), 10_000),
       ]);
       return { recentMoods, recentJournals };
     },
@@ -115,29 +128,33 @@ export default function StarterPath() {
     retry: false,
   });
 
-  const currentDay = starterPathDay(starterPath) || 1;
-  const dayStructure = DAY_STRUCTURE[currentDay - 1];
-
   // Store the selections on the owner-protected path itself, not on an
   // undeclared User field. A single confirmed write starts the path.
   const startMutation = useMutation({
     mutationFn: preferences => startStarterPath(
-      base44.entities.StarterPath, ownerId, preferences,
+      base44.entities.StarterPath, user, preferences,
       () => mounted.current && ownerRef.current === ownerId
     ),
     onSuccess: (path) => {
       if (!mounted.current || ownerRef.current !== ownerId) return;
-      setGeneratedContent(null);
-      setUserResponse('');
-      setStep('loading');
-      queryClient.setQueryData(['starterPath'], path);
-      queryClient.invalidateQueries({ queryKey: ['starterPath'] });
+      setDraft(null);
+      queryClient.setQueryData(pathKey, path);
+      queryClient.invalidateQueries({ queryKey: pathKey });
     },
   });
   
-  // Generate daily content with AI
-  const generateContentMutation = useMutation({
-    mutationFn: async () => {
+  // A late result from a previous locale, day or account cannot replace
+  // the current exercise. Keep generated material only while it is in use.
+  const exercise = useQuery({
+    queryKey: ['starterExercise', activity, locale, personal, attempt],
+    enabled: Boolean(ownerId && day && !complete && !pathQuery.isFetching && !pathQuery.isError && !contextFetching),
+    retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    queryFn: async () => {
       const { recentMoods, recentJournals } = personal ? userContext : { recentMoods: [], recentJournals: [] };
 
       // Build context string
@@ -164,7 +181,8 @@ export default function StarterPath() {
         contextStr += `User goals: ${userPreferences.goals.join('; ')}\n`;
       }
 
-      const prompt = `You are a CBT therapist creating a personalized guided exercise for Day ${currentDay} of a 7-day program.
+      const prompt = `${languageInstruction}
+You are a CBT therapist creating a personalized guided exercise for Day ${currentDay} of a 7-day program.
 
 ${contextStr}
 
@@ -188,7 +206,7 @@ RULES:
 - Use simple, clear language
 - No bullet points or formatting, just clear sentences
 - Make it feel personal and directly relevant
-- IMPORTANT: Write ALL text content in the following language: ${i18n.language}`;
+- ${languageInstruction}`;
 
       const result = await withTimeout(base44.integrations.Core.InvokeLLM({
         prompt,
@@ -204,19 +222,15 @@ RULES:
         }
       }), 30_000);
 
-      return validateStarterExercise(result);
+      return localizedExercise(result, locale, currentDay);
     },
-    onSuccess: (data) => {
-      if (!mounted.current || ownerRef.current !== ownerId) return;
-      setGeneratedContent(data);
-      setStep('intro');
-    }
   });
+  const generatedContent = exercise.data;
 
   // Complete day mutation
   const completeDayMutation = useMutation({
     mutationFn: async () => {
-      const today = localCalendarDate();
+      if (!day || complete || !userResponse.trim()) throw new Error('STARTER_DAY_UNAVAILABLE');
 
       // Generate takeaway with AI
       const takeawayPrompt = `Based on this CBT exercise response, generate ONE clear, actionable takeaway (1 sentence):
@@ -225,35 +239,41 @@ Exercise goal: ${dayStructure.goal}
 User response: ${userResponse}
 
 Generate a concise insight or action the user can apply today.
-IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
+${languageInstruction}`;
 
       const takeawayResult = await withTimeout(base44.integrations.Core.InvokeLLM({
         prompt: takeawayPrompt
       }), 30_000);
       if (!mounted.current || ownerRef.current !== ownerId) throw new Error('AUTH_REQUIRED');
 
-      // Update starter path
+      const savedDate = localCalendarDate();
       const updates = {
         current_day: currentDay < 7 ? currentDay + 1 : currentDay,
-        last_completed_date: today,
+        last_completed_date: savedDate,
         completed: currentDay === 7,
-        completed_date: currentDay === 7 ? today : undefined,
+        completed_date: currentDay === 7 ? savedDate : undefined,
         day_exercises: {
           ...starterPath?.day_exercises,
           [currentDay]: userResponse
         }
       };
 
-      await base44.entities.StarterPath.update(starterPath.id, updates);
-
-      // Keep the finished day stable while the progress query advances to tomorrow.
-      return { takeaway: takeawayResult, completedDay: currentDay };
+      const saved = await base44.entities.StarterPath.update(starterPath.id, updates);
+      if (saved?.id !== starterPath.id || saved.current_day !== updates.current_day ||
+          saved.last_completed_date !== savedDate || saved.day_exercises?.[currentDay] !== userResponse) {
+        throw new Error('STARTER_DAY_SAVE_UNCONFIRMED');
+      }
+      return { saved, activity, locale, takeaway: localizedTakeaway(takeawayResult, locale, currentDay) };
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['starterPath'] });
-      setStep('complete');
+    onSuccess: ({ saved }) => {
+      if (!mounted.current || ownerRef.current !== ownerId) return;
+      setDraft(null);
+      queryClient.setQueryData(pathKey, saved);
+      queryClient.invalidateQueries({ queryKey: pathKey });
     }
   });
+  const result = completeDayMutation.data;
+  const takeaway = result?.activity === activity && result.locale === locale ? result.takeaway : null;
 
   const managePathMutation = useMutation({
     mutationFn: async (action) => {
@@ -263,6 +283,8 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
           current_day: 1,
           started_date: localCalendarDate(),
           completed: false,
+          last_completed_date: null,
+          completed_date: null,
           day_exercises: {}
         });
         return;
@@ -270,13 +292,12 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
       await base44.entities.StarterPath.delete(starterPath.id);
     },
     onSuccess: (_data, action) => {
-      setGeneratedContent(null);
-      setUserResponse('');
-      setStep('loading');
-      generateContentMutation.reset();
+      setDraft(null);
+      completeDayMutation.reset();
+      setAttempt(previous => previous + 1);
       startMutation.reset();
-      if (action === 'remove') queryClient.setQueryData(['starterPath'], null);
-      queryClient.invalidateQueries({ queryKey: ['starterPath'] });
+      if (action === 'remove') queryClient.setQueryData(pathKey, null);
+      queryClient.invalidateQueries({ queryKey: pathKey });
     },
     onError: () => alert(copy.starter.actionError)
   });
@@ -289,28 +310,15 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
     if (window.confirm(copy.starter.removeConfirm)) managePathMutation.mutate('remove');
   };
 
-  // Run one bounded generation attempt per loaded path; an explicit retry
-  // handles failures rather than silently leaving a perpetual spinner.
   useEffect(() => {
-    if (ownerId && starterPath && !starterPathNeedsSetup(starterPath) &&
-        starterPathDay(starterPath) && !starterPath.completed && !pathQuery.isFetching &&
-        !contextFetching && !generatedContent && step === 'loading' &&
-        generateContentMutation.isIdle && !managePathMutation.isPending) {
-      generateContentMutation.mutate();
-    }
-  }, [ownerId, starterPath?.id, starterPath?.current_day, starterPath?.completed,
-    pathQuery.isFetching, contextFetching, generatedContent, step, generateContentMutation.isIdle,
-    managePathMutation.isPending]);
-
-  useEffect(() => {
-    if (step === 'complete') {
+    if (complete) {
       getScrollContainer().scrollTop = 0;
       completionHeading.current?.focus({ preventScroll: true });
     }
-  }, [step]);
+  }, [complete]);
 
   const backToPath = <Link className="inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-primary" to={createPageUrl('MyPath')}>{t('my_path.title')}</Link>;
-  if (pathQuery.isError || (starterPath && !starterPathNeedsSetup(starterPath) && !starterPathDay(starterPath))) {
+  if (pathQuery.isError || (starterPath && !starterPathNeedsSetup(starterPath) && !day)) {
     return <div className="mx-auto max-w-xl space-y-3 p-6 text-foreground" data-testid="starter-path-load-error">
       <p role="alert">{t('starter_path.premium.load_error')}</p>
       <Button onClick={() => pathQuery.refetch()} disabled={pathQuery.isFetching}>{t('tools_stage5.retry')}</Button>
@@ -323,15 +331,15 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
       error={startMutation.isError ? t('starter_path.premium.start_error') : ''}
       backLink={backToPath} welcome={<CoraWeek index={0} />} />;
   }
-  if (generateContentMutation.isError && step === 'loading') {
+  if (!complete && exercise.isError) {
     return <div className="mx-auto max-w-xl space-y-3 p-6 text-foreground" data-testid="starter-path-generation-error">
       <p role="alert">{t('starter_path.premium.exercise_error')}</p>
-      <Button onClick={() => generateContentMutation.mutate()}>{t('tools_stage5.retry')}</Button>
+      <Button onClick={() => exercise.refetch()}>{t('tools_stage5.retry')}</Button>
       {backToPath}
     </div>;
   }
 
-  if (!starterPath || pathQuery.isPending || (step === 'loading' && !starterPath.completed) || generateContentMutation.isPending) {
+  if (!starterPath || pathQuery.isPending || (!complete && !generatedContent)) {
     return (
       <div className="min-h-dvh flex items-center justify-center" data-testid="starter-path-loading">
         <div className="text-center" role="status">
@@ -343,8 +351,8 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
 
   }
 
-  if (step === 'complete' || starterPath.completed) {
-    const completedDay = completeDayMutation.data?.completedDay ?? currentDay;
+  if (complete) {
+    const completedDay = currentDay;
     return (
       <div className="min-h-[calc(100dvh-var(--mobile-header-height,60px)-var(--mobile-bottom-nav-height,76px))] md:min-h-dvh flex items-center justify-center p-4">
         <motion.div
@@ -364,13 +372,13 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
               <h2 ref={completionHeading} tabIndex={-1} className="text-xl sm:text-2xl font-semibold mb-3 text-foreground">
                 {t('starter_path.day_complete', { day: completedDay })}
               </h2>
-              {completeDayMutation.data?.takeaway &&
+              {takeaway &&
               <div className="mb-4 sm:mb-6 p-4 rounded-2xl bg-secondary/70 border border-border">
                   <p className="text-sm font-medium mb-2 text-primary">
                     {t('starter_path.todays_takeaway')}
                   </p>
                   <p className="text-foreground break-words">
-                    {completeDayMutation.data.takeaway}
+                    {takeaway}
                   </p>
                 </div>
               }
@@ -380,6 +388,7 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
                 t('starter_path.come_back_tomorrow', { day: completedDay + 1 })}
               </p>
               {completedDay === 7 && <CoraWeek index={8} />}
+              {finishedToday && !takeaway && <CoraWeek index={coraDay(starterPath, today)} />}
               <Link to={createPageUrl('Home')}>
                 <Button className="min-h-11 rounded-full px-7">
                 {t('starter_path.return_home')}
@@ -387,8 +396,8 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
               </Link>
               {starterPath.completed && (
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  <Button variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending}>{copy.starter.restart}</Button>
-                  <Button variant="outline" onClick={handleRemovePath} disabled={managePathMutation.isPending}>{copy.starter.remove}</Button>
+                  <Button variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending || completeDayMutation.isPending}>{copy.starter.restart}</Button>
+                  <Button variant="outline" onClick={handleRemovePath} disabled={managePathMutation.isPending || completeDayMutation.isPending}>{copy.starter.remove}</Button>
                 </div>
               )}
             </CardContent>
@@ -420,27 +429,21 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
               <p className="text-sm font-medium" style={{ color: 'rgb(var(--calm))' }}>
                 {t('starter_path.day_of_7', { day: currentDay })}
               </p>
-              <div className="flex gap-1 mt-2">
-                {[1, 2, 3, 4, 5, 6, 7].map((d) =>
-                <div
-                  key={d}
-                  className="w-2 h-2 rounded-full"
-                  style={{
-                    backgroundColor: d <= currentDay ?
-                    'rgb(var(--calm))' :
-                    'rgb(var(--theme-border))'
-                  }} />
-
-                )}
+              <div className="flex gap-1.5 mt-2" role="progressbar" aria-valuemin={0} aria-valuemax={7}
+                aria-valuenow={completedDays} aria-label={t('starter_path.premium.progress_label', { completed: completedDays })}>
+                {[1, 2, 3, 4, 5, 6, 7].map(d => (
+                  <span key={d} className={`size-2.5 rounded-full ${d <= completedDays ? 'bg-primary' :
+                    d === currentDay ? 'border-2 border-primary bg-card' : 'bg-border'}`} />
+                ))}
               </div>
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending} className="min-h-11 rounded-xl border-border bg-[hsl(var(--card)/0.97)] text-primary">
+            <Button type="button" variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending || completeDayMutation.isPending} className="min-h-11 rounded-xl border-border bg-[hsl(var(--card)/0.97)] text-primary">
               <RotateCcw className="me-2 h-4 w-4" />
               {copy.starter.restart}
             </Button>
-            <Button type="button" variant="outline" onClick={handleRemovePath} disabled={managePathMutation.isPending} className="min-h-11 rounded-xl border-red-200 bg-[hsl(var(--card)/0.97)] text-red-700 hover:bg-red-50" mobileLabelKey="delete">
+            <Button type="button" variant="outline" onClick={handleRemovePath} disabled={managePathMutation.isPending || completeDayMutation.isPending} className="min-h-11 rounded-xl border-red-200 bg-[hsl(var(--card)/0.97)] text-red-700 hover:bg-red-50" mobileLabelKey="delete">
               <Trash2 className="me-2 h-4 w-4" />
               {copy.starter.remove}
             </Button>
@@ -449,7 +452,7 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
 
         <AnimatePresence mode="wait">
           {/* Introduction Step */}
-          {step === 'intro' &&
+          {!editing &&
           <motion.div
             key="intro"
             initial={{ opacity: 0, y: 20 }}
@@ -483,9 +486,9 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
                     </div>
                   </div>
 
-                  <CoraWeek index={coraDay(starterPath)} />
+                  <CoraWeek index={coraDay(starterPath, today)} />
                   <Button
-                  onClick={() => setStep('exercise')}
+                  onClick={() => setDraft({ activity, text: draft?.activity === activity ? draft.text : '', open: true })}
                   data-testid="starter-path-begin"
                   className="w-full transition-calm text-white px-7 py-6"
                   style={{
@@ -502,7 +505,7 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
           }
 
           {/* Exercise Step */}
-          {step === 'exercise' &&
+          {editing &&
           <motion.div
             key="exercise"
             initial={{ opacity: 0, y: 20 }}
@@ -527,8 +530,9 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
                   }
 
                   <Textarea
+                  disabled={completeDayMutation.isPending}
                   value={userResponse}
-                  onChange={(e) => setUserResponse(e.target.value)}
+                  onChange={(e) => setDraft({ activity, text: e.target.value, open: true })}
                   placeholder={t('starter_path.reflect_placeholder')}
                   rows={6}
                   className="mb-4"
@@ -543,7 +547,7 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
                     <Button
                     variant="outline"
                     disabled={completeDayMutation.isPending}
-                    onClick={() => setStep('intro')}
+                    onClick={() => setDraft({ ...draft, open: false })}
                     className="flex-1"
                     style={{ borderRadius: 'var(--r-md)' }}>
                     
@@ -551,7 +555,7 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
                     </Button>
                     <Button
                     onClick={() => completeDayMutation.mutate()}
-                    disabled={!userResponse.trim() || completeDayMutation.isPending}
+                    disabled={!userResponse.trim() || completeDayMutation.isPending || managePathMutation.isPending}
                     className="flex-1 transition-calm text-white px-6 py-5"
                     style={{
                       borderRadius: '9999px',

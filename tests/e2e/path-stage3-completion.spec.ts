@@ -6,7 +6,10 @@ for (const language of ['en', 'he']) {
     test.setTimeout(60000);
     await page.setViewportSize({ width: language === 'he' ? 768 : 360, height: language === 'he' ? 1024 : 640 });
     const state = await preparePathStage3(page, { language, theme: 'dark' });
-    state.db.StarterPath[0].current_day = 7;
+    Object.assign(state.db.StarterPath[0], {
+      current_day: 7,
+      day_exercises: Object.fromEntries([1, 2, 3, 4, 5, 6].map(day => [day, 'QA saved'])),
+    });
     await page.goto('/StarterPath');
     const begin = page.getByTestId('starter-path-begin');
     await expect(begin).toBeVisible({ timeout: 20000 });

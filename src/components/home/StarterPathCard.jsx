@@ -1,3 +1,6 @@
+import { useAuth } from '@/lib/AuthContext';
+import { useLocalDay } from '@/lib/LocalDayProvider';
+import { readStarterPath, starterPathProgress } from '@/lib/starterPathLifecycle';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -15,15 +18,16 @@ import { useTranslation } from 'react-i18next';
 export default function StarterPathCard() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const todayLocal = useLocalDay();
+  const pathKey = ['starterPath', user?.id];
   const [showVideo, setShowVideo] = useState(false);
 
   // Get user's starter path progress
   const { data: starterPath, isLoading } = useQuery({
-    queryKey: ['starterPath'],
-    queryFn: async () => {
-      const paths = await base44.entities.StarterPath.list();
-      return paths[0] || null;
-    }
+    queryKey: pathKey,
+    enabled: Boolean(user?.email),
+    queryFn: () => readStarterPath(base44.entities.StarterPath, user.email)
   });
 
   const startPathMutation = useMutation({
@@ -35,7 +39,7 @@ export default function StarterPathCard() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['starterPath'] });
+      queryClient.invalidateQueries({ queryKey: pathKey });
       // Navigation handled by Link component
     }
   });
@@ -49,7 +53,7 @@ export default function StarterPathCard() {
     return null;
   }
 
-  const currentDay = starterPath?.current_day || 0;
+  const { day: currentDay, completedDays } = starterPathProgress(starterPath, todayLocal);
   const isStarted = currentDay > 0;
   const dayThemeDescription = currentDay > 0
     ? t(`starter_path.day_themes.${currentDay}.description`, { defaultValue: t('starter_path.card_description_continue') })
@@ -129,7 +133,7 @@ export default function StarterPathCard() {
                   }}>
                     <motion.div
                       initial={{ width: 0 }}
-                      animate={{ width: `${(currentDay / 7) * 100}%` }}
+                      animate={{ width: `${(completedDays / 7) * 100}%` }}
                       transition={{ duration: 0.5 }}
                       style={{ 
                         height: '100%',
@@ -140,7 +144,7 @@ export default function StarterPathCard() {
                     />
                   </div>
                   <p className="text-xs mt-2" style={{ color: '#5A7A72' }}>
-                    {t('starter_path.card_progress', { day: currentDay })}
+                    {t('starter_path.card_progress', { day: completedDays })}
                   </p>
                 </div>
               )}

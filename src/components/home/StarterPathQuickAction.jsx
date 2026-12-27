@@ -1,3 +1,6 @@
+import { useAuth } from '@/lib/AuthContext';
+import { useLocalDay } from '@/lib/LocalDayProvider';
+import { readStarterPath, starterPathProgress } from '@/lib/starterPathLifecycle';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -34,15 +37,12 @@ import { createPageUrl } from '../../utils';
 
 const TOTAL_DAYS = 7;
 
-function clampDay(value) {
-  const numericDay = Number(value);
-  if (!Number.isFinite(numericDay)) return 0;
-  return Math.min(TOTAL_DAYS, Math.max(0, Math.round(numericDay)));
-}
-
 export default function StarterPathQuickAction({ onWatchVideo }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const todayLocal = useLocalDay();
+  const pathKey = ['starterPath', user?.id];
   const [expanded, setExpanded] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -52,11 +52,9 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
     isLoading,
     isError
   } = useQuery({
-    queryKey: ['starterPath'],
-    queryFn: async () => {
-      const paths = await base44.entities.StarterPath.list('-created_date', 1);
-      return paths[0] || null;
-    },
+    queryKey: pathKey,
+    enabled: Boolean(user?.email),
+    queryFn: () => readStarterPath(base44.entities.StarterPath, user.email),
     staleTime: 1000 * 60 * 10,
     refetchOnWindowFocus: false
   });
@@ -73,11 +71,11 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
     },
     onMutate: () => setFeedback(null),
     onSuccess: (data) => {
-      queryClient.setQueryData(['starterPath'], data);
+      queryClient.setQueryData(pathKey, data);
       setFeedback({ type: 'success', key: 'starter_path.premium.started_success' });
     },
     onError: () => setFeedback({ type: 'error', key: 'starter_path.premium.start_error' }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['starterPath'] })
+    onSettled: () => queryClient.invalidateQueries({ queryKey: pathKey })
   });
 
   const resetPathMutation = useMutation({
@@ -85,6 +83,8 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
       if (!starterPath?.id) throw new Error('Starter path is unavailable');
       const today = localCalendarDate();
       return base44.entities.StarterPath.update(starterPath.id, {
+        last_completed_date: null,
+        completed_date: null,
         current_day: 1,
         started_date: today,
         completed: false,
@@ -93,11 +93,13 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
     },
     onMutate: async () => {
       setFeedback(null);
-      await queryClient.cancelQueries({ queryKey: ['starterPath'] });
-      const previousPath = queryClient.getQueryData(['starterPath']);
+      await queryClient.cancelQueries({ queryKey: pathKey });
+      const previousPath = queryClient.getQueryData(pathKey);
       const today = localCalendarDate();
-      queryClient.setQueryData(['starterPath'], (current) => current ? ({
+      queryClient.setQueryData(pathKey, (current) => current ? ({
         ...current,
+        last_completed_date: null,
+        completed_date: null,
         current_day: 1,
         started_date: today,
         completed: false,
@@ -106,21 +108,20 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
       return { previousPath };
     },
     onSuccess: (data) => {
-      queryClient.setQueryData(['starterPath'], data);
+      queryClient.setQueryData(pathKey, data);
       setResetOpen(false);
       setFeedback({ type: 'success', key: 'starter_path.premium.reset_success' });
     },
     onError: (_error, _variables, context) => {
-      if (context?.previousPath) queryClient.setQueryData(['starterPath'], context.previousPath);
+      if (context?.previousPath) queryClient.setQueryData(pathKey, context.previousPath);
       setFeedback({ type: 'error', key: 'starter_path.premium.reset_error' });
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['starterPath'] })
+    onSettled: () => queryClient.invalidateQueries({ queryKey: pathKey })
   });
 
-  const currentDay = clampDay(starterPath?.current_day);
+  const { day: currentDay, completedDays } = starterPathProgress(starterPath, todayLocal);
   const isStarted = Boolean(starterPath?.id) && currentDay > 0;
   const isCompleted = Boolean(starterPath?.completed);
-  const completedDays = isCompleted ? TOTAL_DAYS : Math.max(0, currentDay - 1);
   const progressPercent = completedDays / TOTAL_DAYS * 100;
   const descriptionKey = isCompleted
     ? 'starter_path.premium.description_completed'
@@ -269,7 +270,7 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
                             {Array.from({ length: TOTAL_DAYS }, (_, index) => {
                               const day = index + 1;
                               const completed = day <= completedDays;
-                              const current = !isCompleted && day === currentDay;
+                              const current = !completed && day === currentDay;
                               return (
                                 <li key={day} className="text-center">
                                   <span

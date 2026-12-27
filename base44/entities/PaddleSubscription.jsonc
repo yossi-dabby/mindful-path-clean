@@ -1,0 +1,63 @@
+{
+  "name": "PaddleSubscription",
+  "type": "object",
+  "properties": {
+    "environment": {
+      "type": "string",
+      "enum": [
+        "live",
+        "sandbox"
+      ]
+    },
+    "subscription_id": {
+      "type": "string"
+    },
+    "customer_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "price_id": {
+      "type": "string"
+    },
+    "product_id": {
+      "type": "string"
+    },
+    "transaction_id": {
+      "type": "string"
+    },
+    "scheduled_change_action": {
+      "type": "string"
+    },
+    "scheduled_change_at": {
+      "type": "string"
+    },
+    "event_id": {
+      "type": "string"
+    },
+    "event_type": {
+      "type": "string"
+    },
+    "occurred_at": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "environment",
+    "subscription_id",
+    "event_id",
+    "event_type",
+    "occurred_at",
+    "revision"
+  ],
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

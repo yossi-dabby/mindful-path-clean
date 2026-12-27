@@ -31,6 +31,8 @@ import DataPrivacy from '../components/settings/DataPrivacy';
 import LanguageSelector from '../components/settings/LanguageSelector';
 import NotificationSettings from '../components/settings/NotificationSettings';
 import DeleteAccountFlow from '../components/settings/DeleteAccountFlow';
+import { paddleWeb } from '../components/paddle/paddleClient';
+import { billingCopy } from '../components/paddle/copy';
 import PremiumPaywall from '../components/subscription/PremiumPaywall';
 import { confirmWebCheckoutFromCurrentUrl } from '../components/subscription/webBilling.js';
 import {
@@ -467,6 +469,15 @@ export default function Settings() {
             </Card>
           </motion.section>
 
+          {paddleWeb ? (
+            <section id="settings-subscription" className="settings-surface rounded-2xl p-5">
+              <h2 className="mb-4 text-lg font-bold">{t('settings.subscription.title')}</h2>
+              <div className="flex flex-wrap gap-4">
+                <a className="underline" href="/plans">{billingCopy(getCurrentAppLocale(i18n)).view}</a>
+                <a className="underline" href="/billing">{billingCopy(getCurrentAppLocale(i18n)).manage}</a>
+              </div>
+            </section>
+          ) : (
           <motion.section id="settings-subscription" className="scroll-mt-36 sm:scroll-mt-8" {...sectionMotion}>
             <Card className="settings-surface overflow-hidden border border-amber-200/80 bg-gradient-to-br from-secondary via-card to-secondary/50 shadow-[0_18px_55px_rgba(180,83,9,0.10)] backdrop-blur-xl">
               <CardContent className="p-5 sm:p-7">
@@ -506,6 +517,8 @@ export default function Settings() {
               </CardContent>
             </Card>
           </motion.section>
+
+          )}
 
           <motion.section id="settings-privacy" className="scroll-mt-36 sm:scroll-mt-8" {...sectionMotion}>
             <DataPrivacy user={user} />

@@ -195,3 +195,24 @@
   .cardText { min-width: 0; }
   .filters a { flex: 1 1 125px; justify-content: center; text-align: center; }
 }
+
+.guide {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2cqi, 22px);
+  margin-block: 18px 26px;
+  padding: 12px;
+  color: var(--muted);
+  background: var(--wash);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+}
+.guide:hover { border-color: var(--accent); }
+.guide img { width: clamp(90px, 26%, 184px); aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; }
+.guide strong { font-size: clamp(17px, 2.5cqi, 23px); }
+.guide .grow { display: grid; gap: 4px; font-size: 14px; }
+.guide .small { color: var(--accent); font-variant-numeric: tabular-nums; }
+@container (max-width: 440px) {
+  .guide img { aspect-ratio: 1; }
+  .guide .grow { font-size: 13px; }
+}

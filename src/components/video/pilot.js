@@ -2,18 +2,20 @@ import { memberHeaders, validFilm } from './preview.js';
 const server = 'https://media.mindful-path.me';
 const options = { cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' };
 export const captions = { he: 'עברית', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
+const tutorialCaptions = { en: 'English', ...captions };
+export const availableCaptions = id => id?.startsWith('TC') ? tutorialCaptions : captions;
 const captionKey = viewerId => 'mp:caption-language:v1:' + viewerId;
-export function captionPreference(viewerId, fallback) {
+export function captionPreference(viewerId, fallback, id) {
   if (!viewerId) return fallback;
   try {
     const value = window.localStorage.getItem(captionKey(viewerId));
-    if (value === '' || Object.hasOwn(captions, value)) return value;
+    if (value === '' || Object.hasOwn(availableCaptions(id), value)) return value;
   } catch { /* Some webviews disallow durable preferences. */ }
   return fallback;
 }
 
-export function rememberCaption(viewerId, code) {
-  if (!viewerId || (code !== '' && !Object.hasOwn(captions, code))) return;
+export function rememberCaption(viewerId, code, id) {
+  if (!viewerId || (code !== '' && !Object.hasOwn(availableCaptions(id), code))) return;
   try { window.localStorage.setItem(captionKey(viewerId), code); }
   catch { /* The current selection still works in memory. */ }
 }
@@ -80,7 +82,7 @@ export async function openPilot(signal, options) {
 const library = server + '/library-v1';
 
 export async function loadCovers(group, signal, viewerId) {
-  if (![0, 1, 2, 3, 4, 5, 6, 7, 8, 9].includes(group)) throw Error('INVALID_ART');
+  if (![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(group)) throw Error('INVALID_ART');
   const token = window.localStorage.getItem('base44_access_token');
   if (!token) throw Error('SIGN_IN');
   const response = await fetch(library + '/covers' + group + '.json', {
@@ -103,7 +105,7 @@ async function openMedia(signal, id, { buffered = false, onFailure, viewerId } =
   const path = root + '/' + (id || 'MP01-v1');
   const video = path + '.mp4';
   const track = code => {
-    if (typeof code !== 'string' || !Object.hasOwn(captions, code)) throw Error('INVALID_LANGUAGE');
+    if (typeof code !== 'string' || !Object.hasOwn(availableCaptions(id), code)) throw Error('INVALID_LANGUAGE');
     return path + '.' + code + '.vtt';
   };
   const sameSite = ['https://app.mindful-path.me', 'https://mindful-path.me'].includes(location.origin);

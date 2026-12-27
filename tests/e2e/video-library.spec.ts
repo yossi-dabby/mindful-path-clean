@@ -43,7 +43,7 @@ async function member(page: Page, language = 'en') {
     const url = new URL(req.url());
     expect(req.headers().authorization).toBe('Bearer synthetic-test-only');
     expect(url.search).toBe('');
-    if (/^\/library-v1\/covers[0-9]\.json$/.test(url.pathname)) return route.fulfill({ json: {}, headers });
+    if (/^\/library-v1\/covers(?:[0-9]|10)\.json$/.test(url.pathname)) return route.fulfill({ json: {}, headers });
     media.push(url.pathname);
     return route.fulfill({ status: 403, headers });
   });
@@ -71,6 +71,27 @@ test('a member sees 8 series of 7, resumes only their own progress and can find 
   await expect(page.locator('article[data-film]')).toHaveCount(1);
   await expect(page.locator('[data-film=MP21] a')).toHaveAttribute('href', /film=MP21$/);
   expect(media).toEqual([]);
+});
+
+test('Cora tutorials have their own queue, translated titles and bookmark identities', async ({ page }) => {
+  const { rows, media } = await member(page, 'he');
+  await page.goto('/Videos');
+  await page.getByRole('link', { name: /דקה עם קורה/ }).click();
+  await expect(page.locator('article[data-film]')).toHaveCount(10);
+  await expect(page.getByRole('link', { name: /חזרה לספריית הוו?ידאו/ })).toHaveCount(1);
+  const eight = page.locator('[data-film=TC08]');
+  await expect(eight).toContainText('מצב הרוח השבועי');
+  await eight.locator('button[aria-pressed]').click();
+  await expect(eight.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true');
+  expect(rows.PlaylistVideo.map(row => row.video_id)).toEqual(['TC08']);
+  expect(media).toEqual([]);
+  await eight.getByRole('link').click();
+  await expect(page.locator('a[href$="film=TC09"]')).toBeVisible();
+  await expect(page.locator('a[href$="film=TC07"]')).toBeVisible();
+  await expect(page.locator('a[href$="MoodTracker"]').first()).toBeVisible();
+  await expect.poll(() => media).toContain('/library-v1/TC08.mp4');
+  await page.locator('a[href$="view=tutorials"]').first().click();
+  await expect(page.locator('[data-film=TC08]')).toBeVisible();
 });
 
 test('saving is opt-in, survives reload and removes only the selected link', async ({ page }) => {
@@ -117,7 +138,7 @@ test('the hero, card and list agree on MP21 and topics open in context', async (
   rows.VideoProgress.push({ id: 'last', video_id: 'MP21', progress: 4, created_by: 'test@example.com',
     last_watched_at: '2026-12-01' });
   await page.goto('/Videos');
-  await expect(page.getByText(/73 סרטונים/)).toBeVisible();
+  await expect(page.getByText(/83 סרטונים/)).toBeVisible();
   const hero = page.locator('section').filter({ has: page.locator('a[href$="film=MP21"]') });
   await expect(hero).toContainText('00:07 / 03:00');
   await expect(hero.locator('[style*="width: 4%"]')).toHaveCount(1);

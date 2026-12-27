@@ -66,15 +66,15 @@ function CollectionCard({ n, rows, ui, state, cover, topic = false, pending }) {
 
 function Row({ item, ui, state, bookmarks, user, add, from, pending }) {
   const current = state.get(item.id);
-  const cover = useCovers(user.id, item.series);
+  const cover = useCovers(user.id, item.tutorial ? 10 : item.series);
   const { percent, elapsed } = playhead(item, current);
   return <article className={css.row} data-film={item.id} aria-busy={pending}>
     <Link className={css.item} to={movie(item.id)} state={{ from }}>
-      <span className={css.thumb}>{item.series ? <img loading="lazy" src={cover(item.number)} alt="" />
+      <span className={css.thumb}>{item.number ? <img loading="lazy" src={cover(item.tutorial ? item.id : item.number)} alt="" />
         : <TopicArt film={item.id} />}<bdi>{stamp(item.duration)}</bdi></span>
       <span className={css.grow}>
-        <span className={css.small}>{item.series
-          ? ui.season + ' ' + two(item.series) + ' · ' + ui.episode + ' ' + two(item.number)
+        <span className={css.small}>{item.number
+          ? (item.collection || ui.season + ' ' + two(item.series)) + ' · ' + ui.episode + ' ' + two(item.number)
           : ui.topics[item.topic - 1] + ' · ' + ui.subtitleLanguages}</span>
         <strong>{item.title}</strong>
         {pending ? <PendingProgress /> : current?.completed ? <Watched ui={ui} /> : percent > 0 &&
@@ -93,25 +93,29 @@ function VideoLibrary({ user, preview }) {
   const [create, setCreate] = useState(false);
   const [selected, setSelected] = useState(null);
   const catalog = useCatalog();
-  const { ui, episodes, originals, items, locale } = catalog;
+  const { ui, episodes, originals, items, locale, guide } = catalog;
   const { state, history, videos, extras } = useLibraryState(user, catalog);
   const bookmarks = useBookmarks(user, ui.mine);
   const season = Number(params.get('series'));
   const series = seasons.includes(season) ? season : 0;
   const view = params.get('view');
+  const tutorials = view === 'tutorials' && !series;
   const archive = view === 'more', saved = view === 'saved', list = view === 'episodes';
   const requested = Number(params.get('topic'));
   const topic = archive && topics.includes(requested) ? requested : null;
   const term = search.trim();
-  const home = !term && !series && !archive && !saved;
-  const group = series ? episodes.filter(ep => ep.series === series) : episodes;
+  const home = !term && !series && !archive && !saved && !tutorials;
+  const guideArt = useCovers(user.id, home && !list ? 10 : null);
+  const group = tutorials ? guide.tutorials : series ? episodes.filter(ep => ep.series === series) : episodes;
   const resume = suggested(home && !list ? items : group, state);
-  const active = resume.series || state.get(resume.id)?.progress > 0 ? resume : suggested(group, state);
+  const active = resume.number || state.get(resume.id)?.progress > 0 ? resume : suggested(group, state);
   const cover = useCovers(user.id, (home && (!list || active.number === 1)) || (series && !term) ? 0 : null);
   // Keep covers0 intact for older app builds.
   const additional = useCovers(user.id, (home && !list) || (series > 3 && !term) ? 9 : null);
   const seasonArt = n => (n > 3 ? additional : cover)('cover' + n);
-  const picture = useCovers(user.id, active.number > 1 && !series && home ? active.series : null);
+  const picture = useCovers(user.id, !active.tutorial && active.number > 1 && !series && home ? active.series : null);
+  const heroCover = active.tutorial ? guideArt(active.id) : series ? seasonArt(series)
+    : active.number === 1 ? cover('hero0') : picture(active.number);
   const current = state.get(active.id);
   const { percent: playing, elapsed } = playhead(active, current);
   const topicRows = n => originals.filter(film => film.topic === n);
@@ -119,7 +123,7 @@ function VideoLibrary({ user, preview }) {
     : saved ? items.filter(v => bookmarks.saved.has(v.id)) : archive ? (topic ? topicRows(topic) : originals) : group;
   const pilot = pilotLabels(locale);
   const filter = Number(params.get('filter'));
-  const from = topic ? 'view=more&topic=' + topic : series ? 'series=' + series : list && seasons.includes(filter)
+  const from = tutorials ? 'view=tutorials' : topic ? 'view=more&topic=' + topic : series ? 'series=' + series : list && seasons.includes(filter)
     ? 'view=episodes&filter=' + filter : saved || archive || list ? 'view=' + view : '';
   const show = home && list && seasons.includes(filter) ? filtered.filter(v => v.series === filter) : filtered;
   const otherVideos = home || term ? extras.filter(row => !term || matches(row, term, ui)) : [];
@@ -130,7 +134,8 @@ function VideoLibrary({ user, preview }) {
   const pendingOriginals = pending || videos.isLoading;
   const showHero = home || (Boolean(series) && !term);
   const pendingHero = pending || (home && !list && videos.isLoading);
-  const heading = term ? ui.results : saved ? ui.mine : archive ? (topic ? ui.topics[topic - 1] : ui.more) : series || list ? ui.episodes : ui.our;
+  const heading = term ? ui.results : tutorials ? guide.title : saved ? ui.mine
+    : archive ? (topic ? ui.topics[topic - 1] : ui.more) : series || list ? ui.episodes : ui.our;
   function row(item) {
     return <Row key={item.id} pending={item.topic ? pendingOriginals : pending} {...{ item, ui, state, bookmarks, user, from }} add={setSelected} />;
   }
@@ -160,8 +165,8 @@ function VideoLibrary({ user, preview }) {
       </section>}
       {showHero && !pendingHero && !history.isLoadingError && <section className={css.hero}>
         <div className={css.art}>
-          {active.topic ? <TopicArt film={active.id} /> : <img alt="" src={series ? seasonArt(series) : active.number === 1 ? cover('hero0') : picture(active.number)} />}
-          <span className={css.badge}>{active.topic ? ui.subtitleLanguages : ui.season + ' ' + two(active.series)}</span>
+          {active.topic ? <TopicArt film={active.id} /> : <img alt="" src={heroCover} />}
+          <span className={css.badge}>{active.topic ? ui.subtitleLanguages : active.collection || ui.season + ' ' + two(active.series)}</span>
         </div>
         <div className={css.intro}>
           <div className={css.kicker}>{playing ? <Clock size={17} /> : <Sprout size={17} />}
@@ -178,6 +183,17 @@ function VideoLibrary({ user, preview }) {
           </div>
         </div>
       </section>}
+      {home && !list && <Link className={css.guide} to={library('view=tutorials')}>
+        <img src={guideArt('intro')} alt="" />
+        <span className={css.grow}>
+          <strong>{guide.title}</strong>
+          <span>{guide.summary}</span>
+          <span className={css.small}><Clock size={14} /><bdi>{stamp(guide.tutorials.reduce((sum, film) => sum + film.duration, 0))}</bdi>
+            {!pending && <bdi>{guide.tutorials.filter(film => state.get(film.id)?.completed).length} / {guide.tutorials.length}</bdi>}
+          </span>
+        </span>
+        <ChevronRight className={css.arrow} />
+      </Link>}
       <div className={css.head}>
         <h2>{heading}</h2><small>{home ? ui.total : show.length + otherVideos.length + (archive && !term ? ' ' + ui.videos : '')}</small>
         {home && <div className={css.switcher}>

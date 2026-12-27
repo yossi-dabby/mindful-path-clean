@@ -15,7 +15,7 @@ export function memberHeaders(token, viewerId) {
   return headers;
 }
 
-export const validFilm = id => typeof id === 'string' && /^(MP(0[1-9]|[1-4][0-9]|5[0-6])|CB(0[1-9]|1[0-7]))$/.test(id);
+export const validFilm = id => typeof id === 'string' && /^(MP(0[1-9]|[1-4][0-9]|5[0-6])|CB(0[1-9]|1[0-7])|TC(0[1-9]|10))$/.test(id);
 
 // One-time random salt per link. This hint can only block a mistaken switch
 // of accounts. It grants no access and never replaces the app's own login.

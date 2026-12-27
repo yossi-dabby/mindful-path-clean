@@ -1,3 +1,4 @@
+import { tutorialCatalog } from './tutorials.js';
 import { libraryMetadata } from './libraryMetadata.js';
 import { videoLibraryCopy } from '../i18n/videoLibraryCopy.js';
 import { normalizeAppLocale } from '../i18n/appLocale.js';
@@ -41,8 +42,9 @@ export function libraryCatalog(language) {
       playbackRate: slowerFilms.has(id) ? 0.95 : 1,
     };
   });
-  const items = [...episodes, ...originals];
-  return { ui, locale, episodes, originals, items, byId: new Map(items.map(item => [item.id, item])) };
+  const guide = tutorialCatalog(locale);
+  const items = [...episodes, ...originals, ...guide.tutorials];
+  return { ui, locale, guide, episodes, originals, items, byId: new Map(items.map(item => [item.id, item])) };
 }
 
 // Old playlists reference a Base44 row, which can differ between deployments.
@@ -59,7 +61,7 @@ export function originalFor(row, originals) {
 }
 
 export function matches(item, term, ui) {
-  const text = [item.title, item.english, item.file, item.id, item.number ? ui.episode + ' ' + two(item.number) : 'CBT',
+  const text = [item.collection, item.tool, item.title, item.english, item.file, item.id, item.number ? ui.episode + ' ' + two(item.number) : 'CBT',
     ui.covers[item.series - 1], ui.topics[item.topic - 1], item.step, item.story].filter(Boolean).join(' ');
   return fold(text).includes(fold(term));
 }

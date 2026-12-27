@@ -29,3 +29,11 @@ Keep the previous objects. Upload 35 multilingual masters as MP22.mp4 through MP
 Play at 1×. MP36–38 run 144 seconds each, so collection six runs 19:12. The other 53 films run 180 seconds. These timings are baked into the source. Do not apply another speed multiplier. MP41 and MP43 lead to the journal where the viewer can choose a template. MP54 provides general resources and describes professional help. It does not initiate contact or open a clinical form.
 
 Check the episode 21→22 transition, 36 resume, 38 worry game, 40 experiment and 56 final practice as an eligible user. Check the seven languages, role-based access and preserved legacy records. Hold release until private storage and authenticated playback checks are complete.
+
+## A minute with Cora
+
+The member library has a separate ten-lesson guide at /Videos?view=tutorials. Its TC01–TC10 IDs are permanent and independent of the 56 MP and 17 CB films. Each lesson links to its tool and a related episode. The two Advanced Analytics links use the existing Premium checks. The English narration was produced at 0.90. Play at 1.0 and use the original frame timing.
+
+Keep the source masters with their selectable tracks in private storage. For the app, use fast-start MP4 copies with the original 1080p video and English audio, without embedded tracks. Place the 10 MP4s, the 70 UTF-8 WebVTT files (TC01.en.vtt through TC10.pt.vtt, languages en, he, es, fr, de, it and pt), and covers10.json under the existing private library-v1/ prefix. The cover sheet uses TC01 through TC10 and intro as keys. Each value is a WebP image in base64. Do not upload the ZIP or masters to a public path.
+
+Stage the 81 objects, then deploy the allowlist change to the existing Worker before releasing the app. Retain the current deployment for rollback. Check anonymous rejection, member playback and seeking, seven subtitle choices and Off, back navigation, separate TC08 and MP08 progress, and the old catalog. Roll back application and Worker versions as needed without deleting user progress or media.

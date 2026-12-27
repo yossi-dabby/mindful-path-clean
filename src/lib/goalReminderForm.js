@@ -47,10 +47,22 @@ const dailyLabels = {
   en: 'Daily practice', he: 'תרגול יומי', es: 'Práctica diaria', fr: 'Pratique quotidienne',
   de: 'Tägliche Übung', it: 'Pratica quotidiana', pt: 'Prática diária',
 };
+const reactivationCopy = {
+  en: ['This daily reminder is off. Reactivate it starting at the date and time above?', 'Reactivate', 'Several matching reminders are off. Cancel and use the switch next to the one you want to reactivate.'],
+  he: ['כבר קיימת תזכורת יומית זהה והיא כבויה. להפעיל אותה מחדש החל מהמועד שבחרתם?', 'הפעלה מחדש', 'קיימות כמה תזכורות זהות כבויות. לחצו על ביטול והפעילו את התזכורת הרצויה ברשימה.'],
+  es: ['Este recordatorio diario está desactivado. ¿Quieres reactivarlo a partir de la fecha y hora indicadas?', 'Reactivar', 'Hay varios recordatorios iguales desactivados. Pulsa Cancelar y activa el que quieras en la lista.'],
+  fr: ['Ce rappel quotidien est désactivé. Le réactiver à partir de la date et de l’heure choisies ?', 'Réactiver', 'Plusieurs rappels identiques sont désactivés. Annulez puis activez le rappel souhaité dans la liste.'],
+  de: ['Diese tägliche Erinnerung ist ausgeschaltet. Ab dem gewählten Zeitpunkt wieder aktivieren?', 'Wieder aktivieren', 'Mehrere identische Erinnerungen sind ausgeschaltet. Brich ab und aktiviere die gewünschte Erinnerung in der Liste.'],
+  it: ['Questo promemoria giornaliero è disattivato. Vuoi riattivarlo dalla data e ora selezionate?', 'Riattiva', 'Ci sono più promemoria identici disattivati. Premi Annulla e attiva quello desiderato nell’elenco.'],
+  pt: ['Este lembrete diário está desativado. Deseja reativá-lo a partir da data e hora selecionadas?', 'Reativar', 'Há vários lembretes iguais desativados. Selecione Cancelar e ative o lembrete desejado na lista.'],
+};
 export function getGoalReminderCopy(locale) {
-  const values = copy[String(locale || 'en').toLowerCase().split(/[-_]/)[0]] || copy.en;
+  const language = String(locale || 'en').toLowerCase().split(/[-_]/)[0];
+  const values = copy[language] || copy.en;
   const [schedule,scheduleNote,saveError,loadError] = values;
-  return {schedule,scheduleNote,saveError,loadError, dailyLabel: dailyLabels[String(locale || 'en').toLowerCase().split(/[-_]/)[0]] || dailyLabels.en};
+  const [reactivatePrompt, reactivate, multiplePaused] = reactivationCopy[language] || reactivationCopy.en;
+  return {schedule,scheduleNote,saveError,loadError, dailyLabel: dailyLabels[language] || dailyLabels.en,
+    reactivatePrompt, reactivate, multiplePaused};
 }
 export function localReminderInput(value) {
   return localCalendarDate(value)+'T'+String(value.getHours()).padStart(2,'0')+':'+String(value.getMinutes()).padStart(2,'0');
@@ -87,19 +99,30 @@ export function prepareGoalReminder(draft, goal, now = new Date()) {
 
 // Daily reminders recur at a wall-clock time. Their next dates and UTC offsets
 // can differ when a previous occurrence is pending or daylight saving changes.
-export function hasActiveDailyDuplicate(reminders, candidate) {
-  if (candidate?.reminder_type !== 'custom' || candidate.frequency !== 'daily') return false;
+export function dailyReminderConflict(reminders, candidate) {
+  if (candidate?.reminder_type !== 'custom' || candidate.frequency !== 'daily') return null;
   const message = candidate.custom_message?.trim();
   const next = Date.parse(candidate.next_send_date);
-  if (!message || !Number.isFinite(next)) return false;
+  if (!message || !Number.isFinite(next)) return null;
   const zone = candidate.time_zone || 'UTC';
   const clock = new Intl.DateTimeFormat('en-GB', {
     timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
   const time = clock.format(next);
-  return reminders.some(row => row.active === true && (!candidate.id || row.id !== candidate.id) &&
+  const matches = reminders.filter(row => (!candidate.id || row.id !== candidate.id) &&
     row.goal_id === candidate.goal_id && row.reminder_type === 'custom' && row.frequency === 'daily' &&
     row.notification_method === candidate.notification_method && row.custom_message?.trim() === message &&
     (row.time_zone || 'UTC') === zone && Number.isFinite(Date.parse(row.next_send_date)) &&
     clock.format(Date.parse(row.next_send_date)) === time);
+  if (matches.some(row => row.active === true)) return { kind: 'active' };
+  // A switch already identifies the row. Only new drafts need a choice.
+  if (candidate.id) return null;
+  const paused = matches.filter(row => row.active === false);
+  if (!paused.length) return null;
+  if (paused.length !== 1 || !paused[0].id) return { kind: 'multiple' };
+  return { kind: 'paused', id: paused[0].id };
+}
+
+export function hasActiveDailyDuplicate(reminders, candidate) {
+  return dailyReminderConflict(reminders, candidate)?.kind === 'active';
 }

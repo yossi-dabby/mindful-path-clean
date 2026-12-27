@@ -11,9 +11,13 @@ for (const language of ['en', 'he']) for (const width of [360, 768, 1440]) {
     const setup = page.locator('.premium-overlay');
     // The route first resolves both the path and account preferences.
     await expect(setup).toBeVisible({ timeout: 20000 });
-    await setup.getByRole('button', { pressed: false }).first().click();
+    // The optional Cora disclosure must not be mistaken for a preference toggle.
+    const welcome = setup.getByTestId('cora-week');
+    await expect(welcome).toContainText(language === 'he' ? 'שבעה ימים, רגע אחד ביום' : 'A week in small moments');
+    await expect(welcome.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    await setup.locator('button[aria-pressed="false"]').first().click();
     await setup.getByRole('button', { name: language === 'he' ? 'המשיכו' : 'Continue', exact: true }).click();
-    await setup.getByRole('button', { pressed: false }).first().click();
+    await setup.locator('button[aria-pressed="false"]').first().click();
     await setup.getByRole('button', { name: language === 'he' ? 'חזרה' : 'Back', exact: true }).click();
     await expect(setup.getByRole('button', { pressed: true })).toHaveCount(1);
     await setup.getByRole('button', { name: language === 'he' ? 'המשיכו' : 'Continue', exact: true }).click();
@@ -42,6 +46,8 @@ for (const language of ['en', 'he']) for (const width of [360, 768, 1440]) {
     await page.reload();
     await expect(page.getByTestId('starter-path-begin')).toBeVisible();
     await expect(setup).toHaveCount(0);
+    // Returning today keeps today's activity, even though the exercise counter advanced.
+    await expect(page.getByTestId('cora-week')).toContainText(language === 'he' ? 'איך אני מרגיש עכשיו?' : 'How do I feel right now?');
     await assertPathWidth(page);
 
     await page.goto('/Journeys');

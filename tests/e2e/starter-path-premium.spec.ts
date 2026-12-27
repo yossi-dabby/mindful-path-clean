@@ -109,3 +109,28 @@ test.describe('Premium seven-day starter path', () => {
     }
   });
 });
+
+test('Cora loads only on request and a denied movie leaves the exercise usable', async ({ page }) => {
+  await prepareStarterPath(page);
+  await page.addInitScript(() => localStorage.setItem('base44_access_token', 'synthetic-test-only'));
+  const files: string[] = [];
+  await page.route('https://media.mindful-path.me/**', route => {
+    const request = route.request();
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    expect(request.headers().authorization).toBe('Bearer synthetic-test-only');
+    files.push(request.url());
+    return route.fulfill({ status: 403, headers });
+  });
+  await page.goto('/StarterPath');
+  const guide = page.getByTestId('cora-week');
+  await expect(guide).toContainText('איך אני מרגיש עכשיו?', { timeout: 20000 });
+  expect(files).toEqual([]);
+  await guide.locator('button').first().click();
+  await expect(guide.getByRole('alert')).toBeVisible();
+  expect(files).toEqual(['https://media.mindful-path.me/library-v1/W01.mp4']);
+  await expect(guide.locator('a')).toHaveAttribute('href', '/Home');
+  await guide.locator('button').first().click();
+  await page.getByTestId('starter-path-begin').click();
+  await expect(page.getByTestId('starter-path-example')).toBeVisible();
+});

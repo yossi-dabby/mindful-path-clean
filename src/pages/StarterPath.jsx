@@ -15,6 +15,8 @@ import { ArrowLeft, Sparkles, CheckCircle2, Loader2, RotateCcw, Trash2 } from 'l
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '../utils';
+import CoraWeek from '../components/starterpath/CoraWeek';
+import { coraDay } from '../components/starterpath/coraWeek';
 import PersonalizationSetup from '../components/starterpath/PersonalizationSetup';
 import { getStage11Copy } from '../components/i18n/stage11UiCopy.js';
 import { getScrollContainer } from '@/lib/scrollContainer';
@@ -319,7 +321,7 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
     return <PersonalizationSetup onComplete={preferences => startMutation.mutate(preferences)}
       initialPreferences={userPreferences} isPending={startMutation.isPending}
       error={startMutation.isError ? t('starter_path.premium.start_error') : ''}
-      backLink={backToPath} />;
+      backLink={backToPath} welcome={<CoraWeek index={0} />} />;
   }
   if (generateContentMutation.isError && step === 'loading') {
     return <div className="mx-auto max-w-xl space-y-3 p-6 text-foreground" data-testid="starter-path-generation-error">
@@ -377,6 +379,7 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
                 t('starter_path.completed_all') :
                 t('starter_path.come_back_tomorrow', { day: completedDay + 1 })}
               </p>
+              {completedDay === 7 && <CoraWeek index={8} />}
               <Link to={createPageUrl('Home')}>
                 <Button className="min-h-11 rounded-full px-7">
                 {t('starter_path.return_home')}
@@ -480,6 +483,7 @@ IMPORTANT: Write the takeaway in the following language: ${i18n.language}`;
                     </div>
                   </div>
 
+                  <CoraWeek index={coraDay(starterPath)} />
                   <Button
                   onClick={() => setStep('exercise')}
                   data-testid="starter-path-begin"

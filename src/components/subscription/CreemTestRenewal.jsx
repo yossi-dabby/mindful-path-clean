@@ -56,11 +56,19 @@ const copy = {
 
 const button = 'min-h-11 rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
 
+export function CreemTestStatus({ membership, locale }) {
+  const labels = copy[locale] || copy.en;
+  if (!membership.enabled) return null;
+  if (membership.unavailable) return <p role="alert">{labels.unavailable}</p>;
+  if (membership.checking) return <p role="status">{labels.checking}</p>;
+  return null;
+}
+
 export default function CreemTestRenewal({ membership, locale }) {
   const [step, setStep] = useState('idle');
   const busy = useRef(false);
   const { enabled, active, expiresAt, state, refresh, unavailable } = membership;
-  if (!enabled || (!active && !unavailable)) return null;
+  if (!enabled || (!active && !unavailable && !membership.checking)) return null;
 
   const labels = copy[locale] || copy.en;
   const date = active && <time dateTime={expiresAt}><bdi>{new Intl.DateTimeFormat(
@@ -89,7 +97,7 @@ export default function CreemTestRenewal({ membership, locale }) {
     <div className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
       <p className="font-semibold">{labels.test}</p>
       <div aria-live="polite" aria-atomic="true">
-        {unavailable ? <p>{labels.unavailable}</p> :
+        {unavailable || membership.checking ? <CreemTestStatus membership={membership} locale={locale} /> :
           state === 'scheduled_cancel' ? <p>{labels.done} {date}</p> :
           step === 'sending' ? <p>{labels.checking}</p> :
           state === 'cancel_pending' || step === 'uncertain' ? <p>{labels.unknown}</p> :

@@ -11,7 +11,8 @@ import { paddleWeb, callBilling } from '@/components/paddle/paddleClient';
 import PremiumBadge from '@/components/subscription/PremiumBadge';
 import PremiumPaywall from '@/components/subscription/PremiumPaywall';
 import { isPremiumSubscription } from '@/components/subscription/subscriptionReadiness';
-import { useCreemTestAccess } from '@/components/subscription/useCreemTestAccess.js';
+import { CreemTestStatus } from '@/components/subscription/CreemTestRenewal';
+import { useCreemTestMembership } from '@/components/subscription/useCreemTestAccess.js';
 import { confirmWebCheckoutFromCurrentUrl } from '@/components/subscription/webBilling';
 import AnalyticsPanel from '@/components/analytics/AnalyticsPanel';
 import AnalyticsChart from '@/components/analytics/AnalyticsChart';
@@ -38,7 +39,8 @@ export default function AdvancedAnalytics() {
     queryKey: ['paddle', 'access', user?.id], enabled: paddleWeb && Boolean(user?.id),
     queryFn: () => callBilling('status'), retry: false, refetchInterval: 30000, refetchOnWindowFocus: true,
   });
-  const testPremium = useCreemTestAccess(user?.id, now.getTime());
+  const membership = useCreemTestMembership(user?.id, now.getTime());
+  const testPremium = membership.active;
   const isPremium = testPremium || (!subscriptionQuery.isError && isPremiumSubscription(subscriptionQuery.data, now.getTime())) ||
     (paddleWeb && !paddleStatus.isError && paddleStatus.data?.analytics === true);
   const dataQuery = usePersonalAnalytics(user, windowRange, isPremium);
@@ -82,7 +84,9 @@ export default function AdvancedAnalytics() {
         </div>
         {isPremium && <Button variant="outline" onClick={exportData} disabled={error || dataQuery.isFetching || !hasData} className="gap-2 self-start h-auto min-h-11 whitespace-normal max-w-full"><Download className="w-4 h-4 shrink-0" />{copy.export}</Button>}
       </div>
-      {busy ? <p role="status">{copy.loading}</p> : error ? <div role="alert" className="space-y-3"><p>{copy.error}</p><Button onClick={() => { subscriptionQuery.refetch(); if (isPremium) dataQuery.refetch(); }}>{copy.retry}</Button></div> : <>
+      {(membership.checking || membership.unavailable) && !isPremium
+        ? <CreemTestStatus membership={membership} locale={locale.split('-')[0]} />
+        : busy ? <p role="status">{copy.loading}</p> : error ? <div role="alert" className="space-y-3"><p>{copy.error}</p><Button onClick={() => { subscriptionQuery.refetch(); if (isPremium) dataQuery.refetch(); }}>{copy.retry}</Button></div> : <>
         {isPremium && <div className="text-sm text-muted-foreground space-y-2"><p>{copy.scope}</p>{dataQuery.data?.capped && <p role="status">{copy.limit}</p>}</div>}
         <Tabs defaultValue="mood" className="space-y-4">
           <TabsList className="w-full h-auto flex-wrap gap-1">

@@ -62,3 +62,11 @@ it('gives no false confirmation after a failed request and no controls when disa
   render({active:false});
   expect(box.textContent).toBe('');
 });
+
+it.each(['en','he','es','fr','de','it','pt'])('keeps renewal controls hidden during verification in %s',locale=>{
+  render({active:false,checking:true},locale);
+  expect(box.querySelector('[role="status"]').textContent).toContain('Creem');
+  expect(box.querySelector('time')).toBeNull();
+  expect(buttons()).toHaveLength(0);
+  expect(creemTestCall).not.toHaveBeenCalled();
+});

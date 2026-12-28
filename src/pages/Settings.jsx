@@ -96,6 +96,7 @@ export default function Settings() {
   });
   const testMembership = useCreemTestMembership(user?.id);
   const hasPremium = isPremiumSubscription(subscription) || testMembership.active;
+  const checkingMembership = testMembership.checking || testMembership.unavailable;
 
   useEffect(() => {
     let active = true;
@@ -493,7 +494,7 @@ export default function Settings() {
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-lg font-bold text-foreground">{t('settings.subscription.title')}</h2>
                         <Badge className={hasPremium ? 'border-0 bg-emerald-100 text-emerald-800' : 'border-0 bg-amber-100 text-amber-900'}>
-                          {hasPremium ? t('settings.subscription.active') : subscriptionCopy.pending}
+                          {hasPremium ? t('settings.subscription.active') : testMembership.enabled ? 'Creem Test' : subscriptionCopy.pending}
                         </Badge>
                       </div>
                       <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
@@ -509,7 +510,7 @@ export default function Settings() {
                   <Button
                     type="button"
                     onClick={() => setShowPremium(true)}
-                    disabled={!SUBSCRIPTIONS_ENABLED || hasPremium}
+                    disabled={!SUBSCRIPTIONS_ENABLED || hasPremium || checkingMembership}
                     className="min-h-[50px] shrink-0 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 px-6 font-bold text-white shadow-lg shadow-amber-500/20 hover:from-amber-600 hover:to-orange-600 disabled:cursor-not-allowed disabled:opacity-65"
                     data-testid="settings-upgrade-button"
                   >

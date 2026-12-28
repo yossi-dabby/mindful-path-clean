@@ -54,7 +54,7 @@ function setup() {
   const fetch = vi.fn(async (url,opts)=>{
     expect(url.startsWith('https://test-api.creem.io/v1/')).toBe(true);
     expect(opts.headers['x-api-key']).toBe(vars.CREEM_TEST_API_KEY);
-    expect(opts.redirect).toBe('error');
+    expect(opts.redirect).toBe('manual');
     if(opts.method==='POST' && url.endsWith('/cancel')){
       cancellations.push({url,body:JSON.parse(opts.body)});
       return Response.json({...s,status:'scheduled_cancel'});
@@ -86,6 +86,67 @@ function setup() {
 }
 
 describe('Private Creem checkout rehearsal',()=>{
+  it.each([301,302,303,307,308])('rejects an HTTP %i redirect without following it or starting a checkout',async status=>{
+    const {fetch,run,rows}=setup();
+    fetch.mockResolvedValueOnce(new Response(null,{status,headers:{Location:'https://example.invalid/other'}}));
+    const result=await run('start');
+    expect(result.status).toBe(503);
+    expect(await result.json()).toEqual({active:false});
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][1].redirect).toBe('manual');
+    expect(rows).toHaveLength(0);
+  });
+  it('reconciles payment and completion delivered together without another provider write',async()=>{
+    const t=setup();await t.start();t.c.status='completed';
+    const result=await Promise.all([t.send('subscription.paid',t.s,'evt_paid'),t.send()]);
+    expect(result.map(r=>r.status)).toEqual([200,200]);
+    expect(t.rows[0].event_ids.sort()).toEqual(['evt_a','evt_paid']);
+    expect(t.rows[0].checkout_signed).toBe(true);
+    expect(await t.status()).toMatchObject({active:true,state:'active'});
+    expect(t.fetch.mock.calls.filter(([,init])=>init.method==='POST')).toHaveLength(1);
+  });
+  it('keeps access closed until the matching signed checkout follows the payment',async()=>{
+    const t=setup();await t.start();t.c.status='completed';
+    await t.send('subscription.paid',t.s,'evt_paid');
+    expect(await t.status()).toEqual({active:false,state:'awaiting_signature'});
+    await t.send();
+    expect((await t.status()).active).toBe(true);
+  });
+  it('rechecks status if confirmation lands during a read and never repeats cancellation',async()=>{
+    const t=setup();await t.start();t.c.status='completed';await t.send();
+    await t.run('scheduleCancellation');
+    const normal=t.fetch.getMockImplementation();
+    let changed=false;
+    t.fetch.mockImplementation(async(url,init)=>{
+      const result=await normal(url,init);
+      if(!changed && url.includes('transactions?')){
+        changed=true;
+        t.s.status='scheduled_cancel';
+        await t.send('subscription.scheduled_cancel',t.s,'evt_end');
+      }
+      return result;
+    });
+    expect(await t.status()).toMatchObject({active:true,state:'scheduled_cancel'});
+    expect(t.cancellations).toHaveLength(1);
+  });
+  it('never grants access if a dispute arrives while reading the paid state',async()=>{
+    const t=setup();await t.start();t.c.status='completed';await t.send();
+    const normal=t.fetch.getMockImplementation();
+    t.fetch.mockImplementationOnce(async(url,init)=>{
+      await t.send('dispute.created',{id:'obj_one',mode:'test',transaction:t.tx.id},'evt_hold');
+      return normal(url,init);
+    });
+    expect((await t.status()).active).toBe(false);
+    expect(t.rows[0].blocked).toBe(true);
+  });
+  it('stops after one lost-revision retry and requests provider redelivery',async()=>{
+    const t=setup();await t.start();t.c.status='completed';
+    const db=t.deps.store();
+    db.updateMany=vi.fn(async()=>({updated:0}));
+    expect((await t.send()).status).toBe(503);
+    expect(db.updateMany).toHaveBeenCalledTimes(2);
+    expect((await t.status()).active).toBe(false);
+  });
   it('disables writes on main, Live, misconfiguration, mixed providers and unrelated accounts',async()=>{
     for(const bad of [{CREEM_TEST_ENABLED:undefined},{CREEM_MODE:'live'},{CREEM_TEST_API_KEY:'x'},
       {CREEM_TEST_WEBHOOK_SECRET:''},{CREEM_TEST_RETURN_ORIGIN:'https://app.mindful-path.me'},

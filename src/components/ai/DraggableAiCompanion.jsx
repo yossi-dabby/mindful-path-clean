@@ -176,7 +176,7 @@ export default function DraggableAiCompanion() {
           agent_name: ACTIVE_AI_COMPANION_WIRING.name,
           tool_configs: ACTIVE_AI_COMPANION_WIRING.tool_configs,
           metadata: {
-            name: 'AI Companion Chat',
+            name: 'Archived AI chat',
             type: 'companion',
             persistent: true,
             memory_context: memoryContext,
@@ -571,7 +571,7 @@ export default function DraggableAiCompanion() {
           }}
           size="lg" className="bg-teal-600 text-primary-foreground px-8 font-medium tracking-[0.005em] leading-none rounded-full inline-flex items-center justify-center gap-2 whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 min-h-[44px] md:min-h-0 w-16 h-16 border border-border/60 shadow-[var(--shadow-lg)] hover:bg-primary/94"
 
-          aria-label="Open AI Companion chat" mobileLabelKey="chat">
+          aria-label="Open archived AI chat" mobileLabelKey="chat">
 
           <MessageCircle className="w-7 h-7" />
         </Button>
@@ -599,7 +599,7 @@ export default function DraggableAiCompanion() {
                 <Brain className="w-5 h-5 text-primary-foreground" />
               </div>
               <div>
-                <p className="font-semibold text-foreground">AI Companion</p>
+                <p className="font-semibold text-foreground">Archived AI chat</p>
                 <p className="text-xs text-muted-foreground">Click to expand</p>
               </div>
             </div>
@@ -612,7 +612,7 @@ export default function DraggableAiCompanion() {
                 setIsMinimized(false);
               }}
               className="flex-shrink-0"
-              aria-label="Close AI Companion">
+              aria-label="Close archived AI chat">
 
               <X className="w-4 h-4" />
             </Button>
@@ -648,7 +648,7 @@ export default function DraggableAiCompanion() {
               <Brain className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h3 className="font-semibold text-white">AI Companion</h3>
+              <h3 className="font-semibold text-white">Archived AI chat</h3>
               <p className="text-xs text-white/80">Drag to move</p>
             </div>
           </div>
@@ -658,7 +658,7 @@ export default function DraggableAiCompanion() {
                 size="icon"
                 onClick={() => setIsMinimized(true)}
                 className="text-white hover:bg-white/20"
-                aria-label="Minimize AI Companion" mobileLabelKey="minimize">
+                aria-label="Minimize archived AI chat" mobileLabelKey="minimize">
 
               <MinusCircle className="w-4 h-4" />
             </Button>
@@ -670,7 +670,7 @@ export default function DraggableAiCompanion() {
                   setIsMinimized(false);
                 }}
                 className="text-white hover:bg-white/20"
-                aria-label="Close AI Companion">
+                aria-label="Close archived AI chat">
 
               <X className="w-4 h-4" />
             </Button>
@@ -698,8 +698,8 @@ export default function DraggableAiCompanion() {
                 className="text-center py-8">
 
                 <Sparkles className="text-teal-600 mb-3 mx-auto lucide lucide-sparkles w-12 h-12" />
-                <h4 className="text-teal-600 mb-2 font-semibold">Hello! I'm here for you</h4>
-                <p className="text-teal-600 mb-4 text-sm">I can help with your wellness journey, answer questions, or just listen.
+                <h4 className="text-teal-600 mb-2 font-semibold">This chat is archived</h4>
+                <p className="text-teal-600 mb-4 text-sm">For new exercises, use the CBT Guide.
 
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -830,7 +830,7 @@ export default function DraggableAiCompanion() {
             </p>
             }
           {!sendError &&
-            <p className="text-teal-600 mt-2 text-xs text-center">I remember our conversations and your wellness journey
+            <p className="text-teal-600 mt-2 text-xs text-center">This assistant is no longer available.
 
             </p>
             }

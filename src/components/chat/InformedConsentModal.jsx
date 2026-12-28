@@ -42,7 +42,7 @@ export default function InformedConsentModal({ onAccept }) {
           {/* Content */}
           <div className="space-y-3 mb-6 text-sm md:text-base" style={{ color: 'hsl(var(--muted-foreground))' }}>
             <p className="leading-relaxed">
-              This AI companion provides wellness support and is <strong>not a substitute for professional therapy or medical advice</strong>.
+              This AI guide provides wellness support and is <strong>not a substitute for professional therapy or medical advice</strong>.
             </p>
             <p className="leading-relaxed">
               If you're experiencing a crisis or severe symptoms, please contact a licensed mental health provider or emergency services immediately.

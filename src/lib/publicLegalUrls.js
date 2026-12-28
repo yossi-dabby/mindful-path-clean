@@ -5,9 +5,23 @@ export const PUBLIC_INFORMATION_PATHS = ['/privacy', '/terms', '/contact', '/acc
 export const PUBLIC_COMMERCIAL_PATHS = ['/pricing', '/refunds'];
 export const INFORMATION_LANGUAGES = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 
-export function publicLegalUrl(path, language = 'en') {
+function localizedUrl(origin, path, language) {
   if (![...PUBLIC_INFORMATION_PATHS, ...PUBLIC_COMMERCIAL_PATHS].includes(path)) throw new Error('Unknown information page');
   const normalized = String(language).toLowerCase().split('-')[0];
   const lang = INFORMATION_LANGUAGES.includes(normalized) ? normalized : 'en';
-  return `${PUBLIC_INFORMATION_ORIGIN}${path}?lang=${lang}`;
+  return `${origin}${path}?lang=${lang}`;
+}
+
+export function publicLegalUrl(path, language = 'en') {
+  return localizedUrl(PUBLIC_INFORMATION_ORIGIN, path, language);
+}
+
+// Keep existing native destinations and limit the branded web links to this dialog.
+export function premiumPolicyLinks(language, isNative) {
+  const origin = isNative ? PUBLIC_INFORMATION_ORIGIN : 'https://mindful-path.me';
+  return {
+    refunds: localizedUrl(origin, '/refunds', language),
+    terms: localizedUrl(origin, '/terms', language),
+    privacy: localizedUrl(origin, '/privacy', language),
+  };
 }

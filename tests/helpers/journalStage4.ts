@@ -38,6 +38,7 @@ export async function prepareJournalStage4(page: Page, { language = 'en', theme 
     const request = route.request(), url = new URL(request.url());
     const [,entity,id] = url.pathname.match(/\/entities\/([^/]+)(?:\/([^/]+))?/)!;
     const rows = state.db[entity];
+    if (entity === 'ThoughtJournal') for (const row of rows) row.created_by_id ??= 'test-user-123';
     if (request.method() === 'GET') {
       if(state.holdNextRead===entity){state.holdNextRead='';await new Promise<void>(resolve=>{state.releaseRead=resolve;});}
       if(state.failReads[entity]>0){state.failReads[entity]--;return route.fulfill({status:503,json:{message:'Synthetic QA load failure'}});}
@@ -49,7 +50,7 @@ export async function prepareJournalStage4(page: Page, { language = 'en', theme 
     if (state.holdNextWrite === entity) { state.holdNextWrite = ''; await new Promise<void>(resolve => { state.releaseHeldWrite = resolve; }); }
     if (state.failWrites[entity] > 0) { state.failWrites[entity]--; return route.fulfill({ status: state.failWriteStatus, json: { message: 'Synthetic QA save failure' } }); }
     if (request.method() === 'DELETE') { state.db[entity] = rows.filter(row => row.id !== id); return route.fulfill({ json: { success: true } }); }
-    const row = id ? rows.find(row => row.id === id)! : { id: `qa-${entity}-${state.writes.length}`, created_by: 'test@example.com', created_date: new Date().toISOString() };
+    const row = id ? rows.find(row => row.id === id)! : { id: `qa-${entity}-${state.writes.length}`, created_by_id: 'test-user-123', created_by: 'test@example.com', created_date: new Date().toISOString() };
     Object.assign(row, data); if (!id) rows.push(row);
     return route.fulfill({ json: row });
   });

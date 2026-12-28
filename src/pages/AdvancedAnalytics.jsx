@@ -2,6 +2,7 @@ import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
+import { readOwnedSubscription } from '@/lib/subscriptionOwner';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -31,8 +32,8 @@ export default function AdvancedAnalytics() {
   const copy = getAnalyticsCopy(locale);
   const windowRange = analyticsWindow(now);
   const subscriptionQuery = useQuery({
-    queryKey: ['analyticsSubscription', user?.id], enabled: Boolean(user?.email),
-    queryFn: async () => (await base44.entities.Subscription.filter({ created_by: user.email }, '-updated_date', 1))[0] || null,
+    queryKey: ['analyticsSubscription', user?.id], enabled: Boolean(user?.id),
+    queryFn: () => readOwnedSubscription(base44.entities.Subscription, user.id),
     staleTime: 30000, refetchInterval: 30000, refetchOnWindowFocus: true,
   });
   const paddleStatus = useQuery({

@@ -54,8 +54,8 @@ export default function Goals() {
 
   const { data: goals = [], isLoading, isError, error: goalsError, refetch } = useQuery({
     queryKey: ['allGoals'],
-    enabled: Boolean(isAuthenticated && user?.email),
-    queryFn: async ({ signal }) => normalizeGoals(await readAllGoals(base44.entities.Goal, user.email, signal)),
+    enabled: Boolean(isAuthenticated && user?.id),
+    queryFn: async ({ signal }) => normalizeGoals(await readAllGoals(base44.entities.Goal, user.id, signal)),
     refetchOnWindowFocus: false,
     refetchOnMount: 'always', // Always fetch on mount to ensure fresh data
     staleTime: 30000

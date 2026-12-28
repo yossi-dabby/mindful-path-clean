@@ -9,12 +9,12 @@ const sources = Object.keys(activityFields);
 
 export function useActivityProgress() {
   const { user, isAuthenticated } = useAuth();
-  const enabled = Boolean(isAuthenticated && user?.id && user?.email);
+  const enabled = Boolean(isAuthenticated && user?.id);
   useCrossTabInvalidation(enabled);
   const results = useQueries({
     queries: sources.map(name => ({
       queryKey: ['memberActivity', user?.id, name],
-      queryFn: ({ signal }) => readMemberRows(base44.entities[name], user.email, activityFields[name], signal),
+      queryFn: ({ signal }) => readMemberRows(base44.entities[name], user.id, activityFields[name], signal),
       enabled,
       refetchOnMount: 'always',
       staleTime: 0,

@@ -165,7 +165,7 @@ export default function Home() {
   const handleExerciseComplete = async (duration) => {
     const completionKey = `${todayFlow?.id}:${todayExercise?.id}`;
     if (todayExercise && !todayFlow?.exercise_completed && savedCompletion.current !== completionKey) {
-      await saveLibraryCompletion(base44.entities.UserExerciseProgress, user?.email, todayExercise.id, duration);
+      await saveLibraryCompletion(base44.entities.UserExerciseProgress, user?.id, todayExercise.id, duration);
       // Keep a successful progress write across a failed flow update/retry in
       // this dialog so clicking retry does not count the same practice twice.
       savedCompletion.current = completionKey;

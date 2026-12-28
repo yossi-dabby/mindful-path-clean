@@ -17,7 +17,7 @@ export default function PersonalizedContentFeed({ userInterests = [], contentTyp
   const { t, i18n } = useTranslation();
   const appLocale = getCurrentAppLocale(i18n);
   const { user } = useAuth();
-  const ready = Boolean(user?.id && user?.email && Array.isArray(userInterests));
+  const ready = Boolean(user?.id && Array.isArray(userInterests));
 
   // One snapshot per refresh. Never generate a recommendation from partially
   // loaded personal history, or use a result belonging to a previous selection.
@@ -29,7 +29,7 @@ export default function PersonalizedContentFeed({ userInterests = [], contentTyp
     refetchOnReconnect: false,
     gcTime: 0,
     queryFn: async ({ signal }) => {
-      const owner = { created_by: user.email };
+      const owner = { created_by_id: user.id };
       const { Goal, MoodEntry, ThoughtJournal, Exercise, Resource, ForumPost } = base44.entities;
       const [goals, moodEntries, journalEntries, exercises, resources, communityPosts] = await Promise.all([
         Goal.filter({ ...owner, status: 'active' }, '-created_date', 100, 0, ['title', 'category', 'description']),

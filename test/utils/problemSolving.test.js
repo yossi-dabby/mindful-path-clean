@@ -428,10 +428,10 @@ describe('self-guided exercises', () => {
     journal.create.mockRejectedValueOnce(new Error('lost response'));
     expect(await stub.session.save('journal', 'A')).toBe('unknown');
     const requestId = journal.create.mock.calls[0][0].client_request_id;
-    journal.filter.mockResolvedValueOnce([{ id: 'r', client_request_id: requestId, created_by: 'one@example.invalid' }]);
+    journal.filter.mockResolvedValueOnce([{ id: 'r', client_request_id: requestId, created_by_id: 'one' }]);
     journal.update.mockResolvedValueOnce({ id: 'r' });
     expect(await stub.session.save('journal', 'B')).toBe('saved');
-    expect(journal.filter).toHaveBeenCalledWith({ created_by: 'one@example.invalid', client_request_id: requestId });
+    expect(journal.filter).toHaveBeenCalledWith({ created_by_id: 'one', client_request_id: requestId });
     expect(journal.update).toHaveBeenCalledWith('r', { entry_type: 'custom', template_id: 'mindful-path-self-practice', situation: '<p>B</p>' });
     expect(journal.create).toHaveBeenCalledTimes(1);
     expect(await stub.session.save('journal', 'B')).toBe('blocked');

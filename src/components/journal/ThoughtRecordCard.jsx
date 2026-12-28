@@ -36,7 +36,7 @@ const journalPreviewText = (html) => {
 };
 const normalizeKey = (value = '') => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
-function ThoughtRecordCard({ entry, ownerEmail, onEdit }) {
+function ThoughtRecordCard({ entry, ownerId, onEdit }) {
   const { ai } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -52,9 +52,9 @@ function ThoughtRecordCard({ entry, ownerEmail, onEdit }) {
   });
   const localizeDistortion = (distortion) => t(`journal_ui.taxonomy.distortions.${normalizeKey(distortion)}`, { defaultValue: distortion });
 
-  const marked = practiceMarkState(entry, ownerEmail);
+  const marked = practiceMarkState(entry, ownerId);
   const marker = useMutation({
-    mutationFn: () => changePracticeMark(base44.entities.ThoughtJournal, entry.id, ownerEmail, !marked),
+    mutationFn: () => changePracticeMark(base44.entities.ThoughtJournal, entry.id, ownerId, !marked),
     retry: false,
     onSettled: () => {
       // Re-read on ambiguous responses as well. Do not post a second write.

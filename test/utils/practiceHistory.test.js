@@ -5,8 +5,8 @@ import { practiceTime } from '../../src/components/i18n/practiceLabels';
 import { summarizeActivity } from '../../src/lib/activityProgress';
 import { practiceMarkState, changePracticeMark } from '../../src/lib/practiceIdentification';
 
-const owner = 'qa@example.org';
-const entry = { id: 'legacy', created_by: owner, entry_type: 'custom' };
+const owner = 'member-id';
+const entry = { id: 'legacy', created_by_id: owner, entry_type: 'custom' };
 
 describe('elapsed practice time', () => {
   it.each(['en','he','es','fr','de','it','pt'])('separates unmeasured completions from zero and short recordings in %s', locale => {
@@ -23,7 +23,7 @@ describe('elapsed practice time', () => {
     expect(playedMinutes({ length: 0 })).toBeUndefined();
   });
   it('does not overwrite previously recorded time for a manual completion', async () => {
-    const existing = { id: 'a', exercise_id: 'b', total_time_practiced: 6, completed_count: 2 };
+    const existing = { id: 'a', created_by_id: owner, exercise_id: 'b', total_time_practiced: 6, completed_count: 2 };
     const entity = { filter: vi.fn(async () => [existing]), update: vi.fn() };
     await saveLibraryCompletion(entity, owner, 'b');
     expect(entity.update).toHaveBeenCalledWith('a', { completed_count: 3, last_completed: expect.any(String),
@@ -53,7 +53,7 @@ describe('journal practice history', () => {
     expect(entity.update).toHaveBeenLastCalledWith(row.id, { template_id: null });
     expect(summary()).toEqual(before);
   });
-  it.each([{ created_by: 'other' }, { entry_type: 'gratitude' }, { template_id: 'template' },
+  it.each([{ created_by_id: 'other' }, { entry_type: 'gratitude' }, { template_id: 'template' },
     { template_name: 'custom template' }, { template_id: 'mindful-path-self-practice' }])('protects other records and changed templates %o', async changes => {
     const row = { ...entry, ...changes };
     const entity = { filter: vi.fn(async () => [row]), update: vi.fn() };

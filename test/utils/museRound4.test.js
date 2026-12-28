@@ -61,7 +61,7 @@ describe('Stable library cards', () => {
 
   it('keeps a complete catalogue through a temporary outage but never after an access denial', async () => {
     const list = vi.fn().mockResolvedValueOnce(extra).mockRejectedValue(new Error('offline'));
-    const filter = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([{ id: 'member-progress', exercise_id: 'api-0', favorite: true }]);
+    const filter = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([{ id: 'member-progress', created_by_id: 'qa', exercise_id: 'api-0', favorite: true }]);
     const load = previous => loadExerciseLibrary({ Exercise: { list }, UserExerciseProgress: { filter } }, 'qa', mergeExercises, undefined, previous);
     const first = await load();
     const cached = await load(first);

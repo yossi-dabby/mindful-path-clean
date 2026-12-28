@@ -38,11 +38,11 @@ export function journalEditPatch(baseline, desired, latest) {
   return patch;
 }
 
-export async function saveJournalEdit(entity, { id, ownerEmail, baseline, data, normalize }) {
-  if (!id || !ownerEmail || !baseline) throw new JournalEditMissingError();
-  const rows = await entity.filter({ id, created_by: ownerEmail });
+export async function saveJournalEdit(entity, { id, ownerId, baseline, data, normalize }) {
+  if (!id || !ownerId || !baseline) throw new JournalEditMissingError();
+  const rows = await entity.filter({ id, created_by_id: ownerId });
   if (!Array.isArray(rows)) throw new Error('Invalid journal lookup response');
-  const record = rows.find(row => row.id === id && row.created_by === ownerEmail);
+  const record = rows.find(row => row.id === id && row.created_by_id === ownerId);
   if (!record) throw new JournalEditMissingError();
   const latest = normalize(record);
   const patch = journalEditPatch(baseline, data, latest);

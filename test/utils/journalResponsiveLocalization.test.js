@@ -55,12 +55,12 @@ describe('Journal production UX safeguards', () => {
     const page = read('src/pages/Journal.jsx');
     const form = read('src/components/journal/ThoughtRecordForm.jsx');
     const suggestions = read('src/components/journal/AiJournalSuggestions.jsx');
-    expect(page).toContain("ThoughtJournal.filter({ created_by: userEmail }");
+    expect(page).toContain("ThoughtJournal.filter({ created_by_id: owner }");
     expect(page).toContain("SessionSummary.filter({ created_by: userEmail }");
     expect(page).toContain("JournalTemplate.filter({ created_by: userEmail }");
-    expect(form).toContain("Goal.filter({ created_by: userEmail, status: 'active' })");
-    expect(suggestions).toContain("ThoughtJournal.filter({ created_by: userEmail }");
-    expect(suggestions).toContain("Goal.filter({ created_by: userEmail, status: 'active' })");
+    expect(form).toContain("Goal.filter({ created_by_id: memberId, status: 'active' })");
+    expect(suggestions).toContain("ThoughtJournal.filter({ created_by_id: memberId }");
+    expect(suggestions).toContain("Goal.filter({ created_by_id: memberId, status: 'active' })");
     expect(page).not.toContain('ThoughtJournal.list(');
   });
 

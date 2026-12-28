@@ -34,8 +34,8 @@ describe('Mood production UX safeguards', () => {
 
   it('loads only the authenticated users entries and exposes recovery states', () => {
     const source = read('src/pages/MoodTracker.jsx');
-    expect(source).toContain("queryKey: ['moodEntries', user?.email, dateRange]");
-    expect(source).toContain("filter({ created_by: user.email }, '-date', dateRange * 2)");
+    expect(source).toContain("queryKey: ['moodEntries', user?.id, dateRange]");
+    expect(source).toContain("filter({ created_by_id: user.id }, '-date', dateRange * 2)");
     expect(source).toContain("t('mood_tracker.load_error')");
     expect(source).toContain('refetchMood');
     expect(source).not.toContain('MoodEntry.list(');

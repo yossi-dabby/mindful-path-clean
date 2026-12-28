@@ -73,21 +73,21 @@ describe('shared member progress', () => {
   });
 
   it('reads every metadata page for one owner, deduplicates IDs and drops private text', async () => {
-    const email = 'member@example.invalid';
-    const rows = Array.from({ length: 200 }, (_, index) => ({ id: String(index), created_by: email, situation: 'private' }));
+    const ownerId = 'member-id';
+    const rows = Array.from({ length: 200 }, (_, index) => ({ id: String(index), created_by_id: ownerId, situation: 'private' }));
     const filter = vi.fn().mockResolvedValueOnce(rows).mockResolvedValueOnce([
-      rows[0], { id: 'next', created_by: email }, { id: 'other', created_by: 'other@example.invalid' },
+      rows[0], { id: 'next', created_by_id: ownerId }, { id: 'other', created_by_id: 'other-id' },
     ]);
-    const data = await readMemberRows({ filter }, email, activityFields.ThoughtJournal);
+    const data = await readMemberRows({ filter }, ownerId, activityFields.ThoughtJournal);
     expect(data).toHaveLength(201);
     expect(data.at(-1).id).toBe('next');
     expect(data[0]).not.toHaveProperty('situation');
-    expect(filter).toHaveBeenLastCalledWith({ created_by: email }, '-created_date', 200, 200,
-      ['id', 'created_by', 'created_date', 'template_id']);
+    expect(filter).toHaveBeenLastCalledWith({ created_by_id: ownerId }, '-created_date', 200, 200,
+      ['id', 'created_by_id', 'created_date', 'template_id']);
     await expect(readMemberRows({ filter }, '', [])).rejects.toThrow();
     expect(filter).toHaveBeenCalledTimes(2);
-    await expect(readMemberRows({ filter: vi.fn().mockResolvedValue(rows) }, email, [])).rejects.toThrow('Incomplete');
-    await expect(readMemberRows({ filter: vi.fn().mockRejectedValue(new Error('offline')) }, email, [])).rejects.toThrow('offline');
+    await expect(readMemberRows({ filter: vi.fn().mockResolvedValue(rows) }, ownerId, [])).rejects.toThrow('Incomplete');
+    await expect(readMemberRows({ filter: vi.fn().mockRejectedValue(new Error('offline')) }, ownerId, [])).rejects.toThrow('offline');
   });
 
   it('adds minutes to the existing private breathing progress and does not retry an uncertain write', async () => {

@@ -4,6 +4,7 @@ import { applyAppearancePalette } from '@/lib/appearancePalettes';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { readOwnedSubscription } from '@/lib/subscriptionOwner';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -87,12 +88,9 @@ export default function Settings() {
   const subscriptionCopy = getSubscriptionReadinessCopy(getCurrentAppLocale(i18n));
 
   const { data: subscription = null, refetch: refetchSubscription } = useQuery({
-    queryKey: ['settings-subscription', user?.email],
-    queryFn: async () => {
-      const subscriptions = await base44.entities.Subscription.filter({ created_by: user.email });
-      return subscriptions[0] || null;
-    },
-    enabled: Boolean(user?.email)
+    queryKey: ['settings-subscription', user?.id],
+    queryFn: () => readOwnedSubscription(base44.entities.Subscription, user.id),
+    enabled: Boolean(user?.id)
   });
   const testMembership = useCreemTestMembership(user?.id);
   const hasPremium = isPremiumSubscription(subscription) || testMembership.active;

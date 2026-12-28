@@ -31,11 +31,11 @@ async function readCatalog(entity, signal) {
   }
 }
 
-export async function loadExerciseLibrary(entities, email, mergeExercises, signal, previous) {
+export async function loadExerciseLibrary(entities, ownerId, mergeExercises, signal, previous) {
   const catalogEntity = entities.Exercise;
   const [catalog, progress] = await Promise.all([
     readCatalog(catalogEntity, signal),
-    readMemberRows(entities.UserExerciseProgress, email, [...activityFields.UserExerciseProgress.filter(field => field !== 'completion_history'), 'favorite'], signal),
+    readMemberRows(entities.UserExerciseProgress, ownerId, [...activityFields.UserExerciseProgress.filter(field => field !== 'completion_history'), 'favorite'], signal),
   ]);
   if (!catalog.rows && !catalog.denied && previous?.rows && !previous.partial) {
     return { partial: false, stale: true, rows: mergeExerciseProgress(previous.rows, progress) };
@@ -44,24 +44,25 @@ export async function loadExerciseLibrary(entities, email, mergeExercises, signa
   return { partial: !catalog.rows, rows: mergeExerciseProgress(rows, progress) };
 }
 
-async function updateProgress(entity, email, id, patch) {
-  if (!email || !id) throw new Error('Missing progress owner or exercise');
-  const rows = await entity.filter({ created_by: email, exercise_id: id }, '-updated_date', 1);
-  const latest = rows.find(row => row.exercise_id === id && (!row.created_by || row.created_by === email));
+async function updateProgress(entity, ownerId, id, patch) {
+  if (!ownerId || !id) throw new Error('Missing progress owner or exercise');
+  const rows = await entity.filter({ created_by_id: ownerId, exercise_id: id }, '-updated_date', 1);
+  if (!Array.isArray(rows) || rows.length > 1 || rows.some(row => !row?.id || row.exercise_id !== id || row.created_by_id !== ownerId)) throw new Error('Progress ownership mismatch');
+  const latest = rows[0];
   const changes = patch(latest);
   return latest ? entity.update(latest.id, changes) : entity.create({ exercise_id: id, ...changes });
 }
 
 // Read only the target's own counter. Saving the displayed group total back
 // into one row would count all the other sessions again on the next refresh.
-export function saveLibraryCompletion(entity, email, id, minutes) {
-  return queueProgressWrite(id, () => updateProgress(entity, email, id, latest => completionPatch(latest, minutes)));
+export function saveLibraryCompletion(entity, ownerId, id, minutes) {
+  return queueProgressWrite(id, () => updateProgress(entity, ownerId, id, latest => completionPatch(latest, minutes)));
 }
 
-export async function saveLibraryFavorite(entity, email, exercise) {
+export async function saveLibraryFavorite(entity, ownerId, exercise) {
   const ids = exercise.favorite ? exercise.favoriteIds : [exercise.id];
   for (const id of ids) {
-    await queueProgressWrite(id, () => updateProgress(entity, email, id, () => ({ favorite: !exercise.favorite })));
+    await queueProgressWrite(id, () => updateProgress(entity, ownerId, id, () => ({ favorite: !exercise.favorite })));
   }
 }
 

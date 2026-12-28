@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { mockApi } from '../helpers/ui';
 
-async function prepare(page, { locale = 'en', active = true, empty = false, error = false, expiry = '2099-01-01T00:00:00Z' } = {}) {
+async function prepare(page, { locale = 'en', active = true, full = false, empty = false, error = false, expiry = '2099-01-01T00:00:00Z' } = {}) {
   await mockApi(page);
   await page.addInitScript(locale => {
     localStorage.setItem('language', locale); localStorage.setItem('i18nextLng', locale);
@@ -10,8 +10,13 @@ async function prepare(page, { locale = 'en', active = true, empty = false, erro
   }, locale);
   const today = new Date();
   const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  await page.route('**/entities/Subscription**', route => route.fulfill({ json: active ? [{ plan_type: 'premium', status: 'active', entitlement_active: true, current_period_end: expiry }] : [] }));
-  await page.route('**/entities/MoodEntry**', route => error ? route.fulfill({ status: 503, json: { error: 'SYNTHETIC_UNAVAILABLE' } }) : route.fulfill({ json: empty ? [] : [{ date, mood: 'good' }] }));
+  const history = Array.from({ length: 30 }, (_, index) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - index, 12);
+    return { date: [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'),
+      mood: index % 2 ? 'okay' : 'good', energy_level: index % 2 ? 'moderate' : 'high' };
+  });
+  await page.route('**/entities/Subscription**', route => route.fulfill({ json: active ? [{ id: 'verified-sub', owner_user_id: 'test-user-123', plan_type: 'premium', status: 'active', entitlement_active: true, current_period_end: expiry }] : [] }));
+  await page.route('**/entities/MoodEntry**', route => error ? route.fulfill({ status: 503, json: { error: 'SYNTHETIC_UNAVAILABLE' } }) : route.fulfill({ json: empty ? [] : full ? history : [{ date, mood: 'good' }] }));
   await page.route('**/entities/ThoughtJournal**', route => route.fulfill({ json: empty ? [] : [{ cognitive_distortions: ['SYNTHETIC pattern'], emotion_intensity: 3, outcome_emotion_intensity: 7, situation: 'private text not for export' }] }));
   await page.route('**/entities/Exercise?**', route => route.fulfill({ json: [{ id: 'synthetic-exercise', category: 'breathing', completed_count: 1000 }] }));
   await page.route('**/entities/UserExerciseProgress**', route => route.fulfill({ json: empty ? [] : [{ exercise_id: 'synthetic-exercise', completed_count: 3 }] }));
@@ -70,4 +75,23 @@ test('free account has locked analytics and cannot start a live purchase', async
   await page.getByRole('button', { name: /Go Premium/ }).first().click();
   await expect(page.getByTestId('premium-paywall')).toBeVisible();
   await expect(page.getByTestId('premium-purchase-button')).toHaveCount(0);
+});
+
+test('a full month uses the account ID on every personal filter and the explicit subscription owner', async ({ page }) => {
+  const observed = new Map<string, any[]>();
+  page.on('request', req => {
+    const url = new URL(req.url());
+    const match = url.pathname.match(/\/entities\/(Subscription|MoodEntry|ThoughtJournal|UserExerciseProgress)$/);
+    if (!match || req.method() !== 'GET') return;
+    const q = JSON.parse(url.searchParams.get('q') || '{}');
+    observed.set(match[1], [...(observed.get(match[1]) || []), q]);
+  });
+  await prepare(page, { full: true });
+  await expect(page.getByText('30/30', { exact: true })).toBeVisible();
+  await expect(page.getByText('3.5', { exact: true })).toBeVisible();
+  for (const table of ['Subscription','MoodEntry','ThoughtJournal','UserExerciseProgress']) {
+    const key = table === 'Subscription' ? 'owner_user_id' : 'created_by_id';
+    expect(observed.get(table)).toContainEqual(expect.objectContaining({ [key]: 'test-user-123' }));
+    for (const q of observed.get(table) || []) expect(q).not.toHaveProperty('created_by');
+  }
 });

@@ -77,7 +77,7 @@ export default function ExerciseViewPage() {
 
   const completeExerciseMutation = useMutation({
     mutationFn: (minutes) =>
-      saveLibraryCompletion(base44.entities.UserExerciseProgress, user?.email, exerciseId, minutes),
+      saveLibraryCompletion(base44.entities.UserExerciseProgress, user?.id, exerciseId, minutes),
     onSuccess: () => {
       setCompleted(true);
       queryClient.invalidateQueries({ queryKey: ['exercises'] });

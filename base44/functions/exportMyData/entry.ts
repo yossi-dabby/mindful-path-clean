@@ -16,13 +16,37 @@ const EXPORTABLE_ENTITIES = [
 const PAGE_SIZE = 500;
 const MAX_PAGES = 100;
 
-async function readAllOwnedRecords(base44, entityName, email, subjectUserId = null) {
+// Service-role operations must enforce the same owner as entity rules.
+// Service-created records belong to their recipient, not their author.
+function recordScope(name, email, memberId, subjectId = null) {
+  if (subjectId) return { query: { subject_user_id: subjectId }, owns: row => row.subject_user_id === subjectId };
+  if (!memberId) throw new Error('Missing actor');
+  if (name === 'Subscription') return {
+    query: { owner_user_id: memberId }, owns: row => row.owner_user_id === memberId,
+  };
+  if (name === 'AppNotification') return {
+    query: { $or: [
+      { recipient_user_id: memberId, server_delivered: true },
+      { created_by_id: memberId, server_delivered: { $ne: true } },
+    ] },
+    owns: row => row.server_delivered === true
+      ? row.recipient_user_id === memberId : row.created_by_id === memberId,
+  };
+  if (['Goal', 'MoodEntry', 'ThoughtJournal', 'UserExerciseProgress', 'MindGameActivity',
+    'UserStreak', 'UserPoints', 'Badge', 'DailyFlow'].includes(name)) {
+    return { query: { created_by_id: memberId }, owns: row => row.created_by_id === memberId };
+  }
+  return { query: { created_by: email }, owns: row => row.created_by === email };
+}
+
+async function readAllOwnedRecords(base44, entityName, email, memberId, subjectUserId = null) {
+  const scope = recordScope(entityName, email, memberId, subjectUserId);
   const entityApi = base44.asServiceRole.entities[entityName];
   const records = [];
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const batch = await entityApi.filter(
-      subjectUserId ? { subject_user_id: subjectUserId } : { created_by: email },
+      scope.query,
       'created_date',
       PAGE_SIZE,
       page * PAGE_SIZE
@@ -30,9 +54,7 @@ async function readAllOwnedRecords(base44, entityName, email, subjectUserId = nu
     // Service-role filters are not a substitute for checking every returned row.
     // Reject the entire entity export on a malformed or foreign batch.
     if (!Array.isArray(batch) || batch.some(record =>
-      !record?.id || (subjectUserId
-        ? record.subject_user_id !== subjectUserId
-        : record.created_by !== email)
+      !record?.id || !scope.owns(record)
     )) throw new Error('Export ownership mismatch');
     records.push(...batch);
     if (batch.length < PAGE_SIZE) return { records, truncated: false };
@@ -90,7 +112,7 @@ Deno.serve(async (req) => {
 
     for (const entityName of EXPORTABLE_ENTITIES) {
       try {
-        const result = await readAllOwnedRecords(base44, entityName, user.email);
+        const result = await readAllOwnedRecords(base44, entityName, user.email, user.id);
         entities[entityName] = result.records;
         if (result.truncated) truncatedEntities.push(entityName);
       } catch {
@@ -100,7 +122,7 @@ Deno.serve(async (req) => {
     }
 
     try {
-      const result = await readAllOwnedRecords(base44, 'AccountAccess', user.email, user.id);
+      const result = await readAllOwnedRecords(base44, 'AccountAccess', user.email, user.id, user.id);
       entities.AccountAccess = result.records.map(record => ({
         adult_status: record.adult_status, policy_version: record.policy_version,
         attested_at: record.attested_at, attestation_language: record.attestation_language,
@@ -113,7 +135,7 @@ Deno.serve(async (req) => {
     }
 
     try {
-      const result = await readAllOwnedRecords(base44, 'FileDeletionRequest', user.email, user.id);
+      const result = await readAllOwnedRecords(base44, 'FileDeletionRequest', user.email, user.id, user.id);
       entities.FileDeletionRequest = result.records.map(record => ({
         status: record.status, requested_at: record.requested_at, submitted_at: record.submitted_at,
         confirmed_at: record.confirmed_at, cleared_at: record.cleared_at,
@@ -126,7 +148,7 @@ Deno.serve(async (req) => {
     }
 
     try {
-      const result = await readAllOwnedRecords(base44, 'AIContentReport', user.email, user.id);
+      const result = await readAllOwnedRecords(base44, 'AIContentReport', user.email, user.id, user.id);
       entities.AIContentReport = result.records.map(record => ({
         id: record.id, conversation_id: record.conversation_id, message_id: record.message_id,
         reason: record.reason, details: record.details, response_text: record.response_text,

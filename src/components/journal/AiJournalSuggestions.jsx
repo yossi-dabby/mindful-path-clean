@@ -29,7 +29,7 @@ export default function AiJournalSuggestions({ entry, onClose }) {
     queryFn: () => base44.auth.me(),
     staleTime: 300000
   });
-  const userEmail = userQuery.data?.email;
+  const memberId = userQuery.data?.id;
 
   const exercisesQuery = useQuery({
     queryKey: ['exercises'],
@@ -38,24 +38,24 @@ export default function AiJournalSuggestions({ entry, onClose }) {
     staleTime: 300000
   });
   const goalsQuery = useQuery({
-    queryKey: ['goals', userEmail, 'active'],
-    queryFn: () => base44.entities.Goal.filter({ created_by: userEmail, status: 'active' }),
+    queryKey: ['goals', memberId, 'active'],
+    queryFn: () => base44.entities.Goal.filter({ created_by_id: memberId, status: 'active' }),
     select: activeOnly,
     refetchOnMount: 'always',
-    enabled: Boolean(userEmail),
+    enabled: Boolean(memberId),
     initialData: [],
     staleTime: 300000
   });
   const entriesQuery = useQuery({
-    queryKey: ['thoughtJournals', userEmail, 'recent'],
-    queryFn: () => base44.entities.ThoughtJournal.filter({ created_by: userEmail }, '-created_date', 12),
-    enabled: Boolean(userEmail),
+    queryKey: ['thoughtJournals', memberId, 'recent'],
+    queryFn: () => base44.entities.ThoughtJournal.filter({ created_by_id: memberId }, '-created_date', 12),
+    enabled: Boolean(memberId),
     initialData: [],
     staleTime: 60000
   });
 
   const generateSuggestions = useCallback(async (force = false) => {
-    if (!userEmail || !entry?.id || (!force && requestStartedRef.current)) return;
+    if (!memberId || !entry?.id || (!force && requestStartedRef.current)) return;
     requestStartedRef.current = true;
     setIsLoading(true);
     setError(false);
@@ -158,12 +158,12 @@ export default function AiJournalSuggestions({ entry, onClose }) {
     } finally {
       setIsLoading(false);
     }
-  }, [entry, entriesQuery.data, goalsQuery.data, languageName, userEmail]);
+  }, [entry, entriesQuery.data, goalsQuery.data, languageName, memberId]);
 
   useEffect(() => {
-    if (!userEmail || entriesQuery.isLoading || goalsQuery.isLoading) return;
+    if (!memberId || entriesQuery.isLoading || goalsQuery.isLoading) return;
     generateSuggestions();
-  }, [userEmail, entriesQuery.isLoading, goalsQuery.isLoading, generateSuggestions]);
+  }, [memberId, entriesQuery.isLoading, goalsQuery.isLoading, generateSuggestions]);
 
   const retry = () => {
     requestStartedRef.current = false;

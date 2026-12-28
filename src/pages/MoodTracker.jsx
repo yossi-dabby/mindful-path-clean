@@ -51,9 +51,9 @@ export default function MoodTracker() {
     isError: isMoodError,
     refetch: refetchMood
   } = useQuery({
-    queryKey: ['moodEntries', user?.email, dateRange],
-    enabled: Boolean(user?.email),
-    queryFn: () => base44.entities.MoodEntry.filter({ created_by: user.email }, '-date', dateRange * 2)
+    queryKey: ['moodEntries', user?.id, dateRange],
+    enabled: Boolean(user?.id),
+    queryFn: () => base44.entities.MoodEntry.filter({ created_by_id: user.id }, '-date', dateRange * 2)
   });
 
   const safeMoodEntries = Array.isArray(moodEntries) ? moodEntries : [];
@@ -77,7 +77,7 @@ export default function MoodTracker() {
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
   };
 
-  const isLoading = isUserLoading || (Boolean(user?.email) && isMoodLoading);
+  const isLoading = isUserLoading || (Boolean(user?.id) && isMoodLoading);
   const isError = isUserError || isMoodError;
 
   return (

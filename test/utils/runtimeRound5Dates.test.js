@@ -9,10 +9,10 @@ const source=readFileSync('base44/functions/checkGoalReminders/entry.ts','utf8')
 const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function setup({date='2026-12-02T22:30:00Z',reminder={},goal={},owner={},caller={id:'admin',email:'admin@example.test',role:'admin'}}={}) {
   vi.useFakeTimers();vi.setSystemTime(new Date(date));
-  const row={id:'r',active:true,created_by:'member@example.test',goal_id:'g',reminder_type:'goal_deadline',notification_method:'both',frequency:'once',days_before:0,time_zone:'Asia/Jerusalem',...reminder};
+  const row={id:'r',active:true,created_by_id:'member',created_by:'member@example.test',goal_id:'g',reminder_type:'goal_deadline',notification_method:'both',frequency:'once',days_before:0,time_zone:'Asia/Jerusalem',...reminder};
   const entities={
     GoalReminder:{filter:vi.fn(async()=>[row]),update:vi.fn(async()=>({}))},
-    Goal:{get:vi.fn(async()=>({id:'g',created_by:'member@example.test',status:'active',title:'SYNTHETIC_PRIVATE_GOAL',target_date:'2026-12-03',progress:10,...goal}))},
+    Goal:{get:vi.fn(async()=>({id:'g',created_by_id:'member',created_by:'member@example.test',status:'active',title:'SYNTHETIC_PRIVATE_GOAL',target_date:'2026-12-03',progress:10,...goal}))},
     User:{filter:vi.fn(async()=>[{id:'member',email:'member@example.test',mp_adult_policy:'2026-11-11',mp_account_deletion_pending:false,...owner}])},
     ProactiveReminder:{create:vi.fn(async()=>({}))},
   };
@@ -47,7 +47,7 @@ describe('actual goal reminder handler: calendar and ownership',()=>{
     const h=setup({goal:{created_by:'other@example.test'}});
     expect((await h.run()).body.remindersSent).toBe(0);expect(h.send).not.toHaveBeenCalled();expect(h.entities.ProactiveReminder.create).not.toHaveBeenCalled();
   });
-  it.each([{mp_account_deletion_pending:true},{mp_adult_policy:''},{disabled:true},{email:'other@example.test'}])('blocks an ineligible or mismatched owner: %j',async owner=>{
+  it.each([{id:'another-member'},{mp_account_deletion_pending:true},{mp_adult_policy:''},{disabled:true},{email:'other@example.test'}])('blocks an ineligible or mismatched owner: %j',async owner=>{
     const h=setup({owner});expect((await h.run()).body.remindersSent).toBe(0);expect(h.send).not.toHaveBeenCalled();
   });
   it.each(['completed','paused'])('does not send reminders for a %s goal',async status=>{

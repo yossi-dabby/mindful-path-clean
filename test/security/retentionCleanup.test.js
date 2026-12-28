@@ -14,7 +14,7 @@ function fixture() {
   const moodApi = api(moods); const journalApi = api(journals); const archiveApi = api(archived);
   const client = { auth: { me: vi.fn(async () => user) }, asServiceRole: { entities: { MoodEntry: moodApi, ThoughtJournal: journalApi } }, entities: { UserDeletedConversations: archiveApi }, agents: { listConversations: vi.fn(async ({ limit, skip }) => conversations.slice(skip, skip + limit)) } };
   const call = (input = {}) => handleRetentionCleanup(new Request('https://app.test/cleanup', { method: 'POST', body: JSON.stringify(input) }), { createClientFromRequest: () => client, now: () => NOW });
-  const row = (id, extra = {}) => ({ id, created_by: 'a@example.test', created_date: OLD, ...extra });
+  const row = (id, extra = {}) => ({ id, created_by_id: 'adult-a', created_by: 'a@example.test', created_date: OLD, ...extra });
   return { moods, journals, archived, conversations, moodApi, journalApi, archiveApi, client, call, row, setUser: value => { user = value; } };
 }
 describe('retention cleanup behavior', () => {
@@ -36,7 +36,7 @@ describe('retention cleanup behavior', () => {
     expect(f.journals).toHaveLength(0);
   });
   it('deletes expired owned rows across pages and leaves recent/foreign data intact', async () => {
-    const f = fixture(); f.moods.push(...Array.from({ length: 205 }, (_, i) => f.row(`m-${i}`)), f.row('recent', { created_date: '2026-11-11T00:00:00Z' }), f.row('foreign', { created_by: 'b@example.test' }));
+    const f = fixture(); f.moods.push(...Array.from({ length: 205 }, (_, i) => f.row(`m-${i}`)), f.row('recent', { created_date: '2026-11-11T00:00:00Z' }), f.row('foreign', { created_by_id: 'adult-b' }));
     const body = await (await f.call()).json();
     expect(body).toMatchObject({ success: true, deletedMoodEntries: 205 }); expect(f.moods.map(row => row.id)).toEqual(['recent', 'foreign']);
   });
@@ -49,7 +49,7 @@ describe('retention cleanup behavior', () => {
     expect(JSON.stringify(body)).not.toContain('secret token');
     expect(await (await f.call()).json()).toMatchObject({ success: true, deletedMoodEntries: 1, deletedJournalEntries: 0 });
   });
-  it.each([{ created_by: 'b@example.test' }, { created_date: 'invalid' }, { created_date: '2026-11-11T00:00:00Z' }])('does not trust a provider-filtered batch: %j', async change => {
+  it.each([{ created_by_id: 'adult-b' }, { created_date: 'invalid' }, { created_date: '2026-11-11T00:00:00Z' }])('does not trust a provider-filtered batch: %j', async change => {
     const f = fixture(); f.moodApi.filter.mockResolvedValue([f.row('first'), f.row('invalid', change)]);
     expect(await (await f.call()).json()).toMatchObject({ success: false }); expect(f.moodApi.delete).not.toHaveBeenCalled();
   });

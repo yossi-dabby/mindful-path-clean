@@ -8,9 +8,9 @@ export function newJournalWrite() {
   return { requestId: crypto.randomUUID(), state: 'new', entryId: null };
 }
 
-export function saveJournalEntry(entity, { ownerEmail, operation, data, persist, readOperation }) {
-  if (!ownerEmail || !operation?.requestId) return Promise.reject(new Error('Journal account is unavailable'));
-  const key = `${ownerEmail}:${operation.requestId}`;
+export function saveJournalEntry(entity, { ownerId, operation, data, persist, readOperation }) {
+  if (!ownerId || !operation?.requestId) return Promise.reject(new Error('Journal account is unavailable'));
+  const key = `${ownerId}:${operation.requestId}`;
   const run = (pendingWrites.get(key) || Promise.resolve()).catch(() => {}).then(async () => {
     const latest = readOperation?.();
     if (latest?.requestId === operation.requestId) Object.assign(operation, latest);
@@ -19,8 +19,8 @@ export function saveJournalEntry(entity, { ownerEmail, operation, data, persist,
     // A completed create whose response was lost can be recovered by its stable,
     // per-draft id. Owner filtering supplements (and never replaces) entity RLS.
     if (operation.state !== 'new') {
-      const rows = await entity.filter({ created_by: ownerEmail, client_request_id: operation.requestId });
-      const existing = rows.find(row => row.client_request_id === operation.requestId && row.created_by === ownerEmail);
+      const rows = await entity.filter({ created_by_id: ownerId, client_request_id: operation.requestId });
+      const existing = rows.find(row => row.client_request_id === operation.requestId && row.created_by_id === ownerId);
       if (!existing) throw new JournalSaveUnconfirmedError();
       remember({ state: 'saved', entryId: existing.id });
       return entity.update(existing.id, data);

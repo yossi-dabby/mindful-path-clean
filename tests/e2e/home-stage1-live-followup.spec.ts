@@ -20,7 +20,7 @@ async function prepare(page: Page, language = 'en', theme = 'light', width = 390
     const data = req.postDataJSON(); state.writes.push({ entity, data });
     if ((entity === 'DailyFlow' && state.failFlow) || (entity === 'UserExerciseProgress' && state.failProgress)) return route.fulfill({ status: 503, json: { message: 'QA sample failure' } });
     if (entity === 'Exercise') return route.fulfill({ status: 404, json: { message: 'Catalog writes are not user progress' } });
-    const row = id ? rows.find(r => r.id === id) : { id: `sample-${entity}` };
+    const row = id ? rows.find(r => r.id === id) : { id: `sample-${entity}`, created_by_id: 'test-user-123' };
     Object.assign(row, data); if (!id) rows.push(row);
     return route.fulfill({ json: row });
   });

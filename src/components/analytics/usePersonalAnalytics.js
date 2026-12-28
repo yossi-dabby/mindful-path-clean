@@ -6,9 +6,9 @@ import { mergeExerciseProgress } from '@/lib/exerciseProgress';
 export default function usePersonalAnalytics(user, window, enabled) {
   return useQuery({
     queryKey: ['personalAnalytics', user?.id, window.start, window.end],
-    enabled: Boolean(user?.id && user?.email && enabled),
+    enabled: Boolean(user?.id && enabled),
     queryFn: async () => {
-      const owner = { created_by: user.email };
+      const owner = { created_by_id: user.id };
       const [moods, journals, progress, catalog] = await Promise.all([
         base44.entities.MoodEntry.filter({ ...owner, date: { $gte: window.start, $lte: window.end } }, '-date', 500),
         base44.entities.ThoughtJournal.filter(owner, '-created_date', 50),

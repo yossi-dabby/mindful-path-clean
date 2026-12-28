@@ -50,7 +50,18 @@ export async function preparePathStage3(page: Page, { language = 'en', theme = '
     const match = new URL(request.url()).pathname.match(/\/entities\/([^/]+)(?:\/([^/]+))?/);
     if (!match || !(match[1] in db)) return route.fallback();
     const [, entity, id] = match;
-    if (request.method() === 'GET') return route.fulfill({ json: id ? db[entity].find(x => x.id === id) || {} : db[entity] });
+    if (request.method() === 'GET') {
+      const rows = db[entity].map(row => ({ created_by_id: 'test-user-123', ...row }));
+      if (id) return route.fulfill({ json: rows.find(x => x.id === id) || {} });
+      if (entity === 'UserExerciseProgress') {
+        // Writes first look up a specific exercise for this member. An unfiltered
+        // response here would simulate an ownership or duplicate-record error.
+        const query = JSON.parse(new URL(request.url()).searchParams.get('q') || '{}');
+        return route.fulfill({ json: rows.filter(row =>
+          Object.entries(query).every(([key, value]) => row[key] === value)) });
+      }
+      return route.fulfill({ json: rows });
+    }
     const data = request.postDataJSON() || {};
     writes.push({ entity, method: request.method(), data });
     const row = id ? db[entity].find(x => x.id === id) || { id } : { id: `qa-${entity}-${writes.length}` };

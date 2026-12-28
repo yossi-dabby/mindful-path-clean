@@ -1,3 +1,4 @@
+import VerifiedHistory from '@/components/progress/VerifiedHistory';
 import { useActivityProgress } from '@/components/progress/useActivityProgress';
 import { BREATHING_EXERCISES } from '@/components/exercises/breathingExercisesData';
 import { LOCAL_EXERCISES } from '@/components/exercises/exercisesData';
@@ -36,8 +37,8 @@ export default function Progress() {
   const { goals } = activity;
   // Detail views and the opt-in export keep their recent records separate
   // from the all-time metadata used to compute points and activity counts.
-  const owner = { created_by: user?.email };
-  const enabled = Boolean(userId && user.email);
+  const owner = { created_by_id: userId };
+  const enabled = Boolean(userId);
   const moodsQuery = useQuery({
     queryKey: ['moodEntries', 'progress', userId], enabled,
     queryFn: () => base44.entities.MoodEntry.filter(owner, '-date', 30),
@@ -105,7 +106,7 @@ export default function Progress() {
             <TabsTrigger value="health" className={tabClass}><HeartPulse className="h-4 w-4 shrink-0" />{t('progress.tabs.health')}</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="overview"><EnhancedProgressDashboard activity={activity} moodEntries={moodEntries} goals={goals} exercises={exercises} /></TabsContent>
+          <TabsContent value="overview"><VerifiedHistory key={userId} userId={userId} /><EnhancedProgressDashboard activity={activity} moodEntries={moodEntries} goals={goals} exercises={exercises} /></TabsContent>
           <TabsContent value="achievements"><GamificationHub activity={activity} /></TabsContent>
           <TabsContent value="mood"><Card className="border border-border/80 bg-card shadow-[var(--shadow-md)] overflow-hidden"><CardHeader className="p-4 sm:p-6"><div className="flex flex-col md:flex-row md:items-center justify-between gap-4"><CardTitle className="flex items-center gap-2 text-foreground"><TrendingUp className="h-5 w-5 text-primary" />{t('mood_tracker.mood_trends')}</CardTitle><Tabs value={timeRange} onValueChange={setTimeRange}><TabsList className="grid h-auto grid-cols-3"><TabsTrigger value="7" className="min-h-11 text-xs sm:text-sm">{t('mood_tracker.time_range.7_days')}</TabsTrigger><TabsTrigger value="14" className="min-h-11 text-xs sm:text-sm">{t('mood_tracker.time_range.14_days')}</TabsTrigger><TabsTrigger value="30" className="min-h-11 text-xs sm:text-sm">{t('mood_tracker.time_range.30_days')}</TabsTrigger></TabsList></Tabs></div></CardHeader><CardContent className="p-4 sm:p-6">{filteredMoodEntries.length === 0 ? <div className="flex min-h-64 items-center justify-center"><div className="text-center"><Calendar className="mx-auto mb-3 h-12 w-12 text-primary/30" /><p className="text-muted-foreground">{t('mood_tracker.no_data')}</p><p className="mt-1 text-sm text-muted-foreground/80">{t('mood_tracker.no_data_subtitle')}</p></div></div> : <EnhancedMoodChart data={filteredMoodEntries} />}</CardContent></Card></TabsContent>
           <TabsContent value="goals"><GoalsProgressTracker goals={goals} /></TabsContent>

@@ -16,7 +16,7 @@ function asRows(value: unknown): any[] {
   if (value && typeof value === 'object' && Array.isArray((value as any).results)) {
     return (value as any).results;
   }
-  return [];
+  throw new Error('Invalid subscription list');
 }
 
 function isApprovedRedirectUrl(value: unknown): value is string {
@@ -87,13 +87,17 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'The billing plan is not configured correctly.' }, { status: 503 });
     }
 
-    const byOwner = asRows(
+    const owned = asRows(
       await base44.asServiceRole.entities.Subscription.filter({ owner_user_id: user.id }),
     );
-    const legacy = byOwner.length === 0
-      ? asRows(await base44.asServiceRole.entities.Subscription.filter({ created_by: user.email }))
-      : [];
-    const subscription = byOwner[0] || legacy[0];
+    // Never claim an old row on the basis of an email match.
+    if (owned.length > 1 || owned.some(row => !row?.id || row.owner_user_id !== user.id)) {
+      return Response.json({ error: 'Subscription ownership could not be verified.' }, { status: 409 });
+    }
+    const subscription = owned[0];
+    if (subscription?.billing_provider && subscription.billing_provider !== 'stripe') {
+      return Response.json({ error: 'Subscription belongs to another billing provider.' }, { status: 409 });
+    }
 
     if (
       subscription?.entitlement_active === true &&

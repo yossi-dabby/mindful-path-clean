@@ -6,7 +6,7 @@ function asRows(value: unknown): any[] {
   if (value && typeof value === 'object' && Array.isArray((value as any).results)) {
     return (value as any).results;
   }
-  return [];
+  throw new Error('Invalid subscription list');
 }
 
 function timestampToIso(value: unknown): string | undefined {
@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
     const session = await stripe.checkout.sessions.retrieve(sessionId);
 
     const sessionUserId = session.client_reference_id || session.metadata?.user_id;
-    if (sessionUserId !== user.id || session.metadata?.plan_id !== 'premium_monthly') {
+    if (sessionUserId !== user.id || (session.metadata?.user_id && session.metadata.user_id !== user.id) || session.metadata?.plan_id !== 'premium_monthly') {
       return Response.json({ error: 'Checkout session does not belong to this user.' }, { status: 403 });
     }
     if (session.status !== 'complete' || typeof session.subscription !== 'string') {
@@ -53,6 +53,9 @@ Deno.serve(async (req) => {
     }
 
     const stripeSubscription: any = await stripe.subscriptions.retrieve(session.subscription);
+    if (stripeSubscription.metadata?.user_id && stripeSubscription.metadata.user_id !== user.id) {
+      return Response.json({ error: 'Subscription does not belong to this user.' }, { status: 403 });
+    }
     const isActive = stripeSubscription.status === 'active' || stripeSubscription.status === 'trialing';
     const status = stripeSubscription.status === 'trialing'
       ? 'trial'
@@ -89,10 +92,14 @@ Deno.serve(async (req) => {
     const owned = asRows(
       await base44.asServiceRole.entities.Subscription.filter({ owner_user_id: user.id }),
     );
-    const legacy = owned.length === 0
-      ? asRows(await base44.asServiceRole.entities.Subscription.filter({ created_by: user.email }))
-      : [];
-    const existing = owned[0] || legacy[0];
+    // Never claim an old row on the basis of an email match.
+    if (owned.length > 1 || owned.some(row => !row?.id || row.owner_user_id !== user.id)) {
+      return Response.json({ error: 'Subscription ownership could not be verified.' }, { status: 409 });
+    }
+    const existing = owned[0];
+    if (existing?.billing_provider && existing.billing_provider !== 'stripe') {
+      return Response.json({ error: 'Subscription belongs to another billing provider.' }, { status: 409 });
+    }
 
     if (existing) {
       await base44.asServiceRole.entities.Subscription.update(existing.id, data);

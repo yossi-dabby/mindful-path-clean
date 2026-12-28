@@ -42,12 +42,12 @@ async function prepare(page: Page, { language = 'en', theme = 'light', viewport 
       return route.fulfill({ json: { id: 'sample-flow', ...data } });
     }
     if (entity === 'UserExerciseProgress') {
-      if (req.method() === 'GET') return route.fulfill({ json: [{ id: 'sample-progress', exercise_id: exercise.id, favorite: exercise.favorite, completed_count: exercise.completed_count, total_time_practiced: exercise.total_time_practiced }] });
+      if (req.method() === 'GET') return route.fulfill({ json: [{ id: 'sample-progress', created_by_id: 'sample-user', exercise_id: exercise.id, favorite: exercise.favorite, completed_count: exercise.completed_count, total_time_practiced: exercise.total_time_practiced }] });
       const data = req.postDataJSON();
       state.exerciseWrites.push(data);
       if ('favorite' in data && state.failFavorite) return route.fulfill({ status: 503, json: { message: 'Sample favorite failed' } });
       Object.assign(exercise, data);
-      return route.fulfill({ json: { id: 'sample-progress', exercise_id: exercise.id, ...data } });
+      return route.fulfill({ json: { id: 'sample-progress', created_by_id: 'sample-user', exercise_id: exercise.id, ...data } });
     }
     if (entity === 'Exercise') {
       if (req.method() !== 'GET') {

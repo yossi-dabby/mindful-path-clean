@@ -73,8 +73,9 @@ describe('Exercise catalog QA', () => {
       { id: 'prev', exercise_id: current, completed_count: 50, updated_date: '2026-01-01' },
       { id: 'new', exercise_id: current, completed_count: 1, favorite: true, updated_date: '2026-02-01' },
       { id: 'earlier', exercise_id: 'old', completed_count: 3, total_time_practiced: 8, favorite: true },
-      { id: 'foreign', exercise_id: 'old', completed_count: 90, created_by: 'someone-else', updated_date: '2026-03-01' },
+      { id: 'foreign', exercise_id: 'old', completed_count: 90, created_by_id: 'someone-else', updated_date: '2026-03-01' },
     ];
+    for (const row of rows) row.created_by_id ??= 'member';
     const entity = { filter: vi.fn().mockResolvedValue(rows), update: vi.fn(), create: vi.fn() };
     const entities = { Exercise: { list: vi.fn().mockResolvedValue([catalog, catalog, { id: 'b', category: 'breathing' }]) }, UserExerciseProgress: entity };
     const result = await loadExerciseLibrary(entities, 'member', mergeExercises);

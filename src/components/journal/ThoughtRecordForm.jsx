@@ -171,13 +171,13 @@ export default function ThoughtRecordForm({ slot, recovered, userId, entry, temp
     queryFn: () => base44.auth.me(),
     staleTime: 300000
   });
-  const userEmail = userQuery.data?.email;
+  const memberId = userQuery.data?.id;
   const { data: goals } = useQuery({
-    queryKey: ['activeGoals', userEmail],
-    queryFn: () => base44.entities.Goal.filter({ created_by: userEmail, status: 'active' }),
+    queryKey: ['activeGoals', memberId],
+    queryFn: () => base44.entities.Goal.filter({ created_by_id: memberId, status: 'active' }),
     select: activeOnly,
     refetchOnMount: 'always',
-    enabled: Boolean(userEmail),
+    enabled: Boolean(memberId),
     initialData: []
   });
 
@@ -188,11 +188,11 @@ export default function ThoughtRecordForm({ slot, recovered, userId, entry, temp
       const validatedData = normalizeJournalForm(data);
       return entry
         ? saveJournalEdit(base44.entities.ThoughtJournal, {
-          id: entry.id, ownerEmail: userEmail, baseline: editBaseline,
+          id: entry.id, ownerId: memberId, baseline: editBaseline,
           data: validatedData, normalize: record => normalizeJournalForm(buildEntryForm(record)),
         })
         : saveJournalEntry(base44.entities.ThoughtJournal, {
-          ownerEmail: userEmail,
+          ownerId: memberId,
           operation: writeOperation,
           data: validatedData,
           readOperation: () => readJournalDraft(draftLease, draftKey)?.writeOperation,
@@ -209,7 +209,7 @@ export default function ThoughtRecordForm({ slot, recovered, userId, entry, temp
       // optimistic overwrite or rolling back another tab's newer snapshot.
       if (entry) return { snapshots: [] };
       // Cancel outgoing refetches
-      const journalKey = ['thoughtJournals', userEmail];
+      const journalKey = ['thoughtJournals', memberId];
       await queryClient.cancelQueries({ queryKey: journalKey });
 
       // Snapshot previous values

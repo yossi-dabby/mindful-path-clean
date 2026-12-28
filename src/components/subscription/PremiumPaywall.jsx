@@ -1,6 +1,6 @@
 import { getLegalCopy } from '../legal/legalContent.js';
 import { getCommercialCopy } from '../legal/commercialContent.js';
-import { publicLegalUrl } from '../../lib/publicLegalUrls.js';
+import { premiumPolicyLinks } from '../../lib/publicLegalUrls.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,7 @@ export default function PremiumPaywall({ onClose, onSuccess }) {
   const commerce = getCommercialCopy(locale);
   const legal = getLegalCopy(locale);
   const nativeState = useMemo(() => getNativeBillingState(), []);
+  const policies = premiumPolicyLinks(locale, nativeState.isNative);
   const [user, setUser] = useState(null);
   const [nativeOffer, setNativeOffer] = useState(null);
   const [status, setStatus] = useState('idle');
@@ -194,9 +195,9 @@ export default function PremiumPaywall({ onClose, onSuccess }) {
 
             <p className="mx-auto mt-5 max-w-md text-xs leading-5 text-muted-foreground">{copy.terms}</p>
             <nav className="mt-3 flex flex-wrap justify-center gap-3 text-sm" aria-label={commerce.policies}>
-              <a className="inline-flex min-h-11 items-center underline" href={publicLegalUrl('/refunds', locale)}>{commerce.refunds}</a>
-              <a className="inline-flex min-h-11 items-center underline" href={publicLegalUrl('/terms', locale)}>{legal.common.terms}</a>
-              <a className="inline-flex min-h-11 items-center underline" href={publicLegalUrl('/privacy', locale)}>{legal.common.privacy}</a>
+              <a className="inline-flex min-h-11 items-center underline" href={policies.refunds}>{commerce.refunds}</a>
+              <a className="inline-flex min-h-11 items-center underline" href={policies.terms}>{legal.common.terms}</a>
+              <a className="inline-flex min-h-11 items-center underline" href={policies.privacy}>{legal.common.privacy}</a>
             </nav>
             <Button type="button" onClick={onClose} variant="ghost" className="mt-4 min-h-[44px] w-full rounded-2xl text-muted-foreground">
               {copy.close}

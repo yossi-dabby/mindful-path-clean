@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderPublicInformation } from '../../server/public-information.mjs';
 import { DISCOVERY_PATHS } from '../../server/public-seo.mjs';
-import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
+import { INFORMATION_LANGUAGES, premiumPolicyLinks, publicLegalUrl } from '../../src/lib/publicLegalUrls.js';
 
 const policies = ['/pricing', '/terms', '/refunds', '/privacy'];
 
@@ -26,5 +26,25 @@ describe('Public pricing and policies before login', () => {
       expect(html).not.toMatch(/<form|<script|buy\.paddle\.com/);
       if (path === '/terms') expect(html.split('</main>')[0]).toContain('דבי יוסף ודבי נצחיה');
     }
+  });
+});
+
+describe('Premium policy links', () => {
+  it.each(INFORMATION_LANGUAGES)('uses the public site on web and preserves native links in %s', lang => {
+    expect(premiumPolicyLinks(lang, false)).toEqual({
+      refunds: `https://mindful-path.me/refunds?lang=${lang}`,
+      terms: `https://mindful-path.me/terms?lang=${lang}`,
+      privacy: `https://mindful-path.me/privacy?lang=${lang}`,
+    });
+    expect(premiumPolicyLinks(lang, true)).toEqual({
+      refunds: publicLegalUrl('/refunds', lang),
+      terms: publicLegalUrl('/terms', lang),
+      privacy: publicLegalUrl('/privacy', lang),
+    });
+  });
+
+  it('normalizes locale variants and falls back to English for unknown inputs', () => {
+    expect(premiumPolicyLinks('he-IL', false)).toEqual(premiumPolicyLinks('he', false));
+    expect(premiumPolicyLinks('unknown&next=other', false)).toEqual(premiumPolicyLinks('en', false));
   });
 });

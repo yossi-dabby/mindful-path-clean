@@ -32,7 +32,7 @@ export default {
       ],
       [
         "Where Mindful Path fits",
-        "Mindful Path offers a thought journal, guided activities, mood records and a seven-day introduction. These are ways of making reflection and practice accessible in a daily routine. You can explore the public examples before deciding whether to create an account. The material draws on general CBT concepts; we do not claim that using Mindful Path produces the results of a course of therapy. If distress is persistent, worsening or affecting daily life, consider seeking professional support rather than relying on self-help alone."
+        "Mindful Path offers a thought journal, guided activities, mood records and a seven-day introduction. These are ways of making reflection and practice accessible in a daily routine. You can explore the public examples without an invitation. The material draws on general CBT concepts; we do not claim that using Mindful Path produces the results of a course of therapy. If distress is persistent, worsening or affecting daily life, consider seeking professional support rather than relying on self-help alone."
       ]
     ],
     "exampleTitle": "An ordinary message",
@@ -62,7 +62,7 @@ export default {
       ],
       [
         "כיצד Mindful Path משתלבת",
-        "באפליקציה תמצאו יומן מחשבות, פעילויות מודרכות, תיעוד מצב רוח ומסלול היכרות בן שבעה ימים. כלים אלה מאפשרים לשלב התבוננות ותרגול בשגרת היום. אפשר להכיר את הדוגמאות באתר לפני ההחלטה על פתיחת חשבון. הכלים מבוססים על רעיונות כלליים של CBT, אך אין בכך טענה שהשימוש באפליקציה שקול לתוצאות של טיפול מקצועי. במצוקה ממושכת, החמרה או קושי בתפקוד היומיומי כדאי לפנות לאיש מקצוע, ולא להסתמך רק על עזרה עצמית."
+        "באפליקציה תמצאו יומן מחשבות, פעילויות מודרכות, תיעוד מצב רוח ומסלול היכרות בן שבעה ימים. כלים אלה מאפשרים לשלב התבוננות ותרגול בשגרת היום. אפשר להכיר את הדוגמאות באתר גם ללא הזמנה. הכלים מבוססים על רעיונות כלליים של CBT, אך אין בכך טענה שהשימוש באפליקציה שקול לתוצאות של טיפול מקצועי. במצוקה ממושכת, החמרה או קושי בתפקוד היומיומי כדאי לפנות לאיש מקצוע, ולא להסתמך רק על עזרה עצמית."
       ]
     ],
     "exampleTitle": "הודעה יומיומית",

@@ -121,3 +121,40 @@ describe('Public tour — real synthetic screenshots and no-input examples',()=>
     }
   });
 });
+
+describe('Invitation-only access and public Premium examples', () => {
+  const invitation = { en: /invitation/i, he: /הזמנה|מוזמנים/, es: /invitación/i, fr: /invitation/i, de: /Einladung/, it: /invito/i, pt: /convite/i };
+  it.each(INFORMATION_LANGUAGES)('preserves private access and the pre-launch offer in %s', lang => {
+    for (const path of ['/', '/app', '/start', '/faq', '/about', '/features', '/tour', '/knowledge/cbt-basics']) {
+      const main = renderPublicInformation(path, lang).split('<main')[1].split('</main>')[0];
+      expect(main).toMatch(invitation[lang]);
+      expect(main).not.toMatch(/create-account option|sign in or create|create an account|\/register\b/i);
+    }
+    const offer = getCommercialCopy(lang);
+    for (const path of ['/', '/faq', '/pricing', '/refunds', '/terms']) {
+      const html = renderPublicInformation(path, lang);
+      expect(html).not.toMatch(/paddle|creem\.io|checkout\.stripe\.com/i);
+      expect(html).toContain(escape(offer.refund));
+      expect(offer.refund).toContain('14');
+    }
+    expect(COMMERCIAL_OFFER.monthlyUsd).toBe(9.99);
+    expect(COMMERCIAL_OFFER.firstPurchaseRefundDays).toBe(14);
+  });
+
+  it.each(INFORMATION_LANGUAGES)('offers a static and accessible sample in %s', lang => {
+    for (const path of ['/', '/app', '/pricing']) {
+      const html = renderPublicInformation(path, lang);
+      expect(html).toContain(`href="/tour?lang=${lang}#premium-example"`);
+    }
+    const tour = renderPublicInformation('/tour', lang);
+    expect(tour.match(/id="premium-example"/g)).toHaveLength(1);
+    const sample = tour.split('id="premium-example"')[1].split('</section>')[0];
+    expect(sample).toContain('Premium');
+    expect(sample).toContain(`href="/pricing?lang=${lang}"`);
+    expect(sample.match(/<polyline /g)).toHaveLength(2);
+    expect(sample.match(/<th scope="row">/g)).toHaveLength(7);
+    expect(sample.match(/<td><bdi>[1-5]\/5<\/bdi><\/td>/g)).toHaveLength(14);
+    expect(sample.match(/class="report-bar"/g)).toHaveLength(4);
+    expect(sample).not.toMatch(/https?:|<img|<video|<input|<script|<form|<iframe|\/api\/|undefined/);
+  });
+});

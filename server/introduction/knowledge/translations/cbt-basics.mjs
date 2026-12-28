@@ -23,7 +23,7 @@ export default {
       ],
       [
         "El papel de Mindful Path",
-        "Mindful Path ofrece un diario de pensamientos, actividades guiadas, registros del estado de ánimo y una introducción de siete días. Son formas de integrar la reflexión y la práctica en la rutina diaria. Puedes explorar los ejemplos públicos antes de decidir si quieres crear una cuenta. El material se inspira en conceptos generales de la TCC; no afirmamos que utilizar Mindful Path produzca los resultados de un tratamiento. Si el malestar persiste, empeora o afecta a tu vida cotidiana, considera buscar apoyo profesional en lugar de depender únicamente de la autoayuda."
+        "Mindful Path ofrece un diario de pensamientos, actividades guiadas, registros del estado de ánimo y una introducción de siete días. Son formas de integrar la reflexión y la práctica en la rutina diaria. Puedes explorar los ejemplos públicos sin invitación. El material se inspira en conceptos generales de la TCC; no afirmamos que utilizar Mindful Path produzca los resultados de un tratamiento. Si el malestar persiste, empeora o afecta a tu vida cotidiana, considera buscar apoyo profesional en lugar de depender únicamente de la autoayuda."
       ]
     ],
     "exampleTitle": "Un mensaje cotidiano",
@@ -53,7 +53,7 @@ export default {
       ],
       [
         "La place de Mindful Path",
-        "Mindful Path propose un journal de pensées, des activités guidées, un suivi de l’humeur et un parcours d’introduction de sept jours. Ces outils rendent la réflexion et la pratique accessibles au quotidien. Vous pouvez explorer les exemples publics avant de décider de créer un compte. Le contenu s’appuie sur des concepts généraux des TCC ; nous n’affirmons pas que l’utilisation de Mindful Path produit les résultats d’une thérapie. Si une souffrance persiste, s’aggrave ou affecte la vie quotidienne, envisagez de solliciter un accompagnement professionnel plutôt que de compter uniquement sur l’auto-assistance."
+        "Mindful Path propose un journal de pensées, des activités guidées, un suivi de l’humeur et un parcours d’introduction de sept jours. Ces outils rendent la réflexion et la pratique accessibles au quotidien. Vous pouvez explorer les exemples publics sans invitation. Le contenu s’appuie sur des concepts généraux des TCC ; nous n’affirmons pas que l’utilisation de Mindful Path produit les résultats d’une thérapie. Si une souffrance persiste, s’aggrave ou affecte la vie quotidienne, envisagez de solliciter un accompagnement professionnel plutôt que de compter uniquement sur l’auto-assistance."
       ]
     ],
     "exampleTitle": "Un message ordinaire",
@@ -83,7 +83,7 @@ export default {
       ],
       [
         "Welche Rolle Mindful Path spielt",
-        "Mindful Path bietet ein Gedankentagebuch, angeleitete Aktivitäten, Stimmungseinträge und einen siebentägigen Einstieg. Diese Werkzeuge machen Reflexion und Übung im Alltag zugänglich. Sie können die öffentlichen Beispiele ansehen, bevor Sie sich für ein Konto entscheiden. Die Inhalte greifen allgemeine KVT-Konzepte auf; wir behaupten nicht, dass Mindful Path die Ergebnisse einer Therapie erzielt. Wenn Belastungen anhalten, zunehmen oder den Alltag beeinträchtigen, sollten Sie professionelle Unterstützung in Erwägung ziehen, statt sich allein auf Selbsthilfe zu verlassen."
+        "Mindful Path bietet ein Gedankentagebuch, angeleitete Aktivitäten, Stimmungseinträge und einen siebentägigen Einstieg. Diese Werkzeuge machen Reflexion und Übung im Alltag zugänglich. Sie können die öffentlichen Beispiele ansehen und benötigen dafür keine Einladung. Die Inhalte greifen allgemeine KVT-Konzepte auf; wir behaupten nicht, dass Mindful Path die Ergebnisse einer Therapie erzielt. Wenn Belastungen anhalten, zunehmen oder den Alltag beeinträchtigen, sollten Sie professionelle Unterstützung in Erwägung ziehen, statt sich allein auf Selbsthilfe zu verlassen."
       ]
     ],
     "exampleTitle": "Eine gewöhnliche Nachricht",
@@ -113,7 +113,7 @@ export default {
       ],
       [
         "Il ruolo di Mindful Path",
-        "Mindful Path offre un diario dei pensieri, attività guidate, registrazioni dell’umore e un’introduzione di sette giorni. Sono modi per rendere accessibili la riflessione e la pratica nella routine quotidiana. Puoi esplorare gli esempi pubblici prima di decidere se creare un account. Il materiale si ispira a concetti generali della CBT; non sosteniamo che utilizzare Mindful Path produca i risultati di una terapia. Se il disagio persiste, peggiora o incide sulla vita quotidiana, valuta di cercare supporto professionale invece di affidarti soltanto all’auto-aiuto."
+        "Mindful Path offre un diario dei pensieri, attività guidate, registrazioni dell’umore e un’introduzione di sette giorni. Sono modi per rendere accessibili la riflessione e la pratica nella routine quotidiana. Puoi esplorare gli esempi pubblici anche senza invito. Il materiale si ispira a concetti generali della CBT; non sosteniamo che utilizzare Mindful Path produca i risultati di una terapia. Se il disagio persiste, peggiora o incide sulla vita quotidiana, valuta di cercare supporto professionale invece di affidarti soltanto all’auto-aiuto."
       ]
     ],
     "exampleTitle": "Un messaggio ordinario",
@@ -143,7 +143,7 @@ export default {
       ],
       [
         "O papel do Mindful Path",
-        "O Mindful Path disponibiliza um diário de pensamentos, atividades guiadas, registos do humor e uma introdução de sete dias. São formas de integrar a reflexão e a prática na rotina diária. Pode explorar os exemplos públicos antes de decidir se quer criar uma conta. Os conteúdos inspiram-se em conceitos gerais da TCC; não afirmamos que o Mindful Path produza os resultados de um tratamento. Se o sofrimento persistir, piorar ou afetar a vida quotidiana, considere procurar apoio profissional em vez de depender apenas da autoajuda."
+        "O Mindful Path disponibiliza um diário de pensamentos, atividades guiadas, registos do humor e uma introdução de sete dias. São formas de integrar a reflexão e a prática na rotina diária. Pode explorar os exemplos públicos sem convite. Os conteúdos inspiram-se em conceitos gerais da TCC; não afirmamos que o Mindful Path produza os resultados de um tratamento. Se o sofrimento persistir, piorar ou afetar a vida quotidiana, considere procurar apoio profissional em vez de depender apenas da autoajuda."
       ]
     ],
     "exampleTitle": "Uma mensagem comum",

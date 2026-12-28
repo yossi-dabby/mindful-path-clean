@@ -1,3 +1,4 @@
+import { PREMIUM_CSS, premiumExampleTitle } from './premium-example.mjs';
 import { getEntryCopy, ENTRY_CSS } from './app-entry.mjs';
 import { practiceIntro, practiceCatalogue, PRACTICE_CSS } from './practice.mjs';
 import { FILM_CSS, homeFilms, hasIntroFilm } from './film.mjs';
@@ -114,7 +115,7 @@ function home(c,lang,dir,ui,copy,commerce,offer) {
     +renderKnowledgeTeaser(c,lang)
     +'<section id="trust" class="section"><div class="wrap"><div class="trust"><div>'+label(c.trustKicker)+'<h2>'+esc(c.trustTitle)+'</h2><p class="lede">'+esc(c.trustLead)+'</p></div><div class="trust-list"><div class="trust-item">'+ico('shield')+'<div><b>'+esc(c.rightsTitle)+'</b>'+p(c.rightsText)+'<a class="inline-link" href="'+pathFor('/privacy',lang)+'">'+esc(copy.common.privacy)+'</a></div></div><div class="trust-item">'+ico('sprout')+'<div><b>'+esc(c.responsible)+'</b>'+p(ui.about_limits)+'</div></div><div class="trust-item">'+ico('globe')+'<div><b>'+esc(c.languagesTitle)+'</b>'+p(c.languagesText)+'</div></div></div></div></div></section>'
     +'<section class="section section-tight"><div class="wrap"><div class="purpose-card"><h2 class="compact-heading">'+esc(commerce.howTitle)+'</h2>'+p(commerce.how)+'</div></div></section>'
-    +'<section id="pricing" class="section section-tight"><div class="wrap">'+sectionHeading(commerce.pricing,c.pricingHeading)+'<div class="pricing-card"><div><div class="notice" role="note">'+esc(commerce.availability)+'</div><h3>'+esc(commerce.priceTitle)+'</h3><div class="price"><bdi dir="ltr">'+esc(price)+'</bdi></div>'+p(commerce.priceDetail)+'<a class="inline-link" href="'+pathFor('/pricing',lang)+'">'+esc(c.pricingLink)+arrow+'</a></div><div><h3>'+esc(commerce.includedTitle)+'</h3>'+p(commerce.included)+'<h3>'+esc(commerce.refundTitle)+'</h3>'+p(commerce.refund)+'</div></div></div></section>'
+    +'<section id="pricing" class="section section-tight"><div class="wrap">'+sectionHeading(commerce.pricing,c.pricingHeading)+'<div class="pricing-card"><div><div class="notice" role="note">'+esc(commerce.availability)+'</div><h3>'+esc(commerce.priceTitle)+'</h3><div class="price"><bdi dir="ltr">'+esc(price)+'</bdi></div>'+p(commerce.priceDetail)+'<a class="inline-link" href="'+pathFor('/pricing',lang)+'">'+esc(c.pricingLink)+arrow+'</a></div><div><h3>'+esc(commerce.includedTitle)+'</h3>'+p(commerce.included)+'<a class="inline-link" href="'+pathFor('/tour',lang)+'#premium-example">'+esc(premiumExampleTitle(lang))+arrow+'</a><h3>'+esc(commerce.refundTitle)+'</h3>'+p(commerce.refund)+'</div></div></div></section>'
     +renderFaqTeaser(c,lang,copy,ui,commerce,offer)+film.short+renderStartTeaser(c,lang)+'</main>';
 }
 function details(c,lang,commerce) {
@@ -167,6 +168,7 @@ function appEntry(c, lang, commerce, offer) {
       <div>
         <h2>${esc(commerce.includedTitle)}</h2>
         ${p(commerce.included)}
+        <p><a class="inline-link" href="${pathFor('/tour', lang)}#premium-example">${esc(premiumExampleTitle(lang))}${arrow}</a></p>
         <a class="inline-link" href="${pathFor('/features', lang)}">${esc(c.allTools)}${arrow}</a>
       </div>
     </section>
@@ -178,5 +180,5 @@ export function renderIntroduction({ pathname, copy, ui, commerce, offer }) {
   const title=pathname==='/app'?getEntryCopy(lang).title:isTrustPath(pathname)?getTrustMeta(pathname,lang).title:isKnowledgePath(pathname)?getKnowledgeMeta(pathname,lang).title:pathname==='/tour'?getTourCopy(lang).title:pathname==='/features'?c.detailTitle:'Mindful Path';
   const body=pathname==='/app'?appEntry(c,lang,commerce,offer):pathname==='/faq'?renderFaq(c,lang,copy,ui,commerce,offer):pathname==='/start'?renderStart(c,lang,copy,ui,commerce):isKnowledgePath(pathname)?renderKnowledge(c,lang,pathname):pathname==='/tour'?renderTour(c,lang):pathname==='/features'?details(c,lang,commerce):home(c,lang,dir,ui,copy,commerce,offer);
   const filmStyles = hasIntroFilm(pathname, lang) ? FILM_CSS : '';
-  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+PRACTICE_CSS+POLICY_NAV_CSS+filmStyles+(pathname==='/app'?ENTRY_CSS:'')+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname,copy,commerce)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
+  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+PRACTICE_CSS+POLICY_NAV_CSS+filmStyles+(pathname==='/app'?ENTRY_CSS:pathname==='/tour'?PREMIUM_CSS:'')+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname,copy,commerce)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
 }

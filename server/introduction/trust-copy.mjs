@@ -143,13 +143,13 @@ const rows=[
   ],
   [
     "startLead",
-    "You can explore the public website without an account. When you feel ready, continue to the existing Mindful Path account screen to sign in or create an account. Read what the service offers and its limits before sharing personal information.",
-    "אפשר להכיר את האתר הציבורי ללא חשבון. כשתרצו, עברו למסך החשבון הקיים של Mindful Path כדי להתחבר או לפתוח חשבון. הכירו את השירות ואת מגבלותיו לפני שתמסרו מידע אישי.",
-    "Puedes explorar el sitio público sin cuenta. Cuando estés listo, continúa a la pantalla de cuenta de Mindful Path para iniciar sesión o crear una cuenta. Infórmate sobre el servicio y sus límites antes de compartir datos personales.",
-    "Vous pouvez explorer le site public sans compte. Lorsque vous le souhaitez, accédez à l’écran de compte de Mindful Path pour vous connecter ou créer un compte. Informez-vous sur le service et ses limites avant de partager des informations personnelles.",
-    "Sie können die öffentliche Website ohne Konto erkunden. Wenn Sie bereit sind, öffnen Sie den bestehenden Kontobildschirm von Mindful Path, um sich anzumelden oder ein Konto zu erstellen. Informieren Sie sich vor persönlichen Angaben über den Dienst und seine Grenzen.",
-    "Puoi esplorare il sito pubblico senza account. Quando vuoi, passa alla schermata account di Mindful Path per accedere o creare un account. Informati sul servizio e sui suoi limiti prima di condividere dati personali.",
-    "Pode explorar o sítio público sem conta. Quando estiver preparado, prossiga para o ecrã de conta do Mindful Path para iniciar sessão ou criar conta. Informe-se sobre o serviço e os seus limites antes de partilhar informação pessoal."
+    "The public tour is open to everyone. Access to your personal space is by invitation only. Read about the service and its limits before sharing personal information.",
+    "הסיור הציבורי פתוח לכולם. הכניסה למרחב האישי היא למוזמנים בלבד. לפני שיתוף מידע אישי כדאי לקרוא על השירות ומגבלותיו.",
+    "La visita pública está abierta a todo el mundo. El acceso al espacio personal es solo por invitación. Conoce el servicio y sus límites antes de compartir datos personales.",
+    "La visite publique est ouverte à tous. L’espace personnel est accessible uniquement sur invitation. Découvrez le service et ses limites avant de partager des données personnelles.",
+    "Der öffentliche Rundgang steht allen offen. Zugang zum persönlichen Bereich erhalten Sie nur auf Einladung. Informieren Sie sich über das Angebot und seine Grenzen, bevor Sie persönliche Daten teilen.",
+    "Il tour pubblico è aperto a tutti. Lo spazio personale è accessibile solo su invito. Leggi le informazioni sul servizio e sui suoi limiti prima di condividere dati personali.",
+    "A visita pública está aberta a todos. O acesso ao espaço pessoal é apenas por convite. Conheça o serviço e os seus limites antes de partilhar dados pessoais."
   ],
   [
     "startKicker",
@@ -183,23 +183,23 @@ const rows=[
   ],
   [
     "newTitle",
-    "I'm new to Mindful Path",
-    "אני חדש/ה ב־Mindful Path",
-    "Soy nuevo en Mindful Path",
-    "Je découvre Mindful Path",
-    "Ich bin neu bei Mindful Path",
-    "Sono nuovo su Mindful Path",
-    "Sou novo no Mindful Path"
+    "I have an invitation",
+    "קיבלתי הזמנה",
+    "Tengo una invitación",
+    "J’ai une invitation",
+    "Ich habe eine Einladung",
+    "Ho un invito",
+    "Tenho um convite"
   ],
   [
     "newText",
-    "Open the account screen and choose the create-account option. Follow the existing sign-up and verification steps and the service's adult eligibility and consent requirements.",
-    "פתחו את מסך החשבון ובחרו באפשרות יצירת חשבון. המשיכו בהתאם לשלבי ההרשמה והאימות הקיימים, ולדרישות הגיל וההסכמה של השירות.",
-    "Abre la pantalla de cuenta y elige crear una cuenta. Sigue los pasos existentes de registro y verificación y los requisitos de edad y consentimiento.",
-    "Ouvrez l’écran de compte et choisissez l’option de création de compte. Suivez les étapes existantes d’inscription, de vérification, d’âge et de consentement.",
-    "Öffnen Sie den Kontobildschirm und wählen Sie die Kontoerstellung. Folgen Sie den bestehenden Registrierungs-, Prüfungs-, Alters- und Einwilligungsschritten.",
-    "Apri la schermata account e scegli di creare un account. Segui i passaggi esistenti di registrazione e verifica e i requisiti di età e consenso.",
-    "Abra o ecrã de conta e escolha criar conta. Siga os passos existentes de registo e verificação e os requisitos de idade e consentimento."
+    "Sign in with the account that received the invitation. Follow the verification and consent steps shown in the app. You must be at least 18.",
+    "התחברו עם החשבון שאליו קיבלתם את ההזמנה. המשיכו לפי שלבי האימות וההסכמה באפליקציה. השימוש מגיל 18 בלבד.",
+    "Inicia sesión con la cuenta que recibió la invitación. Sigue los pasos de verificación y consentimiento de la aplicación. Debes tener al menos 18 años.",
+    "Connectez-vous avec le compte qui a reçu l’invitation. Suivez les étapes de vérification et de consentement dans l’application. Vous devez avoir au moins 18 ans.",
+    "Melden Sie sich mit dem Konto an, an das die Einladung ging. Folgen Sie den Schritten zur Bestätigung und Einwilligung in der App. Das Mindestalter beträgt 18 Jahre.",
+    "Accedi con l’account che ha ricevuto l’invito. Segui i passaggi di verifica e consenso nell’app. Devi avere almeno 18 anni.",
+    "Inicie sessão com a conta que recebeu o convite. Siga os passos de verificação e consentimento na aplicação. Tem de ter pelo menos 18 anos."
   ],
   [
     "existingTitle",
@@ -375,13 +375,13 @@ const questions=[
     "id": "try",
     "category": "getting",
     "question": [
-      "Can I explore before opening an account?",
-      "האם אפשר להכיר את האפליקציה לפני פתיחת חשבון?",
-      "¿Puedo explorar antes de crear una cuenta?",
-      "Puis-je découvrir l’application avant de créer un compte ?",
-      "Kann ich die App vor der Kontoerstellung erkunden?",
-      "Posso esplorare prima di creare un account?",
-      "Posso explorar antes de criar conta?"
+      "Can I explore without an invitation?",
+      "אפשר להתרשם גם בלי הזמנה?",
+      "¿Puedo explorar la aplicación sin invitación?",
+      "Puis-je découvrir l’application sans invitation ?",
+      "Kann ich die App ohne Einladung kennenlernen?",
+      "Posso esplorare l’app senza invito?",
+      "Posso conhecer a aplicação sem convite?"
     ],
     "answer": [
       "Yes. The public tour includes real app screenshots with fictional records and four interactive examples. All eight educational articles are available in seven languages. No personal answers or AI calls are needed for these public examples. The actual account features require sign-in.",
@@ -407,22 +407,22 @@ const questions=[
     "id": "account",
     "category": "getting",
     "question": [
-      "How do I create an account or sign in?",
-      "כיצד יוצרים חשבון או מתחברים?",
-      "¿Cómo creo una cuenta o inicio sesión?",
-      "Comment créer un compte ou me connecter ?",
-      "Wie erstelle ich ein Konto oder melde mich an?",
-      "Come creo un account o accedo?",
-      "Como crio conta ou inicio sessão?"
+      "How do I access my personal space?",
+      "איך נכנסים למרחב האישי?",
+      "¿Cómo accedo a mi espacio personal?",
+      "Comment accéder à mon espace personnel ?",
+      "Wie gelange ich in meinen persönlichen Bereich?",
+      "Come accedo al mio spazio personale?",
+      "Como acedo ao meu espaço pessoal?"
     ],
     "answer": [
-      "Continue to the existing app account screen. New users choose the create-account option and follow the verification and eligibility steps. Returning users use their existing sign-in method. You can change the app language on its account screen; an internet connection is required.",
-      "עברו למסך החשבון הקיים של האפליקציה. משתמשים חדשים בוחרים ביצירת חשבון וממשיכים בהתאם לשלבי האימות והזכאות. משתמשים חוזרים משתמשים בדרך ההתחברות הקיימת. אפשר לשנות שפה במסך החשבון; נדרש חיבור לאינטרנט.",
-      "Continúa a la pantalla de cuenta de la app. Los usuarios nuevos eligen crear cuenta y siguen los pasos de verificación y elegibilidad. Los usuarios existentes utilizan su método de acceso habitual. Puedes cambiar el idioma en esa pantalla; se necesita internet.",
-      "Accédez à l’écran de compte existant. Les nouveaux utilisateurs choisissent de créer un compte puis suivent les étapes de vérification et d’éligibilité. Les autres utilisent leur méthode de connexion habituelle. Vous pouvez changer la langue sur cet écran ; une connexion internet est nécessaire.",
-      "Öffnen Sie den bestehenden Kontobildschirm. Neue Nutzer wählen die Kontoerstellung und folgen den Prüfungs- und Zugangsvoraussetzungen. Bestehende Nutzer verwenden ihre bisherige Anmeldemethode. Die App-Sprache lässt sich dort ändern; Internet ist erforderlich.",
-      "Vai alla schermata account esistente. I nuovi utenti scelgono di creare un account e seguono i passaggi di verifica e idoneità. Gli utenti esistenti usano il proprio metodo di accesso. Puoi cambiare lingua nella schermata account; è necessario internet.",
-      "Prossiga para o ecrã de conta existente. Novos utilizadores escolhem criar conta e seguem os passos de verificação e elegibilidade. Os restantes utilizam o método de acesso habitual. Pode alterar o idioma nesse ecrã; é necessária ligação à internet."
+      "Access is by invitation only. Sign in with the invited account. Returning users can use their usual sign-in method. Without an invitation you can still explore the public tour.",
+      "הכניסה למרחב האישי היא למוזמנים בלבד. התחברו עם החשבון שקיבל את ההזמנה. משתמשים חוזרים יכולים להתחבר כרגיל. גם בלי הזמנה אפשר להתנסות בסיור הציבורי.",
+      "El acceso es solo por invitación. Inicia sesión con la cuenta invitada. Si ya has entrado, usa tu método habitual. Sin invitación puedes hacer la visita pública.",
+      "L’accès se fait uniquement sur invitation. Connectez-vous avec le compte invité. Si vous revenez, utilisez votre méthode habituelle. La visite publique reste accessible sans invitation.",
+      "Der Zugang ist nur auf Einladung möglich. Melden Sie sich mit dem eingeladenen Konto an. Nutzen Sie bei Ihrer Rückkehr die gewohnte Anmeldemethode. Der öffentliche Rundgang ist auch ohne Einladung zugänglich.",
+      "L’accesso è solo su invito. Accedi con l’account invitato. Se hai già effettuato l’accesso, usa il tuo metodo abituale. Puoi fare il tour pubblico anche senza invito.",
+      "O acesso é apenas por convite. Inicie sessão com a conta convidada. Se já entrou, utilize o método habitual. Pode fazer a visita pública mesmo sem convite."
     ],
     "links": [
       [

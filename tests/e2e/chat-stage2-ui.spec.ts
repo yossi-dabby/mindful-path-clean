@@ -38,7 +38,26 @@ for(const language of ['en','he'])for(const theme of ['light','dark'])for(const 
  await openStage2Conversation(page,width); await expect(input).toBeInViewport({ratio:1});
  const summary=page.getByTestId('chat-session-summary');await expect(summary).toBeAttached();expect(await summary.evaluate(el=>!!el.closest('[data-testid="chat-messages"]'))).toBe(true);
  const older=page.getByRole('button',{name:language==='he'?'טעינת הודעות קודמות':'Load earlier messages',exact:true});
- await expect(older).toBeAttached();for(let n=0;n<5&&await older.count();n++)await older.click();await expect(page.getByRole('log')).toContainText('Oldest synthetic entry');
+ // Scrolling to the button can load the page and unmount it before a click.
+ // Exercise scroll and button activation independently across both locales and themes.
+ const log = page.getByRole('log');
+ const entries = log.getByText(/^(?:Oldest synthetic entry|Synthetic mixed text \d+:|One small step is enough\. Synthetic response \d+\.)/);
+ await expect(older).toBeAttached();
+ await expect(older).toBeEnabled();
+ await expect(entries).toHaveCount(50);
+ await expect(log).not.toContainText('Oldest synthetic entry');
+ if (width === 768) {
+   await page.getByTestId('chat-messages').evaluate(el => el.scrollTo({ top: 0, behavior: 'instant' }));
+ } else {
+   await older.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+   await expect(older).toBeFocused();
+   await page.keyboard.press('Enter');
+ }
+ await expect(log).toContainText('Oldest synthetic entry');
+ await expect(entries).toHaveCount(72);
+ await expect(log.getByText('Oldest synthetic entry', { exact: true })).toHaveCount(1);
+ await expect(log).toContainText('Synthetic response 71.');
+ await expect(older).toHaveCount(0);
  await input.fill('A long draft without spaces: '+ 'LongDraft'.repeat(150));await expect(input).toBeInViewport({ratio:1});expect(await input.evaluate(e=>e.getBoundingClientRect().height)).toBeLessThanOrEqual(160);
  await page.setViewportSize({width,height:width<768?440:width===768?560:650});await expect(input).toBeInViewport({ratio:1});
  await expect.poll(()=>page.getByTestId('chat-messages').evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(64);

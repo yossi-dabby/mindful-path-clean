@@ -20,11 +20,12 @@ const terminal = new Set(['canceled','expired','blocked']);
 function client(cfg: Config, fetcher: typeof fetch) {
   return async (path: string, body?: Data) => {
     const r = await fetcher('https://test-api.creem.io/v1/' + path, {
-      method: body ? 'POST' : 'GET', redirect:'error', signal: AbortSignal.timeout(8000),
+      // The hosted runtime supports manual redirects. Never forward the key to a Location.
+      method: body ? 'POST' : 'GET', redirect:'manual', signal: AbortSignal.timeout(8000),
       headers: { 'x-api-key': cfg.key, 'Content-Type': 'application/json', 'Cache-Control':'no-store' },
       ...(body ? {body: JSON.stringify(body)} : {}),
     });
-    check(r.ok);
+    check(r.ok && !r.redirected);
     return record(await r.json());
   };
 }
@@ -37,13 +38,26 @@ async function find(table: Table, cfg: Config) {
   if (row) check(row.owner_user_id === cfg.tester && row.product_id === cfg.product && row.request_id);
   return row;
 }
+class RevisionChanged extends Error {}
+
+// Retry a lost revision once from fresh data. Only status reads and already
+// authenticated events may use this. No provider writes are performed here.
+async function reconcile(run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof RevisionChanged)) throw error;
+    return await run();
+  }
+}
+
 async function save(table: Table, row: Intent, values: Data, eventId?: string) {
   const result = await table.updateMany({ id: row.id, owner_user_id: row.owner_user_id,
     request_id: row.request_id, revision: row.revision }, {
     $set: { ...values, revision: row.revision + 1, verified_at: new Date().toISOString() },
     ...(eventId ? { $addToSet: { event_ids: eventId } } : {}),
   });
-  // A simultaneous delivery has won. Ask Creem to retry from current data.
+  if (result.updated === 0) throw new RevisionChanged();
   check(result.updated === 1);
 }
 async function checkout(api: API, row: Intent) {
@@ -67,6 +81,25 @@ async function inspect(api: API, c: Data, row: Intent) {
   return verifyFirstPeriod(c, s, tx, row, Date.now());
 }
 
+// Cancellation is scoped to the one signed checkout for this tester.
+// Claim the revision before the provider call. If its outcome is uncertain,
+// subsequent requests only read status until the provider confirms it.
+async function scheduleCancellation(api: API, db: Table, row?: Intent) {
+  if (!row?.checkout_signed || row.blocked || terminal.has(row.state) ||
+    !row.customer_id || !row.subscription_id || !row.order_id || !row.transaction_id || !row.period_end) {
+    return denied(409);
+  }
+  const current = await inspect(api, await checkout(api, row), row);
+  if (!('period_end' in current)) return denied(409);
+  if (current.state === 'scheduled_cancel') return reply(200, { mode:'test', state:current.state });
+  if (row.state !== 'active' || current.state !== 'active') return denied(409);
+  await save(db, row, { state:'cancel_pending' });
+  await api('subscriptions/' + current.subscription_id + '/cancel', { mode:'scheduled', onExecute:'cancel' });
+  // A 2xx response is not proof of a scheduled cancellation. The client
+  // refreshes the authenticated status and only renders confirmed data.
+  return reply(202, { mode:'test', state:'cancel_pending' });
+}
+
 export async function billing(request: Request, deps: Deps & {
   authenticate: () => Promise<Member | null>; otherAccess: (user: Member) => Promise<boolean>;
 }) {
@@ -78,18 +111,28 @@ export async function billing(request: Request, deps: Deps & {
     if (user.id !== cfg.tester || user.disabled || user.is_verified !== true ||
       user.mp_adult_policy !== '2026-11-11' || user.mp_account_deletion_pending !== false) return denied(403);
     const body = await request.json().catch(() => null);
-    if (!body || Object.keys(body).length !== 1 || !['start','status'].includes(body.action)) return denied(400);
+    if (!body || Object.keys(body).length !== 1 || !['start','status','scheduleCancellation'].includes(body.action)) return denied(400);
     const db = deps.store();
-    const row = await find(db, cfg);
     const api = client(cfg, deps.fetch);
     if (body.action === 'status') {
-      if (!row || row.blocked || terminal.has(row.state) || !row.checkout_signed) return closed(row?.state ?? 'none');
-      const state = await inspect(api, await checkout(api, row), row);
-      if (!('period_end' in state)) return closed(state.state);
-      const current = await find(db, cfg);
-      check(current && current.id === row.id && current.revision === row.revision && !current.blocked);
-      return reply(200, { active:true, expiresAt:state.period_end, mode:'test', state:state.state });
+      return await reconcile(async () => {
+        const latest = await find(db, cfg);
+        if (!latest || latest.blocked || terminal.has(latest.state)) return closed(latest?.state ?? 'none');
+        if (!latest.checkout_signed) return closed(latest.state === 'active' ? 'awaiting_signature' : latest.state);
+        const state = await inspect(api, await checkout(api, latest), latest);
+        if (!('period_end' in state)) return closed(state.state);
+        const current = await find(db, cfg);
+        check(current && current.id === latest.id && current.request_id === latest.request_id);
+        if (current.blocked || terminal.has(current.state)) return closed(current.state);
+        if (current.revision !== latest.revision) throw new RevisionChanged();
+        check(current.checkout_signed);
+        const pending = current.state === 'cancel_pending' && state.state === 'active';
+        return reply(200, { active:true, expiresAt:state.period_end, mode:'test',
+          state:pending ? 'cancel_pending' : state.state });
+      });
     }
+    const row = await find(db, cfg);
+    if (body.action === 'scheduleCancellation') return await scheduleCancellation(api, db, row);
     if (await deps.otherAccess(user)) return denied(409);
     productCheck(await api('products/' + cfg.product), cfg.product);
     if (row) {
@@ -151,29 +194,33 @@ export async function webhook(request: Request, deps: Deps) {
     if (!/^evt_[\w-]{1,120}$/.test(e.id) || !id(obj)) return denied(400);
     if (obj.product && id(obj.product) !== cfg.product) return ack();
     const db = deps.store();
-    const row = await find(db, cfg);
-    if (!row || row.blocked || terminal.has(row.state) || row.event_ids?.includes(e.id)) return ack();
-    const complete = e.eventType === 'checkout.completed';
-    if (complete && (obj.request_id !== row.request_id || (row.checkout_id && row.checkout_id !== obj.id))) return ack();
-    const api = client(cfg, deps.fetch);
-    const c = await checkout(api, row);
-    if (c.status !== 'completed') {
-      if (complete) return denied(503);
-      return c.status === 'expired' ? ack() : denied(503);
-    }
-    if (e.eventType === 'refund.created' || e.eventType === 'dispute.created') {
-      const ref = id(obj.transaction);
-      if (!ref && !id(obj.subscription)) return denied(503);
-      if ((ref && ref === id(record(c.order).transaction)) || id(obj.subscription) === id(c.subscription) && id(c.subscription)) {
-        await save(db, row, { blocked:true, state:'blocked' }, e.id);
+    return await reconcile(async () => {
+      const row = await find(db, cfg);
+      if (!row || row.blocked || terminal.has(row.state) || row.event_ids?.includes(e.id)) return ack();
+      const complete = e.eventType === 'checkout.completed';
+      if (complete && (obj.request_id !== row.request_id || (row.checkout_id && row.checkout_id !== obj.id))) return ack();
+      const api = client(cfg, deps.fetch);
+      const c = await checkout(api, row);
+      if (c.status !== 'completed') {
+        if (complete) return denied(503);
+        return c.status === 'expired' ? ack() : denied(503);
       }
+      if (e.eventType === 'refund.created' || e.eventType === 'dispute.created') {
+        const ref = id(obj.transaction);
+        if (!ref && !id(obj.subscription)) return denied(503);
+        if ((ref && ref === id(record(c.order).transaction)) || id(obj.subscription) === id(c.subscription) && id(c.subscription)) {
+          await save(db, row, { blocked:true, state:'blocked' }, e.id);
+        }
+        return ack();
+      }
+      if (!complete && id(c.subscription) !== obj.id) return ack();
+      const state = await inspect(api, c, row);
+      if (e.eventType === 'subscription.canceled' && state.state !== 'canceled') return denied(503);
+      const pending = row.state === 'cancel_pending' && state.state === 'active';
+      await save(db, row, { ...state, state:pending ? 'cancel_pending' : state.state,
+        checkout_signed: Boolean(row.checkout_signed || complete) }, e.id);
       return ack();
-    }
-    if (!complete && id(c.subscription) !== obj.id) return ack();
-    const state = await inspect(api, c, row);
-    if (e.eventType === 'subscription.canceled' && state.state !== 'canceled') return denied(503);
-    await save(db, row, { ...state, checkout_signed: Boolean(row.checkout_signed || complete) }, e.id);
-    return ack();
+    });
   } catch {
     return denied(503);
   }

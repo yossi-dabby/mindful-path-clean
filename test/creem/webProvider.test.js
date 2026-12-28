@@ -65,3 +65,19 @@ it('refuses forged redirects, live mode responses and expired entitlements',asyn
     expect(testAccess(result,Date.parse(expiresAt))).toBe(false);
   }
 });
+
+it('sends only the cancellation action and never sends it from the live app or native builds',async()=>{
+  for (const options of [{native:true},{host:'app.mindful-path.me'},{test:false},{paddle:true}]) {
+    await open(options);
+    const {creemTestCall}=await import('../../src/components/subscription/creemTest.js');
+    await expect(creemTestCall('scheduleCancellation')).rejects.toThrow();
+    expect(sdk.invoke).not.toHaveBeenCalled();
+  }
+  await open();
+  const {creemTestCall}=await import('../../src/components/subscription/creemTest.js');
+  sdk.invoke.mockResolvedValueOnce({data:{mode:'test',state:'cancel_pending'}})
+    .mockResolvedValueOnce({data:{mode:'live',state:'scheduled_cancel'}});
+  await creemTestCall('scheduleCancellation');
+  expect(sdk.invoke).toHaveBeenCalledWith('creemTestBilling',{action:'scheduleCancellation'});
+  await expect(creemTestCall('scheduleCancellation')).rejects.toThrow();
+});

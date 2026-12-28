@@ -12,7 +12,12 @@ async function fixture(page: Page, baseURL: string) {
   if (!['127.0.0.1', 'localhost'].includes(target.hostname)) throw new Error('Auth fixture requires local server');
   const origin = target.origin;
   const calls: { path: string; body: any }[] = [];
-  const results = new Map<string, { status?: number; body: any; delay?: number }>();
+  type Reply = { status?: number; body: any; delay?: number };
+  const results = new Map<string, Reply>();
+  // A first-time registrant is signed out. A hosted callback may already
+  // have a cookie, even when there is no client-side token in storage.
+  const sessions: Reply[] = [];
+  const accessChecks: string[] = [];
   await page.addInitScript(() => {
     localStorage.setItem('language', 'en');
     localStorage.setItem('i18nextLng', 'en');
@@ -48,13 +53,24 @@ async function fixture(page: Page, baseURL: string) {
         'Access-Control-Allow-Headers': req.headers()['access-control-request-headers'] || '*',
       }});
       if (url.pathname.includes('/public-settings/')) return route.fulfill({json:{id:'fixture',flags:{}},headers});
-      if (url.pathname.endsWith('/entities/User/me')) return route.fulfill({json:user,headers});
+      if (url.pathname.endsWith('/entities/User/me')) {
+        const result = sessions.shift() ?? { status: 401, body: { message: 'Unauthenticated' } };
+        if (result.delay) await new Promise(resolve => setTimeout(resolve, result.delay));
+        return route.fulfill({ status: result.status ?? 200, json: result.body, headers });
+      }
+      if (url.pathname.endsWith('/functions/accountAccess')) {
+        accessChecks.push(req.postDataJSON().action);
+        return route.fulfill({ headers, json: {
+          schema_version: 1, user_id: user.id, policy_version: '2026-11-11',
+          adult_status: 'pending', eligible: false, forms_review_allowed: false,
+        } });
+      }
       if (url.pathname.includes('/analytics/') || url.pathname.includes('/app-logs/')) return route.fulfill({status:204,headers});
       return route.fulfill({json:[],headers});
     }
     return route.abort();
   });
-  return { calls, results };
+  return { calls, results, sessions, accessChecks };
 }
 
 async function loginFields(page: Page) {
@@ -126,6 +142,61 @@ test('reset rejects mismatches and provider errors, then returns to login after 
   expect(f.calls).toEqual([1,2].map(()=>({path:'reset-password',body:{reset_token:'synthetic-reset',new_password:password}})));
 });
 
+test('hosted signup returns to the normal access gate without showing a second form', async ({page, baseURL}) => {
+  const f = await fixture(page, baseURL!);
+  f.sessions.push({status:401, body:{}}, {body:user});
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('#register-email')) sessionStorage.setItem('saw-registration', 'yes');
+    }).observe(document, {childList:true, subtree:true});
+  });
+  await page.goto('/register');
+  await expect(page).toHaveURL(new URL('/', baseURL!).href);
+  await expect(page.getByTestId('account-access-gate')).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('saw-registration'))).toBeNull();
+  expect(f.accessChecks).toEqual(['status']);
+  expect(f.calls).toEqual([]);
+});
+
+test('registration resumes only safe destinations and replaces the registration history entry', async ({page, baseURL}) => {
+  const f = await fixture(page, baseURL!);
+  await page.goto('/terms');
+  f.sessions.push({body:user});
+  await page.goto('/register?returnTo=' + encodeURIComponent('/privacy?lang=he&access_token=discard'));
+  await expect(page).toHaveURL(/\/privacy\?lang=he$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/terms$/);
+  for (const target of ['/REGISTER/?returnTo=%2Flogin', '/login', '//example.test/']) {
+    f.sessions.push({body:user});
+    await page.goto('/register?returnTo=' + encodeURIComponent(target));
+    await expect(page).toHaveURL(new URL('/', baseURL!).href);
+  }
+  expect(f.calls).toEqual([]);
+});
+
+test('a restricted account cannot use registration to enter the app', async ({page, baseURL}) => {
+  const f = await fixture(page, baseURL!);
+  f.sessions.push({status:403, body:{message:'Restricted', extra_data:{reason:'user_not_registered'}}});
+  await page.goto('/register');
+  await expect(page.getByRole('alert').getByRole('heading', {name:'Access restricted'})).toBeVisible();
+  await expect(page.locator('#register-email')).toHaveCount(0);
+  expect(f.calls).toEqual([]);
+  expect(f.accessChecks).toEqual([]);
+});
+
+test('unavailable identity lookup offers retry without starting registration or granting access', async ({page, baseURL}) => {
+  const f = await fixture(page, baseURL!);
+  f.sessions.push({status:503, body:{}}, {body:user});
+  await page.goto('/register?returnTo=%2Fprivacy');
+  const error = page.getByTestId('startup-error-screen');
+  await expect(error).toBeVisible();
+  await expect(page.locator('#register-email')).toHaveCount(0);
+  await error.getByRole('button').click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  expect(f.calls).toEqual([]);
+  expect(f.accessChecks).toEqual([]);
+});
+
 async function register(page:Page) {
   await page.goto('/register?returnTo=%2Fprivacy%3Faccess_token%3Ddiscard');
   await page.locator('#register-email').fill(email);
@@ -133,6 +204,7 @@ async function register(page:Page) {
   await page.locator('#register-confirm').fill(password);
   await page.getByRole('button',{name:'Create account',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Verify your email'})).toBeVisible();
+  await expect(page.locator('a[href="/login?returnTo=%2Fprivacy"]')).toBeVisible();
   await page.getByLabel('Verification code').fill('123456');
 }
 

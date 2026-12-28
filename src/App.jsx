@@ -10,7 +10,8 @@ import AccessibilityManager from '@/components/accessibility/AccessibilityManage
 import AndroidNativeBridge from '@/components/native/AndroidNativeBridge'
 import IOSNativeBridge from '@/components/native/IOSNativeBridge'
 import { pagesConfig } from './pages.config'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, matchRoutes, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { safeReturnTo } from '@/lib/authReturnTo';
 import PageNotFound from './lib/PageNotFound';
 import About from './pages/About';
 import Privacy from './pages/Privacy';
@@ -22,7 +23,6 @@ import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import { Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import { ThemeProvider } from 'next-themes';
@@ -96,13 +96,12 @@ const LayoutWrapper = ({ children, currentPageName }) => Layout ?
   </Layout>
   : <>{children}</>;
 
-const AuthenticatedApp = () => {
-  const {t}=useTranslation();
-  const { user, isLoadingAuth, isLoadingPublicSettings, authError, checkAppState } = useAuth();
+// The hosted sign-up flow can return to /register with an active session.
+// Share the same server check, delayed-cookie retry and error handling with
+// protected routes, without requiring a session to start a new registration.
+const SessionRoutes = () => {
+  const { isLoadingAuth, isLoadingPublicSettings, authError, checkAppState } = useAuth();
 
-  // Only render the explicit "not registered" error screen here. All other
-  // unauthenticated states are handled by the ProtectedRoute layout route
-  // below, which navigates to /login.
   if (!isLoadingPublicSettings && !isLoadingAuth && authError?.type === 'user_not_registered') {
     return <UserNotRegisteredError />;
   }
@@ -110,6 +109,25 @@ const AuthenticatedApp = () => {
   if (!isLoadingPublicSettings && !isLoadingAuth && authError) {
     return <StartupErrorScreen message={authError.type === 'auth_timeout' ? 'AUTH_TIMEOUT' : 'AUTH_UNAVAILABLE'} onRetry={() => checkAppState()} />;
   }
+
+  return <Outlet />;
+};
+
+const authDestinations = ['/register', '/login', '/forgot-password', '/reset-password'].map(path => ({ path }));
+
+const RegistrationEntry = () => {
+  const { isLoadingAuth, isLoadingPublicSettings, isAuthenticated } = useAuth();
+  if (isLoadingAuth || isLoadingPublicSettings) return <PageLoadingFallback />;
+
+  // Match exactly as the router does, including encoded paths and trailing slashes.
+  const target = safeReturnTo();
+  const returnTo = matchRoutes(authDestinations, target) ? '/' : target;
+  return isAuthenticated ? <Navigate to={returnTo} replace /> : <Register returnTo={returnTo} />;
+};
+
+const AuthenticatedApp = () => {
+  const {t}=useTranslation();
+  const { user, isLoadingAuth, isLoadingPublicSettings } = useAuth();
 
   // Always render the main app routes so that the Layout shell (including
   // #app-scroll-container and navigation buttons) is present in the DOM from
@@ -171,10 +189,10 @@ const AuthenticatedApp = () => {
 };
 
 const ProtectedApp = () => (
-  <AuthProvider>
+  <>
     <NavigationTracker />
     <LocalDayProvider><AuthenticatedApp /></LocalDayProvider>
-  </AuthProvider>
+  </>
 );
 
 
@@ -195,7 +213,6 @@ function App() {
           <IOSNativeBridge />
           <Routes>
             <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/about" element={<About />} />
@@ -204,7 +221,10 @@ function App() {
             <Route path="/contact" element={<Contact />} />
             <Route path="/account-deletion" element={<AccountDeletion />} />
             <Route path="/data-deletion" element={<AccountDeletion defaultSection="data" />} />
-            <Route path="/*" element={<ProtectedApp />} />
+            <Route element={<AuthProvider><SessionRoutes /></AuthProvider>}>
+              <Route path="/register" element={<RegistrationEntry />} />
+              <Route path="/*" element={<ProtectedApp />} />
+            </Route>
           </Routes>
         </Router>
         </AccountDeletionBoundary>

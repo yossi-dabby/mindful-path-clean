@@ -94,7 +94,7 @@ try {
    });
    const page=await ctx.newPage();
    page.on('pageerror',e=>errors.push(e.message));
-   for(const path of ['/','/features','/tour','/knowledge','/faq','/start']){
+   for(const path of ['/','/features','/tour','/knowledge','/faq','/start','/app']){
      const res=await page.goto(origin+path+'?lang='+lang,{waitUntil:'load',timeout:20000});
      assert.equal(res.status(),200);
      assert.equal(await page.locator('h1').count(),1);
@@ -256,6 +256,15 @@ try {
        await page.goto(origin+'/faq?lang='+lang,{waitUntil:'load'});
        await Promise.all([page.waitForURL(origin+'/start?lang='+lang,{timeout:10000}),page.locator('.start-teaser a[href="/start?lang='+lang+'"]').click()]);
        assert.equal(await page.locator('[data-start]').count(),3);
+     }
+     if(path==='/app'){
+       assert.equal(await page.locator('form,input,textarea,script,iframe,video,audio').count(),0);
+       assert.equal(await page.locator('main .hero-buttons a').first().getAttribute('href'),'https://app.mindful-path.me/login');
+       assert.equal(await page.locator('main a[href="/tour?lang='+lang+'"]').count(),1);
+       assert.equal(await page.locator('main a[href="/pricing?lang='+lang+'"]').count(),1);
+       if(['en','he'].includes(lang)&&[390,1440].includes(width)){
+         await page.screenshot({path:dir+'/'+lang+'-'+width+'-app.jpg',type:'jpeg',quality:78,animations:'disabled'});
+       }
      }
      if(path==='/start'){
        assert.equal(await page.locator('[data-start]').count(),3);

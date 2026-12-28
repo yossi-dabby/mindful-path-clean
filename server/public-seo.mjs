@@ -1,5 +1,6 @@
 // The information site is the verified public hostname during the staged rollout.
 // Never derive a canonical URL from Host, forwarded headers or user input.
+import { getEntryCopy } from './introduction/app-entry.mjs';
 import { LEGACY_APP_PATHS } from './app-paths.mjs';
 import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_PATHS, PUBLIC_COMMERCIAL_PATHS } from '../src/lib/publicLegalUrls.js';
 import { getIntroductionCopy } from './introduction/copy.mjs';
@@ -14,7 +15,7 @@ import { CANONICAL_PUBLIC_HOST, CANONICAL_PUBLIC_ORIGIN, isServingPublicHost, is
 
 export const PUBLIC_DISCOVERY_ORIGIN = CANONICAL_PUBLIC_ORIGIN;
 const LEGACY_INFORMATION_HOST = 'mindful-path-production-7704.up.railway.app';
-export const DISCOVERY_PATHS = Object.freeze(['/', '/features', '/tour', ...KNOWLEDGE_PATHS, ...TRUST_PATHS, '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS]);
+export const DISCOVERY_PATHS = Object.freeze(['/', '/features', '/tour', ...KNOWLEDGE_PATHS, ...TRUST_PATHS, '/about', ...PUBLIC_COMMERCIAL_PATHS, ...PUBLIC_INFORMATION_PATHS, '/app']);
 const IMAGE_PATH = '/icons/icon-512.png';
 const socialLocales = Object.freeze({en:'en_GB',he:'he_IL',es:'es_ES',fr:'fr_FR',de:'de_DE',it:'it_IT',pt:'pt_PT'});
 const DISCOVERY_ASSETS = Object.freeze([IMAGE_PATH, '/icons/icon-192.png', '/icons/apple-touch-icon.png', '/art/botanical/garden-path-v2.webp', '/art/botanical/landscape.svg', '/art/botanical/leaves.svg', ...TOUR_ASSETS, ...SHARE_ASSETS]);
@@ -68,6 +69,7 @@ export function publicSeoHead({ pathname, language, pageTitle, copy, ui, commerc
     '/': homeCopy[lang][1],
     '/features': getIntroductionCopy(lang).detailLead,
     '/tour': getTourCopy(lang).lead,
+    '/app': getEntryCopy(lang).lead,
     '/about': ui.about_intro,
     '/pricing': commerce.availability,
     '/refunds': commerce.refund,
@@ -135,7 +137,7 @@ export function renderDiscoveryRobots(host) {
   }
   if (canonical || legacy) {
     for (const path of DISCOVERY_PATHS) {
-      if ((['/', '/features', '/tour'].includes(path) || isKnowledgePath(path) || isTrustPath(path)) && !canonical) continue;
+      if ((['/', '/features', '/tour', '/app'].includes(path) || isKnowledgePath(path) || isTrustPath(path)) && !canonical) continue;
       lines.push('Allow: ' + path + '$', 'Allow: ' + path + '?lang=');
       if (path !== '/') lines.push('Allow: ' + path + '/$', 'Allow: ' + path + '/?lang=');
     }

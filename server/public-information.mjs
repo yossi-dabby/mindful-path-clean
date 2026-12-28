@@ -24,7 +24,7 @@ export function renderPublicInformation(pathname, language = 'en') {
   const lang = copy.language;
   const ui = stage6UiCopy[lang];
   const commerce = getCommercialCopy(lang);
-  if (['/', '/features', '/tour'].includes(pathname) || isKnowledgePath(pathname) || isTrustPath(pathname)) {
+  if (['/', '/features', '/tour', '/app'].includes(pathname) || isKnowledgePath(pathname) || isTrustPath(pathname)) {
     return renderIntroduction({ pathname, copy, ui, commerce, offer: COMMERCIAL_OFFER });
   }
   const c = getIntroductionCopy(lang);
@@ -142,7 +142,7 @@ export function handlePublicInformation(req, res) {
   // The information site's root must be readable without JavaScript or a login.
   // Keep the SPA entry point on the shared service's other hosts unchanged.
   const infoHost = isPublicInformationHost(req.headers.host);
-  const informationExperience = (['/', '/features', '/tour'].includes(pathname) || isKnowledgePath(pathname) || isTrustPath(pathname)) && infoHost;
+  const informationExperience = (['/', '/features', '/tour', '/app'].includes(pathname) || isKnowledgePath(pathname) || isTrustPath(pathname)) && infoHost;
   if (infoHost && pathname.startsWith('/knowledge/') && !isKnowledgePath(pathname)) {
     res.writeHead(404, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow' }); res.end(); return true;
   }

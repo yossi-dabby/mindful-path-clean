@@ -53,6 +53,12 @@ beforeAll(async () => {
   await mkdir(join(dist,'assets'));
   await writeFile(join(dist,'assets','private-bundle.js'),'PRIVATE BUNDLE FIXTURE');
   mapping = (await readFile(new URL('../../docs/public-experience-phase7c-url-map.csv', import.meta.url), 'utf8')).trim().split('\n').slice(1).map(row => row.split(','));
+  // Keep the original release map intact. The public entry was added after cutover.
+  expect(mapping).toHaveLength(154);
+  for (const lang of ['en', 'he', 'es', 'fr', 'de', 'it', 'pt']) {
+    const path = '/app?lang=' + lang;
+    mapping.push([oldOrigin + path, apexOrigin + path, '301']);
+  }
   sources = await readFile(new URL('../../src/pages.config.js', import.meta.url), 'utf8');
   modes = {};
   for (const [label, mode] of [['off','info'], ['verify','apex-verify'], ['final','apex-redirect'], ['invalid','invalid-mode']]) {
@@ -72,9 +78,9 @@ afterAll(async () => {
 
 describe('phase 7C — guarded public host migration', () => {
   it('defaults to info, validates the frozen exact route inventory and rejects a typo', () => {
-    expect(mapping).toHaveLength(154);
-    expect(new Set(mapping.map(x => x[0])).size).toBe(154);
-    expect(new Set(mapping.map(x => x[1])).size).toBe(154);
+    expect(mapping).toHaveLength(161);
+    expect(new Set(mapping.map(x => x[0])).size).toBe(161);
+    expect(new Set(mapping.map(x => x[1])).size).toBe(161);
     expect(modes.off.seo.PUBLIC_DISCOVERY_ORIGIN).toBe(oldOrigin);
     expect(modes.verify.seo.PUBLIC_DISCOVERY_ORIGIN).toBe(oldOrigin);
     expect(modes.final.seo.PUBLIC_DISCOVERY_ORIGIN).toBe(apexOrigin);
@@ -85,7 +91,7 @@ describe('phase 7C — guarded public host migration', () => {
       [...registered, '/KnowledgeStudio', '/AdminFeatureFlags', '/TherapistTraining', '/pdf-viewer'].sort());
   });
 
-  it('keeps all 154 documents byte-identical in verification mode, then changes only the canonical origin in final mode', async () => {
+  it('keeps all 161 documents byte-identical in verification mode, then changes only the canonical origin in final mode', async () => {
     for (const [from, to, status] of mapping) {
       expect(status).toBe('301');
       const oldPath = csvUrl(from, oldOrigin), newPath = csvUrl(to, apexOrigin);
@@ -164,6 +170,32 @@ describe('phase 7C — guarded public host migration', () => {
     const rollback = await send('invalid',old,'/sitemap.xml');
     expect(rollback.body).toBe(before.body);
     expect((await send('invalid',apex,'/')).body).toContain('PRIVATE SHELL FIXTURE');
+  });
+
+  it('keeps app entry anonymous and separate from account actions on every host', async () => {
+    const path = '/app?lang=he';
+    const clean = await send('final', apex, path);
+    const signed = await send('final', apex, path + '&returnTo=/Home&token=fixture-secret', {
+      headers: { Cookie: 'session=fixture-secret', Authorization: 'Bearer fixture-secret' },
+    });
+    expect(clean.status).toBe(200);
+    expect(signed.body).toBe(clean.body);
+    expect(signed.headers['set-cookie']).toBeUndefined();
+    expect(signed.headers['referrer-policy']).toBe('no-referrer');
+    expect(clean.body).not.toMatch(/fixture-secret|PRIVATE SHELL|<script|<form|<iframe|<input|<video|<audio|media\.mindful-path|\/api\//i);
+    expect(clean.body).toContain('href="https://app.mindful-path.me/login"');
+    for (const route of ['/tour', '/pricing', '/terms', '/privacy', '/refunds', '/contact']) {
+      expect(clean.body).toContain('href="' + route + '?lang=he"');
+    }
+    expect((await send('final', apex, path, { method: 'HEAD' })).body).toBe('');
+    expect((await send('final', apex, path, { method: 'POST' })).status).toBe(405);
+    expect((await send('final', apex, '/app/private')).status).toBe(404);
+    for (const host of [app, legacy, 'other.example']) {
+      const response = await send('final', host, path, { headers: { 'X-Forwarded-Host': apex } });
+      expect(response.headers['x-robots-tag']).toBe('noindex, nofollow');
+      expect(response.body).not.toContain('id="entry-heading"');
+      expect((await send('final', host, '/robots.txt')).body).not.toContain('Allow: /app$');
+    }
   });
 
   it('lets first-match crawlers reach the entire public sitemap and films but excludes app routes', async () => {

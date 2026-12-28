@@ -1,3 +1,4 @@
+import { getEntryCopy, ENTRY_CSS } from './app-entry.mjs';
 import { practiceIntro, practiceCatalogue, PRACTICE_CSS } from './practice.mjs';
 import { FILM_CSS, homeFilms, hasIntroFilm } from './film.mjs';
 import { practiceCopy } from './practice-copy.mjs';
@@ -54,10 +55,10 @@ function header(c, lang, pathname, copy, commerce) {
   const localeLinks = available.map(code => '<a lang="' + code + '" hreflang="' + code + '" href="' + pathFor(pathname,code) + '"' + (code===lang?' aria-current="true"':'') + '>' + localeNames[code] + '</a>').join('');
   return '<a class="skip" href="#main">' + esc(c.skip) + '</a><header class="site-header"><div class="wrap nav">'+brand(lang)
     +'<nav class="navlinks" aria-label="'+esc(c.nav)+'"><a href="'+home+'#tools">'+esc(knowledge.navTools)+'</a><a href="'+pathFor('/tour',lang)+'"'+(pathname==='/tour'?' aria-current="page"':'')+'>'+esc(knowledge.navTour)+'</a><a href="'+home+'#path">'+esc(knowledge.navPath)+'</a><a href="'+pathFor('/knowledge',lang)+'"'+(isKnowledgePath(pathname)?' aria-current="page"':'')+'>'+esc(knowledge.navKnowledge)+'</a><a href="'+pathFor('/faq',lang)+'"'+(pathname==='/faq'?' aria-current="page"':'')+'>'+esc(trustCopy.nav)+'</a></nav>'
-    +'<div class="actions"><details class="locale"><summary aria-label="'+esc(c.language+': '+localeNames[lang])+'">'+icon('globe')+'<span lang="'+lang+'">'+localeNames[lang]+'</span></summary><div class="locale-menu">'+localeLinks+'</div></details>'+button(c.open,appUrl,'primary',false,true)+'</div></div>'+policyNavigation(copy, commerce, esc, pathname)+'</header>';
+    +'<div class="actions"><details class="locale"><summary aria-label="'+esc(c.language+': '+localeNames[lang])+'">'+icon('globe')+'<span lang="'+lang+'">'+localeNames[lang]+'</span></summary><div class="locale-menu">'+localeLinks+'</div></details>'+button(pathname==='/app'?trustCopy.signin:c.open,pathname==='/app'?appUrl:pathFor('/app',lang),'primary',false,true)+'</div></div>'+policyNavigation(copy, commerce, esc, pathname)+'</header>';
 }
 function footer(c, lang, copy, ui, commerce, pathname) {
-  const links=[['/about',ui.about_title],['/features',c.allTools],['/tour',getTourCopy(lang).nav],['/knowledge',getKnowledgeCopy(lang).nav],['/faq',getTrustCopy(lang).nav],['/start',getTrustCopy(lang).start],['/pricing',commerce.pricing],['/refunds',commerce.refunds],['/privacy',copy.common.privacy],['/terms',copy.common.terms],['/account-deletion',ui.account_delete_title],['/data-deletion',ui.data_delete_title],['/contact',copy.common.contact]];
+  const links=[['/about',ui.about_title],['/features',c.allTools],['/tour',getTourCopy(lang).nav],['/knowledge',getKnowledgeCopy(lang).nav],['/faq',getTrustCopy(lang).nav],['/start',getTrustCopy(lang).start],['/app',getEntryCopy(lang).title],['/pricing',commerce.pricing],['/refunds',commerce.refunds],['/privacy',copy.common.privacy],['/terms',copy.common.terms],['/account-deletion',ui.account_delete_title],['/data-deletion',ui.data_delete_title],['/contact',copy.common.contact]];
   const home=pathname==='/';
   return '<footer class="footer"'+(home?publisherScope:'')+'>'+(home?publisherProperties():'')+'<div class="wrap"><div class="footer-row">'+brand(lang)+'<nav class="footer-links" aria-label="'+esc(c.infoNav)+'">'+links.map(([path,name])=>'<a href="'+pathFor(path,lang)+'">'+esc(name)+'</a>').join('')+'</nav></div>'
     +'<div class="business"><h2>'+esc(copy.businessDetails.title)+'</h2>'+copy.businessDetails.paragraphs.map(p).join('')+'<a class="inline-link" dir="ltr" href="mailto:contact@mindful-path.me">contact@mindful-path.me</a></div><p class="footer-note">'+esc(ui.about_limits)+'</p></div></footer>';
@@ -126,10 +127,56 @@ function details(c,lang,commerce) {
     +practiceCatalogue(lang)
     +'<section class="section section-tight"><div class="wrap detail-stack">'+c.features.map(f=>{const v=visual(c,f.id,lang);return '<article class="detail-card" id="'+f.id+'" data-feature="'+f.id+'"><div><div class="feature-top">'+ico(f.icon)+'<h2>'+esc(f.title)+'</h2></div><p class="tag">'+esc(f.premium?c.premiumLabel:c.inApp)+'</p>'+p(f.summary)+p(f.detail)+(additional[f.id] || '')+(f.id==='ai'?plannerInfo:'')+'</div><aside class="example-box"><h3>'+esc(c.example)+'</h3>'+p(f.example)+v+(v?'<p class="illustration-caption">'+esc(c.sample)+'</p>':'')+'</aside></article>';}).join('')+'</div></section>'+closing(c,lang,commerce)+'</main>';
 }
+function appEntry(c, lang, commerce, offer) {
+  const entry = getEntryCopy(lang);
+  const tour = getTourCopy(lang);
+  const price = new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(offer.monthlyUsd);
+  const journal = c.features.find(f => f.id === 'journal');
+  return `<main id="main" class="entry" tabindex="-1">
+    <section class="hero" aria-labelledby="entry-heading"><div class="wrap hero-grid">
+      <div class="hero-copy">
+        ${label(c.eyebrow)}
+        <h1 id="entry-heading">${esc(entry.title)}</h1>
+        <p class="lede">${esc(entry.lead)}</p>
+        <div class="hero-buttons">
+          ${button(getTrustCopy(lang).signin, appUrl)}
+          ${button(tour.nav, pathFor('/tour', lang), 'secondary', false)}
+        </div>
+        <p class="entry-access">${icon('shield')}<span>${esc(entry.access)}</span></p>
+        <p class="micro">${esc(c.adult)}</p>
+      </div>
+      <aside class="entry-art" aria-labelledby="entry-example">
+        <div class="entry-paper">
+          <h2 id="entry-example">${icon('book')}${esc(journal.title)}</h2>
+          <dl>
+            <dt>${esc(tour.event)}</dt><dd>${esc(tour.eventText)}</dd>
+            <dt>${esc(c.firstThought)}</dt><dd>${esc(c.firstText)}</dd>
+            <dt>${esc(c.balanced)}</dt><dd>${esc(c.balancedText)}</dd>
+          </dl>
+          <small>${esc(c.sample)}</small>
+        </div>
+      </aside>
+    </div></section>
+    <section class="wrap entry-plan" aria-labelledby="entry-plan">
+      <div>
+        <h2 id="entry-plan">${esc(commerce.priceTitle)} · Premium</h2>
+        <p class="price"><bdi dir="ltr">${esc(price)} USD</bdi></p>
+        ${p(commerce.availability)}
+        <a class="inline-link" href="${pathFor('/pricing', lang)}">${esc(c.pricingLink)}${arrow}</a>
+      </div>
+      <div>
+        <h2>${esc(commerce.includedTitle)}</h2>
+        ${p(commerce.included)}
+        <a class="inline-link" href="${pathFor('/features', lang)}">${esc(c.allTools)}${arrow}</a>
+      </div>
+    </section>
+  </main>`;
+}
+
 export function renderIntroduction({ pathname, copy, ui, commerce, offer }) {
   const lang=copy.language, dir=copy.direction, c=getIntroductionCopy(lang);
-  const title=isTrustPath(pathname)?getTrustMeta(pathname,lang).title:isKnowledgePath(pathname)?getKnowledgeMeta(pathname,lang).title:pathname==='/tour'?getTourCopy(lang).title:pathname==='/features'?c.detailTitle:'Mindful Path';
-  const body=pathname==='/faq'?renderFaq(c,lang,copy,ui,commerce,offer):pathname==='/start'?renderStart(c,lang,copy,ui,commerce):isKnowledgePath(pathname)?renderKnowledge(c,lang,pathname):pathname==='/tour'?renderTour(c,lang):pathname==='/features'?details(c,lang,commerce):home(c,lang,dir,ui,copy,commerce,offer);
+  const title=pathname==='/app'?getEntryCopy(lang).title:isTrustPath(pathname)?getTrustMeta(pathname,lang).title:isKnowledgePath(pathname)?getKnowledgeMeta(pathname,lang).title:pathname==='/tour'?getTourCopy(lang).title:pathname==='/features'?c.detailTitle:'Mindful Path';
+  const body=pathname==='/app'?appEntry(c,lang,commerce,offer):pathname==='/faq'?renderFaq(c,lang,copy,ui,commerce,offer):pathname==='/start'?renderStart(c,lang,copy,ui,commerce):isKnowledgePath(pathname)?renderKnowledge(c,lang,pathname):pathname==='/tour'?renderTour(c,lang):pathname==='/features'?details(c,lang,commerce):home(c,lang,dir,ui,copy,commerce,offer);
   const filmStyles = hasIntroFilm(pathname, lang) ? FILM_CSS : '';
-  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+PRACTICE_CSS+POLICY_NAV_CSS+filmStyles+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname,copy,commerce)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
+  return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+PRACTICE_CSS+POLICY_NAV_CSS+filmStyles+(pathname==='/app'?ENTRY_CSS:'')+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname,copy,commerce)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
 }

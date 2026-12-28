@@ -90,13 +90,13 @@ describe('public discovery: multilingual metadata and safe host routing', () => 
     });
   }
 
-  it('publishes exactly 154 unique branded canonical URLs, with no auth or private paths', async () => {
+  it('publishes exactly 161 unique branded canonical URLs, with no auth or private paths', async () => {
     const r = await send('/sitemap.xml');
     expect(r.status).toBe(200);
     expect(r.headers['content-type']).toContain('application/xml');
     const urls = [...r.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-    expect(urls).toHaveLength(154);
-    expect(new Set(urls).size).toBe(154);
+    expect(urls).toHaveLength(161);
+    expect(new Set(urls).size).toBe(161);
     expect(urls).toEqual(DISCOVERY_PATHS.flatMap(path => discoveryLanguages(path).map(lang => discoveryUrl(path, lang))));
     expect(r.body).not.toMatch(/up\.railway\.app|\/login|\/register|\/api\/|\/Home/);
     expect(r.body).toBe(renderDiscoverySitemap());
@@ -244,7 +244,7 @@ describe('phase 6B: public delivery performance and unchanged privacy boundaries
   const publicTtl = 'public, max-age=86400, must-revalidate';
   const revalidate = 'no-cache, must-revalidate';
 
-  it('compresses all 154 public documents losslessly without changing HTML, CSP or cache policy', async () => {
+  it('compresses all 161 public documents losslessly without changing HTML, CSP or cache policy', async () => {
     let count = 0, rawTotal = 0, gzipTotal = 0;
     for (const path of DISCOVERY_PATHS) {
       for (const lang of discoveryLanguages(path)) {
@@ -270,7 +270,7 @@ describe('phase 6B: public delivery performance and unchanged privacy boundaries
         count++;
       }
     }
-    expect(count).toBe(154);
+    expect(count).toBe(161);
     expect(gzipTotal / rawTotal).toBeLessThan(0.45);
   }, 30000);
 

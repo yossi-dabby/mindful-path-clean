@@ -67,6 +67,25 @@ async function inspect(api: API, c: Data, row: Intent) {
   return verifyFirstPeriod(c, s, tx, row, Date.now());
 }
 
+// Cancellation is scoped to the one signed checkout for this tester.
+// Claim the revision before the provider call. If its outcome is uncertain,
+// subsequent requests only read status until the provider confirms it.
+async function scheduleCancellation(api: API, db: Table, row?: Intent) {
+  if (!row?.checkout_signed || row.blocked || terminal.has(row.state) ||
+    !row.customer_id || !row.subscription_id || !row.order_id || !row.transaction_id || !row.period_end) {
+    return denied(409);
+  }
+  const current = await inspect(api, await checkout(api, row), row);
+  if (!('period_end' in current)) return denied(409);
+  if (current.state === 'scheduled_cancel') return reply(200, { mode:'test', state:current.state });
+  if (row.state !== 'active' || current.state !== 'active') return denied(409);
+  await save(db, row, { state:'cancel_pending' });
+  await api('subscriptions/' + current.subscription_id + '/cancel', { mode:'scheduled', onExecute:'cancel' });
+  // A 2xx response is not proof of a scheduled cancellation. The client
+  // refreshes the authenticated status and only renders confirmed data.
+  return reply(202, { mode:'test', state:'cancel_pending' });
+}
+
 export async function billing(request: Request, deps: Deps & {
   authenticate: () => Promise<Member | null>; otherAccess: (user: Member) => Promise<boolean>;
 }) {
@@ -78,17 +97,20 @@ export async function billing(request: Request, deps: Deps & {
     if (user.id !== cfg.tester || user.disabled || user.is_verified !== true ||
       user.mp_adult_policy !== '2026-11-11' || user.mp_account_deletion_pending !== false) return denied(403);
     const body = await request.json().catch(() => null);
-    if (!body || Object.keys(body).length !== 1 || !['start','status'].includes(body.action)) return denied(400);
+    if (!body || Object.keys(body).length !== 1 || !['start','status','scheduleCancellation'].includes(body.action)) return denied(400);
     const db = deps.store();
     const row = await find(db, cfg);
     const api = client(cfg, deps.fetch);
+    if (body.action === 'scheduleCancellation') return await scheduleCancellation(api, db, row);
     if (body.action === 'status') {
       if (!row || row.blocked || terminal.has(row.state) || !row.checkout_signed) return closed(row?.state ?? 'none');
       const state = await inspect(api, await checkout(api, row), row);
       if (!('period_end' in state)) return closed(state.state);
       const current = await find(db, cfg);
       check(current && current.id === row.id && current.revision === row.revision && !current.blocked);
-      return reply(200, { active:true, expiresAt:state.period_end, mode:'test', state:state.state });
+      const pending = current.state === 'cancel_pending' && state.state === 'active';
+      return reply(200, { active:true, expiresAt:state.period_end, mode:'test',
+        state:pending ? 'cancel_pending' : state.state });
     }
     if (await deps.otherAccess(user)) return denied(409);
     productCheck(await api('products/' + cfg.product), cfg.product);
@@ -172,7 +194,9 @@ export async function webhook(request: Request, deps: Deps) {
     if (!complete && id(c.subscription) !== obj.id) return ack();
     const state = await inspect(api, c, row);
     if (e.eventType === 'subscription.canceled' && state.state !== 'canceled') return denied(503);
-    await save(db, row, { ...state, checkout_signed: Boolean(row.checkout_signed || complete) }, e.id);
+    const pending = row.state === 'cancel_pending' && state.state === 'active';
+    await save(db, row, { ...state, state:pending ? 'cancel_pending' : state.state,
+      checkout_signed: Boolean(row.checkout_signed || complete) }, e.id);
     return ack();
   } catch {
     return denied(503);

@@ -12,10 +12,16 @@ export function creemTestWeb() {
 }
 
 export async function creemTestCall(action) {
-  if (!creemTestWeb() || !['start', 'status'].includes(action)) throw new Error('TEST_DISABLED');
+  if (!creemTestWeb() || !['start', 'status', 'scheduleCancellation'].includes(action)) throw new Error('TEST_DISABLED');
   const response = await base44.functions.invoke('creemTestBilling', { action });
   const result = response?.data;
   if (!result || result.error) throw new Error('TEST_UNAVAILABLE');
+  if (action === 'scheduleCancellation') {
+    if (result.mode !== 'test' || !['cancel_pending', 'scheduled_cancel'].includes(result.state)) {
+      throw new Error('CANCELLATION_UNCONFIRMED');
+    }
+    return;
+  }
   if (action === 'start') {
     const url = new URL(result.url);
     if (result.mode !== 'test' || !['https://creem.io','https://www.creem.io'].includes(url.origin) ||
@@ -25,7 +31,7 @@ export async function creemTestCall(action) {
     return url.href;
   }
   return { active: result.mode === 'test' && result.active === true &&
-    ['active', 'scheduled_cancel'].includes(result.state), expiresAt: result.expiresAt, state: result.state };
+    ['active', 'scheduled_cancel', 'cancel_pending'].includes(result.state), expiresAt: result.expiresAt, state: result.state };
 }
 
 export function testAccess(state, now) {

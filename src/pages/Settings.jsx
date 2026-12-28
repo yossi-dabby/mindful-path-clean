@@ -34,7 +34,8 @@ import DeleteAccountFlow from '../components/settings/DeleteAccountFlow';
 import { paddleWeb } from '../components/paddle/paddleClient';
 import { billingCopy } from '../components/paddle/copy';
 import PremiumPaywall from '../components/subscription/PremiumPaywall';
-import { useCreemTestAccess } from '@/components/subscription/useCreemTestAccess.js';
+import { useCreemTestMembership } from '@/components/subscription/useCreemTestAccess.js';
+import CreemTestRenewal from '@/components/subscription/CreemTestRenewal';
 import { confirmWebCheckoutFromCurrentUrl } from '../components/subscription/webBilling.js';
 import {
   SUBSCRIPTIONS_ENABLED,
@@ -93,8 +94,8 @@ export default function Settings() {
     },
     enabled: Boolean(user?.email)
   });
-  const testPremium = useCreemTestAccess(user?.id);
-  const hasPremium = isPremiumSubscription(subscription) || testPremium;
+  const testMembership = useCreemTestMembership(user?.id);
+  const hasPremium = isPremiumSubscription(subscription) || testMembership.active;
 
   useEffect(() => {
     let active = true;
@@ -516,6 +517,9 @@ export default function Settings() {
                     {hasPremium ? t('settings.subscription.active') : subscriptionCopy.button}
                   </Button>
                 </div>
+                {testMembership.enabled && (
+                  <CreemTestRenewal key={user.id} membership={testMembership} locale={getCurrentAppLocale(i18n)} />
+                )}
               </CardContent>
             </Card>
           </motion.section>

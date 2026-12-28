@@ -50,10 +50,15 @@ function setup() {
   const tx = { id:'tran_a', mode:'test', subscription:s.id, order:order.id, status:'paid',
     amount:999,amount_paid:0,currency:'USD',type:'invoice',tax_amount:0,discount_amount:0,
     refunded_amount:null,customer:null };
+  const cancellations = [];
   const fetch = vi.fn(async (url,opts)=>{
     expect(url.startsWith('https://test-api.creem.io/v1/')).toBe(true);
     expect(opts.headers['x-api-key']).toBe(vars.CREEM_TEST_API_KEY);
     expect(opts.redirect).toBe('error');
+    if(opts.method==='POST' && url.endsWith('/cancel')){
+      cancellations.push({url,body:JSON.parse(opts.body)});
+      return Response.json({...s,status:'scheduled_cancel'});
+    }
     if(opts.method==='POST'){
       expect(url.endsWith('/checkouts')).toBe(true);
       const data=JSON.parse(opts.body);
@@ -77,7 +82,7 @@ function setup() {
     const sig=createHmac('sha256',vars.CREEM_TEST_WEBHOOK_SECRET).update(body).digest('hex');
     return webhook(new Request(endpoint,{method:'POST',body:body+change,headers:{'creem-signature':sig}}),deps);
   };
-  return {user,vars,rows,product,c,s,tx,order,fetch,deps,send,start,run,status};
+  return {user,vars,rows,product,c,s,tx,order,fetch,deps,send,start,run,status,cancellations};
 }
 
 describe('Private Creem checkout rehearsal',()=>{
@@ -178,5 +183,78 @@ describe('Private Creem checkout rehearsal',()=>{
     const u=setup();await u.start();u.c.status='completed';await u.send();
     u.fetch.mockRejectedValueOnce(Error('secret error details'));
     expect(await u.status()).toEqual({active:false});
+  });
+});
+
+describe('End-of-period cancellation on the private copy',()=>{
+  const action='scheduleCancellation';
+  async function active(){
+    const t=setup();await t.start();t.c.status='completed';
+    expect((await t.send()).status).toBe(200);
+    return t;
+  }
+  it('schedules the verified subscription once, waits for provider confirmation and closes on expiry',async()=>{
+    const t=await active();
+    const replies=await Promise.all([t.run(action),t.run(action)]);
+    expect(replies.filter(r=>r.status===202)).toHaveLength(1);
+    expect(t.cancellations).toEqual([{url:'https://test-api.creem.io/v1/subscriptions/sub_a/cancel',
+      body:{mode:'scheduled',onExecute:'cancel'}}]);
+    await t.send('subscription.paid',t.s,'evt_late');
+    expect(await t.status()).toMatchObject({active:true,state:'cancel_pending'});
+    expect((await t.run(action)).ok).toBe(false);
+    t.s.status='scheduled_cancel';
+    expect((await t.send('subscription.scheduled_cancel',t.s,'evt_end')).status).toBe(200);
+    expect(await t.status()).toMatchObject({active:true,state:'scheduled_cancel',expiresAt:t.s.current_period_end_date});
+    expect((await t.run(action)).status).toBe(200);
+    expect(t.cancellations).toHaveLength(1);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(t.s.current_period_end_date));
+      expect((await t.status()).active).toBe(false);
+      expect((await t.run(action)).ok).toBe(false);
+    } finally { vi.useRealTimers(); }
+    t.s.status='canceled';
+    await t.send('subscription.canceled',t.s,'evt_canceled');
+    expect((await t.status()).active).toBe(false);
+    expect((await t.run(action)).ok).toBe(false);
+    expect(t.cancellations).toHaveLength(1);
+  });
+  it('refuses user-supplied identifiers, unauthorized callers, Live and other checkouts',async()=>{
+    const t=setup();
+    expect((await t.run(action)).status).toBe(409);
+    await t.start();t.c.status='completed';
+    expect((await t.run(action)).status).toBe(409);
+    await t.send();
+    expect((await billing(post({action,subscription_id:'sub_other'}),t.deps)).status).toBe(400);
+    const user=t.user.id;t.user.id='c'.repeat(24);
+    expect((await t.run(action)).status).toBe(403);
+    t.user.id=user;t.vars.CREEM_MODE='live';
+    expect((await t.run(action)).ok).toBe(false);
+    t.vars.CREEM_MODE='test';t.c.subscription=t.s.id='sub_other';
+    expect((await t.run(action)).ok).toBe(false);
+    expect(t.cancellations).toHaveLength(0);
+  });
+  it('cannot cancel after a refund or a disputed transaction',async()=>{
+    for (const type of ['refund.created','dispute.created']) {
+      const t=await active();
+      await t.send(type,{id:'obj_one',mode:'test',transaction:t.tx.id},'evt_hold');
+      expect((await t.run(action)).status).toBe(409);
+      expect(t.cancellations).toHaveLength(0);
+    }
+  });
+  it('does not retry an ambiguous provider write or infer success from it',async()=>{
+    const t=await active();
+    const normal=t.fetch.getMockImplementation();
+    t.fetch.mockImplementation(async(url,opts)=>{
+      const response=await normal(url,opts);
+      if(url.endsWith('/cancel')) throw new Error('lost response');
+      return response;
+    });
+    expect((await t.run(action)).status).toBe(503);
+    expect(await t.status()).toMatchObject({state:'cancel_pending',active:true});
+    expect((await t.run(action)).ok).toBe(false);
+    expect(t.cancellations).toHaveLength(1);
+    t.s.status='scheduled_cancel';
+    expect(await t.status()).toMatchObject({state:'scheduled_cancel',active:true});
   });
 });

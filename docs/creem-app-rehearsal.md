@@ -26,3 +26,10 @@ The copy allows one first-period checkout per tester. A pending checkout can res
 To stop a rehearsal, cancel any active test subscription from Creem Test Mode, confirm the cancellation reached the copy, then switch off both Creem test flags and rebuild the copy. Keep audit records. The lab remains separate.
 
 Before considering live rollout, review the schema and external webhook reachability, validate actual delivery on the copy, handle later paid renewals, provide customer self-service and reconcile existing subscriptions. Revisit native billing, business verification, product tax and checkout settings with the owner. This branch cannot be switched to Live by supplying a live key.
+
+
+## Turn off renewal in the test copy
+
+Open Settings → Subscription for the verified test account. Verify the test notice, support address and date shown in the confirmation. Choose to keep renewal and check that no change occurs. Then confirm cancellation. The server accepts only the action, resolves the customer's signed first-period order and subscription, and asks the Test Mode API to stop renewal at the end of the period. There is no immediate cancellation or refund in this flow.
+
+An acknowledged request alone is inconclusive. Verify the scheduled state from Creem and the refreshed membership, the signed scheduled-cancel event, continued access until the displayed end, and loss of access at expiry. If a request is ambiguous, inspect that subscription in Test Mode before taking any further action. A pending request prevents a blind second write. Record signed revocation and a denied report separately. Use a different test fixture for refunds. The original billing lab's immediate dashboard cancellation does not cover this in-app flow.

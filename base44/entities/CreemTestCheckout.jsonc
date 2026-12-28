@@ -1,0 +1,67 @@
+{
+  "name": "CreemTestCheckout",
+  "type": "object",
+  "properties": {
+    "owner_user_id": {
+      "type": "string"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "product_id": {
+      "type": "string"
+    },
+    "checkout_id": {
+      "type": "string"
+    },
+    "subscription_id": {
+      "type": "string"
+    },
+    "customer_id": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "string"
+    },
+    "transaction_id": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string"
+    },
+    "period_end": {
+      "type": "string"
+    },
+    "verified_at": {
+      "type": "string"
+    },
+    "checkout_signed": {
+      "type": "boolean"
+    },
+    "blocked": {
+      "type": "boolean"
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "event_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "owner_user_id",
+    "request_id",
+    "product_id",
+    "revision",
+    "state"
+  ],
+  "rls": {
+    "create": false,
+    "read": false,
+    "update": false,
+    "delete": false
+  }
+}

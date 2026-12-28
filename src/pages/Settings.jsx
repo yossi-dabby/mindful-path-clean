@@ -34,6 +34,7 @@ import DeleteAccountFlow from '../components/settings/DeleteAccountFlow';
 import { paddleWeb } from '../components/paddle/paddleClient';
 import { billingCopy } from '../components/paddle/copy';
 import PremiumPaywall from '../components/subscription/PremiumPaywall';
+import { useCreemTestAccess } from '@/components/subscription/useCreemTestAccess.js';
 import { confirmWebCheckoutFromCurrentUrl } from '../components/subscription/webBilling.js';
 import {
   SUBSCRIPTIONS_ENABLED,
@@ -92,7 +93,8 @@ export default function Settings() {
     },
     enabled: Boolean(user?.email)
   });
-  const hasPremium = isPremiumSubscription(subscription);
+  const testPremium = useCreemTestAccess(user?.id);
+  const hasPremium = isPremiumSubscription(subscription) || testPremium;
 
   useEffect(() => {
     let active = true;

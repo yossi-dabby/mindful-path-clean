@@ -139,19 +139,11 @@ Deno.serve(async (req) => {
     const owned = asRows(
       await base44.asServiceRole.entities.Subscription.filter({ owner_user_id: user.id }),
     );
-    const legacy = owned.length === 0
-      ? asRows(await base44.asServiceRole.entities.Subscription.filter({ created_by: user.email }))
-      : [];
-    // Service-role filters must not be treated as proof of ownership.
-    const candidates = [...owned, ...legacy];
-    if (candidates.length > 1 || candidates.some(row =>
-      !row?.id || row.created_by !== user.email ||
-      (row.owner_user_id && row.owner_user_id !== user.id)
-    ) || owned.some(row => row.owner_user_id !== user.id)) {
+    // Never claim an old row on the basis of an email match.
+    if (owned.length > 1 || owned.some(row => !row?.id || row.owner_user_id !== user.id)) {
       return Response.json({ error: 'Subscription ownership could not be verified.' }, { status: 409 });
     }
-    const existing = candidates[0];
-    // Do not let a native restore erase access from another billing channel.
+    const existing = owned[0];
     if (existing?.billing_provider && existing.billing_provider !== 'revenuecat') {
       return Response.json({ error: 'Subscription belongs to another billing provider.' }, { status: 409 });
     }

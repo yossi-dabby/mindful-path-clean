@@ -106,7 +106,7 @@ export default async function(req) {
         // Service-role reads do not enforce the caller's row-level permissions.
         // A reminder may never send to the owner of a different user's goal.
         const goal = await entities.Goal.get(reminder.goal_id);
-        if (!goal || goal.id !== reminder.goal_id || goal.created_by !== reminder.created_by || goal.status !== 'active') continue;
+        if (!goal || goal.id !== reminder.goal_id || !goal.created_by_id || goal.created_by_id !== reminder.created_by_id || goal.created_by !== reminder.created_by || goal.status !== 'active') continue;
         const goalOwner = reminder.created_by;
 
         let shouldSend = false;
@@ -149,13 +149,13 @@ export default async function(req) {
 
         // Recheck recipient and account-deletion/age latch before dispatch.
         const owners = await entities.User.filter({ email: goalOwner }, '-created_date', 2);
-        if (!Array.isArray(owners) || owners.length !== 1 || !isEligibleOwner(owners[0], goalOwner)) continue;
+        if (!Array.isArray(owners) || owners.length !== 1 || owners[0]?.id !== goal.created_by_id || !isEligibleOwner(owners[0], goalOwner)) continue;
         // Re-read after the potentially slow owner lookup. A reminder that
         // was disabled, deleted, edited, or dispatched in the meantime must
         // not send based on the stale initial list.
         const freshRows = await entities.GoalReminder.filter({ id: reminder.id, active: true }, '-created_date', 2);
         const fresh = Array.isArray(freshRows) && freshRows.length === 1 ? freshRows[0] : null;
-        const fields = ['id', 'created_by', 'goal_id', 'active', 'last_sent', 'next_send_date', 'time_zone',
+        const fields = ['id', 'created_by', 'created_by_id', 'goal_id', 'active', 'last_sent', 'next_send_date', 'time_zone',
           'reminder_type', 'notification_method', 'frequency', 'days_before', 'milestone_index', 'custom_message'];
         if (!fresh || fields.some(key => fresh[key] !== reminder[key])) continue;
         const updates = { last_sent: now.toISOString() };

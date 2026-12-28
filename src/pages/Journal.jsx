@@ -67,9 +67,9 @@ export default function Journal() {
   useCrossTabInvalidation(Boolean(userEmail));
 
   const journalQuery = useQuery({
-    queryKey: ['thoughtJournals', userEmail],
-    queryFn: () => base44.entities.ThoughtJournal.filter({ created_by: userEmail }, '-created_date', 100),
-    enabled: Boolean(userEmail),
+    queryKey: ['thoughtJournals', owner],
+    queryFn: () => base44.entities.ThoughtJournal.filter({ created_by_id: owner }, '-created_date', 100),
+    enabled: Boolean(owner),
     refetchOnWindowFocus: 'always'
   });
 
@@ -297,7 +297,7 @@ export default function Journal() {
                 queryClient.invalidateQueries({ queryKey: ['journalCount'] });
               }} />
             ) : (
-              <ThoughtRecordCard key={entry.id} ownerEmail={userEmail} entry={entry} onEdit={handleEdit} />
+              <ThoughtRecordCard key={entry.id} ownerId={owner} entry={entry} onEdit={handleEdit} />
             ))}
           </section>
         )}

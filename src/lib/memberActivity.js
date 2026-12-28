@@ -11,25 +11,25 @@ export const activityFields = {
   Badge: ['name', 'icon', 'earned_date', 'progress', 'requirement'],
 };
 
-export function readAllGoals(entity, email, signal) {
+export function readAllGoals(entity, ownerId, signal) {
   // Only the Goals editor needs the complete record for updates.
-  return readMemberRows(entity, email, null, signal);
+  return readMemberRows(entity, ownerId, null, signal);
 }
 
-export async function readMemberRows(entity, email, fields, signal) {
-  if (!email) throw new Error('Missing activity owner');
+export async function readMemberRows(entity, ownerId, fields, signal) {
+  if (!ownerId) throw new Error('Missing activity owner');
   const size = 200;
   const rows = new Map();
-  const columns = fields ? ['id', 'created_by', 'created_date', ...fields] : undefined;
+  const columns = fields ? ['id', 'created_by_id', 'created_date', ...fields] : undefined;
   for (let skip = 0; ; skip += size) {
     signal?.throwIfAborted?.();
-    const page = await entity.filter({ created_by: email }, '-created_date', size, skip, columns);
+    const page = await entity.filter({ created_by_id: ownerId }, '-created_date', size, skip, columns);
     if (!Array.isArray(page)) throw new Error('Invalid activity response');
     const previousSize = rows.size;
     for (const row of page) {
       if (!row?.id) continue;
       const value = row.data ? { ...row.data, ...row } : row;
-      if (value.created_by && value.created_by !== email) continue;
+      if (row.created_by_id !== ownerId) continue;
       rows.set(row.id, columns ? Object.fromEntries(columns.map(key => [key, value[key]])) : row);
     }
     if (page.length < size) return [...rows.values()];

@@ -20,17 +20,17 @@ export default function AiTrendsSummary({ onClose }) {
   const languageName = t('journal_ui.ai.language_name');
 
   const userQuery = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me(), staleTime: 300000 });
-  const userEmail = userQuery.data?.email;
+  const memberId = userQuery.data?.id;
   const entriesQuery = useQuery({
-    queryKey: ['thoughtJournals', userEmail],
-    queryFn: () => base44.entities.ThoughtJournal.filter({ created_by: userEmail }, '-created_date', 100),
-    enabled: Boolean(userEmail),
+    queryKey: ['thoughtJournals', memberId],
+    queryFn: () => base44.entities.ThoughtJournal.filter({ created_by_id: memberId }, '-created_date', 100),
+    enabled: Boolean(memberId),
     initialData: []
   });
   const moodsQuery = useQuery({
-    queryKey: ['moodEntries', userEmail],
-    queryFn: () => base44.entities.MoodEntry.filter({ created_by: userEmail }, '-date', 100),
-    enabled: Boolean(userEmail),
+    queryKey: ['moodEntries', memberId],
+    queryFn: () => base44.entities.MoodEntry.filter({ created_by_id: memberId }, '-date', 100),
+    enabled: Boolean(memberId),
     initialData: []
   });
 

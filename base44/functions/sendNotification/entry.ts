@@ -121,9 +121,18 @@ export default async function(req) {
     const safeMessage = escapeHtml(message.trim()).replaceAll('\n', '<br/>');
     const safeActionUrl = action_url ? escapeHtml(action_url) : null;
 
-    // Create the in-app notification (service role so it works for any user)
+    // Store the actual recipient independently of the service account.
+    const users = await base44.asServiceRole.entities.User.filter({ email: recipient }, '-created_date', 2);
+    const targetUser = users?.[0];
+    if (!Array.isArray(users) || users.length !== 1 || !targetUser?.id ||
+        targetUser.email?.toLowerCase() !== recipient || targetUser.mp_account_deletion_pending === true ||
+        (caller.role !== 'admin' && targetUser.id !== caller.id)) {
+      return Response.json({ error: 'Recipient unavailable' }, { status: 403 });
+    }
     const notification = await base44.asServiceRole.entities.AppNotification.create({
       created_by: recipient,
+      recipient_user_id: targetUser.id,
+      server_delivered: true,
       title: title.trim(),
       message: message.trim(),
       type,
@@ -140,8 +149,6 @@ export default async function(req) {
 
     if (!shouldSendEmail) {
       try {
-        const users = await base44.asServiceRole.entities.User.filter({ email: recipient });
-        const targetUser = users?.[0];
         const prefs = targetUser?.preferences?.notifications || {};
         const emailPrefs = targetUser?.preferences?.emailNotifications || {};
 

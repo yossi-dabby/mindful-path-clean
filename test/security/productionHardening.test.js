@@ -85,7 +85,7 @@ describe('production security hardening', () => {
   it('stores exercise favorites and progress in an owner-only entity', () => {
     const schema = parseJsonc('base44/entities/UserExerciseProgress.jsonc');
     for (const operation of ['create', 'read', 'update', 'delete']) {
-      expect(schema.rls[operation]).toEqual(gated({ created_by: '{{user.email}}' }));
+      expect(schema.rls[operation]).toEqual(gated({ created_by_id: '{{user.id}}' }));
     }
     expect(read('src/api/base44Client.js')).toContain('installExerciseProgressAdapter(base44)');
   });

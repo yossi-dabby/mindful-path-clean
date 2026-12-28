@@ -1,3 +1,4 @@
+import { useAuth } from '@/lib/AuthContext';
 import { serverInstant } from '@/lib/serverTime';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -106,6 +107,8 @@ function useDropdownPosition(buttonRef, open) {
 }
 
 export default function NotificationBell() {
+  const { user } = useAuth();
+  const notificationKey = ['notifications', user?.id];
   const [open, setOpen] = useState(false);
   const buttonRef = useRef(null);
   const dropdownRef = useRef(null);
@@ -115,7 +118,8 @@ export default function NotificationBell() {
   const dateLocale = DATE_FNS_LOCALES[appLocale] || enUS;
 
   const { data: notifications = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['notifications'],
+    queryKey: notificationKey,
+    enabled: Boolean(user?.id),
     queryFn: () => base44.entities.AppNotification.list('-created_date', 50),
     refetchInterval: open ? 60000 : false, // only poll when panel is open
     staleTime: 30000,
@@ -131,19 +135,19 @@ export default function NotificationBell() {
   const markReadMutation = useMutation({
     mutationFn: (id) => base44.entities.AppNotification.update(id, { is_read: true }),
     onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: ['notifications'] });
-      const previous = queryClient.getQueryData(['notifications']);
-      queryClient.setQueryData(['notifications'], (current = []) =>
+      await queryClient.cancelQueries({ queryKey: notificationKey });
+      const previous = queryClient.getQueryData(notificationKey);
+      queryClient.setQueryData(notificationKey, (current = []) =>
       current.map((notification) =>
       notification.id === id ? { ...notification, is_read: true } : notification
       )
       );
-      return { previous };
+      return { previous, notificationKey };
     },
     onError: (_error, _id, context) => {
-      if (context?.previous) queryClient.setQueryData(['notifications'], context.previous);
+      if (context?.previous) queryClient.setQueryData(context.notificationKey, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSettled: () => queryClient.invalidateQueries({ queryKey: notificationKey })
   });
 
   const markAllReadMutation = useMutation({
@@ -152,33 +156,33 @@ export default function NotificationBell() {
       await Promise.all(unread.map((n) => base44.entities.AppNotification.update(n.id, { is_read: true })));
     },
     onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: ['notifications'] });
-      const previous = queryClient.getQueryData(['notifications']);
-      queryClient.setQueryData(['notifications'], (current = []) =>
+      await queryClient.cancelQueries({ queryKey: notificationKey });
+      const previous = queryClient.getQueryData(notificationKey);
+      queryClient.setQueryData(notificationKey, (current = []) =>
       current.map((notification) => ({ ...notification, is_read: true }))
       );
-      return { previous };
+      return { previous, notificationKey };
     },
     onError: (_error, _variables, context) => {
-      if (context?.previous) queryClient.setQueryData(['notifications'], context.previous);
+      if (context?.previous) queryClient.setQueryData(context.notificationKey, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSettled: () => queryClient.invalidateQueries({ queryKey: notificationKey })
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.AppNotification.delete(id),
     onMutate: async (id) => {
-      await queryClient.cancelQueries({ queryKey: ['notifications'] });
-      const previous = queryClient.getQueryData(['notifications']);
-      queryClient.setQueryData(['notifications'], (current = []) =>
+      await queryClient.cancelQueries({ queryKey: notificationKey });
+      const previous = queryClient.getQueryData(notificationKey);
+      queryClient.setQueryData(notificationKey, (current = []) =>
       current.filter((notification) => notification.id !== id)
       );
-      return { previous };
+      return { previous, notificationKey };
     },
     onError: (_error, _id, context) => {
-      if (context?.previous) queryClient.setQueryData(['notifications'], context.previous);
+      if (context?.previous) queryClient.setQueryData(context.notificationKey, context.previous);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSettled: () => queryClient.invalidateQueries({ queryKey: notificationKey })
   });
 
   const pos = useDropdownPosition(buttonRef, open);

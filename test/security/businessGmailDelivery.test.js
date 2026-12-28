@@ -33,7 +33,7 @@ function loadModule(name, dependencies, fetchMock) {
   return exports;
 }
 
-function setup({ caller = { email: 'member@example.com', role: 'user' }, prefs = {}, reminders = [] } = {}) {
+function setup({ caller = { id: 'member-id', email: 'member@example.com', role: 'user' }, prefs = {}, reminders = [] } = {}) {
   const fetchMock = vi.fn(async () => Response.json({ id: 'gmail-message-1' }));
   const client = {
     auth: { me: vi.fn(async () => caller) },
@@ -45,8 +45,8 @@ function setup({ caller = { email: 'member@example.com', role: 'user' }, prefs =
           update: vi.fn(async () => ({})),
         },
         User: { filter: vi.fn(async () => [{ id: 'member-id', email: 'member@example.com', mp_adult_policy: '2026-11-11', mp_account_deletion_pending: false, preferences: { emailNotifications: prefs } }]) },
-        GoalReminder: { filter: vi.fn(async () => reminders.map(reminder => ({ active: true, created_by: 'member@example.com', ...reminder }))), update: vi.fn(async () => ({})) },
-        Goal: { get: vi.fn(async () => ({ id: 'goal-1', created_by: 'member@example.com', status: 'active', title: 'תרגול קצר 🎯', progress: 40 })) },
+        GoalReminder: { filter: vi.fn(async () => reminders.map(reminder => ({ active: true, created_by_id: 'member-id', created_by: 'member@example.com', ...reminder }))), update: vi.fn(async () => ({})) },
+        Goal: { get: vi.fn(async () => ({ id: 'goal-1', created_by_id: 'member-id', created_by: 'member@example.com', status: 'active', title: 'תרגול קצר 🎯', progress: 40 })) },
         ProactiveReminder: { create: vi.fn(async () => ({})) },
       },
     },

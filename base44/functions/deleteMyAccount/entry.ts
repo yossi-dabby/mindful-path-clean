@@ -48,13 +48,37 @@ const USER_OWNED_ENTITIES = [
 const BATCH_SIZE = 100;
 const MAX_BATCHES_PER_ENTITY = 1000;
 
-async function deleteAllOwnedRecords(base44, entityName, email, subjectUserId = null) {
+// Service-role operations must enforce the same owner as entity rules.
+// Service-created records belong to their recipient, not their author.
+function recordScope(name, email, memberId, subjectId = null) {
+  if (subjectId) return { query: { subject_user_id: subjectId }, owns: row => row.subject_user_id === subjectId };
+  if (!memberId) throw new Error('Missing actor');
+  if (name === 'Subscription') return {
+    query: { owner_user_id: memberId }, owns: row => row.owner_user_id === memberId,
+  };
+  if (name === 'AppNotification') return {
+    query: { $or: [
+      { recipient_user_id: memberId, server_delivered: true },
+      { created_by_id: memberId, server_delivered: { $ne: true } },
+    ] },
+    owns: row => row.server_delivered === true
+      ? row.recipient_user_id === memberId : row.created_by_id === memberId,
+  };
+  if (['Goal', 'MoodEntry', 'ThoughtJournal', 'UserExerciseProgress', 'MindGameActivity',
+    'UserStreak', 'UserPoints', 'Badge', 'DailyFlow'].includes(name)) {
+    return { query: { created_by_id: memberId }, owns: row => row.created_by_id === memberId };
+  }
+  return { query: { created_by: email }, owns: row => row.created_by === email };
+}
+
+async function deleteAllOwnedRecords(base44, entityName, email, memberId, subjectUserId = null) {
+  const scope = recordScope(entityName, email, memberId, subjectUserId);
   const entityApi = base44.asServiceRole.entities[entityName];
   let deleted = 0;
 
   for (let batchNumber = 0; batchNumber < MAX_BATCHES_PER_ENTITY; batchNumber += 1) {
     const records = await entityApi.filter(
-      subjectUserId ? { subject_user_id: subjectUserId } : { created_by: email },
+      scope.query,
       'created_date',
       BATCH_SIZE,
       0
@@ -63,9 +87,7 @@ async function deleteAllOwnedRecords(base44, entityName, email, subjectUserId = 
     // The earlier inventory is not an authorization proof for a later read.
     // Validate the entire current batch before issuing any destructive call.
     if (!Array.isArray(records) || records.some(record =>
-      !record?.id || (subjectUserId
-        ? record.subject_user_id !== subjectUserId
-        : record.created_by !== email)
+      !record?.id || !scope.owns(record)
     )) throw new Error('Deletion ownership mismatch');
     if (!subjectUserId && records.some(hasUnmanagedAttachments)) {
       throw new Error('Manual file inventory required');
@@ -100,7 +122,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    await checkLegacyReferences(base44, USER_OWNED_ENTITIES, user.email);
+    await checkLegacyReferences(base44, USER_OWNED_ENTITIES, name => recordScope(name, user.email, user.id));
     // Capture and retain private storage references before deleting any source
     // rows. Customer Care confirmation is a separate tracked operation.
     const fileRequest = await requestFileDeletion(base44, user);
@@ -112,12 +134,12 @@ Deno.serve(async (req) => {
     });
     const deletedByEntity = {};
     for (const entityName of USER_OWNED_ENTITIES) {
-      deletedByEntity[entityName] = await deleteAllOwnedRecords(base44, entityName, user.email);
+      deletedByEntity[entityName] = await deleteAllOwnedRecords(base44, entityName, user.email, user.id);
     }
 
     // Service-created age/grant rows are owned by subject ID, not created_by.
-    deletedByEntity.AccountAccess = await deleteAllOwnedRecords(base44, 'AccountAccess', user.email, user.id);
-    deletedByEntity.AIContentReport = await deleteAllOwnedRecords(base44, 'AIContentReport', user.email, user.id);
+    deletedByEntity.AccountAccess = await deleteAllOwnedRecords(base44, 'AccountAccess', user.email, user.id, user.id);
+    deletedByEntity.AIContentReport = await deleteAllOwnedRecords(base44, 'AIContentReport', user.email, user.id, user.id);
 
     // Delete the account only after every owned entity batch completed. If an
     // earlier deletion fails, sign-in/privacy support remains available, while

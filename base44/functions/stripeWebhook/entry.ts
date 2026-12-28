@@ -6,7 +6,7 @@ function asRows(value: unknown): any[] {
   if (value && typeof value === 'object' && Array.isArray((value as any).results)) {
     return (value as any).results;
   }
-  return [];
+  throw new Error('Invalid subscription list');
 }
 
 const safeTimestampToISO = (timestamp: unknown): string | undefined => {
@@ -65,41 +65,26 @@ function resolveStripeAccess(subscription: any) {
   return { status: 'expired', active: false };
 }
 
-async function findSubscriptionRecord(base44: any, stripeSubscription: any) {
-  const byStripeId = asRows(
-    await base44.asServiceRole.entities.Subscription.filter({
-      stripe_subscription_id: stripeSubscription.id,
-    }),
-  );
-  if (byStripeId[0]) return byStripeId[0];
-
-  const ownerUserId = stripeSubscription.metadata?.user_id;
-  if (ownerUserId) {
-    const byOwner = asRows(
-      await base44.asServiceRole.entities.Subscription.filter({ owner_user_id: ownerUserId }),
-    );
-    if (byOwner[0]) return byOwner[0];
+async function findSubscriptionRecord(base44: any, stripeSubscription: any, owner: string | undefined) {
+  const table = base44.asServiceRole.entities.Subscription;
+  const matches = asRows(await table.filter({ stripe_subscription_id: stripeSubscription.id }));
+  const existing = matches[0];
+  if (matches.length > 1 || (matches.length && (!existing?.id || !existing.owner_user_id ||
+      existing.stripe_subscription_id !== stripeSubscription.id ||
+      (owner && owner !== existing.owner_user_id)))) {
+    throw new Error('Unverified Stripe subscription association');
   }
-
-  const customerId = typeof stripeSubscription.customer === 'string'
-    ? stripeSubscription.customer
-    : stripeSubscription.customer?.id;
-  if (customerId) {
-    const byCustomer = asRows(
-      await base44.asServiceRole.entities.Subscription.filter({ stripe_customer_id: customerId }),
-    );
-    if (byCustomer[0]) return byCustomer[0];
+  const verifiedOwner = existing?.owner_user_id || owner;
+  if (!verifiedOwner) throw new Error('Missing Stripe subscription owner');
+  const owned = asRows(await table.filter({ owner_user_id: verifiedOwner }));
+  const row = owned[0];
+  if (owned.length > 1 || (existing && row?.id !== existing.id) ||
+      (owned.length && (!row?.id || row.owner_user_id !== verifiedOwner ||
+        (row.billing_provider && row.billing_provider !== 'stripe') ||
+        (row.stripe_subscription_id && row.stripe_subscription_id !== stripeSubscription.id)))) {
+    throw new Error('Conflicting billing association');
   }
-
-  const email = stripeSubscription.metadata?.user_email;
-  if (email) {
-    const byEmail = asRows(
-      await base44.asServiceRole.entities.Subscription.filter({ created_by: email }),
-    );
-    if (byEmail[0]) return byEmail[0];
-  }
-
-  return null;
+  return row;
 }
 
 async function upsertStripeSubscription(
@@ -114,7 +99,12 @@ async function upsertStripeSubscription(
   const access = resolveStripeAccess(stripeSubscription);
   const item = stripeSubscription.items?.data?.[0];
   const productId = item?.price?.id || undefined;
-  const ownerUserId = metadata.user_id || undefined;
+  if (fallbackMetadata.user_id && stripeSubscription.metadata?.user_id &&
+      fallbackMetadata.user_id !== stripeSubscription.metadata.user_id) {
+    throw new Error('Conflicting Stripe identities');
+  }
+  const existing = await findSubscriptionRecord(base44, stripeSubscription, metadata.user_id);
+  const ownerUserId = existing?.owner_user_id || metadata.user_id;
   const email = metadata.user_email || undefined;
   const customerId = typeof stripeSubscription.customer === 'string'
     ? stripeSubscription.customer
@@ -139,7 +129,6 @@ async function upsertStripeSubscription(
     environment: stripeSubscription.livemode ? 'production' : 'sandbox',
   };
 
-  const existing = await findSubscriptionRecord(base44, stripeSubscription);
   if (existing) {
     await base44.asServiceRole.entities.Subscription.update(existing.id, data);
     return;
@@ -189,6 +178,9 @@ Deno.serve(async (req) => {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as any;
+        if (session.client_reference_id && session.metadata?.user_id && session.client_reference_id !== session.metadata.user_id) {
+          throw new Error('Checkout owner mismatch');
+        }
         if (typeof session.subscription === 'string') {
           const subscription = await stripe.subscriptions.retrieve(session.subscription);
           await upsertStripeSubscription(base44, subscription, {

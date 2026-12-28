@@ -13,15 +13,14 @@ function listRows(value) {
 }
 
 async function deleteExpiredOwnedRecords(client, entityName, user, cutoffISO, progress, key, expired) {
-  const email = user.email;
   const entity = client.asServiceRole.entities[entityName];
   const cutoff = Date.parse(cutoffISO);
   for (let batch = 0; batch < MAX_BATCHES; batch++) {
     if (expired()) return false;
-    const records = listRows(await entity.filter({ created_by: email, created_date: { $lt: cutoffISO } }, 'created_date', BATCH_SIZE, 0));
+    const records = listRows(await entity.filter({ created_by_id: user.id, created_date: { $lt: cutoffISO } }, 'created_date', BATCH_SIZE, 0));
     // Validate the entire batch before deleting any row, even if the provider
     // unexpectedly returns an unfiltered, foreign, or malformed result.
-    if (records.some(row => !row.id || row.created_by !== email || !Number.isFinite(Date.parse(row.created_date)) || Date.parse(row.created_date) >= cutoff)) throw new Error('OWNERSHIP_OR_DATE');
+    if (records.some(row => !row.id || row.created_by_id !== user.id || !Number.isFinite(Date.parse(row.created_date)) || Date.parse(row.created_date) >= cutoff)) throw new Error('OWNERSHIP_OR_DATE');
     // Keep legacy upload references available for an operator's inventory.
     // Managed mp-private references have a separate PrivateAttachment record.
     if (records.some(hasUnmanagedAttachments)) throw Object.assign(new Error('FILE_REVIEW_REQUIRED'), { manualReviewRequired: true });

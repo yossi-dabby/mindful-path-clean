@@ -57,6 +57,20 @@
       "type": "string",
       "maxLength": 1000,
       "description": "Optional notes about this notification"
+    },
+    "recipient_user_id": {
+      "type": "string",
+      "description": "Server-resolved recipient of a delivered notification.",
+      "rls": {
+        "write": false
+      }
+    },
+    "server_delivered": {
+      "type": "boolean",
+      "description": "Only the service can route a notification to a recipient.",
+      "rls": {
+        "write": false
+      }
     }
   },
   "required": [
@@ -80,7 +94,32 @@
           }
         },
         {
-          "created_by": "{{user.email}}"
+          "$or": [
+            {
+              "$and": [
+                {
+                  "data.server_delivered": true
+                },
+                {
+                  "data.recipient_user_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "created_by_id": "{{user.id}}"
+                },
+                {
+                  "data.server_delivered": {
+                    "$nin": [
+                      true
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -93,7 +132,32 @@
           }
         },
         {
-          "created_by": "{{user.email}}"
+          "$or": [
+            {
+              "$and": [
+                {
+                  "data.server_delivered": true
+                },
+                {
+                  "data.recipient_user_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "created_by_id": "{{user.id}}"
+                },
+                {
+                  "data.server_delivered": {
+                    "$nin": [
+                      true
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -106,7 +170,32 @@
           }
         },
         {
-          "created_by": "{{user.email}}"
+          "$or": [
+            {
+              "$and": [
+                {
+                  "data.server_delivered": true
+                },
+                {
+                  "data.recipient_user_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "created_by_id": "{{user.id}}"
+                },
+                {
+                  "data.server_delivered": {
+                    "$nin": [
+                      true
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     }

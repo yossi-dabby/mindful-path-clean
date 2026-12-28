@@ -4,17 +4,17 @@ import { getRuntimeRecoveryCopy } from '../../src/lib/runtimeRecoveryCopy.js';
 import { readFileSync } from 'node:fs';
 
 const baseline = { situation: 'original', balanced_thought: 'original', tags: ['original'], custom_fields: { a: 1, b: 2 } };
-const row = overrides => ({ id: 'record', created_by: 'synthetic@example.test', ...baseline, ...overrides });
+const row = overrides => ({ id: 'record', created_by_id: 'member-id', ...baseline, ...overrides });
 const normalize = record => Object.fromEntries(Object.keys(baseline).map(key => [key, record[key]]));
 const setup = (records = [row()]) => {
   const entity = { filter: vi.fn(async () => records), update: vi.fn(async (id, patch) => ({ ...records[0], ...patch, id })) };
-  return { entity, save: data => saveJournalEdit(entity, { id: 'record', ownerEmail: 'synthetic@example.test', baseline, data, normalize }) };
+  return { entity, save: data => saveJournalEdit(entity, { id: 'record', ownerId: 'member-id', baseline, data, normalize }) };
 };
 describe('journal edit reconciliation', () => {
   it('sends only fields changed locally, preserving committed changes in other fields', async () => {
     const { entity, save } = setup([row({ tags: ['remote tag'] })]);
     const result = await save({ ...baseline, situation: 'local edit' });
-    expect(entity.filter).toHaveBeenCalledExactlyOnceWith({ id: 'record', created_by: 'synthetic@example.test' });
+    expect(entity.filter).toHaveBeenCalledExactlyOnceWith({ id: 'record', created_by_id: 'member-id' });
     expect(entity.update).toHaveBeenCalledExactlyOnceWith('record', { situation: 'local edit' });
     expect(result.tags).toEqual(['remote tag']);
   });
@@ -38,7 +38,7 @@ describe('journal edit reconciliation', () => {
   });
   it.each([
     { name: 'missing', records: [] },
-    { name: 'foreign', records: [row({ created_by: 'other@example.test' })] },
+    { name: 'foreign', records: [row({ created_by_id: 'different-id' })] },
     { name: 'wrong ID', records: [row({ id: 'other-record' })] },
   ])('refuses a $name record', async ({ records }) => {
     const { entity, save } = setup(records);

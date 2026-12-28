@@ -75,7 +75,7 @@ export default function Exercises() {
 
   const { toast } = useToast();
   const { user, isAuthenticated } = useAuth();
-  const enabled = Boolean(isAuthenticated && user?.id && user.email);
+  const enabled = Boolean(isAuthenticated && user?.id);
   useCrossTabInvalidation(enabled);
   const library = useQuery({
     // Other pages cache raw API rows at ['exercises']. They must never
@@ -83,7 +83,7 @@ export default function Exercises() {
     queryKey: ['exercises', 'library', user?.id],
     enabled,
     queryFn: ({ signal, queryKey }) => loadExerciseLibrary(
-      base44.entities, user.email, mergeExercises, signal, queryClient.getQueryData(queryKey)
+      base44.entities, user.id, mergeExercises, signal, queryClient.getQueryData(queryKey)
     ),
     retry: 1,
     staleTime: query => query.state.data?.partial || query.state.data?.stale ? 0 : 30_000,
@@ -147,7 +147,7 @@ export default function Exercises() {
 
   const completeMutation = useMutation({
     mutationFn: ({ exercise, duration }) =>
-      saveLibraryCompletion(base44.entities.UserExerciseProgress, user.email, exercise.id, duration),
+      saveLibraryCompletion(base44.entities.UserExerciseProgress, user.id, exercise.id, duration),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
       emitInvalidation([['memberActivity']]);
@@ -156,7 +156,7 @@ export default function Exercises() {
   });
 
   const toggleFavoriteMutation = useMutation({
-    mutationFn: exercise => saveLibraryFavorite(base44.entities.UserExerciseProgress, user.email, exercise),
+    mutationFn: exercise => saveLibraryFavorite(base44.entities.UserExerciseProgress, user.id, exercise),
     onError: () => toast({ variant: 'destructive', title: t('progress_ui.activity.save_error') }),
     onSettled: refreshLibrary,
   });

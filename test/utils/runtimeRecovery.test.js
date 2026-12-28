@@ -59,11 +59,11 @@ describe('HTTP authentication classification', () => {
 function fixture() {
   const rows=[]; let stored=newJournalWrite();
   const entity={
-    create:vi.fn(async data=>{const row={...data,id:'entry-1',created_by:'a@example.test'};rows.push(row);return row;}),
+    create:vi.fn(async data=>{const row={...data,id:'entry-1',created_by_id:'member-a'};rows.push(row);return row;}),
     filter:vi.fn(async query=>rows.filter(row=>Object.entries(query).every(([k,v])=>row[k]===v))),
     update:vi.fn(async(id,data)=>{const row=rows.find(row=>row.id===id);Object.assign(row,data);return row;}),
   };
-  const options={ownerEmail:'a@example.test',operation:stored,data:{situation:'SYNTHETIC'},persist:value=>{stored={...value};},readOperation:()=>stored};
+  const options={ownerId:'member-a',operation:stored,data:{situation:'SYNTHETIC'},persist:value=>{stored={...value};},readOperation:()=>stored};
   return {entity,rows,options,get stored(){return stored;}};
 }
 describe('journal uncertain-write reconciliation', () => {
@@ -98,7 +98,7 @@ describe('journal uncertain-write reconciliation', () => {
     expect(f.entity.create).toHaveBeenCalledTimes(1);expect(f.rows).toHaveLength(1);
   });
   it('does not reconcile a different owner’s record even with the same request ID', async () => {
-    const f=fixture();f.options.operation.state='unconfirmed';f.entity.filter.mockResolvedValue([{id:'other',created_by:'b@example.test',client_request_id:f.options.operation.requestId}]);
+    const f=fixture();f.options.operation.state='unconfirmed';f.entity.filter.mockResolvedValue([{id:'other',created_by_id:'member-b',client_request_id:f.options.operation.requestId}]);
     await expect(saveJournalEntry(f.entity,f.options)).rejects.toMatchObject({code:'JOURNAL_SAVE_UNCONFIRMED'});
     expect(f.entity.update).not.toHaveBeenCalled();expect(f.entity.create).not.toHaveBeenCalled();
   });

@@ -122,11 +122,30 @@ describe('round 3 data lifecycle isolation (synthetic records only)', () => {
     });
   }
 
+  it.each(['Goal','ThoughtJournal','MoodEntry','DailyFlow','MindGameActivity','UserExerciseProgress',
+    'UserStreak','UserPoints','Badge','Subscription','AppNotification'])('isolates %s export and removal despite email reuse', async name => {
+    const f = setup([]);
+    const field = name === 'Subscription' ? 'owner_user_id' : name === 'AppNotification' ? 'recipient_user_id' : 'created_by_id';
+    const same = { created_by: 'a@example.test', server_delivered: true };
+    const rows = [{ id: 'old', ...same, [field]: 'former' }, { id: 'current', ...same, [field]: 'adult-a' }];
+    const api = {
+      filter: vi.fn(async q => rows.filter(row => row[field] === (q.$or?.[0] || q)[field])),
+      delete: vi.fn(async id => rows.splice(rows.findIndex(row => row.id === id), 1)),
+    };
+    install(f, { [name]: api });
+    const body = await (await handlerFor('exportMyData', f.client)(request())).json();
+    expect(body.data.entities[name].map(row => row.id)).toEqual(['current']);
+    const response = await handlerFor('deleteMyAccount', f.client)(request());
+    expect(response.status).toBe(200);
+    expect(api.delete).toHaveBeenCalledExactlyOnceWith('current');
+    expect(rows.map(row => row.id)).toEqual(['old']);
+  });
+
   it('discards the entire ordinary entity export when a batch contains another owner', async () => {
     const f = setup([]);
     const journal = { filter: vi.fn(async () => [
-      { id: 'own', created_by: 'a@example.test', situation: 'Synthetic owned note' },
-      { id: 'foreign', created_by: 'b@example.test', situation: 'SYNTHETIC_PRIVATE_FOREIGN' },
+      { id: 'own', created_by_id: 'adult-a', created_by: 'a@example.test', situation: 'Synthetic owned note' },
+      { id: 'foreign', created_by_id: 'old-id', created_by: 'a@example.test', situation: 'SYNTHETIC_PRIVATE_FOREIGN' },
     ]) };
     install(f, { ThoughtJournal: journal });
     const response = await handlerFor('exportMyData', f.client)(request());
@@ -143,7 +162,7 @@ describe('round 3 data lifecycle isolation (synthetic records only)', () => {
     { name: 'null', rows: null },
     { name: 'object instead of list', rows: {} },
     { name: 'missing owner', rows: [{ id: 'missing-owner' }] },
-    { name: 'missing ID', rows: [{ created_by: 'a@example.test' }] },
+    { name: 'missing ID', rows: [{ created_by_id: 'adult-a', created_by: 'a@example.test' }] },
   ])(
     'fails closed on invalid ordinary export rows: $name', async ({ rows }) => {
       const f = setup([]);
@@ -174,8 +193,8 @@ describe('round 3 data lifecycle isolation (synthetic records only)', () => {
     const f = setup([]);
     const goals = {
       filter: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([
-        { id: 'own', created_by: 'a@example.test' },
-        { id: 'foreign', created_by: 'b@example.test' },
+        { id: 'own', created_by_id: 'adult-a', created_by: 'a@example.test' },
+        { id: 'foreign', created_by_id: 'old-id', created_by: 'a@example.test' },
       ]),
       delete: vi.fn(),
     };
@@ -191,7 +210,7 @@ describe('round 3 data lifecycle isolation (synthetic records only)', () => {
     const f = setup([]);
     const goals = {
       filter: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([
-        { id: 'own', created_by: 'a@example.test', attachments: [{ file_url: 'https://old.example.test/synthetic.pdf' }] },
+        { id: 'own', created_by_id: 'adult-a', created_by: 'a@example.test', attachments: [{ file_url: 'https://old.example.test/synthetic.pdf' }] },
       ]),
       delete: vi.fn(),
     };
@@ -205,14 +224,14 @@ describe('round 3 data lifecycle isolation (synthetic records only)', () => {
     const f = setup([]);
     const names = ['StarterPath', 'CommunityReaction', 'UserExerciseProgress'];
     const apis = Object.fromEntries(names.map(name => {
-      const rows = [{ id: name + '-own', created_by: 'a@example.test', description: 'Synthetic record' }];
+      const rows = [{ id: name + '-own', created_by_id: 'adult-a', created_by: 'a@example.test', description: 'Synthetic record' }];
       return [name, { filter: vi.fn(async () => rows), delete: vi.fn(async () => {}) }];
     }));
     install(f, apis);
     const exported = await (await handlerFor('exportMyData', f.client)(request())).json();
     expect(exported.integrity.complete).toBe(true);
     for (const name of names) expect(exported.data.entities[name]).toEqual([
-      { id: name + '-own', created_by: 'a@example.test', description: 'Synthetic record' }
+      { id: name + '-own', created_by_id: 'adult-a', created_by: 'a@example.test', description: 'Synthetic record' }
     ]);
     const response = await handlerFor('deleteMyAccount', f.client)(request());
     expect(response.status).toBe(200);

@@ -50,7 +50,10 @@ export async function preparePathStage3(page: Page, { language = 'en', theme = '
     const match = new URL(request.url()).pathname.match(/\/entities\/([^/]+)(?:\/([^/]+))?/);
     if (!match || !(match[1] in db)) return route.fallback();
     const [, entity, id] = match;
-    if (request.method() === 'GET') return route.fulfill({ json: id ? db[entity].find(x => x.id === id) || {} : db[entity] });
+    if (request.method() === 'GET') {
+      const rows = db[entity].map(row => ({ created_by_id: 'test-user-123', ...row }));
+      return route.fulfill({ json: id ? rows.find(x => x.id === id) || {} : rows });
+    }
     const data = request.postDataJSON() || {};
     writes.push({ entity, method: request.method(), data });
     const row = id ? db[entity].find(x => x.id === id) || { id } : { id: `qa-${entity}-${writes.length}` };

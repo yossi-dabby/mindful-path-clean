@@ -58,14 +58,14 @@ export default function JournalDashboard() {
     queryFn: () => base44.auth.me(),
     staleTime: 300000
   });
-  const userEmail = userQuery.data?.email;
+  const memberId = userQuery.data?.id;
 
   const journalsQuery = useQuery({
-    queryKey: ['journalDashboard', userEmail],
-    queryFn: ({ signal }) => readMemberRows(base44.entities.ThoughtJournal, userEmail,
+    queryKey: ['journalDashboard', memberId],
+    queryFn: ({ signal }) => readMemberRows(base44.entities.ThoughtJournal, memberId,
       ['emotion_intensity', 'outcome_emotion_intensity', 'emotions', 'cognitive_distortions'], signal),
     refetchOnMount: 'always',
-    enabled: Boolean(userEmail),
+    enabled: Boolean(memberId),
   });
 
   const filteredJournals = useMemo(() => {

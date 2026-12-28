@@ -119,8 +119,8 @@ export default function StarterPath() {
     enabled: Boolean(personal && ownerId && day && !complete),
     queryFn: async () => {
       const [recentMoods, recentJournals] = await Promise.all([
-        withTimeout(base44.entities.MoodEntry.filter({ created_by: user.email }, '-created_date', 7), 10_000),
-        withTimeout(base44.entities.ThoughtJournal.filter({ created_by: user.email }, '-created_date', 5), 10_000),
+        withTimeout(base44.entities.MoodEntry.filter({ created_by_id: user.id }, '-created_date', 7), 10_000),
+        withTimeout(base44.entities.ThoughtJournal.filter({ created_by_id: user.id }, '-created_date', 5), 10_000),
       ]);
       return { recentMoods, recentJournals };
     },

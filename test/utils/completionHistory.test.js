@@ -5,7 +5,7 @@ import { saveLibraryCompletion } from '../../src/lib/exerciseLibrary';
 
 const today = new Date(2026, 11, 23, 12);
 const yesterday = new Date(2026, 11, 22, 12);
-const row = { id: 'r', exercise_id: 'practice', completed_count: 1, last_completed: yesterday.toISOString() };
+const row = { id: 'r', created_by_id: 'owner', exercise_id: 'practice', completed_count: 1, last_completed: yesterday.toISOString() };
 const activity = (...rows) => summarizeActivity({ UserExerciseProgress: rows }, today);
 afterEach(() => vi.useRealTimers());
 

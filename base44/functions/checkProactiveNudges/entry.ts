@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
 
     // Check mood entry inactivity
     const recentMoods = await base44.entities.MoodEntry.filter({
-      created_by: user.email,
+      created_by_id: user.id,
       date: { $gte: threeDaysAgo.toISOString().split('T')[0] }
     });
 
@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
 
     // Check journal entry inactivity
     const recentJournals = await base44.entities.ThoughtJournal.filter({
-      created_by: user.email
+      created_by_id: user.id
     });
     const sortedJournals = recentJournals.sort((a, b) => 
       new Date(b.created_date) - new Date(a.created_date)
@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
 
     // Check goal progress
     const activeGoals = await base44.entities.Goal.filter({
-      created_by: user.email,
+      created_by_id: user.id,
       status: 'active'
     });
 

@@ -40,7 +40,7 @@ export function renderPublicInformation(pathname, language = 'en') {
       const price = `${new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(COMMERCIAL_OFFER.monthlyUsd)} USD`;
       body += section(commerce.priceTitle, `<p class="price"><bdi dir="ltr">${escapeHtml(price)}</bdi></p>` + paragraph(commerce.priceDetail))
         + section(commerce.includedTitle, paragraph(commerce.included)
-          + `<p><a href="/tour?lang=${lang}#premium-example">${escapeHtml(premiumExampleTitle(lang))}</a></p>`)
+          + `<p><a href="${PUBLIC_DISCOVERY_ORIGIN}/tour?lang=${lang}#premium-example">${escapeHtml(premiumExampleTitle(lang))}</a></p>`)
         + section(commerce.limitsTitle, paragraph(commerce.limits));
     }
     body += section(commerce.renewTitle, paragraph(commerce.renew))

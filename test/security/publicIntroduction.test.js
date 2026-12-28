@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { getIntroductionCopy, featureInventory } from '../../server/introduction/copy.mjs';
 import { getTourCopy, TOUR_ASSETS } from '../../server/introduction/tour-copy.mjs';
 import { renderPublicInformation, handlePublicInformation } from '../../server/public-information.mjs';
-import { renderDiscoveryRobots } from '../../server/public-seo.mjs';
-import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
+import { PUBLIC_DISCOVERY_ORIGIN, renderDiscoveryRobots } from '../../server/public-seo.mjs';
+import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_ORIGIN } from '../../src/lib/publicLegalUrls.js';
 import { getCommercialCopy, COMMERCIAL_OFFER } from '../../src/components/legal/commercialContent.js';
 
 const ids = ['journal','mood','practice','ai','goals','journeys','games','videos','resources','analytics'];
@@ -141,8 +141,23 @@ describe('Invitation-only access and public Premium examples', () => {
     expect(COMMERCIAL_OFFER.firstPurchaseRefundDays).toBe(14);
   });
 
+  it.each(INFORMATION_LANGUAGES)('keeps pricing samples on the public tour across hosts in %s', lang => {
+    const hosts = [new URL(PUBLIC_DISCOVERY_ORIGIN).host, 'app.mindful-path.me', new URL(PUBLIC_INFORMATION_ORIGIN).host];
+    for (const host of hosts) {
+      const req = { method: 'GET', url: `/pricing?lang=${lang}`, headers: { host } };
+      const res = {
+        writeHead(status) { this.status = status; },
+        end(body) { this.html = String(body); },
+      };
+      expect(handlePublicInformation(req, res)).toBe(true);
+      expect(res.status).toBe(200);
+      expect(res.html).toContain(`href="${PUBLIC_DISCOVERY_ORIGIN}/tour?lang=${lang}#premium-example"`);
+      expect(res.html).not.toMatch(/href="\/tour[^"]*#premium-example"/);
+    }
+  });
+
   it.each(INFORMATION_LANGUAGES)('offers a static and accessible sample in %s', lang => {
-    for (const path of ['/', '/app', '/pricing']) {
+    for (const path of ['/', '/app']) {
       const html = renderPublicInformation(path, lang);
       expect(html).toContain(`href="/tour?lang=${lang}#premium-example"`);
     }

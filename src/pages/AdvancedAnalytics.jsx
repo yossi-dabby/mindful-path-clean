@@ -11,6 +11,7 @@ import { paddleWeb, callBilling } from '@/components/paddle/paddleClient';
 import PremiumBadge from '@/components/subscription/PremiumBadge';
 import PremiumPaywall from '@/components/subscription/PremiumPaywall';
 import { isPremiumSubscription } from '@/components/subscription/subscriptionReadiness';
+import { useCreemTestAccess } from '@/components/subscription/useCreemTestAccess.js';
 import { confirmWebCheckoutFromCurrentUrl } from '@/components/subscription/webBilling';
 import AnalyticsPanel from '@/components/analytics/AnalyticsPanel';
 import AnalyticsChart from '@/components/analytics/AnalyticsChart';
@@ -37,7 +38,8 @@ export default function AdvancedAnalytics() {
     queryKey: ['paddle', 'access', user?.id], enabled: paddleWeb && Boolean(user?.id),
     queryFn: () => callBilling('status'), retry: false, refetchInterval: 30000, refetchOnWindowFocus: true,
   });
-  const isPremium = (!subscriptionQuery.isError && isPremiumSubscription(subscriptionQuery.data, now.getTime())) ||
+  const testPremium = useCreemTestAccess(user?.id, now.getTime());
+  const isPremium = testPremium || (!subscriptionQuery.isError && isPremiumSubscription(subscriptionQuery.data, now.getTime())) ||
     (paddleWeb && !paddleStatus.isError && paddleStatus.data?.analytics === true);
   const dataQuery = usePersonalAnalytics(user, windowRange, isPremium);
   const analytics = useMemo(() => calculatePersonalAnalytics({ ...dataQuery.data, window: windowRange }), [dataQuery.data, windowRange.start, windowRange.end]);

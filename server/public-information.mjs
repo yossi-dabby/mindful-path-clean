@@ -1,3 +1,4 @@
+import { premiumExampleTitle } from './introduction/premium-example.mjs';
 import { policyNavigation, POLICY_NAV_CSS } from './policy-navigation.mjs';
 import { gzipSync } from 'node:zlib';
 import { COMMERCIAL_OFFER, getCommercialCopy } from '../src/components/legal/commercialContent.js';
@@ -38,12 +39,13 @@ export function renderPublicInformation(pathname, language = 'en') {
     if (pathname === '/pricing') {
       const price = `${new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(COMMERCIAL_OFFER.monthlyUsd)} USD`;
       body += section(commerce.priceTitle, `<p class="price"><bdi dir="ltr">${escapeHtml(price)}</bdi></p>` + paragraph(commerce.priceDetail))
-        + section(commerce.includedTitle, paragraph(commerce.included))
+        + section(commerce.includedTitle, paragraph(commerce.included)
+          + `<p><a href="${PUBLIC_DISCOVERY_ORIGIN}/tour?lang=${lang}#premium-example">${escapeHtml(premiumExampleTitle(lang))}</a></p>`)
         + section(commerce.limitsTitle, paragraph(commerce.limits));
     }
     body += section(commerce.renewTitle, paragraph(commerce.renew))
       + section(commerce.refundTitle, paragraph(commerce.refund) + paragraph(commerce.renewalRefund))
-      + section(commerce.webTitle, paragraph(commerce.web) + `<nav aria-label="${escapeHtml(commerce.webTitle)}"><a href="https://paddle.net">paddle.net</a><a href="https://www.paddle.com/legal/checkout-buyer-terms">${escapeHtml(commerce.paddleTerms)}</a><a href="https://www.paddle.com/legal/refund-policy">${escapeHtml(commerce.paddleRefunds)}</a></nav>`)
+      + section(commerce.webTitle, paragraph(commerce.web))
       + section(commerce.storeTitle, paragraph(commerce.stores))
       + section(commerce.requestTitle, paragraph(commerce.request) + emailLink + paragraph(commerce.accessEnd))
       + paragraph(commerce.rights)

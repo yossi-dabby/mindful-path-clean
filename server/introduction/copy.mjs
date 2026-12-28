@@ -654,13 +654,13 @@ const rows = [
   ],
   [
     "closingText",
-    "Explore the tools, read the information about the service and decide whether it is right for you. When you are ready, open the app to sign in or create an account.",
-    "הכירו את הכלים, קראו על השירות והחליטו אם הוא מתאים לכם. כשתהיו מוכנים, תוכלו לפתוח את האפליקציה ולהתחבר או ליצור חשבון.",
-    "Explora las herramientas, lee la información del servicio y decide si es adecuado para ti. Cuando estés listo, abre la aplicación para iniciar sesión o crear una cuenta.",
-    "Explorez les outils, lisez les informations sur le service et décidez s’il vous convient. Lorsque vous serez prêt, ouvrez l’application pour vous connecter ou créer un compte.",
-    "Entdecken Sie die Werkzeuge, lesen Sie die Informationen zum Dienst und entscheiden Sie, ob er zu Ihnen passt. Öffnen Sie die App, wenn Sie sich anmelden oder ein Konto erstellen möchten.",
-    "Esplora gli strumenti, leggi le informazioni sul servizio e decidi se fa per te. Quando sei pronto, apri l’app per accedere o creare un account.",
-    "Explore as ferramentas, leia a informação do serviço e decida se é adequado para si. Quando estiver preparado, abra a aplicação para entrar ou criar uma conta."
+    "Explore the tools and examples at your own pace. The personal app is available by invitation only.",
+    "אפשר להכיר את הכלים והדוגמאות בקצב שלכם. הכניסה למרחב האישי היא למוזמנים בלבד.",
+    "Explora las herramientas y los ejemplos a tu ritmo. Solo se accede al espacio personal por invitación.",
+    "Découvrez les outils et les exemples à votre rythme. L’espace personnel est accessible uniquement sur invitation.",
+    "Erkunden Sie die Werkzeuge und Beispiele in Ihrem Tempo. Der persönliche Bereich ist nur auf Einladung zugänglich.",
+    "Esplora gli strumenti e gli esempi con calma. Lo spazio personale è accessibile solo su invito.",
+    "Explore as ferramentas e os exemplos ao seu ritmo. O acesso ao espaço pessoal é apenas por convite."
   ],
   [
     "pricingHeading",

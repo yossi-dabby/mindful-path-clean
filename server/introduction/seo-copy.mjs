@@ -124,31 +124,31 @@ const pages={
   "/start": [
     [
       "Get started with Mindful Path",
-      "Explore the public tour without an account, or continue to the existing account screen to sign in or create an account. No payment here."
+      "Explore the public tour without an account. Access to the personal app is by invitation only. No payment is requested here."
     ],
     [
       "איך מתחילים",
-      "הכירו את הסיור ללא חשבון או עברו למסך החשבון הקיים כדי להתחבר או ליצור חשבון. אין בקשת תשלום בעמוד זה."
+      "הסיור הציבורי פתוח לכולם ללא חשבון. הכניסה למרחב האישי היא למוזמנים בלבד. אין בקשת תשלום בעמוד זה."
     ],
     [
       "Cómo empezar con Mindful Path",
-      "Explora la visita sin cuenta o continúa a la pantalla de cuenta existente para acceder o crear una cuenta. Aquí no se solicita ningún pago."
+      "Haz la visita pública sin cuenta. El acceso al espacio personal es solo por invitación. Aquí no se solicita ningún pago."
     ],
     [
       "Commencer avec Mindful Path",
-      "Explorez la visite sans compte, ou accédez à l’écran de compte pour vous connecter ou créer un compte. Aucun paiement n’est demandé ici."
+      "Découvrez la visite publique sans compte. L’espace personnel est accessible uniquement sur invitation. Aucun paiement n’est demandé ici."
     ],
     [
       "Erste Schritte mit Mindful Path",
-      "Erkunden Sie den Rundgang ohne Konto oder öffnen Sie den bestehenden Kontobildschirm zur Anmeldung oder Kontoerstellung. Keine Zahlung hier."
+      "Erkunden Sie den öffentlichen Rundgang ohne Konto. Zugang zum persönlichen Bereich erhalten Sie nur auf Einladung. Hier ist keine Zahlung nötig."
     ],
     [
       "Come iniziare con Mindful Path",
-      "Esplora la visita senza account o passa alla schermata account per accedere o crearne uno. Qui non è richiesto alcun pagamento."
+      "Fai il tour pubblico senza account. Lo spazio personale è accessibile solo su invito. Qui non è richiesto alcun pagamento."
     ],
     [
       "Como começar com o Mindful Path",
-      "Explore a visita sem conta ou prossiga para o ecrã de conta para iniciar sessão ou criar conta. Não é solicitado pagamento nesta página."
+      "Faça a visita pública sem conta. O acesso ao espaço pessoal é apenas por convite. Não é solicitado pagamento nesta página."
     ]
   ],
   "/privacy": [

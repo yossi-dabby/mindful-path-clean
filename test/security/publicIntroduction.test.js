@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { getIntroductionCopy, featureInventory } from '../../server/introduction/copy.mjs';
 import { getTourCopy, TOUR_ASSETS } from '../../server/introduction/tour-copy.mjs';
 import { renderPublicInformation, handlePublicInformation } from '../../server/public-information.mjs';
-import { renderDiscoveryRobots } from '../../server/public-seo.mjs';
-import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
+import { PUBLIC_DISCOVERY_ORIGIN, renderDiscoveryRobots } from '../../server/public-seo.mjs';
+import { INFORMATION_LANGUAGES, PUBLIC_INFORMATION_ORIGIN } from '../../src/lib/publicLegalUrls.js';
 import { getCommercialCopy, COMMERCIAL_OFFER } from '../../src/components/legal/commercialContent.js';
 
 const ids = ['journal','mood','practice','ai','goals','journeys','games','videos','resources','analytics'];
@@ -119,5 +119,57 @@ describe('Public tour — real synthetic screenshots and no-input examples',()=>
     for(const host of ['app.mindful-path.me','mindful-path.me','mindful-path-production-7704.up.railway.app','info.mindful-path.me.evil.test']){
       expect(handlePublicInformation({url:'/tour?lang=he',headers:{host,'x-forwarded-host':'info.mindful-path.me'},method:'GET'},{})).toBe(false);
     }
+  });
+});
+
+describe('Invitation-only access and public Premium examples', () => {
+  const invitation = { en: /invitation/i, he: /הזמנה|מוזמנים/, es: /invitación/i, fr: /invitation/i, de: /Einladung/, it: /invito/i, pt: /convite/i };
+  it.each(INFORMATION_LANGUAGES)('preserves private access and the pre-launch offer in %s', lang => {
+    for (const path of ['/', '/app', '/start', '/faq', '/about', '/features', '/tour', '/knowledge/cbt-basics']) {
+      const main = renderPublicInformation(path, lang).split('<main')[1].split('</main>')[0];
+      expect(main).toMatch(invitation[lang]);
+      expect(main).not.toMatch(/create-account option|sign in or create|create an account|\/register\b/i);
+    }
+    const offer = getCommercialCopy(lang);
+    for (const path of ['/', '/faq', '/pricing', '/refunds', '/terms']) {
+      const html = renderPublicInformation(path, lang);
+      expect(html).not.toMatch(/paddle|creem\.io|checkout\.stripe\.com/i);
+      expect(html).toContain(escape(offer.refund));
+      expect(offer.refund).toContain('14');
+    }
+    expect(COMMERCIAL_OFFER.monthlyUsd).toBe(9.99);
+    expect(COMMERCIAL_OFFER.firstPurchaseRefundDays).toBe(14);
+  });
+
+  it.each(INFORMATION_LANGUAGES)('keeps pricing samples on the public tour across hosts in %s', lang => {
+    const hosts = [new URL(PUBLIC_DISCOVERY_ORIGIN).host, 'app.mindful-path.me', new URL(PUBLIC_INFORMATION_ORIGIN).host];
+    for (const host of hosts) {
+      const req = { method: 'GET', url: `/pricing?lang=${lang}`, headers: { host } };
+      const res = {
+        writeHead(status) { this.status = status; },
+        end(body) { this.html = String(body); },
+      };
+      expect(handlePublicInformation(req, res)).toBe(true);
+      expect(res.status).toBe(200);
+      expect(res.html).toContain(`href="${PUBLIC_DISCOVERY_ORIGIN}/tour?lang=${lang}#premium-example"`);
+      expect(res.html).not.toMatch(/href="\/tour[^"]*#premium-example"/);
+    }
+  });
+
+  it.each(INFORMATION_LANGUAGES)('offers a static and accessible sample in %s', lang => {
+    for (const path of ['/', '/app']) {
+      const html = renderPublicInformation(path, lang);
+      expect(html).toContain(`href="/tour?lang=${lang}#premium-example"`);
+    }
+    const tour = renderPublicInformation('/tour', lang);
+    expect(tour.match(/id="premium-example"/g)).toHaveLength(1);
+    const sample = tour.split('id="premium-example"')[1].split('</section>')[0];
+    expect(sample).toContain('Premium');
+    expect(sample).toContain(`href="/pricing?lang=${lang}"`);
+    expect(sample.match(/<polyline /g)).toHaveLength(2);
+    expect(sample.match(/<th scope="row">/g)).toHaveLength(7);
+    expect(sample.match(/<td><bdi>[1-5]\/5<\/bdi><\/td>/g)).toHaveLength(14);
+    expect(sample.match(/class="report-bar"/g)).toHaveLength(4);
+    expect(sample).not.toMatch(/https?:|<img|<video|<input|<script|<form|<iframe|\/api\/|undefined/);
   });
 });

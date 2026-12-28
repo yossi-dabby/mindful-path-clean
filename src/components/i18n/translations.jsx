@@ -1,3 +1,4 @@
+import { chatUiByLanguage } from './chatUiTranslations.js';
 import { videoLibraryCopy } from './videoLibraryCopy.js';
 import { cbtGuideNames } from './cbtGuideNames.js';
 import { readinessTranslations } from './readinessTranslations';
@@ -363,11 +364,7 @@ export const translations = {
         },
         therapist_title: cbtGuideNames.en,
         therapist_subtitle: "A safe space to talk",
-        welcome: {
-          title: "Welcome to Therapy",
-          message: "This is a safe, judgment-free space. Share what's on your mind, and let's work through it together.",
-          start_session: "Start Your First Session"
-        },
+        welcome: { ...chatUiByLanguage.en.chat.welcome },
         thinking_placeholder: "Thinking...",
         ai_thinking: {
           label: "AI Thinking Process",
@@ -481,7 +478,7 @@ export const translations = {
       },
       age_gate: {
         title: "Age Verification Required",
-        message: "Our AI therapy features are designed for adults 18 and older. This helps ensure we provide appropriate support and maintain safety standards.",
+        message: chatUiByLanguage.en.age_gate.message,
         teen_support_heading: "If you're under 18 and need support:",
         teen_support: {
           counselor: "• School counselor or trusted adult",
@@ -1153,7 +1150,7 @@ export const translations = {
         filters_label: "Filters:",
         all_surfaces: "All Surfaces",
         therapist_chat: cbtGuideNames.en,
-        ai_companion: "AI Companion",
+        ai_companion: "Archived AI chat",
         coach_chat: "Coach Chat",
         all_reasons: "All Reasons",
         reasons: {
@@ -2155,11 +2152,7 @@ export const translations = {
         },
         therapist_title: cbtGuideNames.he,
         therapist_subtitle: "מרחב בטוח לשיחה",
-        welcome: {
-          title: "ברוכים הבאים לטיפול",
-          message: "זהו מרחב בטוח וללא שיפוטיות. שתפו את מה שמטריד אתכם ונעבוד על זה ביחד.",
-          start_session: "התחל את המפגש הראשון"
-        },
+        welcome: { ...chatUiByLanguage.he.chat.welcome },
         thinking_placeholder: "חושב...",
         ai_thinking: {
           label: "תהליך חשיבת AI",
@@ -2273,7 +2266,7 @@ export const translations = {
       },
       age_gate: {
         title: "נדרש אימות גיל",
-        message: "תכונות הטיפול ב-AI שלנו מיועדות למבוגרים בני 18 ומעלה. זה עוזר להבטיח שאנו מספקים תמיכה מתאימה ושומרים על סטנדרטים של בטיחות.",
+        message: chatUiByLanguage.he.age_gate.message,
         teen_support_heading: "אם אתם מתחת לגיל 18 וזקוקים לתמיכה:",
         teen_support: {
           counselor: "• יועץ בבית ספר או מבוגר מהימן",
@@ -2945,7 +2938,7 @@ export const translations = {
         filters_label: "סינון:",
         all_surfaces: "כל הממשקים",
         therapist_chat: cbtGuideNames.he,
-        ai_companion: "מלווה AI",
+        ai_companion: "שיחת בינה מלאכותית בארכיון",
         coach_chat: "שיחת מאמן",
         all_reasons: "כל הסיבות",
         reasons: {
@@ -3947,11 +3940,7 @@ export const translations = {
         },
         therapist_title: cbtGuideNames.es,
         therapist_subtitle: "Un espacio seguro para hablar",
-        welcome: {
-          title: "Bienvenido a Terapia",
-          message: "Este es un espacio seguro y sin juicios. Comparte lo que tienes en mente y trabajemos juntos.",
-          start_session: "Iniciar Tu Primera Sesión"
-        },
+        welcome: { ...chatUiByLanguage.es.chat.welcome },
         thinking_placeholder: "Pensando...",
         ai_thinking: {
           label: "Proceso de Pensamiento de la IA",
@@ -4065,7 +4054,7 @@ export const translations = {
       },
       age_gate: {
         title: "Verificación de Edad Requerida",
-        message: "Nuestras funciones de terapia con IA están diseñadas para adultos de 18 años o más. Esto ayuda a garantizar que brindamos el soporte adecuado y mantenemos estándares de seguridad.",
+        message: chatUiByLanguage.es.age_gate.message,
         teen_support_heading: "Si tienes menos de 18 años y necesitas apoyo:",
         teen_support: {
           counselor: "• Consejero escolar o adulto de confianza",
@@ -4693,7 +4682,7 @@ export const translations = {
         filters_label: "Filtros:",
         all_surfaces: "Todas las Superficies",
         therapist_chat: cbtGuideNames.es,
-        ai_companion: "Compañero IA",
+        ai_companion: "Chat de IA archivado",
         coach_chat: "Chat con Coach",
         all_reasons: "Todas las Razones",
         reasons: {
@@ -5693,11 +5682,7 @@ export const translations = {
         },
         therapist_title: cbtGuideNames.fr,
         therapist_subtitle: "Un espace sûr pour parler",
-        welcome: {
-          title: "Bienvenue en Thérapie",
-          message: "C'est un espace sûr et sans jugement. Partagez ce qui vous préoccupe et travaillons ensemble.",
-          start_session: "Commencer Votre Première Séance"
-        },
+        welcome: { ...chatUiByLanguage.fr.chat.welcome },
         thinking_placeholder: "Réflexion...",
         ai_thinking: {
           label: "Processus de réflexion de l'IA",
@@ -5810,7 +5795,7 @@ export const translations = {
       },
       age_gate: {
         title: "Vérification de l'Âge Requise",
-        message: "Nos fonctionnalités de thérapie IA sont conçues pour les adultes de 18 ans et plus. Cela nous aide à fournir un soutien approprié et à maintenir des normes de sécurité.",
+        message: chatUiByLanguage.fr.age_gate.message,
         teen_support_heading: "Si vous avez moins de 18 ans et avez besoin de soutien :",
         teen_support: {
           counselor: "• Conseiller scolaire ou adulte de confiance",
@@ -6438,7 +6423,7 @@ export const translations = {
         filters_label: "Filtres :",
         all_surfaces: "Toutes les Surfaces",
         therapist_chat: cbtGuideNames.fr,
-        ai_companion: "Compagnon IA",
+        ai_companion: "Discussion IA archivée",
         coach_chat: "Chat Coach",
         all_reasons: "Toutes les Raisons",
         reasons: {
@@ -7438,11 +7423,7 @@ export const translations = {
         },
         therapist_title: cbtGuideNames.de,
         therapist_subtitle: "Ein sicherer Raum zum Reden",
-        welcome: {
-          title: "Willkommen zur Therapie",
-          message: "Dies ist ein sicherer, urteilsfreier Raum. Teilen Sie, was Ihnen durch den Kopf geht, und lassen Sie uns gemeinsam daran arbeiten.",
-          start_session: "Erste Sitzung Starten"
-        },
+        welcome: { ...chatUiByLanguage.de.chat.welcome },
         thinking_placeholder: "Denkt nach...",
         ai_thinking: {
           label: "KI-Denkprozess",
@@ -7555,7 +7536,7 @@ export const translations = {
       },
       age_gate: {
         title: "Altersverifizierung Erforderlich",
-        message: "Unsere KI-Therapiefunktionen sind für Erwachsene ab 18 Jahren konzipiert. Dies hilft uns, angemessene Unterstützung zu bieten und Sicherheitsstandards aufrechtzuerhalten.",
+        message: chatUiByLanguage.de.age_gate.message,
         teen_support_heading: "Wenn Sie unter 18 sind und Unterstützung benötigen:",
         teen_support: {
           counselor: "• Schulberater oder vertrauenswürdiger Erwachsener",
@@ -8183,7 +8164,7 @@ export const translations = {
         filters_label: "Filter:",
         all_surfaces: "Alle Oberflächen",
         therapist_chat: cbtGuideNames.de,
-        ai_companion: "KI-Begleiter",
+        ai_companion: "Archivierter KI-Chat",
         coach_chat: "Coach-Chat",
         all_reasons: "Alle Gründe",
         reasons: {
@@ -9183,11 +9164,7 @@ export const translations = {
         },
         therapist_title: cbtGuideNames.it,
         therapist_subtitle: "Uno spazio sicuro per parlare",
-        welcome: {
-          title: "Benvenuto alla Terapia",
-          message: "Questo è uno spazio sicuro e senza giudizi. Condividi ciò che hai in mente e lavoriamoci insieme.",
-          start_session: "Inizia la Tua Prima Sessione"
-        },
+        welcome: { ...chatUiByLanguage.it.chat.welcome },
         thinking_placeholder: "Pensando...",
         ai_thinking: {
           label: "Processo di pensiero dell'IA",
@@ -9300,7 +9277,7 @@ export const translations = {
       },
       age_gate: {
         title: "Verifica dell'Età Richiesta",
-        message: "Le nostre funzionalità di terapia con IA sono progettate per adulti di 18 anni o più. Questo ci aiuta a fornire supporto appropriato e mantenere standard di sicurezza.",
+        message: chatUiByLanguage.it.age_gate.message,
         teen_support_heading: "Se hai meno di 18 anni e hai bisogno di supporto:",
         teen_support: {
           counselor: "• Consulente scolastico o adulto fidato",
@@ -9928,7 +9905,7 @@ export const translations = {
         filters_label: "Filtri:",
         all_surfaces: "Tutte le Superfici",
         therapist_chat: cbtGuideNames.it,
-        ai_companion: "Compagno IA",
+        ai_companion: "Chat IA archiviata",
         coach_chat: "Chat Coach",
         all_reasons: "Tutti i Motivi",
         reasons: {
@@ -10928,11 +10905,7 @@ export const translations = {
         },
         therapist_title: cbtGuideNames.pt,
         therapist_subtitle: "Um espaço seguro para conversar",
-        welcome: {
-          title: "Bem-vindo à Terapia",
-          message: "Este é um espaço seguro e sem julgamentos. Compartilhe o que está em sua mente e vamos trabalhar juntos.",
-          start_session: "Iniciar Sua Primeira Sessão"
-        },
+        welcome: { ...chatUiByLanguage.pt.chat.welcome },
         thinking_placeholder: "Pensando...",
         ai_thinking: {
           label: "Processo de pensamento da IA",
@@ -11045,7 +11018,7 @@ export const translations = {
       },
       age_gate: {
         title: "Verificação de Idade Necessária",
-        message: "Nossos recursos de terapia com IA são projetados para adultos de 18 anos ou mais. Isso nos ajuda a fornecer suporte apropriado e manter padrões de segurança.",
+        message: chatUiByLanguage.pt.age_gate.message,
         teen_support_heading: "Se você tem menos de 18 anos e precisa de apoio:",
         teen_support: {
           counselor: "• Conselheiro escolar ou adulto de confiança",
@@ -11673,7 +11646,7 @@ export const translations = {
         filters_label: "Filtros:",
         all_surfaces: "Todas as Superfícies",
         therapist_chat: cbtGuideNames.pt,
-        ai_companion: "Companheiro IA",
+        ai_companion: "Conversa com IA arquivada",
         coach_chat: "Chat com Coach",
         all_reasons: "Todos os Motivos",
         reasons: {

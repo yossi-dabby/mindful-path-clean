@@ -184,7 +184,7 @@ export default function AiRuntimeCapabilitiesPanel({ user }) {
             </Section>
 
             {/* ── AI Companion ──────────────────────────────────────────── */}
-            <Section title="AI Companion — Active Wiring">
+            <Section title={`${t('crisis_alerts.ai_companion')} — Legacy wiring`}>
               <CapabilityRow label="Master gate"         value={snapshot.companion_master_enabled} />
               <CapabilityRow label="Selected wiring"     value={snapshot.selected_companion_wiring} mono />
               <CapabilityRow label="Warmth layer"        value={snapshot.companion_warmth_enabled} />

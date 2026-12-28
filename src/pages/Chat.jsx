@@ -5739,10 +5739,10 @@ export default function Chat() {
                     <PremiumIcon name="sparkle" size="lg" bare className="h-6 w-6 sm:h-7 sm:w-7" />
                   </div>
                   <BotanicalAccent variant="leaves" className="botanical-chat-art" /><h2 data-testid="chat-welcome-title" className="text-foreground mb-1 sm:mb-3 text-base leading-5 sm:text-2xl sm:leading-normal font-semibold tracking-tight">
-                    {t('chat.welcome.title', 'Welcome to Therapy')}
+                    {t('chat.welcome.title', 'Your conversation space')}
                   </h2>
                   <p data-testid="chat-welcome-copy" className="text-muted-foreground mb-2 sm:mb-5 text-xs leading-4 sm:text-sm sm:leading-relaxed">
-                    {t('chat.welcome.message', "This is a safe, judgment-free space. Share what's on your mind, and let's work through it together.")}
+                    {t('chat.welcome.message', "Explore practical CBT tools at your own pace. This AI guide does not replace professional care.")}
                   </p>
                   {(!isConsentResolved || (canUseChatAI && conversationsFetching && !resumeId)) && !showRiskPanel && (
                     <div aria-hidden="true" className="mb-2 h-11 w-full rounded-xl bg-secondary/60" />
@@ -5760,7 +5760,7 @@ export default function Chat() {
                     onClick={startNewConversation} disabled={showRiskPanel || !canUseChatAI || isConversationInitializing} className="bg-primary text-primary-foreground px-5 min-h-[44px] text-sm font-semibold tracking-[0.005em] rounded-xl inline-flex items-center justify-center gap-2 whitespace-normal border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-45 shadow-[var(--shadow-md)] hover:bg-primary hover:shadow-[var(--shadow-lg)] active:bg-primary w-full sm:w-auto">
 
 
-                    {t('chat.welcome.start_session', 'Start Your First Session')}
+                    {t('chat.welcome.start_session', 'Start a conversation')}
                   </Button>
                 </Card>
               </div>

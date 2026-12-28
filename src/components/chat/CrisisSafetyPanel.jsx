@@ -50,7 +50,7 @@ export default function CrisisSafetyPanel({ onDismiss }) {
           {/* Content */}
           <div className="space-y-4 mb-6">
             <p className="text-sm md:text-base leading-relaxed text-center" style={{ color: '#5A7A72' }}>
-              Your message suggests you may be in crisis. This AI companion is not equipped to provide emergency support.
+              Your message suggests you may be in crisis. This AI guide is not equipped to provide emergency support.
             </p>
 
             {/* Resources */}

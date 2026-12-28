@@ -42,7 +42,7 @@ export const additionalLegalCopies = {
     },
     {
       title: 'Antes de empezar', description: 'Revisa estos límites importantes antes de usar el chat de IA.',
-      wellnessTitle: 'Autoayuda, no tratamiento profesional', wellnessBody: 'El acompañante de IA ofrece apoyo de bienestar inspirado en la TCC. No es terapeuta, no diagnostica y no sustituye la atención médica o de salud mental.',
+      wellnessTitle: 'Autoayuda, no tratamiento profesional', wellnessBody: 'La herramienta de IA propone preguntas para reflexionar y ejercicios de autoayuda basados en la TCC. No es terapeuta, no diagnostica y no sustituye la atención médica o de salud mental.',
       aiTitle: 'La IA puede equivocarse', aiBody: 'Las respuestas pueden ser incompletas o inadecuadas. Usa tu criterio y consulta a un profesional cualificado para decisiones clínicas.',
       privacyTitle: 'Tus mensajes se tratan para prestar el chat', privacyBody: 'Mindful Path, Base44 y los proveedores de IA configurados procesan los mensajes. Con el plan actual, Base44 puede usar datos de clientes para entrenar su IA interna. La eliminación completa de conversaciones del proveedor aún no está confirmada. Evita información personal sensible hasta aclarar estos acuerdos y lee el Aviso de privacidad.',
       crisisTitle: 'No es para emergencias', crisisBody: 'Si puedes hacerte daño o dañar a alguien, o estás en peligro inmediato, contacta ahora con los servicios locales de emergencia o crisis.',
@@ -84,7 +84,7 @@ export const additionalLegalCopies = {
     },
     {
       title: 'Avant de commencer', description: 'Veuillez lire ces limites importantes avant d’utiliser le chat IA.',
-      wellnessTitle: 'Auto-assistance, pas un traitement professionnel', wellnessBody: 'Le compagnon IA offre un soutien de bien-être inspiré de la TCC. Il n’est pas thérapeute, ne pose pas de diagnostic et ne remplace pas des soins médicaux ou psychologiques.',
+      wellnessTitle: 'Auto-assistance, pas un traitement professionnel', wellnessBody: 'L’outil d’IA propose des pistes de réflexion et des exercices d’auto-aide inspirés des TCC. Il n’est pas thérapeute, ne pose pas de diagnostic et ne remplace pas des soins médicaux ou psychologiques.',
       aiTitle: 'L’IA peut se tromper', aiBody: 'Les réponses peuvent être incomplètes ou inadaptées. Faites preuve de discernement et consultez un professionnel qualifié pour les décisions cliniques.',
       privacyTitle: 'Vos messages sont traités pour fournir le chat', privacyBody: 'Mindful Path, Base44 et les fournisseurs d’IA configurés traitent les messages. Avec l’offre actuelle, Base44 peut utiliser les données clients pour entraîner son IA interne. L’effacement complet des conversations du prestataire reste non confirmé. Évitez les informations personnelles sensibles jusqu’à clarification et lisez l’Avis de confidentialité.',
       crisisTitle: 'Pas pour les urgences', crisisBody: 'Si vous risquez de vous faire du mal ou d’en faire à quelqu’un, ou êtes en danger immédiat, contactez les services locaux d’urgence ou de crise.',
@@ -126,7 +126,7 @@ export const additionalLegalCopies = {
     },
     {
       title: 'Bevor wir beginnen', description: 'Bitte lesen Sie diese wichtigen Grenzen, bevor Sie den KI-Chat nutzen.',
-      wellnessTitle: 'Selbsthilfe, keine professionelle Behandlung', wellnessBody: 'Der KI-Begleiter bietet CBT-orientierte Unterstützung für das Wohlbefinden. Er ist kein Therapeut, stellt keine Diagnosen und ersetzt keine medizinische oder psychische Versorgung.',
+      wellnessTitle: 'Selbsthilfe, keine professionelle Behandlung', wellnessBody: 'Das KI-Tool schlägt Reflexionsfragen und CBT-Übungen zur Selbsthilfe vor. Es ist kein Therapeut, stellt keine Diagnosen und ersetzt keine medizinische oder psychologische Versorgung.',
       aiTitle: 'KI kann Fehler machen', aiBody: 'Antworten können unvollständig oder ungeeignet sein. Nutzen Sie Ihr Urteilsvermögen und wenden Sie sich bei klinischen Entscheidungen an qualifiziertes Fachpersonal.',
       privacyTitle: 'Ihre Nachrichten werden für den Chat verarbeitet', privacyBody: 'Mindful Path, Base44 und konfigurierte KI-Anbieter verarbeiten Nachrichten. Im aktuellen Tarif kann Base44 Kundendaten für internes KI-Training nutzen. Vollständige Löschung der vom Anbieter verwalteten Gespräche ist noch nicht bestätigt. Vermeiden Sie sensible personenbezogene Informationen bis zur Klärung und lesen Sie den Datenschutzhinweis.',
       crisisTitle: 'Nicht für Notfälle', crisisBody: 'Wenn Sie sich oder andere verletzen könnten oder unmittelbar gefährdet sind, kontaktieren Sie jetzt örtliche Notfall- oder Krisendienste.',
@@ -168,7 +168,7 @@ export const additionalLegalCopies = {
     },
     {
       title: 'Prima di iniziare', description: 'Leggi questi limiti importanti prima di usare la chat IA.',
-      wellnessTitle: 'Auto-aiuto, non trattamento professionale', wellnessBody: 'L’accompagnatore IA offre supporto al benessere ispirato alla CBT. Non è un terapeuta, non formula diagnosi e non sostituisce cure mediche o psicologiche.',
+      wellnessTitle: 'Auto-aiuto, non trattamento professionale', wellnessBody: 'Lo strumento di IA propone domande di riflessione ed esercizi di auto-aiuto basati sulla CBT. Non è un terapeuta, non formula diagnosi e non sostituisce cure mediche o psicologiche.',
       aiTitle: 'L’IA può sbagliare', aiBody: 'Le risposte possono essere incomplete o inadatte. Usa il tuo giudizio e consulta un professionista qualificato per decisioni cliniche.',
       privacyTitle: 'I messaggi vengono trattati per offrire la chat', privacyBody: 'Mindful Path, Base44 e i fornitori di IA configurati elaborano i messaggi. Con il piano attuale, Base44 può usare i dati dei clienti per addestrare la propria IA interna. La cancellazione completa delle conversazioni del fornitore non è ancora confermata. Evita informazioni personali sensibili finché gli accordi non saranno chiariti e leggi l’Informativa sulla privacy.',
       crisisTitle: 'Non per emergenze', crisisBody: 'Se potresti fare del male a te o a qualcuno, o sei in pericolo immediato, contatta subito i servizi locali di emergenza o crisi.',
@@ -210,7 +210,7 @@ export const additionalLegalCopies = {
     },
     {
       title: 'Antes de começar', description: 'Leia estes limites importantes antes de utilizar o chat de IA.',
-      wellnessTitle: 'Autoajuda, não tratamento profissional', wellnessBody: 'O acompanhante de IA oferece apoio ao bem-estar informado pela TCC. Não é terapeuta, não diagnostica e não substitui cuidados médicos ou de saúde mental.',
+      wellnessTitle: 'Autoajuda, não tratamento profissional', wellnessBody: 'A ferramenta de IA sugere perguntas para reflexão e exercícios de autoajuda baseados na TCC. Não é terapeuta, não diagnostica e não substitui cuidados médicos ou de saúde mental.',
       aiTitle: 'A IA pode errar', aiBody: 'As respostas podem ser incompletas ou inadequadas. Use o seu discernimento e consulte um profissional qualificado para decisões clínicas.',
       privacyTitle: 'As mensagens são tratadas para prestar o chat', privacyBody: 'O Mindful Path, o Base44 e os fornecedores de IA configurados processam mensagens. No plano atual, o Base44 pode usar dados de clientes para treino interno de IA. A eliminação completa das conversas do fornecedor ainda não foi confirmada. Evite informações pessoais sensíveis até esclarecer estes acordos e leia o Aviso de privacidade.',
       crisisTitle: 'Não se destina a emergências', crisisBody: 'Se puder magoar-se ou magoar alguém, ou estiver em perigo imediato, contacte já os serviços locais de emergência ou crise.',

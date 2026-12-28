@@ -70,7 +70,7 @@ export default function AiCompanion() {
             agent_name: 'ai_coach',
             tool_configs: ACTIVE_AI_COMPANION_WIRING.tool_configs,
             metadata: {
-              name: 'AI Companion Chat',
+              name: 'Archived AI chat',
               type: 'companion',
               persistent: true,
               memory_context: memoryContext,
@@ -184,7 +184,7 @@ export default function AiCompanion() {
                 <Brain className="w-5 h-5 text-white" />
               </div>
               <div>
-                <p className="font-semibold text-gray-800">AI Companion</p>
+                <p className="font-semibold text-gray-800">Archived AI chat</p>
                 <p className="text-xs text-gray-500">Click to expand</p>
               </div>
             </div>
@@ -197,7 +197,7 @@ export default function AiCompanion() {
                 setIsMinimized(false);
               }}
               className="flex-shrink-0"
-              aria-label="Close AI Companion"
+              aria-label="Close archived AI chat"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -222,8 +222,8 @@ export default function AiCompanion() {
               <Brain className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h3 className="font-semibold text-white">AI Companion</h3>
-              <p className="text-xs text-white/80">Always here to help</p>
+              <h3 className="font-semibold text-white">Archived AI chat</h3>
+              <p className="text-xs text-white/80">Previous conversations</p>
             </div>
           </div>
           <div className="flex gap-1">
@@ -232,7 +232,7 @@ export default function AiCompanion() {
               size="icon"
               onClick={() => setIsMinimized(true)}
               className="text-white hover:bg-white/20"
-              aria-label="Minimize AI Companion"
+              aria-label="Minimize archived AI chat"
              mobileLabelKey="minimize">
               <MinusCircle className="w-4 h-4" />
             </Button>
@@ -244,7 +244,7 @@ export default function AiCompanion() {
                 setIsMinimized(false);
               }}
               className="text-white hover:bg-white/20"
-              aria-label="Close AI Companion"
+              aria-label="Close archived AI chat"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -261,9 +261,9 @@ export default function AiCompanion() {
                 className="text-center py-8"
               >
                 <Sparkles className="w-12 h-12 text-purple-400 mx-auto mb-3" />
-                <h4 className="font-semibold text-gray-800 mb-2">Hello! I'm here for you</h4>
+                <h4 className="font-semibold text-gray-800 mb-2">This chat is archived</h4>
                 <p className="text-sm text-gray-600 mb-4">
-                  I can help with your wellness journey, answer questions, or just listen.
+                  For new exercises, use the CBT Guide.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   {quickPrompts.map((prompt, i) => (
@@ -368,7 +368,7 @@ export default function AiCompanion() {
             </Button>
           </div>
           <p className="text-xs text-gray-500 mt-2 text-center">
-            I remember our conversations and your wellness journey
+            This assistant is no longer available.
           </p>
         </div>
       </Card>

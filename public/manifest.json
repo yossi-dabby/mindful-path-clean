@@ -1,7 +1,7 @@
 {
   "name": "Mindful Path",
   "short_name": "Mindful Path",
-  "description": "Your personal mental wellness companion for mindfulness, journaling, and guided coaching.",
+  "description": "Track your mood, keep a journal and practise mindfulness and CBT exercises with AI guidance.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

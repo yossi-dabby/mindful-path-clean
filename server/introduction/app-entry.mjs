@@ -47,8 +47,7 @@ export const ENTRY_CSS = `
 .entry .lede{margin-block:18px 24px}
 .entry-access{display:flex;align-items:flex-start;gap:10px;margin:20px 0 0;max-width:56ch;font-size:15px;color:var(--deep)}
 .entry-access svg{flex:none;margin-block-start:2px}
-.entry-art{background:linear-gradient(135deg,#e2f0e9,#fcf3d9);border:1px solid var(--line);border-radius:32px;padding:clamp(20px,3vw,46px);position:relative;isolation:isolate}
-.entry-art::before{content:"";position:absolute;inset:0;z-index:-1;background:url('/art/botanical/landscape.svg') center bottom/cover no-repeat;border-radius:inherit}
+.entry-art{background:url('/art/botanical/landscape.svg') center bottom/cover no-repeat,linear-gradient(135deg,#e2f0e9,#fcf3d9);border:1px solid var(--line);border-radius:32px;padding:clamp(20px,3vw,46px)}
 .entry-paper{background:var(--white);padding:clamp(22px,2.5vw,36px);border-radius:8px 24px 24px 8px;box-shadow:0 14px 36px #183c3421;border-inline-start:7px solid #387268}
 [dir=rtl] .entry-paper{border-radius:24px 8px 8px 24px}
 .entry-art h2{display:flex;align-items:center;gap:12px;font-size:21px;margin:0 0 18px}

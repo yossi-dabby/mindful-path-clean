@@ -5,6 +5,10 @@ export async function prepareShared(page,language='en',theme='light',role='user'
  const user={id:'test-user-123',email:'test@example.com',full_name:language==='he'?'משתמש דוגמה בלבד ABC 123':'Synthetic QA user אבג 123',role,onboarding_completed:true,preferences:{language,theme:'default',notifications:{dailyReminders:false},emailNotifications:{emailCritical:true},data_retention_days:365,dashboardLayout:'default',keep:'preserve-synthetic-preference'}};
  const profileWrites=[];const calls=[];
  await page.route(/\/entities\/User\/(?:me|test-user-123)(?:\?|$)/,async route=>{
+  // Stage 6 exercises the guest registration form, then signed-in settings.
+  if (route.request().method() === 'GET' && new URL(page.url()).pathname === '/register') {
+   return route.fulfill({status: 401, json: {message: 'Unauthenticated'}});
+  }
   if(route.request().method()!=='GET'){const body=route.request().postDataJSON();profileWrites.push(body);Object.assign(user,body);}
   return route.fulfill({json:user});
  });

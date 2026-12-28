@@ -11,9 +11,8 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import AuthLayout from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/SocialAuthButtons";
 import { toast } from "@/components/ui/use-toast";
-import { safeReturnTo } from "@/lib/authReturnTo";
 
-export default function Register() {
+export default function Register({ returnTo = "/" }) {
   const { t, i18n } = useTranslation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,6 +22,7 @@ export default function Register() {
   const [resending,setResending]=useState(false);
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
+  const loginTo = "/login" + (returnTo !== "/" ? "?returnTo=" + encodeURIComponent(returnTo) : "");
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -49,15 +49,14 @@ export default function Register() {
     setLoading(true);
     try {
       const result = await base44.auth.verifyOtp({ email: email.trim(), otpCode });
-      const returnTo = safeReturnTo();
       if (!result?.access_token || typeof result.access_token !== 'string' || !result.access_token.trim()) {
         // A verified email without a session token is not a signed-in account.
         // Do not enter protected routes under a possibly older session.
-        window.location.href = "/login" + (returnTo !== "/" ? "?returnTo=" + encodeURIComponent(returnTo) : "");
+        window.location.replace(loginTo);
         return;
       }
       base44.auth.setToken(result.access_token);
-      window.location.href = returnTo;
+      window.location.replace(returnTo);
     } catch {
       setError(t("auth.otp.invalid"));
     } finally {
@@ -77,9 +76,16 @@ export default function Register() {
     } finally { setResending(false); }
   };
 
+  const loginLink = !loading && !resending && (
+    <>
+      {t("auth.register.has_account")}{" "}
+      <Link to={loginTo} className="font-semibold text-primary hover:underline">{t("auth.register.login")}</Link>
+    </>
+  );
+
   if (showOtp) {
     return (
-      <AuthLayout icon={Mail} title={t("auth.otp.title")} subtitle={t("auth.otp.subtitle", { email })}>
+      <AuthLayout icon={Mail} title={t("auth.otp.title")} subtitle={t("auth.otp.subtitle", { email })} footer={loginLink}>
         {error && <div role="alert" className="mb-4 rounded-2xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
         <div className="mb-6 flex justify-center" dir="ltr">
           <InputOTP aria-label={t("stage6.otp_code")} inputMode="numeric" pattern="[0-9]*" disabled={loading || resending} maxLength={6} value={otpCode} onChange={setOtpCode} autoFocus autoComplete="one-time-code">
@@ -100,19 +106,12 @@ export default function Register() {
     );
   }
 
-  const loginTo = "/login" + (safeReturnTo() !== "/" ? "?returnTo=" + encodeURIComponent(safeReturnTo()) : "");
-
   return (
     <AuthLayout
       icon={UserPlus}
       title={t("auth.register.title")}
       subtitle={t("auth.register.subtitle")}
-      footer={
-        <>
-          {t("auth.register.has_account")}{" "}
-          <Link to={loginTo} className="font-semibold text-primary hover:underline">{t("auth.register.login")}</Link>
-        </>
-      }
+      footer={loginLink}
     >
       <p data-testid="register-age-notice" className="mb-4 text-sm leading-5 text-muted-foreground">{t('age_gate.message')}</p>
       <SocialAuthButtons />

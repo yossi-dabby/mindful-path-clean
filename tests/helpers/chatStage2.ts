@@ -48,6 +48,9 @@ export async function openStage2Conversation(page:Page, width:number) {
   const root=page.getByTestId('chat-root');
   const toggle=width<1280?root.locator('button').filter({has:page.locator('svg.lucide-menu')}):root.locator('button').filter({has:page.locator('svg.lucide-panel-left-open')});
   await toggle.click(); await page.getByRole('button',{name:/^QA stage 2 conversation/}).click();
+  // The history is loaded separately from the chat shell. Wait for the log
+  // to become accessible after the narrow sidebar closes, then verify its content.
+  await expect(page.getByRole('log')).toBeVisible({timeout:20000});
   await expect(page.getByRole('log')).toContainText('One small step is enough.');
 }
 

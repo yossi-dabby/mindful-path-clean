@@ -1,3 +1,4 @@
+import { useReminderDraft } from '@/components/practice/useReminderDraft';
 import { isJournalPractice } from '@/lib/goalReminderForm';
 import { activeHomePractice } from '@/lib/practiceDevice';
 import { HomePracticeNotice, useActiveHomePractice } from '@/components/practice/PracticeReminder';
@@ -21,8 +22,8 @@ export default function ReminderManager({ onClose }) {
   const { user } = useAuth();
   const homeActive = useActiveHomePractice(user?.id);
   const [duplicate, setDuplicate] = useState(false);
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [editingReminder, setEditingReminder] = useState(null);
+  const { time } = useMemberOptions();
+  const { draft: formData, begin, setDraft: setFormData, requestExit, confirmation } = useReminderDraft();
   const queryClient = useQueryClient();
 
   const userQuery = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me(), staleTime: 300000 });
@@ -66,11 +67,27 @@ export default function ReminderManager({ onClose }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['journalReminders'] })
   });
 
+  const closeDraft = () => {
+    setDuplicate(false);
+    begin(null);
+  };
+  const saveMutation = useMutation({
+    mutationFn: data => data.id ? base44.entities.JournalReminder.update(data.id, data) : base44.entities.JournalReminder.create(data),
+    onSuccess: closeDraft,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['journalReminders'] })
+  });
+  const requestClose = () => {
+    if (!saveMutation.isPending) requestExit(onClose);
+  };
+  const openDraft = value => {
+    saveMutation.reset();
+    begin(value);
+  };
   const reminders = Array.isArray(remindersQuery.data) ? remindersQuery.data : [];
   const isLoading = userQuery.isLoading || remindersQuery.isLoading;
 
   return (
-    <PremiumDialog localEscape onClose={onClose} label={t('journal_ui.reminders.title')} className="journal-dialog fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+    <PremiumDialog localEscape={!confirmation} onClose={requestClose} label={t('journal_ui.reminders.title')} className="journal-dialog fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog" aria-modal="true" aria-labelledby="journal-reminders-title" aria-describedby="journal-reminders-description">
       <Card className="my-0 flex max-h-[100dvh] w-full max-w-2xl flex-col overflow-hidden rounded-b-none rounded-t-[28px] border-border/70 bg-[hsl(var(--card)/0.97)] shadow-2xl sm:my-8 sm:max-h-[calc(100dvh-4rem)] sm:rounded-[28px]">
         <CardHeader className="shrink-0 border-b border-border bg-secondary/70 p-4 sm:p-6">
@@ -81,17 +98,17 @@ export default function ReminderManager({ onClose }) {
               </CardTitle>
               <p id="journal-reminders-description" className="mt-1 text-sm text-muted-foreground">{t('journal_ui.reminders.description')}</p>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose} className="min-h-11 min-w-11 rounded-full" aria-label={t('journal_ui.common.close_aria')}>
+            <Button variant="ghost" size="icon" onClick={requestClose} className="min-h-11 min-w-11 rounded-full" aria-label={t('journal_ui.common.close_aria')}>
               <X className="h-5 w-5" />
             </Button>
           </div>
         </CardHeader>
         <CardContent className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+var(--sab,0px))] sm:p-6">
           {(toggleActiveMutation.isError || deleteReminderMutation.isError) && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-foreground">{t('journal_ui.reminders.action_error')}</p>}
-          {!showCreateForm && !editingReminder ? (
+          {!formData ? (
             <div className="space-y-4">
               {duplicate && homeActive && <HomePracticeNotice id="journal-home-conflict" />}
-              <Button onClick={() => setShowCreateForm(true)} className="min-h-12 w-full rounded-2xl bg-primary text-primary-foreground hover:bg-primary">
+              <Button onClick={() => openDraft({ title: '', entry_type: 'any', frequency: 'daily', time, message: '', active: true })} className="min-h-12 w-full rounded-2xl bg-primary text-primary-foreground hover:bg-primary">
                 <Plus className="h-4 w-4" />{t('journal_ui.reminders.create')}
               </Button>
               {userQuery.isError || remindersQuery.isError ? (
@@ -134,7 +151,7 @@ export default function ReminderManager({ onClose }) {
                               if (!conflicts({ ...reminder, active })) toggleActiveMutation.mutate({ id: reminder.id, active });
                             }}
                               aria-label={t('journal_ui.reminders.active_aria', { title: reminder.title })} />
-                            <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" onClick={() => setEditingReminder(reminder)}
+                            <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" onClick={() => openDraft(reminder)}
                               aria-label={t('journal_ui.common.edit_aria', { item: t('journal_ui.reminders.item') })} mobileLabelKey="edit"><Edit className="h-4 w-4" /></Button>
                             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full text-red-600" onClick={() => {
                               if (window.confirm(t('journal_ui.reminders.delete_confirm'))) deleteReminderMutation.mutate(reminder.id);
@@ -148,30 +165,18 @@ export default function ReminderManager({ onClose }) {
               )}
             </div>
           ) : (
-            <ReminderForm reminder={editingReminder} t={t} homeActive={homeActive} conflicts={conflicts}
-              onClose={() => { setDuplicate(false); setShowCreateForm(false); setEditingReminder(null); }}
-              onSuccess={() => {
-                queryClient.invalidateQueries({ queryKey: ['journalReminders'] });
-                setShowCreateForm(false);
-                setEditingReminder(null);
-              }} />
+            <ReminderForm formData={formData} setFormData={setFormData} saveMutation={saveMutation}
+              t={t} homeActive={homeActive} conflicts={conflicts} onClose={() => requestExit(closeDraft)} />
           )}
         </CardContent>
       </Card>
+      {confirmation}
     </PremiumDialog>
   );
 }
 
-function ReminderForm({ reminder, onClose, onSuccess, t, homeActive, conflicts }) {
-  const queryClient = useQueryClient();
-  const { time } = useMemberOptions();
-  const [formData, setFormData] = useState(reminder || { title: '', entry_type: 'any', frequency: 'daily', time, message: '', active: true });
+function ReminderForm({ formData, setFormData, saveMutation, onClose, t, homeActive, conflicts }) {
   const homeConflict = homeActive && formData.active === true && isJournalPractice(formData);
-  const saveMutation = useMutation({
-    mutationFn: (data) => reminder ? base44.entities.JournalReminder.update(reminder.id, data) : base44.entities.JournalReminder.create(data),
-    onSuccess,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['journalReminders'] })
-  });
   const typeOptions = [
     { value: 'any', label: t('journal_ui.reminders.any') },
     ...['cbt_standard', 'gratitude', 'anxiety_log', 'mood_journal'].map((value) => ({ value, label: t(`journal.filters.entry_types.${value}`) }))
@@ -179,45 +184,47 @@ function ReminderForm({ reminder, onClose, onSuccess, t, homeActive, conflicts }
   const frequencyOptions = ['daily', 'weekly'].map((value) => ({ value, label: t(`journal_ui.reminders.${value}`) }));
 
   return (
-    <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); if (!conflicts(formData)) saveMutation.mutate(formData); }}>
-      <div>
-        <label htmlFor="journal-reminder-title" className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.title_label')}</label>
-        <Input id="journal-reminder-title" value={formData.title} onChange={(event) => setFormData({ ...formData, title: event.target.value })}
-          aria-describedby={homeConflict ? 'journal-home-conflict' : undefined}
-          placeholder={t('journal_ui.reminders.title_placeholder')} className="h-12 rounded-xl" autoFocus />
-      </div>
-      {homeConflict && <HomePracticeNotice id="journal-home-conflict" />}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <form onSubmit={(event) => { event.preventDefault(); if (!saveMutation.isPending && !conflicts(formData)) saveMutation.mutate(formData); }}>
+      <fieldset disabled={saveMutation.isPending} className="min-w-0 space-y-5">
         <div>
-          <label className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.type')}</label>
-          <BottomSheetSelect autoFocus value={formData.entry_type} onValueChange={(entry_type) => setFormData({ ...formData, entry_type })}
-            options={typeOptions} title={t('journal_ui.reminders.type')} />
+          <label htmlFor="journal-reminder-title" className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.title_label')}</label>
+          <Input id="journal-reminder-title" value={formData.title} onChange={(event) => setFormData({ ...formData, title: event.target.value })}
+            aria-describedby={homeConflict ? 'journal-home-conflict' : undefined}
+            placeholder={t('journal_ui.reminders.title_placeholder')} className="h-12 rounded-xl" autoFocus />
+        </div>
+        {homeConflict && <HomePracticeNotice id="journal-home-conflict" />}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.type')}</label>
+            <BottomSheetSelect autoFocus value={formData.entry_type} onValueChange={(entry_type) => setFormData({ ...formData, entry_type })}
+              options={typeOptions} title={t('journal_ui.reminders.type')} />
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.frequency')}</label>
+            <BottomSheetSelect autoFocus value={formData.frequency} onValueChange={(frequency) => setFormData({ ...formData, frequency })}
+              options={frequencyOptions} title={t('journal_ui.reminders.frequency')} />
+          </div>
         </div>
         <div>
-          <label className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.frequency')}</label>
-          <BottomSheetSelect autoFocus value={formData.frequency} onValueChange={(frequency) => setFormData({ ...formData, frequency })}
-            options={frequencyOptions} title={t('journal_ui.reminders.frequency')} />
+          <label htmlFor="journal-reminder-time" className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.time')}</label>
+          <Input id="journal-reminder-time" type="time" value={formData.time} onChange={(event) => setFormData({ ...formData, time: event.target.value })}
+            className="h-12 rounded-xl" />
         </div>
-      </div>
-      <div>
-        <label htmlFor="journal-reminder-time" className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.time')}</label>
-        <Input id="journal-reminder-time" type="time" value={formData.time} onChange={(event) => setFormData({ ...formData, time: event.target.value })}
-          className="h-12 rounded-xl" />
-      </div>
-      <div>
-        <label htmlFor="journal-reminder-message" className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.message')}</label>
-        <Input id="journal-reminder-message" value={formData.message} onChange={(event) => setFormData({ ...formData, message: event.target.value })}
-          placeholder={t('journal_ui.reminders.message_placeholder')} className="h-12 rounded-xl" />
-      </div>
-      {saveMutation.isError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-foreground">{t('journal_ui.reminders.save_error')}</p>}
-      <div className="flex flex-col-reverse gap-3 sm:flex-row">
-        <Button type="button" onClick={onClose} variant="outline" className="min-h-12 flex-1 rounded-xl">{t('journal_ui.common.cancel')}</Button>
-        <Button type="submit" disabled={homeConflict || !formData.title.trim() || !formData.time || saveMutation.isPending}
-          aria-describedby={homeConflict ? 'journal-home-conflict' : undefined}
-          className="min-h-12 flex-1 rounded-xl bg-primary text-primary-foreground hover:bg-primary">
-          {saveMutation.isPending ? t('journal_ui.common.saving') : reminder ? t('journal_ui.common.update') : t('journal_ui.common.create')}
-        </Button>
-      </div>
+        <div>
+          <label htmlFor="journal-reminder-message" className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.message')}</label>
+          <Input id="journal-reminder-message" value={formData.message} onChange={(event) => setFormData({ ...formData, message: event.target.value })}
+            placeholder={t('journal_ui.reminders.message_placeholder')} className="h-12 rounded-xl" />
+        </div>
+        {saveMutation.isError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-foreground">{t('journal_ui.reminders.save_error')}</p>}
+        <div className="flex flex-col-reverse gap-3 sm:flex-row">
+          <Button type="button" onClick={onClose} variant="outline" className="min-h-12 flex-1 rounded-xl">{t('journal_ui.common.cancel')}</Button>
+          <Button type="submit" disabled={homeConflict || !formData.title.trim() || !formData.time || saveMutation.isPending}
+            aria-describedby={homeConflict ? 'journal-home-conflict' : undefined}
+            className="min-h-12 flex-1 rounded-xl bg-primary text-primary-foreground hover:bg-primary">
+            {saveMutation.isPending ? t('journal_ui.common.saving') : formData.id ? t('journal_ui.common.update') : t('journal_ui.common.create')}
+          </Button>
+        </div>
+      </fieldset>
     </form>
   );
 }

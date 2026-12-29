@@ -1,5 +1,7 @@
 export const practiceText = {
   he: {
+    unsaved: 'יש שינויים שטרם נשמרו', leaveQuestion: 'האם לצאת ללא שמירה?',
+    keepEditing: 'המשך עריכה', discard: 'יציאה ללא שמירה',
     offer: 'לקבוע זמן לתרגול יומי?', title: 'תזכורת לתרגול במסך הבית',
     phoneTitle: 'תזכורת לתרגול בטלפון', phoneTime: 'שעת ההתראה',
     phoneActive: 'התראה פעילה בכל יום בשעה',
@@ -18,6 +20,8 @@ export const practiceText = {
     error: 'לא ניתן לאשר את השינוי כרגע. אפשר לנסות שוב.',
   },
   en: {
+    unsaved: 'You have unsaved changes', leaveQuestion: 'Leave without saving?',
+    keepEditing: 'Keep editing', discard: 'Leave without saving',
     offer: 'Make time for daily practice?', title: 'Practice reminder on Home',
     phoneTitle: 'Practice reminder on this phone', phoneTime: 'Phone alert time',
     phoneActive: 'Daily alert set for',
@@ -36,6 +40,8 @@ export const practiceText = {
     error: 'Could not confirm the change. Please try again.',
   },
   es: {
+    unsaved: 'Hay cambios sin guardar', leaveQuestion: '¿Salir sin guardar?',
+    keepEditing: 'Seguir editando', discard: 'Salir sin guardar',
     offer: '¿Reservamos un momento para mañana?', title: 'Aviso de práctica en Inicio',
     phoneTitle: 'Aviso de práctica en el teléfono', phoneTime: 'Hora del aviso',
     phoneActive: 'Aviso diario a las',
@@ -54,6 +60,8 @@ export const practiceText = {
     error: 'No se pudo confirmar el cambio. Inténtalo de nuevo.',
   },
   fr: {
+    unsaved: 'Modifications non enregistrées', leaveQuestion: 'Quitter sans enregistrer ?',
+    keepEditing: 'Continuer à modifier', discard: 'Quitter sans enregistrer',
     offer: 'Un moment pour vous demain ?', title: 'Rappel de pratique sur l’accueil',
     phoneTitle: 'Rappel de pratique sur le téléphone', phoneTime: 'Heure de la notification',
     phoneActive: 'Notification quotidienne à',
@@ -72,6 +80,8 @@ export const practiceText = {
     error: 'Modification non confirmée. Veuillez réessayer.',
   },
   de: {
+    unsaved: 'Ungespeicherte Änderungen', leaveQuestion: 'Ohne Speichern verlassen?',
+    keepEditing: 'Weiter bearbeiten', discard: 'Ohne Speichern verlassen',
     offer: 'Morgen wieder Zeit für dich?', title: 'Übungserinnerung auf der Startseite',
     phoneTitle: 'Übungserinnerung auf dem Handy', phoneTime: 'Uhrzeit der Mitteilung',
     phoneActive: 'Tägliche Mitteilung um',
@@ -90,6 +100,8 @@ export const practiceText = {
     error: 'Änderung nicht bestätigt. Bitte erneut versuchen.',
   },
   it: {
+    unsaved: 'Modifiche non salvate', leaveQuestion: 'Uscire senza salvare?',
+    keepEditing: 'Continua a modificare', discard: 'Esci senza salvare',
     offer: 'Un momento per te anche domani?', title: 'Promemoria per la pratica nella home',
     phoneTitle: 'Promemoria per la pratica sul telefono', phoneTime: 'Ora della notifica',
     phoneActive: 'Notifica giornaliera alle',
@@ -108,6 +120,8 @@ export const practiceText = {
     error: 'Modifica non confermata. Riprova.',
   },
   pt: {
+    unsaved: 'Alterações não guardadas', leaveQuestion: 'Sair sem guardar?',
+    keepEditing: 'Continuar a editar', discard: 'Sair sem guardar',
     offer: 'Reservar um momento para amanhã?', title: 'Lembrete de prática na tela inicial',
     phoneTitle: 'Lembrete de prática no telefone', phoneTime: 'Horário da notificação',
     phoneActive: 'Notificação diária às',

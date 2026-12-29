@@ -4,6 +4,10 @@ import { applyStarterPathUiTranslations } from '../../src/components/i18n/starte
 
 const languages = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 const requiredPaths = [
+  'starter_path.previous_takeaways',
+  'starter_path.day_takeaway',
+  'starter_path.clear_takeaways',
+  'starter_path.takeaway_unconfirmed',
   'starter_path.premium.badge',
   'starter_path.premium.panel_label',
   'starter_path.premium.heading_new',

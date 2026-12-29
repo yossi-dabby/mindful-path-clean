@@ -29,7 +29,7 @@ for (const language of ['en','he']) for (const width of [360,768,1440]) {
         await frequency.press('Tab');
         expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
       }
-      await closeJournalDialog(page,opener);
+      await closeJournalDialog(page,opener,name === names[1] ? language : undefined);
     }
   });
 }

@@ -139,6 +139,9 @@ test.describe('a matching daily reminder is off', () => {
       await open();
       await request();
       await page.getByTestId('goal-reminder-cancel').click();
+      await page.getByRole('alertdialog').getByRole('button', { name: english ? 'Leave without saving' : 'יציאה ללא שמירה' }).click();
+      await expect(shortcut).toBeVisible();
+      expect(changes()).toHaveLength(0);
       expect(db.GoalReminder).toEqual([original]);
       await page.reload();
       await open();

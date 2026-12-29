@@ -300,7 +300,7 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
                         </div>
                         <div>
                           <p className="font-semibold text-primary">{t('starter_path.premium.protected_title')}</p>
-                          <p className="mt-1 text-xs leading-5 text-muted-foreground">{t('starter_path.premium.protected_note')}</p>
+                          <p className="mt-1 text-xs leading-5 text-muted-foreground">{t('starter_path.premium.protected_note')} {t('starter_path.clear_takeaways')}</p>
                         </div>
                       </div>
                     </aside>
@@ -380,7 +380,7 @@ export default function StarterPathQuickAction({ onWatchVideo }) {
             </div>
             <AlertDialogTitle className="text-xl text-foreground">{t('starter_path.premium.reset_title')}</AlertDialogTitle>
             <AlertDialogDescription className="text-sm leading-6 text-muted-foreground">
-              {t('starter_path.premium.reset_description')}
+              {t('starter_path.premium.reset_description')} {t('starter_path.clear_takeaways')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:space-x-0">

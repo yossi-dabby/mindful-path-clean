@@ -114,9 +114,17 @@ export async function journalDialogFits(page: Page) {
   return dialog;
 }
 
-export async function closeJournalDialog(page: Page, opener?: Locator) {
+export async function closeJournalDialog(page: Page, opener?: Locator, discardReminderIn?: string) {
   await expect.poll(()=>page.getByRole('dialog').evaluate(el=>el.contains(document.activeElement))).toBe(true);
-  await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  if (discardReminderIn) {
+    const prompt = page.getByRole('alertdialog');
+    const he = discardReminderIn === 'he';
+    await expect(prompt.getByRole('button', { name: he ? 'המשך עריכה' : 'Keep editing' })).toBeFocused();
+    await prompt.getByRole('button', { name: he ? 'יציאה ללא שמירה' : 'Leave without saving' }).click();
+    await expect(prompt).toHaveCount(0);
+  }
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   if (opener) await expect(opener).toBeFocused();
 }
 

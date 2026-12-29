@@ -80,7 +80,8 @@ function ReminderForm({ user, finish = null }) {
         return saveDevice(id, next, copy.body, isQueryCacheOwner);
       });
       if (result === 'saved' && finish) finish('accepted');
-      setStatus(result);
+      // Announce the persisted schedule itself, including after a reload or a cross-tab change.
+      setStatus(result === 'saved' ? '' : result);
     } catch { setStatus('error'); }
     finally { saving.current = false; }
   }
@@ -89,17 +90,20 @@ function ReminderForm({ user, finish = null }) {
     <div className="space-y-4">
       {finish ? <DialogDescription>{info}</DialogDescription> :
         <p className="text-sm text-muted-foreground">{info}</p>}
-      {nativePractice() && enabled && (
-        <p className="text-sm font-semibold" data-testid="practice-phone-scheduled">
-          {copy.phoneActive} <bdi dir="ltr">{time}</bdi>
-        </p>
+      {!finish && (
+        <div role="status" aria-atomic="true" className="space-y-2 text-sm">
+          <p className="font-semibold" data-testid={enabled && nativePractice() ? 'practice-phone-scheduled' : undefined}>
+            {enabled ? <>{nativePractice() ? copy.phoneActive : copy.webActive} <bdi dir="ltr">{time}</bdi></> : copy.inactive}
+          </p>
+          {status === 'tested' && <p>{copy.tested}</p>}
+        </div>
       )}
       <label className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
         {nativePractice() ? copy.phoneTime : copy.time}
         <Input id={finish ? 'offer-practice-time' : 'settings-practice-time'} type="time" dir="auto" style={{ direction: 'ltr' }} className="min-h-11 w-36 max-w-full" value={value}
           disabled={busy} onChange={event => { setValue(event.target.value); setStatus(''); }} />
       </label>
-      {status && !busy && <p className="text-sm" role={status === 'saved' || status === 'tested' ? 'status' : 'alert'}>{copy[status]}</p>}
+      {status && !busy && status !== 'tested' && <p className="text-sm" role="alert">{copy[status]}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="button" className="min-h-11 h-auto whitespace-normal" disabled={busy || !validTime(value)}
           onClick={() => save(value)}>{enabled ? copy.edit : copy.save}</Button>

@@ -217,6 +217,8 @@ for (const platform of ['android', 'ios']) {
     await settings.getByRole('button', { name: 'Turn off' }).click();
     await expect.poll(async () => (await device()).pending).toEqual([{ id: 87 }]);
     await expect(settings.getByTestId('practice-phone-scheduled')).toHaveCount(0);
+    await expect(settings.getByRole('status')).toHaveText('Practice reminder is off.');
+    await expect(settings).not.toContainText('Saved');
     expect(user).toMatchObject({ preferences: original });
     expect(writes.filter(w => /Reminder|Notification/.test(w.entity))).toEqual([]);
   });
@@ -290,5 +292,51 @@ for (const [language, label] of Object.entries({
       direction: getComputedStyle(el).direction,
     }));
     expect(metrics).toEqual({ fits: true, direction: language === 'he' ? 'rtl' : 'ltr' });
+  });
+}
+
+for (const language of ['en', 'he']) {
+  const he = language === 'he';
+  test('Home practice shows the saved state through editing, reload and cancellation in ' + language, async ({ page }) => {
+    const { user } = await preparePathStage3(page, { language, populated: false });
+    const off = he ? 'התזכורת לתרגול כבויה.' : 'Practice reminder is off.';
+    const on = he ? 'התזכורת פעילה בכל יום משעה ' : 'Daily reminder on Home from ';
+    const card = page.getByTestId('practice-settings');
+    const status = card.getByRole('status');
+    const clock = card.locator('input[type="time"]');
+    const set = card.getByRole('button', { name: he ? 'הפעלת תזכורת' : 'Set reminder', exact: true });
+    await page.goto('/Settings#settings-notifications');
+    await expect(status).toHaveText(off);
+    const enabledChannels = page.getByTestId('notification-settings').getByRole('switch', { checked: true, disabled: false });
+    await expect(enabledChannels).toHaveCount(0);
+    await expect(clock).toHaveValue('09:00');
+    await clock.fill('18:35');
+    await set.click();
+    await expect(status).toHaveText(on + '18:35');
+    await clock.fill('08:30');
+    await expect(status).toHaveText(on + '18:35');
+    await card.getByRole('button', { name: he ? 'עדכון השעה' : 'Update time' }).click();
+    await expect(status).toHaveText(on + '08:30');
+    await page.reload();
+    await expect(status).toHaveText(on + '08:30');
+    await expect(clock).toHaveValue('08:30');
+    await card.getByRole('button', { name: he ? 'כיבוי' : 'Turn off', exact: true }).click();
+    await expect(status).toHaveText(off);
+    await expect(card).not.toContainText(he ? 'השינוי נשמר' : 'Saved');
+    await expect(set).toBeEnabled();
+    await page.reload();
+    await expect(status).toHaveText(off);
+    await expect(set).toBeEnabled();
+    await expect(page.locator('#daily-reminder-time')).toHaveValue('09:00');
+    expect((await state(page)).time).toBeNull();
+    await expect(enabledChannels).toHaveCount(0);
+    expect(user).not.toHaveProperty('preferences');
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(23, 59);
+    await page.clock.setFixedTime(tomorrow);
+    await page.goto('/Home');
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    await expect(page.getByTestId('practice-due')).toHaveCount(0);
   });
 }

@@ -79,7 +79,74 @@ export function localizedExercise(value, language, day) {
   return exercise;
 }
 
+// These short prompts are local to the completion screen. A malformed response
+// should never expose a tool payload or require resending the member’s answer.
+const dailyTakeaways = {
+  he: hebrewDays.map(item => item.takeaway),
+  en: [
+    'Name one feeling you noticed today and the thought that went with it.',
+    'When your mood changes, pause and notice the first thought that comes to mind.',
+    'Look for a thought that came up in two different situations.',
+    'Before responding, pause and consider one other way to reply.',
+    'Try describing a difficult moment in a way that fits all the facts.',
+    'After trying a new response, compare what you expected with what happened.',
+    'Choose one practice from this week and a time to try it again.',
+  ],
+  es: [
+    'Pon nombre a una emoción de hoy y al pensamiento que la acompañó.',
+    'Cuando cambie tu ánimo, fíjate en el primer pensamiento que surja.',
+    'Busca un pensamiento que se haya repetido en dos situaciones distintas.',
+    'Antes de responder, haz una pausa y piensa en otra forma de hacerlo.',
+    'Prueba a describir un momento difícil teniendo en cuenta todos los hechos.',
+    'Después de probar una respuesta nueva, compara lo que esperabas con lo que pasó.',
+    'Elige una práctica de esta semana y un momento para repetirla.',
+  ],
+  fr: [
+    'Nommez une émotion ressentie aujourd’hui et la pensée qui l’accompagnait.',
+    'Quand votre humeur change, remarquez la première pensée qui vous vient.',
+    'Repérez une pensée qui est revenue dans deux situations différentes.',
+    'Avant de répondre, faites une pause et envisagez une autre réponse.',
+    'Essayez de décrire un moment difficile en tenant compte de tous les faits.',
+    'Après avoir essayé une nouvelle réaction, comparez vos attentes à ce qui s’est passé.',
+    'Choisissez un exercice de cette semaine et un moment pour le refaire.',
+  ],
+  de: [
+    'Benenne ein Gefühl von heute und den Gedanken, der es begleitet hat.',
+    'Achte beim nächsten Stimmungswechsel auf deinen ersten Gedanken.',
+    'Finde einen Gedanken, der in zwei verschiedenen Situationen aufgetaucht ist.',
+    'Halte vor deiner Antwort kurz inne und überlege, wie du noch reagieren könntest.',
+    'Beschreibe einen schwierigen Moment und berücksichtige dabei alle Fakten.',
+    'Vergleiche nach einer neuen Reaktion deine Erwartungen mit dem tatsächlichen Verlauf.',
+    'Wähle eine Übung dieser Woche und einen Zeitpunkt, um sie zu wiederholen.',
+  ],
+  it: [
+    'Dai un nome a un’emozione di oggi e al pensiero che l’ha accompagnata.',
+    'Quando cambia il tuo umore, nota il primo pensiero che ti viene in mente.',
+    'Individua un pensiero che si è ripetuto in due situazioni diverse.',
+    'Prima di rispondere, fermati un momento e pensa a un’altra possibile risposta.',
+    'Prova a descrivere un momento difficile tenendo conto di tutti i fatti.',
+    'Dopo aver provato una nuova risposta, confronta le tue aspettative con ciò che è successo.',
+    'Scegli un esercizio di questa settimana e un momento per ripeterlo.',
+  ],
+  pt: [
+    'Dê nome a uma emoção de hoje e ao pensamento que a acompanhou.',
+    'Quando seu humor mudar, observe o primeiro pensamento que surgir.',
+    'Identifique um pensamento que se repetiu em duas situações diferentes.',
+    'Antes de responder, faça uma pausa e pense em outra forma de reagir.',
+    'Tente descrever um momento difícil levando em conta todos os fatos.',
+    'Depois de testar uma nova resposta, compare o que esperava com o que aconteceu.',
+    'Escolha uma prática desta semana e um momento para repeti-la.',
+  ],
+};
+
 export function localizedTakeaway(value, language, day) {
-  if (normalizeAppLocale(language) === 'he' && !isHebrew(value)) return hebrewDays[day - 1].takeaway;
-  return typeof value === 'string' ? value : '';
+  const locale = normalizeAppLocale(language, 'en');
+  const text = typeof value === 'string' ? value.trim() : '';
+  // The provider contract here is one plain sentence. Reject entire envelopes,
+  // including truncated, embedded or fenced JSON, rather than extracting arguments.
+  const technical = /[{}[\]<>`]|"(?:type|function|arguments|tool_calls)"\s*:|^(?:null|true|false|undefined)$/iu;
+  const readable = locale === 'he' ? isHebrew(text) : /\p{Script=Latin}/u.test(text);
+  if (readable && text.length <= 500 && !technical.test(text)) return text;
+  const days = dailyTakeaways[locale];
+  return days[day - 1] ?? days[0];
 }

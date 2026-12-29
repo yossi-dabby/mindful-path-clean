@@ -1,6 +1,6 @@
 import { useAuth } from '@/lib/AuthContext';
 import { activeHomePractice } from '@/lib/practiceDevice';
-import { practiceCopy } from '@/lib/practiceCopy';
+import { HomePracticeNotice, useActiveHomePractice } from '@/components/practice/PracticeReminder';
 import { useTranslation } from 'react-i18next';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useRef, useState } from 'react';
@@ -52,6 +52,8 @@ export default function ReminderSettings({ goal, onClose }) {
   const saving = useRef(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newReminder, setDraft] = useState(initialDraft);
+  const homeActive = useActiveHomePractice(user?.id);
+  const homeConflict = homeActive && isDailyPractice(newReminder);
 
   const setNewReminder = (draft) => {
     setConflict(null);
@@ -237,10 +239,9 @@ export default function ReminderSettings({ goal, onClose }) {
     return <><Mail className="w-3 h-3" /><AppWindow className="w-3 h-3" /></>;
   };
 
-  const duplicateAlert = conflict && (
+  const duplicateAlert = conflict && conflict.kind !== 'device' && (
     <p role="alert" className="text-sm font-medium">
-      {conflict.kind === 'device' ? practiceCopy(i18n.language).duplicate :
-        conflict.kind === 'active' ? t('path_ui.duplicate_daily_reminder') :
+      {conflict.kind === 'active' ? t('path_ui.duplicate_daily_reminder') :
         conflict.kind === 'paused' ? copy.reactivatePrompt : copy.multiplePaused}
     </p>
   );
@@ -269,6 +270,7 @@ export default function ReminderSettings({ goal, onClose }) {
           ) : (
             <>
               {(formError || createReminder.isError || toggleReminder.isError || deleteReminder.isError) && <p role="alert" className="text-sm text-destructive">{copy.saveError}</p>}
+              {!showAddForm && homeActive && conflict?.kind === 'device' && <HomePracticeNotice id="goal-home-conflict" />}
               {!showAddForm && duplicateAlert}
               {reminders.length > 0 && (
                 <div className="space-y-2">
@@ -355,6 +357,7 @@ export default function ReminderSettings({ goal, onClose }) {
                 </div>
               ) : (
                 <fieldset disabled={busy} className="min-w-0 border rounded-lg p-4 space-y-4 bg-secondary/50">
+                  {homeConflict && <HomePracticeNotice id="goal-home-conflict" />}
                   <div className="space-y-2">
                     <Label>{t('path_ui.type')}</Label>
                     <BottomSheetSelect
@@ -449,13 +452,14 @@ export default function ReminderSettings({ goal, onClose }) {
                     </div>
                   )}
 
-                  {duplicateAlert}
+                  {!homeConflict && duplicateAlert}
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
                       data-testid="goal-reminder-submit"
                       onClick={handleAddReminder}
-                      disabled={busy || conflict?.kind === 'multiple'}
+                      aria-describedby={homeConflict ? 'goal-home-conflict' : undefined}
+                      disabled={busy || homeConflict || conflict?.kind === 'multiple'}
                       className="h-auto min-w-0 flex-1 whitespace-normal"
                     >
                       <Check className="w-4 h-4 mr-2" />

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bell } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -14,7 +14,7 @@ import { isQueryCacheOwner } from '@/lib/query-client';
 import { memberOptions, reminderDue, validTime } from '@/lib/memberOptions';
 import { withTimeout } from '@/lib/promiseTimeout';
 import { practiceCopy } from '@/lib/practiceCopy';
-import { availablePractice, nativePractice, practiceChannel, saveDevice, sendPracticeTest } from '@/lib/practiceDevice';
+import { activeHomePractice, availablePractice, nativePractice, practiceChannel, saveDevice, sendPracticeTest } from '@/lib/practiceDevice';
 import {
   activePractice, changed, dayOffset, exclusivePractice, hasPracticeConflict,
   isFirstPractice, patchPractice, readPractice, recordReturn,
@@ -35,18 +35,32 @@ function emit(action, decision = 'undecided') {
   } catch { /* Measurement is optional. */ }
 }
 
+function subscribePractice(update) {
+  window.addEventListener(changed, update);
+  window.addEventListener('storage', update);
+  return () => {
+    window.removeEventListener(changed, update);
+    window.removeEventListener('storage', update);
+  };
+}
+
 export function usePracticeState(id) {
   const [, refresh] = useState(0);
-  useEffect(() => {
-    const update = () => refresh(value => value + 1);
-    window.addEventListener(changed, update);
-    window.addEventListener('storage', update);
-    return () => {
-      window.removeEventListener(changed, update);
-      window.removeEventListener('storage', update);
-    };
-  }, []);
+  useEffect(() => subscribePractice(() => refresh(value => value + 1)), []);
   return readPractice(id);
+}
+
+export function useActiveHomePractice(id) {
+  return useSyncExternalStore(subscribePractice, () => activeHomePractice(id));
+}
+
+export function HomePracticeNotice({ id }) {
+  const { i18n } = useTranslation();
+  return (
+    <p id={id} role="alert" className="rounded-xl border border-border bg-card p-3 text-sm font-medium text-foreground">
+      {practiceCopy(i18n.resolvedLanguage || i18n.language).homeDuplicate}
+    </p>
+  );
 }
 
 function ReminderForm({ user, finish = null }) {

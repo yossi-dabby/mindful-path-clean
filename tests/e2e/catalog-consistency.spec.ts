@@ -1,5 +1,53 @@
 import { test, expect } from '@playwright/test';
-import { preparePathStage3 } from '../helpers/pathStage3';
+import { assertPathTextContrast, assertPathWidth, preparePathStage3 } from '../helpers/pathStage3';
+
+test('the Games shortcut opens the same library and preserves a game link', async ({ page }) => {
+  await preparePathStage3(page);
+  await page.goto('/Games');
+  await expect(page).toHaveURL(/\/ExperientialGames$/);
+  await expect(page.locator('[data-catalog-source="games"]')).toBeVisible();
+  await page.goto('/Games?game=thought-quiz#play');
+  await expect(page).toHaveURL(/\/ExperientialGames\?game=thought-quiz#play$/);
+  await expect(page.getByTestId('mindgame-modal-thought-quiz')).toBeVisible();
+});
+
+test('Hebrew journey tabs and a single active card start on the right with the full description', async ({ page }) => {
+  const { db } = await preparePathStage3(page, { language: 'he' });
+  const description = 'צעד קטן בכל יום מאפשר לשים לב למחשבות ולהתנסות בתרגול בקצב אישי. '.repeat(5).trim();
+  db.Journey[0].description = description;
+  db.UserJourneyProgress.push({
+    id: 'progress', journey_id: db.Journey[0].id, status: 'in_progress', current_step: 1,
+    completed_steps: [{ step_index: 0 }], total_steps: 2, started_date: '2026-12-25',
+  });
+  await page.goto('/Journeys');
+  const active = page.getByTestId('journeys-tab-in-progress');
+  await active.click();
+  const tabs = page.getByTestId('journeys-tabs').getByRole('tab');
+  const [first, middle, last] = await tabs.evaluateAll(els => els.map(el => el.getBoundingClientRect().left));
+  expect(first).toBeGreaterThan(middle);
+  expect(middle).toBeGreaterThan(last);
+  const grid = page.getByTestId('journeys-grid');
+  const card = page.getByTestId('journey-card-journey-qa');
+  await expect(card).toBeVisible();
+  const right = (el: Element) => el.getBoundingClientRect().right;
+  expect(Math.abs(await grid.evaluate(right) - await card.evaluate(right))).toBeLessThan(2);
+  const text = card.getByText(description, { exact: true });
+  await expect(text).toHaveCSS('direction', 'rtl');
+  expect(await text.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  await assertPathWidth(page);
+});
+
+for (const theme of ['light', 'dark']) {
+  test('the video count has a solid, legible surface in ' + theme, async ({ page }) => {
+    await preparePathStage3(page, { language: 'he', theme });
+    await page.goto('/Videos');
+    const total = page.getByText('83 סרטונים · 8 סדרות · 3 אוספים', { exact: true });
+    await expect(total).toBeVisible();
+    await expect(total).toHaveCSS('background-color', /^rgb\(/);
+    await assertPathTextContrast(total);
+    await assertPathWidth(page);
+  });
+}
 
 for (const language of ['en', 'he']) {
   test('catalogue identities, titles and order survive reloads in ' + language, async ({ page }) => {

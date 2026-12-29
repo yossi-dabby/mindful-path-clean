@@ -2,7 +2,7 @@ import { patchPractice } from '@/lib/practiceReturn';
 import { practiceCompleted } from '@/components/practice/PracticeReminder';
 import { normalizeAppLocale } from '@/components/i18n/appLocale';
 import { useLocalDay } from '@/lib/LocalDayProvider';
-import { starterLanguageInstruction, localizedExercise, localizedTakeaway } from '@/lib/starterPathLanguage';
+import { starterLanguageInstruction, localizedExercise, localizedTakeaway, savedTakeaways } from '@/lib/starterPathLanguage';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import { useAuth } from '@/lib/AuthContext';
@@ -229,6 +229,23 @@ RULES:
   });
   const generatedContent = exercise.data;
 
+  const takeaways = savedTakeaways(starterPath?.day_exercises, completedDays);
+  const earlier = Object.entries(takeaways).filter(([day]) => Number(day) < currentDay);
+  const history = earlier.length > 0 && (
+    <details key={starterPath.id} className="mb-5 rounded-2xl border border-border bg-card px-4 text-start text-foreground"
+      data-testid="starter-takeaway-history">
+      <summary className="cursor-pointer py-3 font-medium text-primary">{t('starter_path.previous_takeaways')}</summary>
+      <ol className="space-y-3 pb-4">
+        {earlier.map(([day, entry]) => (
+          <li key={day}>
+            <p className="text-sm font-medium text-primary">{t('starter_path.premium.day_label', { day })}</p>
+            <p dir="auto" lang={entry.locale} className="break-words">{entry.text}</p>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+
   // Complete day mutation
   const completeDayMutation = useMutation({
     mutationFn: async () => {
@@ -249,6 +266,7 @@ ${languageInstruction}`;
       if (!mounted.current || ownerRef.current !== ownerId) throw new Error('AUTH_REQUIRED');
 
       const savedDate = localCalendarDate();
+      const text = localizedTakeaway(takeawayResult, locale, currentDay);
       const updates = {
         current_day: currentDay < 7 ? currentDay + 1 : currentDay,
         last_completed_date: savedDate,
@@ -256,19 +274,21 @@ ${languageInstruction}`;
         completed_date: currentDay === 7 ? savedDate : undefined,
         day_exercises: {
           ...starterPath?.day_exercises,
-          [currentDay]: userResponse
+          [currentDay]: userResponse,
+          takeaways: { ...takeaways, [currentDay]: { locale, text } }
         }
       };
 
       const saved = await base44.entities.StarterPath.update(starterPath.id, updates);
-      if (saved?.id !== starterPath.id || saved.current_day !== updates.current_day ||
+      if (saved?.id !== starterPath.id || (saved.created_by && saved.created_by !== user.email) ||
+          saved.current_day !== updates.current_day ||
           saved.last_completed_date !== savedDate || saved.day_exercises?.[currentDay] !== userResponse) {
         throw new Error('STARTER_DAY_SAVE_UNCONFIRMED');
       }
-      return { saved, activity, locale, takeaway: localizedTakeaway(takeawayResult, locale, currentDay) };
+      return { saved, activity, ownerId, takeaway: { locale, text } };
     },
-    onSuccess: ({ saved }) => {
-      if (!mounted.current || ownerRef.current !== ownerId) return;
+    onSuccess: ({ saved, ownerId: savedOwner }) => {
+      if (!mounted.current || ownerRef.current !== savedOwner) return;
       practiceCompleted(ownerId, 'starter');
       setDraft(null);
       queryClient.setQueryData(pathKey, saved);
@@ -276,7 +296,12 @@ ${languageInstruction}`;
     }
   });
   const result = completeDayMutation.data;
-  const takeaway = result?.activity === activity && result.locale === locale ? result.takeaway : null;
+  const justCompleted = result?.activity === activity;
+  const stored = takeaways[currentDay];
+  // A server that acknowledged the answer but omitted the takeaway must not
+  // prompt a second completion. Keep the sentence visible for this visit.
+  const takeaway = justCompleted ? result.takeaway : stored;
+  const unconfirmed = justCompleted && (stored?.text !== takeaway.text || stored?.locale !== takeaway.locale);
 
   const managePathMutation = useMutation({
     mutationFn: async (action) => {
@@ -307,11 +332,11 @@ ${languageInstruction}`;
   });
 
   const handleRestartPath = () => {
-    if (window.confirm(copy.starter.restartConfirm)) managePathMutation.mutate('restart');
+    if (window.confirm(copy.starter.restartConfirm + ' ' + t('starter_path.clear_takeaways'))) managePathMutation.mutate('restart');
   };
 
   const handleRemovePath = () => {
-    if (window.confirm(copy.starter.removeConfirm)) managePathMutation.mutate('remove');
+    if (window.confirm(copy.starter.removeConfirm + ' ' + t('starter_path.clear_takeaways'))) managePathMutation.mutate('remove');
   };
 
   useEffect(() => {
@@ -337,6 +362,7 @@ ${languageInstruction}`;
   }
   if (!complete && exercise.isError) {
     return <div className="mx-auto max-w-xl space-y-3 p-6 text-foreground" data-testid="starter-path-generation-error">
+      {history}
       <p role="alert">{t('starter_path.premium.exercise_error')}</p>
       <Button onClick={() => exercise.refetch()}>{t('tools_stage5.retry')}</Button>
       {backToPath}
@@ -379,20 +405,26 @@ ${languageInstruction}`;
               {takeaway &&
               <div className="mb-4 sm:mb-6 p-4 rounded-2xl bg-secondary/70 border border-border">
                   <p className="text-sm font-medium mb-2 text-primary">
-                    {t('starter_path.todays_takeaway')}
+                    {starterPath.last_completed_date === today
+                      ? t('starter_path.todays_takeaway')
+                      : t('starter_path.day_takeaway', { day: completedDay })}
                   </p>
-                  <p className="text-foreground break-words">
-                    {takeaway}
+                  <p className="text-foreground break-words" dir="auto" lang={takeaway.locale} data-testid="starter-takeaway">
+                    {takeaway.text}
                   </p>
                 </div>
               }
+              {unconfirmed && (
+                <p role="alert" className="mb-4 text-foreground">{t('starter_path.takeaway_unconfirmed')}</p>
+              )}
+              {history}
               <p className="mb-4 sm:mb-6 text-muted-foreground">
                 {completedDay === 7 ?
                 t('starter_path.completed_all') :
                 t('starter_path.come_back_tomorrow', { day: completedDay + 1 })}
               </p>
               {completedDay === 7 && <CoraWeek index={8} />}
-              {finishedToday && !takeaway && <CoraWeek index={coraDay(starterPath, today)} />}
+              {finishedToday && !justCompleted && <CoraWeek index={coraDay(starterPath, today)} />}
               <Link to={createPageUrl('Home')}>
                 <Button className="min-h-11 rounded-full px-7">
                 {t('starter_path.return_home')}
@@ -454,6 +486,7 @@ ${languageInstruction}`;
           </div>
         </div>
 
+        {history}
         <AnimatePresence mode="wait">
           {/* Introduction Step */}
           {!editing &&

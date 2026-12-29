@@ -96,6 +96,7 @@ describe('starter path display and ownership', () => {
     expect(starterPathProgress(empty)).toEqual({ day: 1, completedDays: 0, finishedToday: false });
     expect(empty.current_day).toBe(2);
     expect(starterPathDay({ ...empty, day_exercises: { 1: '  ' } })).toBe(1);
+    expect(starterPathDay({ ...empty, day_exercises: { takeaways: { 1: { text: 'Orphaned' } } } })).toBe(1);
   });
   it('keeps the saved day until local midnight, then resumes without skipping missed days', () => {
     const path = { current_day: 2, last_completed_date: '2026-12-22', day_exercises: { 1: 'saved' } };

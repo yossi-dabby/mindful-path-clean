@@ -32,7 +32,7 @@ export function starterPathDay(path) {
   // A newly initialized path with an empty answer map has no completed days.
   // Preserve older records that predate the map or carry a saved completion.
   if (!path.completed && !path.last_completed_date && path.day_exercises &&
-      !Object.values(path.day_exercises).some(answer => String(answer ?? '').trim())) return 1;
+      !Object.keys(path.day_exercises).some(key => /^[1-7]$/.test(key) && String(path.day_exercises[key] ?? '').trim())) return 1;
   return day;
 }
 

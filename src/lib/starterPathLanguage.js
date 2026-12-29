@@ -139,14 +139,33 @@ const dailyTakeaways = {
   ],
 };
 
-export function localizedTakeaway(value, language, day) {
-  const locale = normalizeAppLocale(language, 'en');
+function readableTakeaway(value, locale) {
   const text = typeof value === 'string' ? value.trim() : '';
   // The provider contract here is one plain sentence. Reject entire envelopes,
   // including truncated, embedded or fenced JSON, rather than extracting arguments.
   const technical = /[{}[\]<>`]|"(?:type|function|arguments|tool_calls)"\s*:|^(?:null|true|false|undefined)$/iu;
   const readable = locale === 'he' ? isHebrew(text) : /\p{Script=Latin}/u.test(text);
-  if (readable && text.length <= 500 && !technical.test(text)) return text;
+  return readable && text.length <= 500 && !technical.test(text) ? text : null;
+}
+
+export function localizedTakeaway(value, language, day) {
+  const locale = normalizeAppLocale(language, 'en');
   const days = dailyTakeaways[locale];
-  return days[day - 1] ?? days[0];
+  return readableTakeaway(value, locale) ?? days[day - 1] ?? days[0];
+}
+
+// Numeric keys remain the original answers. The optional nested map shares
+// their owner, write and reset lifecycle. Never fabricate missing history.
+export function savedTakeaways(exercises, completedDays) {
+  const result = {};
+  const entries = exercises?.takeaways;
+  if (!entries || typeof entries !== 'object' || Array.isArray(entries)) return result;
+  for (let day = 1; day <= Math.min(completedDays, 7); day++) {
+    if (typeof exercises[day] !== 'string' || !exercises[day].trim()) continue;
+    const entry = entries[day];
+    const locale = normalizeAppLocale(entry?.locale);
+    const text = locale && readableTakeaway(entry?.text, locale);
+    if (text) result[day] = { locale, text };
+  }
+  return result;
 }

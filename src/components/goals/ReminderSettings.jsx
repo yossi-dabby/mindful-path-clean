@@ -1,3 +1,4 @@
+import { useReminderDraft } from '@/components/practice/useReminderDraft';
 import { useAuth } from '@/lib/AuthContext';
 import { activeHomePractice } from '@/lib/practiceDevice';
 import { HomePracticeNotice, useActiveHomePractice } from '@/components/practice/PracticeReminder';
@@ -50,8 +51,8 @@ export default function ReminderSettings({ goal, onClose }) {
   const [conflict, setConflict] = useState(null);
   const [checking, setChecking] = useState(false);
   const saving = useRef(false);
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [newReminder, setDraft] = useState(initialDraft);
+  const { draft: newReminder, begin, setDraft, requestExit, confirmation } = useReminderDraft();
+  const showAddForm = Boolean(newReminder);
   const homeActive = useActiveHomePractice(user?.id);
   const homeConflict = homeActive && isDailyPractice(newReminder);
 
@@ -62,8 +63,8 @@ export default function ReminderSettings({ goal, onClose }) {
 
   const closeDraft = () => {
     setFormError(false);
-    setShowAddForm(false);
-    setNewReminder(initialDraft);
+    setConflict(null);
+    begin(null);
   };
 
   const reminderTypes = REMINDER_TYPE_OPTIONS.map(option => ({ ...option, label: t(`path_ui.${option.value === 'goal_deadline' ? 'deadline' : option.value}`) }));
@@ -200,6 +201,10 @@ export default function ReminderSettings({ goal, onClose }) {
     }
   };
 
+  const requestClose = () => {
+    if (!saving.current) requestExit(onClose);
+  };
+
   const dailyPractice = () => {
     const next = new Date();
     const [hour, minute] = time.split(':').map(Number);
@@ -207,9 +212,9 @@ export default function ReminderSettings({ goal, onClose }) {
     if (next.getTime() <= Date.now()) next.setDate(next.getDate() + 1);
     setFormError(false);
     createReminder.reset();
-    setNewReminder({ reminder_type: 'custom', custom_message: copy.dailyLabel, frequency: 'daily',
+    setConflict(null);
+    begin({ reminder_type: 'custom', custom_message: copy.dailyLabel, frequency: 'daily',
       notification_method: 'in_app', scheduled_local: localReminderInput(next), days_before: 3 });
-    setShowAddForm(true);
   };
 
   const handleAddReminder = () => {
@@ -247,7 +252,7 @@ export default function ReminderSettings({ goal, onClose }) {
   );
 
   return (
-    <PremiumDialog onClose={onClose} label={t('goals.card.reminders')} className="goal-dialog fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <PremiumDialog onClose={requestClose} label={t('goals.card.reminders')} className="goal-dialog fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
       <Card className="max-w-2xl w-full max-h-[90vh] overflow-auto">
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -255,7 +260,7 @@ export default function ReminderSettings({ goal, onClose }) {
               <Bell className="w-5 h-5" />
               {t('path_ui.reminders')}
             </CardTitle>
-            <Button variant="ghost" aria-label={t('goals.form.close_aria')} onClick={onClose}>✕</Button>
+            <Button variant="ghost" aria-label={t('goals.form.close_aria')} onClick={requestClose}>✕</Button>
           </div>
           <p className="text-sm text-muted-foreground">
             {t('path_ui.reminder_intro', { title: goal.title })}
@@ -348,7 +353,7 @@ export default function ReminderSettings({ goal, onClose }) {
                 <Button
                   variant="outline"
                   disabled={busy}
-                  onClick={() => { setConflict(null); setShowAddForm(true); }}
+                  onClick={() => { setConflict(null); begin(initialDraft); }}
                   className="w-full"
                  mobileLabelKey="add">
                   <Plus className="w-4 h-4 mr-2" />
@@ -470,11 +475,11 @@ export default function ReminderSettings({ goal, onClose }) {
                       type="button"
                       data-testid="goal-reminder-cancel"
                       disabled={busy}
-                      onClick={() => {
+                      onClick={() => requestExit(() => {
                         closeDraft();
                         createReminder.reset();
                         toggleReminder.reset();
-                      }}
+                      })}
                     >
                       {t('goals.form.cancel')}
                     </Button>
@@ -485,6 +490,7 @@ export default function ReminderSettings({ goal, onClose }) {
           )}
         </CardContent>
       </Card>
+      {confirmation}
     </PremiumDialog>
   );
 }

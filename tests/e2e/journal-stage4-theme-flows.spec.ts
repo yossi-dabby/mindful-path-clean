@@ -42,7 +42,7 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     await chooser.getByRole('option',{name:c.reminders.weekly,exact:true}).click();
     await expect(chooser).toBeHidden();
     await expect(dialog.getByRole('button',{name:c.reminders.frequency,exact:true})).toBeFocused();
-    await closeJournalDialog(page,reminders);
+    await closeJournalDialog(page,reminders,language);
 
     await page.getByRole('button',{name:language==='he'?'הנחיות AI':'AI Prompts',exact:true}).click();
     dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:c.prompts.generate,exact:true}).click();

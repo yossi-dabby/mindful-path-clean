@@ -154,17 +154,27 @@ test('Library completion failure remains visible and successful retry persists p
   await page.getByRole('heading', { name: '5-4-3-2-1 Sensory Grounding', exact: true, level: 3 }).click();
   const dialog = page.getByRole('dialog');
   state.failProgress = true;
+  const offer = page.getByRole('dialog', { name: 'Make time for daily practice?', exact: true });
   await dialog.locator('button[aria-pressed]').click(); await expect(dialog.getByRole('alert')).toBeVisible();
   await expect(dialog.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'false');
   await dialog.getByRole('button', { name:'Mark as Complete', exact:true }).click();
   await expect(dialog).not.toContainText('Exercise Completed!'); await expect(dialog.getByRole('button', { name:'Mark as Complete', exact:true })).toBeEnabled();
+  await expect(offer).toHaveCount(0);
   state.failProgress = false;
   await dialog.getByRole('button', { name:'Mark as Complete', exact:true }).click();
-  await expect(dialog).toContainText('Exercise Completed!'); await expect(dialog).toHaveCount(0);
+  await expect(dialog).toContainText('Exercise Completed!');
+  // The reminder may only replace the completed exercise after the successful retry.
+  await expect(offer).toBeVisible({ timeout: 12000 });
+  await expect(dialog).toHaveCount(1);
+  await expect(offer.getByRole('button', { name: 'Set reminder', exact: true })).toBeEnabled();
+  await offer.getByRole('button', { name: 'Not now', exact: true }).filter({ hasNot: page.locator('svg') }).click();
+  await expect(dialog).toHaveCount(0);
   // A completed practice also appears in Quick Start (h4). Reopen the library
   // card (h3), keeping the locator strict instead of selecting an arbitrary copy.
   await page.reload(); await page.getByRole('heading', { name:'5-4-3-2-1 Sensory Grounding', exact:true, level:3 }).click();
   expect(state.db.UserExerciseProgress[0].completed_count).toBe(1);
+  expect(state.db.UserExerciseProgress).toHaveLength(1);
+  await expect(offer).toHaveCount(0);
   await expect(page.getByRole('dialog')).toContainText('1');
   expect(state.writes.some(w => w.entity === 'Exercise')).toBe(false);
 });

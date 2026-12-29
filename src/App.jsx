@@ -1,3 +1,4 @@
+import { PracticeHost } from '@/components/practice/PracticeReminder';
 import AccountDeletionBoundary from '@/components/settings/AccountDeletionBoundary';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -152,6 +153,7 @@ const AuthenticatedApp = () => {
           <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin" aria-hidden="true" />
         </div>
       )}
+      <PracticeHost />
       <Suspense fallback={<PageLoadingFallback />}>
         <Routes>
           {/* Every app route is gated by ProtectedRoute: unauthenticated users

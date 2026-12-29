@@ -126,3 +126,16 @@ export function dailyReminderConflict(reminders, candidate) {
 export function hasActiveDailyDuplicate(reminders, candidate) {
   return dailyReminderConflict(reminders, candidate)?.kind === 'active';
 }
+
+function dailyPracticeLabel(value) {
+  return typeof value === 'string' && Object.values(dailyLabels).some(label =>
+    label.toLowerCase() === value.trim().toLowerCase());
+}
+
+export function isDailyPractice(row) {
+  return row?.reminder_type === 'custom' && row.frequency === 'daily' && dailyPracticeLabel(row.custom_message);
+}
+
+export function isJournalPractice(row) {
+  return row?.frequency === 'daily' && dailyPracticeLabel(row.title);
+}

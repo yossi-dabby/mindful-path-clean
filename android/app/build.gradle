@@ -26,6 +26,14 @@ android {
             versionNameSuffix "-diagnostic"
             debuggable true
         }
+        // A fresh CI signing certificate cannot update an existing Diagnostic
+        // install. Keep its local data and alarms intact during device QA.
+        reminders {
+            initWith debug
+            applicationIdSuffix ".reminders"
+            versionNameSuffix "-reminders"
+            matchingFallbacks = ['debug']
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

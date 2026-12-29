@@ -1,3 +1,4 @@
+import { practiceCompleted } from '@/components/practice/PracticeReminder';
 import { practiceTime } from '@/components/i18n/practiceLabels';
 import { emitInvalidation } from '@/components/utils/crossTabSync';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
@@ -80,6 +81,7 @@ export default function ExerciseViewPage() {
       saveLibraryCompletion(base44.entities.UserExerciseProgress, user?.id, exerciseId, minutes),
     onSuccess: () => {
       setCompleted(true);
+      practiceCompleted(user?.id);
       queryClient.invalidateQueries({ queryKey: ['exercises'] });
       queryClient.invalidateQueries({ queryKey: ['todayExercise'] });
       queryClient.invalidateQueries({ queryKey: ['memberActivity'] });

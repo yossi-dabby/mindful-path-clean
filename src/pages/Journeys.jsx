@@ -1,7 +1,8 @@
+import { useAuth } from '@/lib/AuthContext';
 import { catalogEvidence } from '@/lib/catalogEvidence';
 import { localCalendarDate } from '@/lib/localCalendarDate';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -11,7 +12,7 @@ import JourneyCard from '../components/journeys/JourneyCard';
 import JourneyDetail from '../components/journeys/JourneyDetail';
 import { groupJourneysByProgress } from '../components/journeys/journeyUtils';
 import { localizeJourneys } from '../components/journeys/journeyContentLocalization';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { createPageUrl } from '../utils';
 import {
   AlertCircle,
@@ -70,6 +71,9 @@ export default function JourneysPage() {
   const [actionError, setActionError] = useState('');
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const location = useLocation();
+  const resumed = useRef(null);
 
   const journeysQuery = useQuery({
     queryKey: ['journeys'],
@@ -169,6 +173,24 @@ export default function JourneysPage() {
     setSelectedProgress(progress || null);
     setShowDetail(true);
   };
+
+  useEffect(() => {
+    const { resumeJourneyId, resumeProgressId } = location.state || {};
+    if (!resumeJourneyId || !resumeProgressId || resumed.current === location.key ||
+        !progressQuery.isSuccess || !journeysQuery.isSuccess ||
+        progressQuery.isFetching || journeysQuery.isFetching) return;
+    resumed.current = location.key;
+    // Resolve fresh owner, language and progress. A stale link never starts a journey.
+    const journey = groupedJourneys.inProgress.find(item => item.id === resumeJourneyId);
+    const row = groupedJourneys.progressMap[resumeJourneyId];
+    if (!user?.id || !journey?.steps?.length || row?.id !== resumeProgressId ||
+        row.created_by_id !== user.id || row.status !== 'in_progress' || showDetail) return;
+    setActiveTab('in-progress');
+    setSelectedJourney(journey);
+    setSelectedProgress(row);
+    setShowDetail(true);
+  }, [location.key, location.state, groupedJourneys, user?.id, showDetail,
+    progressQuery.isSuccess, journeysQuery.isSuccess, progressQuery.isFetching, journeysQuery.isFetching]);
 
   const manageJourneyMutation = useMutation({
     mutationFn: async ({ action, progress }) => {

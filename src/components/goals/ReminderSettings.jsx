@@ -1,9 +1,12 @@
+import { useAuth } from '@/lib/AuthContext';
+import { activePractice } from '@/lib/practiceReturn';
+import { practiceCopy } from '@/lib/practiceCopy';
 import { useTranslation } from 'react-i18next';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
-import { getGoalReminderCopy, dailyReminderConflict, prepareGoalReminder, localReminderInput } from '@/lib/goalReminderForm';
+import { getGoalReminderCopy, isDailyPractice, dailyReminderConflict, prepareGoalReminder, localReminderInput } from '@/lib/goalReminderForm';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -42,6 +45,7 @@ export default function ReminderSettings({ goal, onClose }) {
   const { t, i18n } = useTranslation();
   const copy = getGoalReminderCopy(i18n.resolvedLanguage || i18n.language);
   const { time } = useMemberOptions();
+  const { user } = useAuth();
   const [formError, setFormError] = useState(false);
   const [conflict, setConflict] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -157,6 +161,10 @@ export default function ReminderSettings({ goal, onClose }) {
           setFormError(true);
           return;
         }
+        if (isDailyPractice(candidate) && activePractice(user?.id)) {
+          setConflict({ kind: 'device' });
+          return;
+        }
         const match = dailyReminderConflict(current, candidate);
         if (match?.kind === 'active') {
           setConflict(match);
@@ -231,7 +239,8 @@ export default function ReminderSettings({ goal, onClose }) {
 
   const duplicateAlert = conflict && (
     <p role="alert" className="text-sm font-medium">
-      {conflict.kind === 'active' ? t('path_ui.duplicate_daily_reminder') :
+      {conflict.kind === 'device' ? practiceCopy(i18n.language).duplicate :
+        conflict.kind === 'active' ? t('path_ui.duplicate_daily_reminder') :
         conflict.kind === 'paused' ? copy.reactivatePrompt : copy.multiplePaused}
     </p>
   );

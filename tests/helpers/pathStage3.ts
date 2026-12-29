@@ -69,7 +69,7 @@ export async function preparePathStage3(page: Page, { language = 'en', theme = '
     if (!id) db[entity].push(row);
     return route.fulfill({ json: row });
   });
-  return { db, writes };
+  return { db, writes, user };
 }
 
 export async function assertPathWidth(page: Page) {

@@ -14,7 +14,7 @@ import { isQueryCacheOwner } from '@/lib/query-client';
 import { memberOptions, reminderDue, validTime } from '@/lib/memberOptions';
 import { withTimeout } from '@/lib/promiseTimeout';
 import { practiceCopy } from '@/lib/practiceCopy';
-import { availablePractice, nativePractice, saveDevice } from '@/lib/practiceDevice';
+import { availablePractice, nativePractice, saveDevice, sendPracticeTest } from '@/lib/practiceDevice';
 import {
   activePractice, changed, dayOffset, exclusivePractice, existingPreference, hasReminder,
   isFirstPractice, patchPractice, readPractice, recordReturn,
@@ -60,6 +60,16 @@ function ReminderForm({ user, finish = null }) {
   const busy = status === 'busy';
   const enabled = validTime(time);
 
+  async function preview() {
+    if (saving.current || !isQueryCacheOwner(id)) return;
+    saving.current = true;
+    setStatus('busy');
+    try {
+      setStatus(await exclusivePractice(() => sendPracticeTest(id, copy.testBody, isQueryCacheOwner)));
+    } catch { setStatus('testError'); }
+    finally { saving.current = false; }
+  }
+
   async function save(next) {
     if (saving.current || !isQueryCacheOwner(id)) return;
     saving.current = true;
@@ -84,13 +94,17 @@ function ReminderForm({ user, finish = null }) {
         <Input type="time" dir="auto" style={{ direction: 'ltr' }} className="min-h-11 w-36 max-w-full" value={value}
           disabled={busy} onChange={event => { setValue(event.target.value); setStatus(''); }} />
       </label>
-      {status && !busy && <p className="text-sm" role={status === 'saved' ? 'status' : 'alert'}>{copy[status]}</p>}
+      {status && !busy && <p className="text-sm" role={status === 'saved' || status === 'tested' ? 'status' : 'alert'}>{copy[status]}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="button" className="min-h-11 h-auto whitespace-normal" disabled={busy || !validTime(value)}
           onClick={() => save(value)}>{enabled ? copy.edit : copy.save}</Button>
         {(finish || enabled) && <Button type="button" variant="outline" className="min-h-11 h-auto whitespace-normal"
           disabled={busy} onClick={() => finish ? finish('declined') : save(null)}>{finish ? copy.skip : copy.off}</Button>}
       </div>
+      {!finish && nativePractice() && (
+        <Button type="button" variant="outline" className="min-h-11 h-auto w-full whitespace-normal"
+          disabled={busy} onClick={preview}>{copy.testButton}</Button>
+      )}
     </div>
   );
   return finish ? (

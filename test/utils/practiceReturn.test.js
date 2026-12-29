@@ -4,7 +4,7 @@ import {
   activePractice, dayOffset, exclusivePractice, existingPreference, hasReminder, isFirstPractice,
   patchPractice, readPractice, recordReturn,
 } from '../../src/lib/practiceReturn.js';
-import { PRACTICE_ID, saveDevice, releasePractice } from '../../src/lib/practiceDevice.js';
+import { PRACTICE_ID, PRACTICE_TEST_ID, sendPracticeTest, saveDevice, releasePractice } from '../../src/lib/practiceDevice.js';
 import { practiceText } from '../../src/lib/practiceCopy.js';
 import { getGoalReminderCopy } from '../../src/lib/goalReminderForm.js';
 
@@ -55,14 +55,61 @@ describe('eligibility', () => {
     expect(await check([{ ...reminder, active: false }, { ...reminder, created_by_id: 'b' }, { ...reminder, custom_message: 'other' }])).toBe(false);
     await expect(check(null)).rejects.toThrow();
   });
-  it('respects notification flags and checks current identity again', async () => {
-    expect(existingPreference({ emailNotifications: { dailyReminders: true } })).toBe(true);
-    expect(existingPreference({ notifications: { exerciseReminders: true } })).toBe(true);
+  it.each(['notifications', 'emailNotifications'])('keeps %s check-ins independent while blocking exercise duplicates', async channel => {
+    const preferences = { [channel]: { dailyReminders: true, exerciseReminders: false } };
+    const api = {
+      auth: { me: async () => ({ ...user, preferences }) },
+      entities: { GoalReminder: entity([]), JournalReminder: entity([]) },
+    };
+    expect(existingPreference(preferences)).toBe(false);
+    expect(await hasReminder(api, user.id)).toBe(false);
+    preferences[channel].exerciseReminders = true;
+    expect(existingPreference(preferences)).toBe(true);
+    expect(await hasReminder(api, user.id)).toBe(true);
+    expect(api.entities.GoalReminder.filter).toHaveBeenCalledOnce();
+  });
+  it('checks current identity again', async () => {
     await expect(hasReminder({ auth: { me: async () => user } }, 'b')).rejects.toThrow();
   });
 });
 
 describe('device scheduling', () => {
+  it('can test a phone before opting in, without creating a practice state', async () => {
+    const p = phone();
+    p.checkPermissions.mockResolvedValue({ display: 'granted' });
+    p.schedule.mockResolvedValueOnce({ notifications: [{ id: PRACTICE_TEST_ID }] });
+    expect(await sendPracticeTest('u', practiceText.he.testBody, owns, p)).toBe('tested');
+    expect(p.requestPermissions).not.toHaveBeenCalled();
+    expect(p.schedule).toHaveBeenCalledOnce();
+    expect(localStorage.length).toBe(0);
+    expect([...p.pending.keys()]).toEqual([100]);
+  });
+  it('posts one immediate preview without changing existing alarms, storage or ownership', async () => {
+    const p = phone();
+    await saveDevice('u', '16:09', 'Generic', owns, p);
+    const before = JSON.stringify(localStorage);
+    const alarms = [...p.pending];
+    p.schedule.mockResolvedValueOnce({ notifications: [{ id: PRACTICE_TEST_ID }] });
+    expect(await sendPracticeTest('u', 'Test', owns, p)).toBe('tested');
+    expect(PRACTICE_TEST_ID).not.toBe(PRACTICE_ID);
+    expect(p.schedule).toHaveBeenLastCalledWith({ notifications: [{
+      id: PRACTICE_TEST_ID, title: 'Mindful Path', body: 'Test', foreground: true, isExactNotification: false,
+    }] });
+    expect(p.cancel).not.toHaveBeenCalled();
+    expect([...p.pending]).toEqual(alarms);
+    expect(JSON.stringify(localStorage)).toBe(before);
+  });
+  it('never schedules a preview after denial or an account switch and reports missing confirmation', async () => {
+    const p = phone('denied');
+    expect(await sendPracticeTest('u', 'Test', owns, p)).toBe('denied');
+    expect(p.schedule).not.toHaveBeenCalled();
+    const q = phone();
+    await expect(sendPracticeTest('u', 'Test', vi.fn().mockReturnValueOnce(true), q)).rejects.toThrow();
+    expect(q.schedule).not.toHaveBeenCalled();
+    q.schedule.mockResolvedValueOnce({ notifications: [{ id: PRACTICE_ID }] });
+    await expect(sendPracticeTest('u', 'Test', owns, q)).rejects.toThrow();
+    expect(localStorage.length).toBe(0);
+  });
   it('uses a single local calendar ID for create, edit, and targeted cancellation', async () => {
     const p = phone();
     await saveDevice('u', '09:00', 'Generic', owns, p);

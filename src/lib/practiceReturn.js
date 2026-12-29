@@ -39,8 +39,9 @@ export function exclusivePractice(work) {
 }
 
 export function existingPreference(prefs) {
+  // dailyReminders belongs to the mood check-in, independently of practice.
   return [prefs?.notifications, prefs?.emailNotifications].some(channel =>
-    channel?.dailyReminders === true || channel?.exerciseReminders === true);
+    channel?.exerciseReminders === true);
 }
 
 export async function hasReminder(api, id) {

@@ -213,7 +213,7 @@ export default function Settings() {
   };
 
   const conflictsWithPractice = (key, current) => {
-    if (!current[key] && ['dailyReminders', 'exerciseReminders'].includes(key) && activePractice(user.id)) {
+    if (!current[key] && key === 'exerciseReminders' && activePractice(user.id)) {
       toast({ title: practiceCopy(i18n.language).duplicate });
       return true;
     }

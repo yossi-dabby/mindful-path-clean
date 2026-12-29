@@ -8,14 +8,17 @@ The change is local to the client. It requires Capacitor sync and a fresh native
 | --- | --- |
 | Exercise completion or first Starter Path day | One optional offer after the save is confirmed and existing dialogs close. A failed eligibility read suppresses the offer. |
 | Notifications in Settings | Enable, change the local hour, or turn off on this installation. A prior preference supplies the default, otherwise 09:00. |
+| Phone test in Settings | Send one immediate local notification, with permission. The confirmation reports a request to the device. Check the notification panel to confirm delivery. No daily schedule or account write is required. |
 | Browser | A Home card after the chosen hour while the app is open, starting the next day. Dismissal or a completed practice hides it for the day. |
 | Android and iOS apps | A local repeating calendar notification. The first eligible time can be later today. The device may delay or silence it. It contains generic wording and no practice content. |
 | Returning member | With personalization on, Home links to the most recently updated active journey available in this language. The link checks both identifiers and account ownership before opening existing progress. |
 | Days 8 through 14 | With personalization on, Home summarizes days 1 through 7 and offers a permanent dismissal. Minutes count only when every completion in that aggregate belongs to that week. Unmeasured or ambiguous time is omitted. No clinical outcomes are inferred. |
 
-The first exercise is determined from owned exercise aggregates, the Starter Path record and prior journey progress. Duplicate checks cover daily and exercise notification preferences and active daily Goals or Journal reminders matching a built-in practice label in any supported language. Deliberately different free-text reminders retain their existing meaning. No existing schedule is edited or reactivated by the offer.
+The first exercise is determined from owned exercise aggregates, the Starter Path record and prior journey progress. Duplicate checks cover exercise notification preferences and active daily Goals or Journal reminders matching a built-in practice label in any supported language. Mood check-ins in the app or by email can coexist with practice reminders. Deliberately different free-text reminders retain their existing meaning. No existing schedule is edited or reactivated by the offer.
 
-One reserved phone notification ID is replaced on edits. Cancel targets only that ID. The client checks the pending list before confirming and attempts to restore the old alarm after an edit failure. Sign-out and account switches retire the device reminder. Clearing local data loses local history. Separate installations cannot coordinate simultaneous manual opt-ins offline. A system reminder may still fire after someone already practiced that day.
+One reserved phone notification ID (1620377001) is replaced on edits. Cancel targets only that ID. Immediate tests use 1620377002 and never repeat. The client checks the pending list before confirming and attempts to restore the old alarm after an edit failure. Sign-out and account switches retire the device reminder. Clearing local data loses local history. Separate installations cannot coordinate simultaneous manual opt-ins offline. A system reminder may still fire after someone already practiced that day.
+
+The Android build includes a separately installable Mindful Path Reminders test APK (me.mindfulpath.app.reminders). It uses the same backend as Diagnostic. Use a test account with synthetic data and set a daily practice alarm on only one installation. The Android 35 CI emulator uses a disposable Diagnostic installation to check the native preview and preservation of a pending reminder. A physical phone check is still required for locked-screen and battery behavior.
 
 ## Measurement
 

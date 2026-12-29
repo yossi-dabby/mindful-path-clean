@@ -14,7 +14,8 @@ async function complete(page: Page) {
 }
 
 test('first exercise → opt in once → home → edit, disable and preserve history', async ({ page }) => {
-  const { db, writes } = await preparePathStage3(page, { populated: false });
+  const { db, writes, user } = await preparePathStage3(page, { populated: false });
+  Object.assign(user, { preferences: { notifications: { dailyReminders: true }, reminderTime: '09:00' } });
   db.UserExerciseProgress = [];
   await complete(page);
   const dialog = page.getByRole('dialog', { name: /time for daily practice/i });
@@ -35,6 +36,7 @@ test('first exercise → opt in once → home → edit, disable and preserve his
   await expect(due).toBeHidden();
   await page.goto('/Settings#settings-notifications');
   const settings = page.getByTestId('practice-settings');
+  await expect(settings.getByRole('button', { name: /test notification/i })).toHaveCount(0);
   await settings.getByLabel('Local time').fill('18:37');
   await settings.getByRole('button', { name: 'Update time' }).click();
   await expect.poll(async () => (await state(page)).time).toBe('18:37');
@@ -120,13 +122,38 @@ test('first week reports only attributable minutes and dismissal persists', asyn
   expect((await state(page)).weekClosed).toBe(true);
 });
 
+test('an active practice alarm allows both mood switches but still blocks exercise duplicates', async ({ page }) => {
+  const { user } = await preparePathStage3(page, { populated: false });
+  await page.addInitScript(k => localStorage.setItem(k, JSON.stringify({ time: '08:20' })), key);
+  await page.goto('/Settings#settings-notifications');
+  const preferences = page.getByTestId('notification-settings');
+  for (const label of ['Daily check-in reminders', 'Daily reminder emails']) {
+    const toggle = preferences.getByRole('switch', { name: label, exact: true });
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect(toggle).toBeEnabled();
+  }
+  for (const label of ['Exercise reminders', 'Exercise reminder emails']) {
+    const toggle = preferences.getByRole('switch', { name: label, exact: true });
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+  }
+  expect(user).toMatchObject({ preferences: {
+    notifications: { dailyReminders: true, exerciseReminders: false },
+    emailNotifications: { dailyReminders: true, exerciseReminders: false },
+  } });
+  expect((await state(page)).time).toBe('08:20');
+});
+
 for (const platform of ['android', 'ios']) {
   test('simulated ' + platform + ' bridge requests permission only on consent and cancels only its own alarm', async ({ page }) => {
-    await preparePathStage3(page, { populated: false });
+    const { user, writes } = await preparePathStage3(page, { populated: false });
+    const original = { notifications: { dailyReminders: true }, emailNotifications: { dailyReminders: true } };
+    Object.assign(user, { preferences: structuredClone(original) });
     await page.addInitScript(name => {
       const w = window as any;
       w.CapacitorCustomPlatform = { name };
-      w.alarmTest = { requests: 0, pending: [{ id: 87 }] };
+      w.alarmTest = { requests: 0, pending: [{ id: 87 }], immediate: [] };
       const methods = ['checkPermissions', 'requestPermissions', 'schedule', 'cancel', 'getPending'].map(name => ({ name, rtype: 'promise' }));
       w.Capacitor = {
         PluginHeaders: [{ name: 'LocalNotifications', methods }],
@@ -136,6 +163,10 @@ for (const platform of ['android', 'ios']) {
           if (method === 'checkPermissions') return { display: fixture.requests >= 2 ? 'granted' : 'prompt' };
           if (method === 'requestPermissions') return { display: ++fixture.requests === 1 ? 'denied' : 'granted' };
           if (method === 'getPending') return { notifications: fixture.pending };
+          if (method === 'schedule' && !data.notifications[0].schedule) {
+            fixture.immediate.push(...data.notifications);
+            return { notifications: data.notifications.map(({ id }: { id: number }) => ({ id })) };
+          }
           fixture.pending = fixture.pending.filter((n: any) => n.id !== data.notifications[0].id);
           if (method === 'schedule') fixture.pending.push(data.notifications[0]);
           return {};
@@ -146,6 +177,7 @@ for (const platform of ['android', 'ios']) {
     await page.goto('/Settings#settings-notifications');
     const settings = page.getByTestId('practice-settings');
     await expect(settings).toContainText('even when the app is closed');
+    await expect(page.getByRole('switch', { name: 'Daily check-in reminders', exact: true })).toBeChecked();
     expect((await device()).requests).toBe(0);
     const enable = settings.getByRole('button', { name: 'Set reminder' });
     await enable.click();
@@ -159,8 +191,19 @@ for (const platform of ['android', 'ios']) {
     const alarms = (await device()).pending;
     expect(alarms).toHaveLength(2);
     expect(alarms[1]).toMatchObject({ body: 'Take a moment for yourself', schedule: { repeats: true, on: { hour: 17, minute: 45 } } });
+    const before = await state(page);
+    await settings.getByRole('button', { name: 'Send a test notification to this phone' }).click();
+    await expect(settings.getByRole('status')).toContainText('Test requested');
+    expect((await device()).immediate).toEqual([{
+      id: 1620377002, title: 'Mindful Path', body: 'This is a test notification from Mindful Path',
+      foreground: true, isExactNotification: false,
+    }]);
+    expect((await device()).pending).toEqual(alarms);
+    expect(await state(page)).toEqual(before);
     await settings.getByRole('button', { name: 'Turn off' }).click();
     await expect.poll(async () => (await device()).pending).toEqual([{ id: 87 }]);
+    expect(user).toMatchObject({ preferences: original });
+    expect(writes.filter(w => /Reminder|Notification/.test(w.entity))).toEqual([]);
   });
 }
 
@@ -215,10 +258,17 @@ for (const [language, label] of Object.entries({
 })) {
   test('practice settings fit a narrow screen in ' + language, async ({ page }) => {
     await preparePathStage3(page, { language, populated: false });
+    await page.addInitScript(() => {
+      const w = window as any;
+      w.CapacitorCustomPlatform = { name: 'android' };
+      w.Capacitor = { PluginHeaders: [{ name: 'LocalNotifications', methods: [] }] };
+    });
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto('/Settings#settings-notifications');
     const card = page.getByTestId('practice-settings');
     await expect(card.getByRole('heading', { name: label })).toBeVisible();
+    await expect(card.getByRole('button')).toHaveCount(2);
+    if (language === 'he') await expect(card.getByRole('button', { name: 'שליחת התראת ניסיון לטלפון' })).toBeVisible();
     await expect(card.locator('input[type=time]')).toHaveValue('09:00');
     const metrics = await card.evaluate(el => ({
       fits: el.scrollWidth <= el.clientWidth + 1,

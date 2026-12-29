@@ -5,6 +5,7 @@ import { exclusivePractice, patchPractice, readPractice } from './practiceReturn
 
 // One reserved ID for this installation, independent of locale, account and hour.
 export const PRACTICE_ID = 1620377001;
+export const PRACTICE_TEST_ID = 1620377002;
 const ownerKey = 'mp:practice-device-owner:v1';
 export const nativePractice = () => Capacitor.isNativePlatform();
 export const availablePractice = () => !nativePractice() || Capacitor.isPluginAvailable('LocalNotifications');
@@ -31,18 +32,37 @@ async function schedule(plugin, time, body) {
   if (!await pendingPractice(plugin)) throw new Error('Schedule unconfirmed');
 }
 
+async function allowNotifications(plugin) {
+  let result = await plugin.checkPermissions();
+  if (result.display === 'prompt' || result.display === 'prompt-with-rationale') {
+    result = await plugin.requestPermissions();
+  }
+  return result.display === 'granted';
+}
+
+// Consent is explicit. Omitting schedule posts immediately, without creating
+// an alarm or touching the daily reminder, its owner, or member preferences.
+export async function sendPracticeTest(id, body, owns, plugin = undefined) {
+  if (!id || !owns(id)) throw new Error('Account changed');
+  if (plugin === undefined) {
+    if (!nativePractice() || !availablePractice()) throw new Error('Device unavailable');
+    plugin = (await deviceModule()).LocalNotifications;
+  }
+  if (!await allowNotifications(plugin)) return 'denied';
+  if (!owns(id)) throw new Error('Account changed');
+  const result = await plugin.schedule({ notifications: [{
+    id: PRACTICE_TEST_ID, title: 'Mindful Path', body, foreground: true, isExactNotification: false,
+  }] });
+  if (!result?.notifications?.some(n => n.id === PRACTICE_TEST_ID)) throw new Error('Test unconfirmed');
+  return 'tested';
+}
+
 // Called only by the save/disable buttons inside the device lock.
 export async function saveDevice(id, time, body, owns, plugin = undefined) {
   if (!owns(id) || (time !== null && !validTime(time))) throw new Error('Invalid request');
   if (plugin === undefined && nativePractice()) plugin = (await deviceModule()).LocalNotifications;
   const before = readPractice(id);
-  if (plugin && time) {
-    let result = await plugin.checkPermissions();
-    if (result.display === 'prompt' || result.display === 'prompt-with-rationale') {
-      result = await plugin.requestPermissions();
-    }
-    if (result.display !== 'granted') return 'denied';
-  }
+  if (plugin && time && !await allowNotifications(plugin)) return 'denied';
   if (!owns(id)) throw new Error('Account changed');
   const previous = localStorage.getItem(ownerKey);
   if (previous && previous !== id) throw new Error('Device occupied');

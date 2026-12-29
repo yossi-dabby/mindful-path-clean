@@ -122,3 +122,6 @@ jobs:
             adb -e logcat -d -t 4500 | grep -Ei 'FATAL EXCEPTION|Uncaught|permission denied|AndroidRuntime|TestRunner: failed|Capacitor/Console.*(error|warning)|LocalAudio|WebView.*error' | tail -50 | cut -c1-280 || true
             exit 1
           fi
+          adb -e shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
+          adb -e shell am instrument -w -e reminderEmulator true -e class me.mindfulpath.app.ReminderDeviceTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee reminder-result.txt
+          grep -F "OK (1 test)" reminder-result.txt

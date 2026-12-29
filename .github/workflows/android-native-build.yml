@@ -52,9 +52,9 @@ jobs:
           VITE_BASE44_APP_BASE_URL: 'https://mindful-path-production-7704.up.railway.app'
           VITE_BASE44_AUTH_BASE_URL: 'https://mindful-path-75aeaf7d.base44.app'
         run: npm run android:build
-      - name: Compile diagnostic APK and unsigned release bundle
+      - name: Compile diagnostic and reminder APKs and unsigned release bundle
         working-directory: android
-        run: bash ./gradlew --no-daemon :app:assembleDebug :app:bundleRelease --stacktrace
+        run: bash ./gradlew --no-daemon :app:assembleDebug :app:assembleReminders :app:bundleRelease --stacktrace
 
 
       - name: Verify release and diagnostic merged manifests
@@ -74,7 +74,8 @@ jobs:
               package = root.get('package')
               packages.add(package)
               assert root.get(android + 'versionCode') == expected_code, f'Version code mismatch: {manifest}'
-              assert root.get(android + 'versionName') == expected_name + ('-diagnostic' if package.endswith('.diagnostic') else ''), f'Version name mismatch: {manifest}'
+              suffix = {'me.mindfulpath.app.diagnostic': '-diagnostic', 'me.mindfulpath.app.reminders': '-reminders'}.get(package, '')
+              assert root.get(android + 'versionName') == expected_name + suffix, f'Version name mismatch: {manifest}'
               permissions = {node.get(android + 'name'): node for node in root.findall('uses-permission')}
               assert required <= permissions.keys(), f'Missing audio permissions: {manifest}'
               assert all(permissions[name].get(android + 'maxSdkVersion') is None for name in required)
@@ -85,7 +86,7 @@ jobs:
               assert app.get(android + 'fullBackupContent') == '@xml/backup_rules'
               assert app.get(android + 'dataExtractionRules') == '@xml/data_extraction_rules'
               print(f'Audio and backup policy verified: {manifest}')
-          assert {'me.mindfulpath.app', 'me.mindfulpath.app.diagnostic'} <= packages, packages
+          assert {'me.mindfulpath.app', 'me.mindfulpath.app.diagnostic', 'me.mindfulpath.app.reminders'} <= packages, packages
           PY
 
       - name: Record exact build provenance
@@ -93,7 +94,7 @@ jobs:
           mkdir -p android-build-provenance
           git rev-parse HEAD > android-build-provenance/commit.txt
           grep -E '^[[:space:]]*version(Code|Name) ' android/app/build.gradle > android-build-provenance/version.txt
-          sha256sum android/app/build/outputs/apk/debug/*.apk android/app/build/outputs/bundle/release/*.aab > android-build-provenance/sha256.txt
+          sha256sum android/app/build/outputs/apk/debug/*.apk android/app/build/outputs/apk/reminders/*.apk android/app/build/outputs/bundle/release/*.aab > android-build-provenance/sha256.txt
 
       - name: Upload build provenance
         uses: actions/upload-artifact@v4
@@ -108,6 +109,14 @@ jobs:
         with:
           name: android-diagnostic-apk
           path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload separate reminder test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reminders-apk
+          path: android/app/build/outputs/apk/reminders/*.apk
           if-no-files-found: error
           retention-days: 7
 

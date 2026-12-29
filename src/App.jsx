@@ -11,7 +11,7 @@ import AccessibilityManager from '@/components/accessibility/AccessibilityManage
 import AndroidNativeBridge from '@/components/native/AndroidNativeBridge'
 import IOSNativeBridge from '@/components/native/IOSNativeBridge'
 import { pagesConfig } from './pages.config'
-import { BrowserRouter as Router, matchRoutes, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, matchRoutes, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { safeReturnTo } from '@/lib/authReturnTo';
 import PageNotFound from './lib/PageNotFound';
 import About from './pages/About';
@@ -126,6 +126,11 @@ const RegistrationEntry = () => {
   return isAuthenticated ? <Navigate to={returnTo} replace /> : <Register returnTo={returnTo} />;
 };
 
+const GamesRedirect = () => {
+  const { search, hash } = useLocation();
+  return <Navigate replace to={{ pathname: '/ExperientialGames', search, hash }} />;
+};
+
 const AuthenticatedApp = () => {
   const {t}=useTranslation();
   const { user, isLoadingAuth, isLoadingPublicSettings } = useAuth();
@@ -178,6 +183,7 @@ const AuthenticatedApp = () => {
                 }
               />
             ))}
+            <Route path="/Games" element={<GamesRedirect />} />
             <Route path="/KnowledgeStudio" element={<LayoutWrapper currentPageName="KnowledgeStudio"><KnowledgeStudio /></LayoutWrapper>} />
             <Route path="/AdminFeatureFlags" element={<LayoutWrapper currentPageName="AdminFeatureFlags"><AdminFeatureFlags /></LayoutWrapper>} />
             <Route path="/TherapistTraining" element={<LayoutWrapper currentPageName="TherapistTraining"><TherapistTraining /></LayoutWrapper>} />

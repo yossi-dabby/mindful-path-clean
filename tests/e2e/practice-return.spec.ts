@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { preparePathStage3 } from '../helpers/pathStage3';
 
 test.beforeEach(() => test.setTimeout(75000));
@@ -231,17 +231,80 @@ test('a browser Home reminder prevents a second in-app practice preset in Goals 
   await page.goto('/Goals');
   await page.getByRole('button', { name: 'Reminders', exact: true }).first().click();
   await page.getByRole('button', { name: 'Daily practice', exact: true }).click();
+  const create = page.getByRole('button', { name: 'Create reminder', exact: true });
+  const notice = page.getByRole('alert').filter({ hasText: 'already active' });
+  await expect(notice).toBeVisible();
+  await expect(create).toBeDisabled();
   await page.locator('#goal-reminder-time').fill('2038-04-08T11:15');
-  await page.getByRole('button', { name: 'Create reminder', exact: true }).click();
+  await expect(create).toBeDisabled();
+  const via = page.getByRole('button', { name: 'Send via', exact: true });
+  await via.click();
+  await page.getByRole('option', { name: 'Email only', exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(create).toBeEnabled();
+  await via.click();
+  await page.getByRole('option', { name: 'Email and in-app', exact: true }).click();
+  await expect(notice).toBeVisible();
+  await expect(create).toBeDisabled();
+  await page.goto('/Journal');
+  await page.getByRole('button', { name: 'Reminders', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /create|new|add/i }).first().click();
+  await page.locator('#journal-reminder-title').fill('Daily practice');
+  const submit = dialog.locator('button[type="submit"]');
+  await expect(dialog.getByRole('alert')).toContainText('already active');
+  await expect(submit).toBeDisabled();
+  await page.locator('#journal-reminder-time').fill('11:15');
+  await expect(submit).toBeDisabled();
+  await page.locator('#journal-reminder-title').fill('Evening notes');
+  await expect(notice).toHaveCount(0);
+  await expect(submit).toBeEnabled();
+  await page.locator('#journal-reminder-title').fill('תרגול יומי');
+  await expect(dialog.getByRole('alert')).toContainText('already active');
+  await expect(submit).toBeDisabled();
+
+  const other = await page.context().newPage();
+  await preparePathStage3(other, { populated: false });
+  await other.goto('/Settings#settings-notifications');
+  await other.getByTestId('practice-settings').getByRole('button', { name: 'Turn off' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(submit).toBeEnabled();
+  await expect(page.locator('#journal-reminder-time')).toHaveValue('11:15');
+  expect(writes.filter(w => ['GoalReminder', 'JournalReminder'].includes(w.entity))).toEqual([]);
+});
+
+test('a Home reminder added just before submit still blocks both writes', async ({ page }) => {
+  const { db, writes } = await preparePathStage3(page);
+  db.JournalReminder = [];
+  // Simulate a late change without notifying the form. The submit guards must check storage again.
+  const enableOnClick = (button: Locator) => button.evaluate((el, k) => {
+    el.addEventListener('click', () => localStorage.setItem(k, JSON.stringify({ time: '08:20' })),
+      { capture: true, once: true });
+  }, key);
+  await page.goto('/Goals');
+  await page.getByRole('button', { name: 'Reminders', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Daily practice', exact: true }).click();
+  await page.locator('#goal-reminder-time').fill('2038-04-08T11:15');
+  const create = page.getByRole('button', { name: 'Create reminder', exact: true });
+  await enableOnClick(create);
+  await create.click();
   await expect(page.getByRole('alert').filter({ hasText: 'already active' })).toBeVisible();
+  // Keep Home active until the server recheck finishes and the draft becomes editable again.
+  await expect(page.locator('#goal-reminder-time')).toBeEnabled();
+  await expect(create).toBeDisabled();
+  expect(writes.filter(w => w.entity === 'GoalReminder')).toEqual([]);
+  await page.evaluate(k => localStorage.removeItem(k), key);
   await page.goto('/Journal');
   await page.getByRole('button', { name: 'Reminders', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: /create|new|add/i }).first().click();
   await page.locator('#journal-reminder-title').fill('Daily practice');
   await page.locator('#journal-reminder-time').fill('11:15');
-  await dialog.locator('button[type="submit"]').click();
+  const submit = dialog.locator('button[type="submit"]');
+  await enableOnClick(submit);
+  await submit.click();
   await expect(dialog.getByRole('alert')).toContainText('already active');
+  await expect(submit).toBeDisabled();
   expect(writes.filter(w => ['GoalReminder', 'JournalReminder'].includes(w.entity))).toEqual([]);
 });
 

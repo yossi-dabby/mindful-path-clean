@@ -60,7 +60,7 @@ export default function JourneyCard({
         <h2 className="break-words text-xl font-bold leading-tight tracking-tight text-foreground">
           {journey.title}
         </h2>
-        <p className="mt-2 line-clamp-3 break-words text-sm leading-6 text-muted-foreground">
+        <p className={`mt-2 break-words text-sm leading-6 text-muted-foreground ${i18n.dir() === 'rtl' ? 'text-start' : 'line-clamp-3'}`}>
           {journey.description}
         </p>
 

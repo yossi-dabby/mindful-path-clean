@@ -341,7 +341,7 @@ export default function JourneysPage() {
               </Button>
             </div>
           ) : (
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" data-testid="journeys-tabs">
+            <Tabs dir={i18n.dir()} value={activeTab} onValueChange={setActiveTab} className="w-full" data-testid="journeys-tabs">
               <TabsList
                 className="mb-6 grid h-auto w-full grid-cols-3 gap-1 rounded-2xl border-border/70 bg-[hsl(var(--card)/0.97)] p-1.5 shadow-sm"
                 aria-label={t('journeys.page_title')}

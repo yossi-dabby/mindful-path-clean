@@ -14,9 +14,9 @@ import { isQueryCacheOwner } from '@/lib/query-client';
 import { memberOptions, reminderDue, validTime } from '@/lib/memberOptions';
 import { withTimeout } from '@/lib/promiseTimeout';
 import { practiceCopy } from '@/lib/practiceCopy';
-import { availablePractice, nativePractice, saveDevice, sendPracticeTest } from '@/lib/practiceDevice';
+import { availablePractice, nativePractice, practiceChannel, saveDevice, sendPracticeTest } from '@/lib/practiceDevice';
 import {
-  activePractice, changed, dayOffset, exclusivePractice, existingPreference, hasReminder,
+  activePractice, changed, dayOffset, exclusivePractice, hasPracticeConflict,
   isFirstPractice, patchPractice, readPractice, recordReturn,
 } from '@/lib/practiceReturn';
 
@@ -54,7 +54,7 @@ function ReminderForm({ user, finish = null }) {
   const copy = practiceCopy(i18n.resolvedLanguage || i18n.language);
   const id = user.id;
   const { time } = usePracticeState(id);
-  const [value, setValue] = useState(time || memberOptions(user.preferences).time);
+  const [value, setValue] = useState(time || '09:00');
   const [status, setStatus] = useState('');
   const saving = useRef(false);
   const busy = status === 'busy';
@@ -76,7 +76,7 @@ function ReminderForm({ user, finish = null }) {
     setStatus('busy');
     try {
       const result = await exclusivePractice(async () => {
-        if (next && ((finish && activePractice(id)) || await withTimeout(hasReminder(base44, id), 10000))) return 'duplicate';
+        if (next && ((finish && activePractice(id)) || await withTimeout(hasPracticeConflict(base44, id, practiceChannel()), 10000))) return 'duplicate';
         return saveDevice(id, next, copy.body, isQueryCacheOwner);
       });
       if (result === 'saved' && finish) finish('accepted');
@@ -89,9 +89,14 @@ function ReminderForm({ user, finish = null }) {
     <div className="space-y-4">
       {finish ? <DialogDescription>{info}</DialogDescription> :
         <p className="text-sm text-muted-foreground">{info}</p>}
+      {nativePractice() && enabled && (
+        <p className="text-sm font-semibold" data-testid="practice-phone-scheduled">
+          {copy.phoneActive} <bdi dir="ltr">{time}</bdi>
+        </p>
+      )}
       <label className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
-        {copy.time}
-        <Input type="time" dir="auto" style={{ direction: 'ltr' }} className="min-h-11 w-36 max-w-full" value={value}
+        {nativePractice() ? copy.phoneTime : copy.time}
+        <Input id={finish ? 'offer-practice-time' : 'settings-practice-time'} type="time" dir="auto" style={{ direction: 'ltr' }} className="min-h-11 w-36 max-w-full" value={value}
           disabled={busy} onChange={event => { setValue(event.target.value); setStatus(''); }} />
       </label>
       {status && !busy && <p className="text-sm" role={status === 'saved' || status === 'tested' ? 'status' : 'alert'}>{copy[status]}</p>}
@@ -116,7 +121,7 @@ function ReminderForm({ user, finish = null }) {
     </Dialog>
   ) : (
     <section className="my-4 space-y-3 rounded-3xl border border-border bg-card p-5 text-foreground" data-testid="practice-settings">
-      <h3 className="flex items-center gap-2 font-bold"><Bell className="h-5 w-5" aria-hidden />{copy.title}</h3>
+      <h3 className="flex items-center gap-2 font-bold"><Bell className="h-5 w-5" aria-hidden />{nativePractice() ? copy.phoneTitle : copy.title}</h3>
       {fields}
     </section>
   );
@@ -167,7 +172,7 @@ function AccountOffer({ user }) {
         const first = await withTimeout(isFirstPractice(base44.entities, user, event.detail.source), 10000);
         if (!first || !live || !isQueryCacheOwner(id)) return;
         patchPractice(id, { first: day, starterDays: starter ? [day] : [] });
-        if (!state.time && !state.configured && availablePractice() && !await withTimeout(hasReminder(base44, id), 10000) &&
+        if (!state.time && !state.configured && availablePractice() && !await withTimeout(hasPracticeConflict(base44, id, practiceChannel()), 10000) &&
             live && isQueryCacheOwner(id)) setWaiting(true);
       }).catch(() => {}); // Never block a completed exercise on a secondary read.
     };
@@ -193,7 +198,7 @@ function AccountOffer({ user }) {
         if (!live || !isQueryCacheOwner(id) || document.hidden || document.querySelector('[role="dialog"],[role="alertdialog"]')) return;
         setWaiting(false);
         const state = readPractice(id);
-        if (state.offered || state.time || state.configured || state.first !== localCalendarDate() || existingPreference(user.preferences)) return;
+        if (state.offered || state.time || state.configured || state.first !== localCalendarDate()) return;
         patchPractice(id, { offered: true });
         emit('offered');
         setOpen(true);
@@ -208,7 +213,7 @@ function AccountOffer({ user }) {
       observer.disconnect();
       document.removeEventListener('visibilitychange', tryShow);
     };
-  }, [waiting, id, user.preferences]);
+  }, [waiting, id]);
 
   function finish(decision) {
     setOpen(false);
@@ -232,7 +237,7 @@ export function HomePracticeReminder({ user }) {
     document.addEventListener('visibilitychange', tick);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
   }, [time]);
-  if (nativePractice() || !isQueryCacheOwner(user.id) || existingPreference(user.preferences) ||
+  if (nativePractice() || !isQueryCacheOwner(user.id) ||
       dismissed === today || !reminderDue({ daily: true, time }, now)) return null;
   const dismiss = () => {
     try { patchPractice(user.id, { dismissed: today }); } catch { /* Private storage may be unavailable. */ }

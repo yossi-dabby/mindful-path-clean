@@ -1,5 +1,5 @@
 import { useAuth } from '@/lib/AuthContext';
-import { activePractice } from '@/lib/practiceReturn';
+import { activeHomePractice } from '@/lib/practiceDevice';
 import { practiceCopy } from '@/lib/practiceCopy';
 import { useTranslation } from 'react-i18next';
 import PremiumDialog from '@/components/ui/PremiumDialog';
@@ -161,7 +161,7 @@ export default function ReminderSettings({ goal, onClose }) {
           setFormError(true);
           return;
         }
-        if (isDailyPractice(candidate) && activePractice(user?.id)) {
+        if (isDailyPractice(candidate) && activeHomePractice(user?.id)) {
           setConflict({ kind: 'device' });
           return;
         }

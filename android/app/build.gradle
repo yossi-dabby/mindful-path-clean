@@ -30,8 +30,8 @@ android {
         // install. Keep its local data and alarms intact during device QA.
         reminders {
             initWith debug
-            applicationIdSuffix ".reminders"
-            versionNameSuffix "-reminders"
+            applicationIdSuffix ".remindersv3"
+            versionNameSuffix "-reminders-v3"
             matchingFallbacks = ['debug']
         }
         release {

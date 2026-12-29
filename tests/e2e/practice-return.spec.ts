@@ -15,7 +15,7 @@ async function complete(page: Page) {
 
 test('first exercise → opt in once → home → edit, disable and preserve history', async ({ page }) => {
   const { db, writes, user } = await preparePathStage3(page, { populated: false });
-  Object.assign(user, { preferences: { notifications: { dailyReminders: true }, reminderTime: '09:00' } });
+  Object.assign(user, { preferences: { notifications: { dailyReminders: true, exerciseReminders: true }, reminderTime: '09:05' } });
   db.UserExerciseProgress = [];
   await complete(page);
   const dialog = page.getByRole('dialog', { name: /time for daily practice/i });
@@ -122,7 +122,7 @@ test('first week reports only attributable minutes and dismissal persists', asyn
   expect((await state(page)).weekClosed).toBe(true);
 });
 
-test('an active practice alarm allows both mood switches but still blocks exercise duplicates', async ({ page }) => {
+test('an active practice reminder leaves all four channel switches independent', async ({ page }) => {
   const { user } = await preparePathStage3(page, { populated: false });
   await page.addInitScript(k => localStorage.setItem(k, JSON.stringify({ time: '08:20' })), key);
   await page.goto('/Settings#settings-notifications');
@@ -136,19 +136,26 @@ test('an active practice alarm allows both mood switches but still blocks exerci
   for (const label of ['Exercise reminders', 'Exercise reminder emails']) {
     const toggle = preferences.getByRole('switch', { name: label, exact: true });
     await toggle.click();
-    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeChecked();
+    await expect(toggle).toBeEnabled();
   }
   expect(user).toMatchObject({ preferences: {
-    notifications: { dailyReminders: true, exerciseReminders: false },
-    emailNotifications: { dailyReminders: true, exerciseReminders: false },
+    notifications: { dailyReminders: true, exerciseReminders: true },
+    emailNotifications: { dailyReminders: true, exerciseReminders: true },
   } });
   expect((await state(page)).time).toBe('08:20');
 });
 
 for (const platform of ['android', 'ios']) {
   test('simulated ' + platform + ' bridge requests permission only on consent and cancels only its own alarm', async ({ page }) => {
-    const { user, writes } = await preparePathStage3(page, { populated: false });
-    const original = { notifications: { dailyReminders: true }, emailNotifications: { dailyReminders: true } };
+    const { user, db, writes } = await preparePathStage3(page, { populated: false });
+    const original = {
+      reminderTime: '09:05',
+      notifications: { dailyReminders: true, exerciseReminders: true, goalReminders: true, progressUpdates: true },
+      emailNotifications: { dailyReminders: true, exerciseReminders: true },
+    };
+    db.GoalReminder = [{ id: 'goal', active: true, frequency: 'daily', reminder_type: 'custom', custom_message: 'Daily practice', notification_method: 'both' }];
+    db.JournalReminder = [{ id: 'journal', active: true, frequency: 'daily', title: 'Daily practice' }];
     Object.assign(user, { preferences: structuredClone(original) });
     await page.addInitScript(name => {
       const w = window as any;
@@ -178,6 +185,10 @@ for (const platform of ['android', 'ios']) {
     const settings = page.getByTestId('practice-settings');
     await expect(settings).toContainText('even when the app is closed');
     await expect(page.getByRole('switch', { name: 'Daily check-in reminders', exact: true })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Exercise reminders', exact: true })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Exercise reminder emails', exact: true })).toBeChecked();
+    await expect(page.getByLabel('Mood check-in time on Home')).toHaveValue('09:05');
+    await expect(settings.getByLabel('Phone alert time')).toHaveValue('09:00');
     expect((await device()).requests).toBe(0);
     const enable = settings.getByRole('button', { name: 'Set reminder' });
     await enable.click();
@@ -185,9 +196,12 @@ for (const platform of ['android', 'ios']) {
     expect((await device()).pending).toEqual([{ id: 87 }]);
     await enable.click();
     await expect(settings.getByRole('status')).toBeVisible();
-    await settings.getByLabel('Local time').fill('17:45');
+    await expect(settings.getByTestId('practice-phone-scheduled')).toContainText('09:00');
+    await settings.getByLabel('Phone alert time').fill('17:45');
     await settings.getByRole('button', { name: 'Update time' }).click();
     await expect.poll(async () => (await state(page)).time).toBe('17:45');
+    await expect(settings.getByTestId('practice-phone-scheduled')).toContainText('17:45');
+    await expect(page.getByLabel('Mood check-in time on Home')).toHaveValue('09:05');
     const alarms = (await device()).pending;
     expect(alarms).toHaveLength(2);
     expect(alarms[1]).toMatchObject({ body: 'Take a moment for yourself', schedule: { repeats: true, on: { hour: 17, minute: 45 } } });
@@ -202,12 +216,13 @@ for (const platform of ['android', 'ios']) {
     expect(await state(page)).toEqual(before);
     await settings.getByRole('button', { name: 'Turn off' }).click();
     await expect.poll(async () => (await device()).pending).toEqual([{ id: 87 }]);
+    await expect(settings.getByTestId('practice-phone-scheduled')).toHaveCount(0);
     expect(user).toMatchObject({ preferences: original });
     expect(writes.filter(w => /Reminder|Notification/.test(w.entity))).toEqual([]);
   });
 }
 
-test('device reminder prevents a second practice preset in Goals and Journal', async ({ page }) => {
+test('a browser Home reminder prevents a second in-app practice preset in Goals and Journal', async ({ page }) => {
   const { db, writes } = await preparePathStage3(page);
   db.JournalReminder = [];
   await page.addInitScript(k => localStorage.setItem(k, JSON.stringify({ time: '08:20' })), key);
@@ -252,9 +267,9 @@ test('D2 and D7 are recorded on return, not on a day 3 foreground or for other a
 });
 
 for (const [language, label] of Object.entries({
-  en: 'Daily practice reminder', he: 'תזכורת יומית לתרגול', es: 'Recordatorio de práctica diaria',
-  fr: 'Rappel de pratique quotidienne', it: 'Promemoria per la pratica quotidiana',
-  de: 'Tägliche Übungserinnerung', pt: 'Lembrete de prática diária',
+  en: 'Practice reminder on this phone', he: 'תזכורת לתרגול בטלפון', es: 'Aviso de práctica en el teléfono',
+  fr: 'Rappel de pratique sur le téléphone', it: 'Promemoria per la pratica sul telefono',
+  de: 'Übungserinnerung auf dem Handy', pt: 'Lembrete de prática no telefone',
 })) {
   test('practice settings fit a narrow screen in ' + language, async ({ page }) => {
     await preparePathStage3(page, { language, populated: false });

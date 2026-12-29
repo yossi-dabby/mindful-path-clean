@@ -38,18 +38,15 @@ export function exclusivePractice(work) {
   return next;
 }
 
-export function existingPreference(prefs) {
-  // dailyReminders belongs to the mood check-in, independently of practice.
-  return [prefs?.notifications, prefs?.emailNotifications].some(channel =>
-    channel?.exerciseReminders === true);
-}
-
-export async function hasReminder(api, id) {
+// Preferences allow a channel to receive messages. They do not create alarms.
+// Only an actual in-app schedule can conflict with a browser Home reminder.
+export async function hasPracticeConflict(api, id, channel) {
   const user = await api.auth.me();
   if (!id || user?.id !== id) throw new Error('Account changed');
-  if (existingPreference(user.preferences)) return true;
+  if (channel === 'phone') return false;
+  if (channel !== 'home') throw new Error('Unknown reminder channel');
   const [goals, journals] = await Promise.all([
-    readMemberRows(api.entities.GoalReminder, id, ['active', 'frequency', 'reminder_type', 'custom_message']),
+    readMemberRows(api.entities.GoalReminder, id, ['active', 'frequency', 'reminder_type', 'custom_message', 'notification_method']),
     readMemberRows(api.entities.JournalReminder, id, ['active', 'frequency', 'title']),
   ]);
   return goals.some(row => row.active === true && isDailyPractice(row)) ||

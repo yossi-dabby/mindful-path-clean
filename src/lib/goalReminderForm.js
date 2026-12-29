@@ -133,7 +133,8 @@ function dailyPracticeLabel(value) {
 }
 
 export function isDailyPractice(row) {
-  return row?.reminder_type === 'custom' && row.frequency === 'daily' && dailyPracticeLabel(row.custom_message);
+  return row?.reminder_type === 'custom' && row.frequency === 'daily' &&
+    row.notification_method !== 'email' && dailyPracticeLabel(row.custom_message);
 }
 
 export function isJournalPractice(row) {

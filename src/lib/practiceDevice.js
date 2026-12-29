@@ -1,13 +1,15 @@
 import { Capacitor } from '@capacitor/core';
 import { localCalendarDate } from './localCalendarDate.js';
 import { validTime } from './memberOptions.js';
-import { exclusivePractice, patchPractice, readPractice } from './practiceReturn.js';
+import { activePractice, exclusivePractice, patchPractice, readPractice } from './practiceReturn.js';
 
 // One reserved ID for this installation, independent of locale, account and hour.
 export const PRACTICE_ID = 1620377001;
 export const PRACTICE_TEST_ID = 1620377002;
 const ownerKey = 'mp:practice-device-owner:v1';
 export const nativePractice = () => Capacitor.isNativePlatform();
+export const practiceChannel = () => nativePractice() ? 'phone' : 'home';
+export const activeHomePractice = id => !nativePractice() && activePractice(id);
 export const availablePractice = () => !nativePractice() || Capacitor.isPluginAvailable('LocalNotifications');
 
 // Resolve the module, not its Capacitor proxy (the proxy also answers to "then").

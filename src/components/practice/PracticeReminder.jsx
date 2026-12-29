@@ -81,7 +81,7 @@ function ReminderForm({ user, finish = null }) {
         <p className="text-sm text-muted-foreground">{info}</p>}
       <label className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
         {copy.time}
-        <Input type="time" dir="ltr" className="min-h-11 w-36 max-w-full" value={value}
+        <Input type="time" dir="auto" style={{ direction: 'ltr' }} className="min-h-11 w-36 max-w-full" value={value}
           disabled={busy} onChange={event => { setValue(event.target.value); setStatus(''); }} />
       </label>
       {status && !busy && <p className="text-sm" role={status === 'saved' ? 'status' : 'alert'}>{copy[status]}</p>}

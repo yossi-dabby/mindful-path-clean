@@ -76,23 +76,34 @@ public final class MediaDeviceTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         SystemClock.sleep(700); // Let rotation and the software input connection settle.
         until("mpQA.text() && document.elementFromPoint(innerWidth/2,60)===mpQA.id('fixture-text')");
+        until("document.hasFocus()");
         AtomicBoolean landscape = new AtomicBoolean(false);
+        float[] tap = new float[2];
         scenario.onActivity(a -> {
             landscape.set(a.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
             WebView view = a.getBridge().getWebView();
+            assertTrue("Rotated window must own focus", view.hasWindowFocus());
             view.requestFocus();
-            // A physical tap establishes the input connection. Javascript focus
-            // alone may be cleared during connection setup in landscape.
-            float y = 60 * view.getResources().getDisplayMetrics().density;
-            long down = SystemClock.uptimeMillis();
-            for (int action : new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}) {
-                MotionEvent e = MotionEvent.obtain(down,SystemClock.uptimeMillis(),action,view.getWidth()/2f,y,0);
-                e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-                view.dispatchTouchEvent(e);
-                e.recycle();
-            }
+            int[] origin = new int[2];
+            view.getLocationOnScreen(origin);
+            tap[0] = origin[0] + view.getWidth()/2f;
+            tap[1] = origin[1] + 60 * view.getResources().getDisplayMetrics().density;
         });
         assertTrue(landscape.get());
+        // Route the tap through Android's input dispatcher. Dispatching DOWN and
+        // UP directly to the WebView in one UI callback can focus the DOM field
+        // without giving the rotated window a chance to connect the keyboard.
+        long down = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, tap[0], tap[1], 0);
+            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            try {
+                InstrumentationRegistry.getInstrumentation().sendPointerSync(event);
+            } finally {
+                event.recycle();
+            }
+            if (action == MotionEvent.ACTION_DOWN) SystemClock.sleep(60); // A short finger press.
+        }
         until("document.activeElement===mpQA.id('fixture-text')");
         AtomicBoolean visible = new AtomicBoolean(false);
         long deadline = SystemClock.elapsedRealtime()+6000;

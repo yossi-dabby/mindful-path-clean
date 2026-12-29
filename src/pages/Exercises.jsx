@@ -1,3 +1,4 @@
+import { practiceCompleted } from '@/components/practice/PracticeReminder';
 import { catalogEvidence } from '@/lib/catalogEvidence';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { emitInvalidation } from '@/components/utils/crossTabSync';
@@ -148,6 +149,7 @@ export default function Exercises() {
   const completeMutation = useMutation({
     mutationFn: ({ exercise, duration }) =>
       saveLibraryCompletion(base44.entities.UserExerciseProgress, user.id, exercise.id, duration),
+    onSuccess: () => practiceCompleted(user.id),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
       emitInvalidation([['memberActivity']]);
@@ -187,6 +189,7 @@ export default function Exercises() {
   const saveSession = useMutation({
     mutationFn: session => saveBreathingSession(base44.entities.UserExerciseProgress, session),
     onSuccess: () => {
+      practiceCompleted(user.id);
       queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
       emitInvalidation([['memberActivity']]);
     },

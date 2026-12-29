@@ -1,3 +1,4 @@
+import { releasePractice } from './practiceDevice.js';
 import { performLogout } from './platform';
 import { setReloadOwner } from './reloadDraft.js';
 import { journalDraftSession } from './journalDraftSession.js';
@@ -33,6 +34,7 @@ export const AuthProvider = ({ children }) => {
       // Shared query keys predate owner-scoped queries. Clear prior snapshots
       // before making a different authenticated identity visible.
       setQueryCacheOwner(currentUser.id);
+      releasePractice(currentUser.id).catch(() => {});
       chatDraftSession.setOwner(currentUser?.id);
       coachDraftSession.setOwner(currentUser?.id);
       setReloadOwner(currentUser.id);
@@ -47,6 +49,7 @@ export const AuthProvider = ({ children }) => {
       if (error?.data?.extra_data?.reason === 'user_not_registered') {
         setIsAuthenticated(false);
         setQueryCacheOwner(null);
+        releasePractice(null).catch(() => {});
         chatDraftSession.clear();
         coachDraftSession.clear();
         setReloadOwner(null);
@@ -71,6 +74,7 @@ export const AuthProvider = ({ children }) => {
 
       if (status === 401 || status === 403) {
         setQueryCacheOwner(null);
+        releasePractice(null).catch(() => {});
         chatDraftSession.clear();
         coachDraftSession.clear();
         setReloadOwner(null);

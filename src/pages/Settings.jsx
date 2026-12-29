@@ -1,3 +1,7 @@
+import { useToast } from '@/components/ui/use-toast';
+import { PracticeSettings } from '@/components/practice/PracticeReminder';
+import { activePractice } from '@/lib/practiceReturn';
+import { practiceCopy } from '@/lib/practiceCopy';
 import { displayName, saveDisplayName } from '@/lib/memberProfile';
 import { saveUserPreferences } from '@/lib/userPreferences';
 import { applyAppearancePalette } from '@/lib/appearancePalettes';
@@ -71,6 +75,7 @@ const cardClassName = 'settings-surface overflow-hidden border border-border/70 
 
 export default function Settings() {
   const { t, i18n } = useTranslation();
+  const { toast } = useToast();
   const { applyPreferences, logout, user: account } = useAuth();
   const [photo, setPhoto] = useState(() => readPhoto(account?.id));
   const reduceMotion = useReducedMotion() || account?.preferences?.reduceMotion;
@@ -207,7 +212,16 @@ export default function Settings() {
     }
   };
 
+  const conflictsWithPractice = (key, current) => {
+    if (!current[key] && ['dailyReminders', 'exerciseReminders'].includes(key) && activePractice(user.id)) {
+      toast({ title: practiceCopy(i18n.language).duplicate });
+      return true;
+    }
+    return false;
+  };
+
   const handleNotificationToggle = async (key) => {
+    if (conflictsWithPractice(key, notifications)) return;
     const previous = notifications;
     const next = { ...notifications, [key]: !notifications[key] };
     setNotifications(next);
@@ -219,6 +233,7 @@ export default function Settings() {
   };
 
   const handleEmailNotificationToggle = async (key) => {
+    if (conflictsWithPractice(key, emailNotifications)) return;
     const previous = emailNotifications;
     const next = { ...emailNotifications, [key]: !emailNotifications[key] };
     setEmailNotifications(next);
@@ -531,6 +546,7 @@ export default function Settings() {
 
           <motion.section id="settings-notifications" className="scroll-mt-36 sm:scroll-mt-8" {...sectionMotion}>
             <MemberPreferences preferences={user.preferences} disabled={updateProfileMutation.isPending} save={savePreferences} />
+            <PracticeSettings user={user} />
             <NotificationSettings
               notifications={notifications}
               emailNotifications={emailNotifications}

@@ -1,3 +1,6 @@
+import { releasePractice } from './practiceDevice.js';
+import { practiceKey } from './practiceReturn.js';
+import { withTimeout } from './promiseTimeout.js';
 import { localPhotoKey } from './memberOptions.js';
 import { setReloadOwner } from './reloadDraft.js';
 import { presentAccountDeletionReceipt } from './accountDeletionReceipt.js';
@@ -31,13 +34,15 @@ export function isNativePlatform() {
  * a full page reload to `/` so that appParams and the SDK re-initialize without a
  * token, causing the auth check to redirect the user to the login screen.
  */
-export function performLogout() {
+export async function performLogout() {
   try { sessionStorage.removeItem('user_prefs_loaded'); } catch { /* unavailable */ }
   chatDraftSession.clear();
   coachDraftSession.clear();
   setReloadOwner(null);
   journalDraftSession.clear();
+  const cleanup = releasePractice().catch(() => {});
   if (isNativePlatform()) {
+    await withTimeout(cleanup, 2000).catch(() => {});
     try {
       AUTH_TOKEN_KEYS.forEach(key => localStorage.removeItem(key));
     } catch (e) {
@@ -76,7 +81,9 @@ export async function deleteAccount(userId) {
   // Remove only the confirmed account's local check-ins, never another
   // account's storage or ambiguous legacy records.
   clearWellbeingOutcomes(userId);
+  await withTimeout(releasePractice(null, userId), 2000).catch(() => {});
   try {
+    if (userId) localStorage.removeItem(practiceKey(userId));
     localStorage.removeItem(localPhotoKey(userId));
     localStorage.removeItem('mp:daily-dismissed:' + userId);
   } catch { /* Device storage may be unavailable. */ }

@@ -1,3 +1,5 @@
+import { patchPractice } from '@/lib/practiceReturn';
+import { practiceCompleted } from '@/components/practice/PracticeReminder';
 import { normalizeAppLocale } from '@/components/i18n/appLocale';
 import { useLocalDay } from '@/lib/LocalDayProvider';
 import { starterLanguageInstruction, localizedExercise, localizedTakeaway } from '@/lib/starterPathLanguage';
@@ -267,6 +269,7 @@ ${languageInstruction}`;
     },
     onSuccess: ({ saved }) => {
       if (!mounted.current || ownerRef.current !== ownerId) return;
+      practiceCompleted(ownerId, 'starter');
       setDraft(null);
       queryClient.setQueryData(pathKey, saved);
       queryClient.invalidateQueries({ queryKey: pathKey });
@@ -292,6 +295,7 @@ ${languageInstruction}`;
       await base44.entities.StarterPath.delete(starterPath.id);
     },
     onSuccess: (_data, action) => {
+      try { patchPractice(ownerId, { starterDays: [] }); } catch { /* Device storage unavailable. */ }
       setDraft(null);
       completeDayMutation.reset();
       setAttempt(previous => previous + 1);

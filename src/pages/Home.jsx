@@ -1,3 +1,5 @@
+import { PracticeHome } from '@/components/practice/PracticeHome';
+import { practiceCompleted, HomePracticeReminder } from '@/components/practice/PracticeReminder';
 import { localGreeting } from '@/lib/localGreeting';
 import DailyReminder from '../components/home/DailyReminder';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
@@ -180,6 +182,7 @@ export default function Home() {
       });
       queryClient.invalidateQueries({ queryKey: ['todayFlow'] });
     }
+    if (savedCompletion.current === completionKey) practiceCompleted(user?.id);
     setShowExercise(false);
     setShowReflection(true);
   };
@@ -219,6 +222,9 @@ export default function Home() {
           </div>
         </div>
 
+        {personal && user?.id && !showOnboarding &&
+          <PracticeHome key={user.id} user={user} exercises={activity.exercisesQuery} />}
+
         {(moodError || activity.isError || flowError || exerciseError) && (
           <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 text-foreground">
             <p className="text-sm">{t('home_practice.load_error')}</p>
@@ -231,6 +237,7 @@ export default function Home() {
           </div>
         )}
 
+        {user && !showOnboarding && <HomePracticeReminder user={user} />}
         {user && !showOnboarding && !moodPending && !flowLoading && !moodError && !flowError &&
           !todayMood && !todayFlow?.check_in_completed && <DailyReminder onStart={handleStartCheckIn} />}
 

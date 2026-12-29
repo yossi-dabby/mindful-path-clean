@@ -26,6 +26,7 @@ export function useActivityProgress() {
     ...summarizeActivity(Object.fromEntries(sources.map(name => [name, byName[name].data]))),
     journals: byName.ThoughtJournal.data || [],
     goalsQuery: byName.Goal,
+    exercisesQuery: byName.UserExerciseProgress,
     journalsQuery: byName.ThoughtJournal,
     isLoading: !enabled || results.some(result => result.isLoading),
     isError: results.some(result => result.isError),

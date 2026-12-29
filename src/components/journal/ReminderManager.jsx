@@ -1,3 +1,6 @@
+import { isJournalPractice } from '@/lib/goalReminderForm';
+import { activePractice } from '@/lib/practiceReturn';
+import { practiceCopy } from '@/lib/practiceCopy';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState } from 'react';
@@ -13,13 +16,19 @@ import { Badge } from '@/components/ui/badge';
 import { X, Plus, Bell, Clock, Trash2, Edit } from 'lucide-react';
 
 export default function ReminderManager({ onClose }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [duplicate, setDuplicate] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingReminder, setEditingReminder] = useState(null);
   const queryClient = useQueryClient();
 
   const userQuery = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me(), staleTime: 300000 });
   const userEmail = userQuery.data?.email;
+  function conflicts(row) {
+    const conflict = row.active === true && isJournalPractice(row) && activePractice(userQuery.data?.id);
+    setDuplicate(conflict);
+    return conflict;
+  }
   const remindersQuery = useQuery({
     queryKey: ['journalReminders', userEmail],
     queryFn: () => base44.entities.JournalReminder.filter({ created_by: userEmail }, '-created_date', 100),
@@ -75,6 +84,7 @@ export default function ReminderManager({ onClose }) {
           </div>
         </CardHeader>
         <CardContent className="flex-1 overflow-y-auto p-4 pb-[calc(1rem+var(--sab,0px))] sm:p-6">
+          {duplicate && <p className="mb-4 text-sm" role="alert">{practiceCopy(i18n.language).duplicate}</p>}
           {(toggleActiveMutation.isError || deleteReminderMutation.isError) && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-foreground">{t('journal_ui.reminders.action_error')}</p>}
           {!showCreateForm && !editingReminder ? (
             <div className="space-y-4">
@@ -117,7 +127,9 @@ export default function ReminderManager({ onClose }) {
                             {reminder.message && <p className="mt-2 break-words text-sm text-muted-foreground" dir="auto">{reminder.message}</p>}
                           </div>
                           <div className="flex items-center justify-end gap-1">
-                            <Switch checked={Boolean(reminder.active)} onCheckedChange={(active) => toggleActiveMutation.mutate({ id: reminder.id, active })}
+                            <Switch checked={Boolean(reminder.active)} onCheckedChange={(active) => {
+                              if (!conflicts({ ...reminder, active })) toggleActiveMutation.mutate({ id: reminder.id, active });
+                            }}
                               aria-label={t('journal_ui.reminders.active_aria', { title: reminder.title })} />
                             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" onClick={() => setEditingReminder(reminder)}
                               aria-label={t('journal_ui.common.edit_aria', { item: t('journal_ui.reminders.item') })} mobileLabelKey="edit"><Edit className="h-4 w-4" /></Button>
@@ -133,8 +145,8 @@ export default function ReminderManager({ onClose }) {
               )}
             </div>
           ) : (
-            <ReminderForm reminder={editingReminder} t={t}
-              onClose={() => { setShowCreateForm(false); setEditingReminder(null); }}
+            <ReminderForm reminder={editingReminder} t={t} conflicts={conflicts}
+              onClose={() => { setDuplicate(false); setShowCreateForm(false); setEditingReminder(null); }}
               onSuccess={() => {
                 queryClient.invalidateQueries({ queryKey: ['journalReminders'] });
                 setShowCreateForm(false);
@@ -147,7 +159,7 @@ export default function ReminderManager({ onClose }) {
   );
 }
 
-function ReminderForm({ reminder, onClose, onSuccess, t }) {
+function ReminderForm({ reminder, onClose, onSuccess, t, conflicts }) {
   const queryClient = useQueryClient();
   const { time } = useMemberOptions();
   const [formData, setFormData] = useState(reminder || { title: '', entry_type: 'any', frequency: 'daily', time, message: '', active: true });
@@ -163,7 +175,7 @@ function ReminderForm({ reminder, onClose, onSuccess, t }) {
   const frequencyOptions = ['daily', 'weekly'].map((value) => ({ value, label: t(`journal_ui.reminders.${value}`) }));
 
   return (
-    <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); saveMutation.mutate(formData); }}>
+    <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); if (!conflicts(formData)) saveMutation.mutate(formData); }}>
       <div>
         <label htmlFor="journal-reminder-title" className="mb-2 block text-sm font-semibold text-primary">{t('journal_ui.reminders.title_label')}</label>
         <Input id="journal-reminder-title" value={formData.title} onChange={(event) => setFormData({ ...formData, title: event.target.value })}

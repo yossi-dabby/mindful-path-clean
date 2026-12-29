@@ -26,3 +26,30 @@ for (const language of ['en', 'he']) {
     await expect(page).toHaveURL(/\/Home$/);
   });
 }
+
+for (const language of ['en', 'he']) {
+  test('day one shows a readable takeaway instead of provider JSON in ' + language, async ({ page }) => {
+    const { db, writes } = await preparePathStage3(page, { language });
+    db.StarterPath[0].created_by = 'test@example.com';
+    db.UserExerciseProgress = [{ id: 'previous', completed_count: 2 }];
+    let requests = 0;
+    await page.route('**/integration-endpoints/Core/InvokeLLM**', async route => {
+      if (!route.request().postDataJSON().prompt.includes('takeaway')) return route.fallback();
+      requests++;
+      return route.fulfill({ json: JSON.stringify({ type: 'function', arguments: { text: 'hidden sample' } }) });
+    });
+    const he = language === 'he';
+    await page.goto('/StarterPath');
+    await page.getByTestId('starter-path-begin').click();
+    await page.locator('textarea').fill('QA sample reflection');
+    await page.getByRole('button', { name: he ? 'השלימו יום 1' : 'Complete Day 1', exact: true }).click();
+    const summary = page.getByTestId('starter-path-completion');
+    await expect(summary).toContainText(he ? 'התובנה של היום' : "Today's Takeaway");
+    await expect(summary).toContainText(he ? 'במהלך היום נסו לתת שם לרגש' : 'Name one feeling you noticed today');
+    await expect(summary).not.toContainText(/function|hidden sample|[{}]/);
+    expect(requests).toBe(1);
+    expect(db.StarterPath[0]).toMatchObject({ current_day: 2, day_exercises: { 1: 'QA sample reflection' } });
+    expect(writes.filter(write => write.entity === 'StarterPath')).toHaveLength(1);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+}

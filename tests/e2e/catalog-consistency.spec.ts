@@ -68,3 +68,43 @@ for (const language of ['en', 'he']) {
     expect(writes.filter(w => w.entity === 'UserJourneyProgress')).toHaveLength(0);
   });
 }
+
+for (const language of ['en', 'he'] as const) {
+  test('visible practice groups and video series stay with their own titles across three reloads in ' + language, async ({ page }) => {
+    test.setTimeout(90000);
+    await preparePathStage3(page, { language });
+    // The fixture routes disable the browser cache. Compare the actual labels,
+    // including category counts and the destination of every series link.
+    await page.goto('/TherapeuticForms?practice=library');
+    const library = page.getByTestId('self-practice-library');
+    const groups = library.getByRole('group').getByRole('button');
+    const titles = library.getByRole('heading', { level: 2 });
+    await expect(groups).toHaveCount(7);
+    await expect(titles).toHaveCount(26);
+    const filters = await groups.allInnerTexts();
+    const cards = await titles.allInnerTexts();
+    expect(filters[1]).toContain(language === 'he' ? 'תכנון ושגרה' : 'Plans and routines');
+    for (let n = 0; n < 3; n++) {
+      await page.reload();
+      await expect(groups).toHaveText(filters);
+      await expect(titles).toHaveText(cards);
+    }
+    await page.goto('/Videos');
+    const series = page.locator('a[href*="series="]');
+    const topics = page.locator('a[href*="topic="] strong');
+    await expect(series).toHaveCount(8);
+    await expect(topics).toHaveCount(3);
+    const covers = await series.locator('strong').allInnerTexts();
+    const collections = await topics.allInnerTexts();
+    expect(covers[0]).toBe(language === 'he' ? 'להבין את עצמי' : 'Understanding myself');
+    expect(collections[0]).toBe(language === 'he' ? 'יסודות ה־CBT' : 'CBT foundations');
+    for (let n = 0; n < 3; n++) {
+      await page.reload();
+      await expect(series.locator('strong')).toHaveText(covers);
+      await expect(topics).toHaveText(collections);
+      for (let i = 0; i < covers.length; i++) {
+        await expect(series.nth(i)).toHaveAttribute('href', '/Videos?series=' + (i + 1));
+      }
+    }
+  });
+}

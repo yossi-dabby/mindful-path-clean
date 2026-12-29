@@ -36,3 +36,25 @@ describe('starter path exercise language', () => {
     expect(() => localizedExercise({}, 'he', 1)).toThrow('STARTER_EXERCISE_UNAVAILABLE');
   });
 });
+
+describe('plain-language starter takeaways', () => {
+  const tool = JSON.stringify({ type: 'function', arguments: { text: 'hidden sample' } });
+  it.each(['en', 'he', 'es', 'fr', 'de', 'it', 'pt'])('keeps technical output out of all seven days in %s', locale => {
+    const days = new Set();
+    for (let day = 1; day <= 7; day++) {
+      const fallback = localizedTakeaway(null, locale, day);
+      expect(fallback).toMatch(locale === 'he' ? /[א-ת]/ : /[a-z]/i);
+      expect(fallback).not.toMatch(/hidden sample|function|[{}]/);
+      days.add(fallback);
+      for (const value of [tool, JSON.parse(tool), [tool], 'Result ' + tool, JSON.stringify(tool),
+        '~~~json\n' + tool + '\n~~~', '{"type":"function"', '[{"text":"sample"}]', 'null', '   ', 'x'.repeat(501)]) {
+        expect(localizedTakeaway(value, locale, day)).toBe(fallback);
+      }
+    }
+    expect(days.size).toBe(7);
+  });
+  it('keeps real prose and rejects Hebrew-only JSON as well', () => {
+    expect(localizedTakeaway('  Notice the thought you had.  ', 'en-US', 1)).toBe('Notice the thought you had.');
+    expect(localizedTakeaway('{"טקסט":"דוגמה"}', 'he-IL', 1)).toBe(localizedTakeaway(null, 'he', 1));
+  });
+});

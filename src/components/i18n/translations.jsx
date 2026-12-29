@@ -3241,7 +3241,7 @@ export const translations = {
       starter_path: {
         loading: "מכין את התרגיל היומי שלכם...",
         day_complete: "יום {{day}} הושלם!",
-        todays_takeaway: "לקיחת היום",
+        todays_takeaway: "התובנה של היום",
         completed_all: "השלמתם את מסלול 7 הימים! המשיכו עם התרגול היומי שלכם.",
         come_back_tomorrow: "חזרו מחר ליום {{day}}",
         return_home: "חזרה לדף הבית",

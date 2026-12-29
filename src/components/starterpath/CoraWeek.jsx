@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { createPageUrl } from '@/utils';
 import { openLibrary } from '../video/pilot';
 import PilotPlayer from '../video/PilotPlayer';
-import { coraLesson } from './coraWeek';
+import { coraLesson } from './coraWeek.js';
 
 function Lesson({ viewerId, item }) {
   const [expanded, setExpanded] = useState(false);

@@ -20,8 +20,8 @@ import { ArrowLeft, Sparkles, CheckCircle2, Loader2, RotateCcw, Trash2 } from 'l
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '../utils';
-import CoraWeek from '../components/starterpath/CoraWeek';
-import { coraDay } from '../components/starterpath/coraWeek';
+import CoraWeek from '../components/starterpath/CoraWeek.jsx';
+import { coraDay } from '../components/starterpath/coraWeek.js';
 import PersonalizationSetup from '../components/starterpath/PersonalizationSetup';
 import { getStage11Copy } from '../components/i18n/stage11UiCopy.js';
 import { getScrollContainer } from '@/lib/scrollContainer';

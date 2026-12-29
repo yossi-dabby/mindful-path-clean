@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  activePractice, dayOffset, exclusivePractice, existingPreference, hasReminder, isFirstPractice,
+  activePractice, dayOffset, exclusivePractice, hasPracticeConflict, isFirstPractice,
   patchPractice, readPractice, recordReturn,
 } from '../../src/lib/practiceReturn.js';
 import { PRACTICE_ID, PRACTICE_TEST_ID, sendPracticeTest, saveDevice, releasePractice } from '../../src/lib/practiceDevice.js';
@@ -46,30 +46,39 @@ describe('eligibility', () => {
   it.each(Object.keys(practiceText))('recognizes the %s preset without touching inactive, unrelated or foreign data', async lang => {
     expect(Object.keys(practiceText[lang])).toEqual(Object.keys(practiceText.en));
     const reminder = { ...row, reminder_type: 'custom', frequency: 'daily', custom_message: getGoalReminderCopy(lang).dailyLabel, active: true };
-    const check = (data, journal = []) => hasReminder({
+    const check = (data, journal = [], channel = 'home') => hasPracticeConflict({
       auth: { me: async () => user }, entities: { GoalReminder: entity(data), JournalReminder: entity(journal) },
-    }, user.id);
+    }, user.id, channel);
     expect(await check([], [{ ...row, active: true, frequency: 'daily', title: reminder.custom_message }])).toBe(true);
     expect(await check([], [{ ...row, active: false, frequency: 'daily', title: reminder.custom_message }])).toBe(false);
     expect(await check([reminder])).toBe(true);
+    expect(await check([{ ...reminder, notification_method: 'both' }])).toBe(true);
+    expect(await check([{ ...reminder, notification_method: 'email' }])).toBe(false);
+    expect(await check([reminder], [{ ...row, active: true, frequency: 'daily', title: reminder.custom_message }], 'phone')).toBe(false);
     expect(await check([{ ...reminder, active: false }, { ...reminder, created_by_id: 'b' }, { ...reminder, custom_message: 'other' }])).toBe(false);
     await expect(check(null)).rejects.toThrow();
   });
-  it.each(['notifications', 'emailNotifications'])('keeps %s check-ins independent while blocking exercise duplicates', async channel => {
-    const preferences = { [channel]: { dailyReminders: true, exerciseReminders: false } };
-    const api = {
-      auth: { me: async () => ({ ...user, preferences }) },
-      entities: { GoalReminder: entity([]), JournalReminder: entity([]) },
-    };
-    expect(existingPreference(preferences)).toBe(false);
-    expect(await hasReminder(api, user.id)).toBe(false);
-    preferences[channel].exerciseReminders = true;
-    expect(existingPreference(preferences)).toBe(true);
-    expect(await hasReminder(api, user.id)).toBe(true);
-    expect(api.entities.GoalReminder.filter).toHaveBeenCalledOnce();
-  });
-  it('checks current identity again', async () => {
-    await expect(hasReminder({ auth: { me: async () => user } }, 'b')).rejects.toThrow();
+  it.each([[false, false], [true, false], [false, true], [true, true]])(
+    'treats in-app %s and email %s as preferences, not local schedules', async (inApp, email) => {
+      const preferences = {
+        notifications: { dailyReminders: true, exerciseReminders: inApp },
+        emailNotifications: { dailyReminders: true, exerciseReminders: email },
+        reminderTime: '09:05',
+      };
+      const snapshot = structuredClone(preferences);
+      const api = {
+        auth: { me: async () => ({ ...user, preferences }) },
+        entities: { GoalReminder: entity([]), JournalReminder: entity([]) },
+      };
+      expect(await hasPracticeConflict(api, user.id, 'phone')).toBe(false);
+      expect(api.entities.GoalReminder.filter).not.toHaveBeenCalled();
+      expect(api.entities.JournalReminder.filter).not.toHaveBeenCalled();
+      expect(await hasPracticeConflict(api, user.id, 'home')).toBe(false);
+      expect(api.entities.GoalReminder.filter).toHaveBeenCalledOnce();
+      expect(preferences).toEqual(snapshot);
+    });
+  it.each(['phone', 'home'])('checks current identity again for %s', async channel => {
+    await expect(hasPracticeConflict({ auth: { me: async () => user } }, 'b', channel)).rejects.toThrow();
   });
 });
 

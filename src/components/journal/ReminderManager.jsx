@@ -1,5 +1,5 @@
 import { isJournalPractice } from '@/lib/goalReminderForm';
-import { activePractice } from '@/lib/practiceReturn';
+import { activeHomePractice } from '@/lib/practiceDevice';
 import { practiceCopy } from '@/lib/practiceCopy';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import PremiumDialog from '@/components/ui/PremiumDialog';
@@ -25,7 +25,7 @@ export default function ReminderManager({ onClose }) {
   const userQuery = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me(), staleTime: 300000 });
   const userEmail = userQuery.data?.email;
   function conflicts(row) {
-    const conflict = row.active === true && isJournalPractice(row) && activePractice(userQuery.data?.id);
+    const conflict = row.active === true && isJournalPractice(row) && activeHomePractice(userQuery.data?.id);
     setDuplicate(conflict);
     return conflict;
   }

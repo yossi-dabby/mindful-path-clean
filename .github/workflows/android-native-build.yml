@@ -74,7 +74,7 @@ jobs:
               package = root.get('package')
               packages.add(package)
               assert root.get(android + 'versionCode') == expected_code, f'Version code mismatch: {manifest}'
-              suffix = {'me.mindfulpath.app.diagnostic': '-diagnostic', 'me.mindfulpath.app.reminders': '-reminders'}.get(package, '')
+              suffix = {'me.mindfulpath.app.diagnostic': '-diagnostic', 'me.mindfulpath.app.remindersv3': '-reminders-v3'}.get(package, '')
               assert root.get(android + 'versionName') == expected_name + suffix, f'Version name mismatch: {manifest}'
               permissions = {node.get(android + 'name'): node for node in root.findall('uses-permission')}
               assert required <= permissions.keys(), f'Missing audio permissions: {manifest}'
@@ -86,7 +86,7 @@ jobs:
               assert app.get(android + 'fullBackupContent') == '@xml/backup_rules'
               assert app.get(android + 'dataExtractionRules') == '@xml/data_extraction_rules'
               print(f'Audio and backup policy verified: {manifest}')
-          assert {'me.mindfulpath.app', 'me.mindfulpath.app.diagnostic', 'me.mindfulpath.app.reminders'} <= packages, packages
+          assert {'me.mindfulpath.app', 'me.mindfulpath.app.diagnostic', 'me.mindfulpath.app.remindersv3'} <= packages, packages
           PY
 
       - name: Record exact build provenance

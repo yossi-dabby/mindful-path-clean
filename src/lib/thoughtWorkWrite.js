@@ -4,12 +4,25 @@ import { newJournalWrite, saveJournalEntry } from './journalWrite.js';
 // Never re-extract the conversation after an uncertain network response.
 export function thoughtWorkSave({ ownerId, conversationId, messages, extract, journal, active, operation = newJournalWrite() }) {
   let data, entry, pending;
-  async function save(progress) {
+  let preparing;
+  async function preview() {
     if (!ownerId || !conversationId || !active()) throw new Error('Inactive conversation');
-    if (!entry) {
-      progress('extracting');
-      const result = await extract({ conversation_messages: messages });
-      data = result?.data?.success && result.data.data;
+    if (data?.situation?.trim()) return data;
+    preparing ??= Promise.resolve().then(() => extract({ conversation_messages: messages }))
+      .finally(() => { preparing = null; });
+    const result = await preparing;
+    const draft = result?.data?.success && result.data.data;
+    if (!active() || typeof draft?.situation !== 'string' || !draft.situation.trim()) {
+      throw new Error('Incomplete thought record');
+    }
+    data = draft;
+    return draft;
+  }
+  async function save(progress, approved) {
+    if (!ownerId || !conversationId || !active()) throw new Error('Inactive conversation');
+    if (!entry || (approved && operation.state === 'new')) {
+      if (!approved) progress('extracting');
+      data = approved || await preview();
       if (typeof data?.situation !== 'string' || !data.situation.trim()) {
         throw new Error('Incomplete thought record');
       }
@@ -33,8 +46,9 @@ export function thoughtWorkSave({ ownerId, conversationId, messages, extract, jo
     return data;
   }
   return {
-    run(progress) {
-      pending ??= save(progress).finally(() => { pending = null; });
+    preview,
+    run(progress, approved) {
+      pending ??= save(progress, approved).finally(() => { pending = null; });
       return pending;
     },
     unconfirmed: () => operation.state === 'unconfirmed'

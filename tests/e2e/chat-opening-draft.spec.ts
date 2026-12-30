@@ -64,7 +64,7 @@ for (const [intent, preview, purpose] of [
 ]) {
   test('guided opening uses one contextual request for ' + intent, async ({ page }) => {
     const { conversation } = await prepareChatStage2(page);
-    const next = { ...conversation, id: 'guided-new', messages: [] };
+    const next = { ...conversation, id: 'guided-new', messages: [] as typeof conversation.messages };
     let finish!: () => void;
     const gate = new Promise<void>(resolve => { finish = resolve; });
     const messages: string[] = [];
@@ -74,6 +74,10 @@ for (const [intent, preview, purpose] of [
       const path = new URL(req.url()).pathname;
       if (req.method() === 'POST' && path.endsWith('/messages')) {
         messages.push(req.postDataJSON().content);
+        next.messages = [
+          { ...conversation.messages[0], id: 'opening', content: messages[0] },
+          { ...conversation.messages[1], id: 'reply', content: 'A visible answer from Cora.' },
+        ];
         return route.fulfill({ json: { id: 'opening' } });
       }
       if (req.method() === 'POST') {
@@ -92,5 +96,51 @@ for (const [intent, preview, purpose] of [
     expect(starts).toEqual([intent]);
     expect(messages[0]).toContain(purpose);
     expect(messages[0]).not.toContain('never-send-this');
+    const log = page.getByRole('log');
+    await expect(log).toContainText('A visible answer from Cora.', { timeout: 32000 });
+    await expect(log).not.toContainText(purpose);
+    await expect(log).not.toContainText('[START_SESSION]');
+    await page.getByTestId('chat-refresh-menu').click();
+    await expect(page.getByTestId('chat-review-thought')).toHaveCount(0);
+  });
+}
+
+for (const [language, width] of [['he', 320], ['en', 768]] as const) {
+  test('manual thought review edits a full record only after confirmation ' + language, async ({ page }) => {
+    const state = await prepareChatStage2(page, { language, width, height: 640 });
+    await openStage2Conversation(page, width);
+    const panel = page.getByTestId('thought-review');
+    async function review() {
+      await page.getByTestId('chat-refresh-menu').click();
+      await page.getByTestId('chat-review-thought').click();
+      await expect(panel.locator('[name=situation]')).toHaveValue('Synthetic QA situation');
+      await expect(panel.locator('[name=automatic_thoughts]')).toHaveValue('Synthetic thought');
+      await expect(page.getByTestId('chat-refresh-menu')).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByTestId('chat-review-thought')).toHaveCount(0);
+    }
+    await review();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByTestId('chat-refresh-menu')).toBeFocused();
+    expect(state.db.ThoughtJournal).toHaveLength(0);
+    await review();
+    await panel.locator('[name=situation]').fill('   ');
+    await expect(panel.getByTestId('thought-confirm')).toBeDisabled();
+    await panel.locator('[name=situation]').fill('Reviewed situation');
+    await panel.locator('[name=emotions]').fill('A, B');
+    await panel.locator('[name=evidence_for]').fill('For');
+    await panel.locator('[name=evidence_against]').fill('Against');
+    await panel.locator('[name=anxiety]').fill('0');
+    await panel.locator('[name=task-0]').fill('Reviewed practice');
+    expect(state.db.ThoughtJournal).toHaveLength(0);
+    await panel.getByTestId('thought-confirm').click();
+    await expect(panel.getByRole('status')).toBeVisible();
+    expect(state.db.ThoughtJournal).toHaveLength(1);
+    expect(state.db.ThoughtJournal[0]).toMatchObject({
+      situation: 'Reviewed situation', automatic_thoughts: 'Synthetic thought',
+      emotions: ['A', 'B'], evidence_for: 'For', evidence_against: 'Against',
+      emotion_ratings: { anxiety: 0 }, balanced_thought: 'A balanced QA perspective',
+      homework_tasks: ['Reviewed practice'], custom_fields: { conversation_id: state.conversation.id }
+    });
   });
 }

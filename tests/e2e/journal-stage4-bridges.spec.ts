@@ -29,8 +29,16 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     const offer=page.getByTestId('chat-thought-save');await expect(offer).toBeVisible();
     // Explicit rejection before commit. Lost responses are covered by the separate reconciliation test.
     state.failWriteStatus=422;state.failWrites.ThoughtJournal=1;
-    await offer.getByRole('button').first().click();await expect(offer.getByRole('alert')).toBeVisible();
-    await offer.getByRole('button').first().click();await expect(offer.getByRole('status')).toBeVisible();
+    await offer.getByRole('button').first().click();
+    const review = page.getByTestId('thought-review');
+    await expect(review.locator('[name=situation]')).toHaveValue('QA chat saved situation');
+    await expect(review.locator('[name=balanced_thought]')).toHaveValue('QA chat balanced perspective');
+    expect(state.db.ThoughtJournal).toHaveLength(1);
+    await review.getByTestId('thought-confirm').click();
+    await expect(review.getByRole('alert')).toBeVisible();
+    expect(state.db.ThoughtJournal).toHaveLength(1);
+    await review.getByTestId('thought-confirm').click();
+    await expect(review.getByRole('status')).toBeVisible();
     await expect.poll(()=>state.db.ThoughtJournal.length).toBe(2);await page.goto('/Journal');await expect(page.getByTestId('journal-entry-card')).toHaveCount(2);
     expect(state.db.ThoughtJournal[1]).toMatchObject({situation:'QA chat saved situation',balanced_thought:'QA chat balanced perspective',custom_fields:{conversation_id:'qa-only'}});await assertPathWidth(page);
   });

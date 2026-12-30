@@ -81,3 +81,29 @@ for(const language of ['en','he']){
     }
   });
 }
+
+test('same-second journal entries have distinct private deletion confirmations', async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  const state = await prepareJournalStage4(page, {language:'he', theme:'light'});
+  const c = journalCopy('he');
+  const a = state.db.ThoughtJournal[0];
+  a.created_date = '2026-12-30T12:59:03Z';
+  const b = { ...a, id:'journal-qa2', situation:'Other private text' };
+  state.db.ThoughtJournal = [a, b];
+  const remove = c.common.delete_aria.replace('{{item}}', c.cards.entry_item);
+  await page.goto('/Journal');
+  for (const row of [a, b]) {
+    const card = page.locator('[data-entry-id="' + row.id + '"]');
+    const reference = '#' + row.id.slice(-6);
+    await expect(card.locator('time')).toContainText(reference);
+    await action(page, card, width, 'he', remove);
+    const popup = page.getByRole('alertdialog');
+    await expect(popup).toContainText(reference);
+    await expect(popup).not.toContainText('#' + (row === a ? b : a).id.slice(-6));
+    await expect(popup).not.toContainText(b.situation);
+    await expect(page.getByTestId('cancel-action')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
+  }
+  expect(state.db.ThoughtJournal).toHaveLength(2);
+});

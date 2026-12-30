@@ -253,7 +253,9 @@
   .botanical-daily-path .botanical-daily-card > span { margin-top: .25rem; }
 }
 @media (max-height: 420px) and (max-width: 767px) {
-  .botanical-theme .botanical-home-hero, .botanical-daily-path .botanical-section-heading {
+  .botanical-theme .botanical-home-hero { padding: 2px 12px; margin-bottom: 0; }
+  .botanical-daily-path > .grid { margin-top: 2px; }
+  .botanical-daily-path .botanical-section-heading {
     position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; padding: 0;
   }
   .botanical-daily-path .botanical-daily-card > div, .botanical-daily-card .botanical-daily-art { display: none; }
@@ -262,4 +264,27 @@
 }
 @media (max-width: 767px) {
   #app-scroll-container { scroll-padding-block: var(--mobile-header-height, 64px) var(--mobile-bottom-nav-height, 80px); }
+}
+
+/* Keep the primary action above the fixed navigation on short screens. */
+@media (max-height: 420px) and (max-width: 767px) {
+  [data-testid="goals-page"], [data-testid="progress-page"] { padding-top: 4px; }
+  [data-testid="goals-page"] .garden-responsive-heading,
+  [data-testid="progress-page"] > header { margin-block: 0 4px; gap: 4px; }
+  :is([data-testid="goals-page"], [data-testid="progress-page"]) .botanical-title-art { display: none; }
+  :is([data-testid="goals-page"], [data-testid="progress-page"]) h1 { font-size: 18px; margin-block: 0; line-height: 22px; }
+  :is([data-testid="goals-page"], [data-testid="progress-page"]) .botanical-title-row + p { margin-block: 0; }
+  [data-testid="chat-empty-welcome-shell"] { padding: 0; }
+  [data-testid="chat-welcome"] { padding: 6px; }
+}
+@media (max-height: 420px) and (min-width: 500px) and (max-width: 767px) {
+  [data-testid="chat-welcome"]:not(:has([data-testid="chat-resume-last"])) {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(110px,32%); column-gap: 8px; align-items: center;
+  }
+  [data-testid="chat-welcome-copy"] { grid-column: 1; margin-bottom: 0; }
+  [data-testid="chat-start-first-session"] { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 359px) {
+  [data-testid="chat-empty-welcome-shell"], [data-testid="chat-welcome"] { padding: 4px; }
+  [data-testid="chat-welcome-title"], [data-testid="chat-welcome-copy"] { margin-bottom: 4px; }
 }

@@ -415,24 +415,24 @@ ${languageInstruction}`;
           className="w-full max-w-2xl">
           
           <Card data-testid="starter-path-completion" className="border border-border bg-card/95 shadow-lg">
-            <CardContent className="p-6 sm:p-10 text-center">
+            <CardContent className="p-4 sm:p-10 text-center">
               <motion.div
                 animate={{ scale: [1, 1.15, 1] }}
                 transition={{ duration: 2, repeat: Infinity, ease: [0.2, 0.8, 0.2, 1] }}
-                className="inline-flex w-12 h-12 sm:w-20 sm:h-20 items-center justify-center mb-4 sm:mb-6 rounded-2xl bg-primary/10">
+                className="inline-flex w-10 h-10 sm:w-20 sm:h-20 items-center justify-center mb-2 sm:mb-6 rounded-2xl bg-primary/10">
                 
                 <CheckCircle2 className="w-8 h-8 sm:w-10 sm:h-10 text-primary" strokeWidth={2} />
               </motion.div>
               <h2 ref={completionHeading} tabIndex={-1} className="text-xl sm:text-2xl font-semibold mb-3 text-foreground">
                 {t('starter_path.day_complete', { day: completedDay })}
               </h2>
-              <div className="mx-auto mb-4 max-w-sm text-foreground" data-testid="starter-completed-count">
+              <div className="mx-auto mb-2 sm:mb-4 max-w-sm text-foreground" data-testid="starter-completed-count">
                 <p>{t('starter_path.premium.progress_label', { completed: completedDays })}</p>
-                <progress className="mt-2 w-full accent-primary" max={7} value={completedDays}
+                <progress className="block mt-1 h-2 w-full accent-primary" max={7} value={completedDays}
                   aria-label={t('starter_path.premium.progress_label', { completed: completedDays })} />
               </div>
               {takeaway &&
-              <div className="mb-4 sm:mb-6 p-4 rounded-2xl bg-secondary/70 border border-border">
+              <div className="mb-2 sm:mb-6 p-3 sm:p-4 rounded-2xl bg-secondary/70 border border-border">
                   <p className="text-sm font-medium mb-2 text-primary">
                     {starterPath.last_completed_date === today
                       ? t('starter_path.todays_takeaway')

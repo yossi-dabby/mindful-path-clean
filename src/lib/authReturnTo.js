@@ -1,3 +1,13 @@
+import { normalizeAppLocale } from '../components/i18n/appLocale.js';
+
+// A full load of /login opens the hosting provider's form. Return to the
+// app route with only the locale and any already validated destination.
+export function appSignInPath(language, returnTo = '/') {
+  const params = new URLSearchParams({ lang: normalizeAppLocale(language, 'en') });
+  if (returnTo !== '/') params.set('returnTo', returnTo);
+  return '/signin?' + params.toString();
+}
+
 // Shared by the auth pages (Login, Register, and any page that resumes a flow
 // after sign-in, e.g. the MCP OAuth consent page). Keep the redirect
 // validation in one place — it is security-sensitive and easy to drift.

@@ -1,6 +1,5 @@
 import { normalizeAppLocale } from '@/components/i18n/appLocale';
 import { ux } from '@/lib/uxCopy';
-import { publicLegalUrl } from '@/lib/publicLegalUrls';
 import React, { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -9,7 +8,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import AuthLayout from "@/components/AuthLayout";
+import AuthLayout, { AuthLegalLinks } from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/SocialAuthButtons";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { startLoginAttempt } from "@/lib/loginAttempt";
@@ -101,11 +100,7 @@ export default function Login() {
         </Button>
       </form>
 
-      <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">
-        <a href={publicLegalUrl('/privacy', i18n.language)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-4">{t("settings.data_privacy.privacy_policy")}</a>
-        <span aria-hidden="true"> · </span>
-        <a href={publicLegalUrl('/terms', i18n.language)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-4">{t("settings.data_privacy.terms_of_service")}</a>
-      </p>
+      <AuthLegalLinks />
     </AuthLayout>
   );
 }

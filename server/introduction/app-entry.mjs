@@ -7,7 +7,7 @@ const entryCopy = {
     access: 'The personal space is by invitation. Sign in with the account that received your invitation.',
   },
   he: {
-    signInHelp: 'מסך הכניסה עשוי להופיע באנגלית. אם מופיע “Welcome back”, התחברו עם החשבון שהוזמן. לאחר הכניסה תיפתח האפליקציה בעברית.',
+    signInHelp: 'התחברו עם החשבון שאליו נשלחה ההזמנה. גם אם מסך הכניסה באנגלית, האפליקציה תיפתח בעברית.',
     title: 'המרחב שלכם ב־Mindful Path',
     lead: 'עקבו אחרי מצב הרוח, כתבו ביומן מחשבות או בחרו תרגיל מודרך. אפשר להכיר את האפליקציה בסיור פתוח לכולם.',
     access: 'הכניסה למרחב האישי היא למוזמנים בלבד.',

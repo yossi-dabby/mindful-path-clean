@@ -1,3 +1,4 @@
+import { journalLabels } from '../i18n/journalUiTranslations';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -16,10 +17,10 @@ const text = value => typeof value === 'string' ? value : '';
 const taskTitle = task => text(typeof task === 'string' ? task : task?.task);
 
 export default function ThoughtRecordReview({ draft, locked, saving, failed, onSave, onCancel, onEdit }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [values, setValues] = useState(() => ({
     ...Object.fromEntries(fields.map(([key]) => [key, text(draft[key])])),
-    emotions: Array.isArray(draft.emotions) ? draft.emotions.map(text).filter(Boolean).join(', ') : '',
+    emotions: journalLabels(draft.emotions, i18n.language).join(', '),
     anxiety: Number.isFinite(draft.emotion_ratings?.anxiety) ? draft.emotion_ratings.anxiety : '',
     tasks: [...(Array.isArray(draft.homework) ? draft.homework.map(taskTitle) : []), '']
   }));
@@ -43,7 +44,7 @@ export default function ThoughtRecordReview({ draft, locked, saving, failed, onS
       return item;
     }).filter(Boolean);
     onSave({
-      ...record, homework, emotions: emotions.split(/[,،;\n]/).map(s => s.trim()).filter(Boolean),
+      ...record, homework, emotions: journalLabels(emotions.split(/[,،;\n]/), 'en'),
       emotion_ratings: anxiety === '' ? null : { anxiety: Number(anxiety) }
     });
   }

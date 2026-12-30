@@ -1,3 +1,4 @@
+import { journalLabels } from '../i18n/journalUiTranslations';
 import { journalQuestions } from './journalQuestions';
 import { serverInstant } from '../../lib/serverTime.js';
 import { journalNumberOrNull } from './journalPresentation';
@@ -5,7 +6,6 @@ import { journalNumberOrNull } from './journalPresentation';
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 const plain = (value) => String(value ?? '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
 const markdown = (value) => String(value ?? '').replace(/#{1,6}\s/g, '').replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1').replace(/`(.*?)`/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').trim();
-const taxonomyKey = (value) => String(value).toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const title = (value) => `<div style="font-size:11px;font-weight:bold;color:#1a3a34;margin-bottom:4px;">${escape(value)}</div><div style="border-top:1px solid #b4dcd2;margin-bottom:6px;"></div>`;
 const section = (label, text, highlight = false) => !text ? '' : `<section style="margin-bottom:18px;">${title(label)}<div dir="auto" style="font-size:13px;color:#373737;white-space:pre-wrap;${highlight ? 'background:#e8f6f3;border-radius:6px;padding:10px 14px;' : ''}">${escape(text)}</div></section>`;
 const list = (label, items) => !items?.length ? '' : `<section style="margin-bottom:18px;">${title(label)}<ul style="margin:0;padding-inline-start:20px;font-size:13px;color:#373737;">${items.map(item => `<li dir="auto" style="margin-bottom:4px;">${escape(item)}</li>`).join('')}</ul></section>`;
@@ -28,8 +28,7 @@ export function buildThoughtRecordHtml(entry, context) {
   const { t, locale } = context;
   const prompts = journalQuestions(entry, locale);
   const before = journalNumberOrNull(entry.emotion_intensity), after = journalNumberOrNull(entry.outcome_emotion_intensity);
-  const localized = (type, value) => t(`journal_ui.taxonomy.${type}.${taxonomyKey(value)}`, { defaultValue: value });
-  const emotions = (entry.emotions || []).map(value => localized('emotions', value)).join(', ');
+  const emotions = journalLabels(entry.emotions, locale).join(', ');
   const initial = before === null ? '' : t('journal_ui.pdf.initial_intensity', { value: before });
   const outcome = after === null ? '' : t('journal_ui.pdf.after_intensity', { value: after }) + (before !== null && before > after ? ` (${t('journal_ui.pdf.reduced', { count: before - after })})` : '');
   const homework = entry.homework_tasks?.length ? `<section style="margin-bottom:18px;">${title(t('journal_ui.cards.homework'))}${entry.homework_tasks.map((task, index) => `<div style="margin-bottom:8px;">
@@ -42,7 +41,7 @@ export function buildThoughtRecordHtml(entry, context) {
       section(prompts?.situation || t('journal_ui.form.situation_label'), plain(entry.situation)),
       section(prompts?.automatic_thoughts || t('journal_ui.cards.automatic_thoughts'), plain(entry.automatic_thoughts)),
       section(t('journal_ui.form.emotions_label'), [emotions, initial].filter(Boolean).join(' | ')),
-      section(t('journal_ui.cards.thinking_patterns'), (entry.cognitive_distortions || []).map(value => localized('distortions', value)).join(', ')),
+      section(t('journal_ui.cards.thinking_patterns'), journalLabels(entry.cognitive_distortions, locale, 'distortions').join(', ')),
       section(prompts?.evidence_for || t('journal_ui.cards.evidence_for'), plain(entry.evidence_for)),
       section(prompts?.evidence_against || t('journal_ui.cards.evidence_against'), plain(entry.evidence_against)),
       section(prompts?.balanced_thought || t('journal_ui.cards.balanced_thought'), plain(entry.balanced_thought), true),

@@ -38,3 +38,11 @@ it('keeps legacy answers under the original questions and guided answers under t
   expect(html).not.toContain(context('en').t('journal_ui.cards.evidence_for'));
   expect(buildThoughtRecordHtml(guided, context('he'))).toContain('על איזה רגע היום היית רוצה להודות?');
 });
+
+it('renders Hebrew and custom labels as text even when the translator ignores defaultValue', () => {
+  const html = buildThoughtRecordHtml({ ...entry, emotions: ['anxious', 'עומס קל', '<tag>'],
+    cognitive_distortions: ['חשיבה שלי'] }, { ...context('he'), t: key => key });
+  expect(html).toContain('חרדה, עומס קל, &lt;tag&gt;');
+  expect(html).toContain('חשיבה שלי');
+  expect(html).not.toContain('taxonomy.');
+});

@@ -1,3 +1,5 @@
+import { normalizeAppLocale } from './appLocale';
+import { moodEmotionRows } from './moodUiTranslations';
 import { journalTemplateCatalogRows } from '../journal/journalTemplateCatalog';
 
 const languages = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
@@ -252,7 +254,7 @@ const rows = [
   ['taxonomy.emotions.ashamed', 'Ashamed', 'בושה', 'Vergüenza', 'Honte', 'Beschämt', 'Vergogna', 'Vergonha'],
   ['taxonomy.emotions.hopeless', 'Hopeless', 'חוסר תקווה', 'Desesperanza', 'Désespoir', 'Hoffnungslos', 'Disperazione', 'Desesperança'],
   ['taxonomy.emotions.worried', 'Worried', 'דאגה', 'Preocupación', 'Inquiétude', 'Besorgt', 'Preoccupazione', 'Preocupação'],
-  ['taxonomy.emotions.fearful', 'Fearful', 'פחד', 'Miedo', 'Peur', 'Ängstlich', 'Paura', 'Medo'],
+  ['taxonomy.emotions.fearful', 'Fearful', 'פחד', 'Miedo', 'Peur', 'Furcht', 'Paura', 'Medo'],
   ['taxonomy.emotions.irritated', 'Irritated', 'רגזנות', 'Irritación', 'Irritation', 'Gereizt', 'Irritazione', 'Irritação'],
   ['taxonomy.emotions.lonely', 'Lonely', 'בדידות', 'Soledad', 'Solitude', 'Einsam', 'Solitudine', 'Solidão'],
   ['taxonomy.distortions.all_or_nothing_thinking', 'All-or-nothing thinking', 'חשיבה של הכול או לא כלום', 'Pensamiento de todo o nada', 'Pensée tout ou rien', 'Alles-oder-nichts-Denken', 'Pensiero tutto-o-niente', 'Pensamento tudo ou nada'],
@@ -294,6 +296,33 @@ const rows = [
   ['ai.balanced_perspective', 'Suggested balanced perspective', 'נקודת מבט מאוזנת מוצעת', 'Perspectiva equilibrada sugerida', 'Perspective équilibrée suggérée', 'Vorgeschlagene ausgewogene Sicht', 'Prospettiva equilibrata suggerita', 'Perspetiva equilibrada sugerida'],
   ['ai.apply', 'Apply to journal entry', 'החלה על רשומת היומן', 'Aplicar a la entrada', 'Appliquer à la note', 'Auf Eintrag anwenden', 'Applica alla voce', 'Aplicar ao registo']
 ];
+
+// Look up known names and legacy identifiers only. Never turn free text into
+// an i18n key, as missing keys are humanized by the global translation handler.
+const vocabulary = new Map();
+for (const [path, ...labels] of [...moodEmotionRows, ...rows]) {
+  if (!path.startsWith('taxonomy.')) continue;
+  const [, type, key] = path.split('.');
+  for (const name of [key, ...labels]) {
+    vocabulary.set(type + '.' + name.toLowerCase(), labels);
+  }
+}
+const emotionAliases = new Map([['anxiety', 'anxious'], ['sadness', 'sad'], ['anger', 'angry'],
+  ['fear', 'fearful'], ['frustration', 'frustrated'], ['guilt', 'guilty'], ['worry', 'worried']]);
+
+export function journalLabels(values, locale, type = 'emotions') {
+  const index = languages.indexOf(normalizeAppLocale(locale, 'en'));
+  const labels = new Set();
+  for (const raw of Array.isArray(values) ? values : []) {
+    if (typeof raw !== 'string') continue;
+    const value = raw.trim().replace(/^(?:(?:journal[ _]ui|mood[ _]tracker)\.)?taxonomy\.(?:emotions|distortions)\.?/i, '').trim();
+    if (!value) continue;
+    const name = value.toLowerCase();
+    const key = type === 'emotions' ? emotionAliases.get(name) || name : name.replace(/[- ]+/g, '_');
+    labels.add(vocabulary.get(type + '.' + key)?.[index] || value);
+  }
+  return [...labels];
+}
 
 function setNested(target, path, value) {
   const parts = path.split('.');

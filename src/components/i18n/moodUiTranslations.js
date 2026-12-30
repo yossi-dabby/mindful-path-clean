@@ -95,6 +95,8 @@ function setNested(target, path, value) {
   });
 }
 
+export const moodEmotionRows = rows.filter(([key]) => key.startsWith('taxonomy.emotions.'));
+
 export function applyMoodUiTranslations(translations) {
   languages.forEach((language, languageIndex) => {
     const mood = {};

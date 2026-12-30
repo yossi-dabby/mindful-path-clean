@@ -19,7 +19,7 @@ import { exportThoughtRecordPdf } from './exportPdfUtils';
 import { cn } from '@/lib/utils';
 import AiJournalSuggestions from './AiJournalSuggestions';
 import AiEntrySummary from './AiEntrySummary';
-import { journalNumberOrNull } from './journalPresentation';
+import { journalAnxiety, journalNumberOrNull } from './journalPresentation';
 import DOMPurify from 'dompurify';
 import { sanitizeJournalRichText } from './journalRichText';
 import { emitInvalidation } from '@/components/utils/crossTabSync';
@@ -52,6 +52,7 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
     ? t('journal.filters.entry_types.' + entry.entry_type) : itemLabel;
   const formattedDate = formatServerTime(entry.created_date, locale, { dateStyle: 'medium', timeStyle: 'medium' });
   const reference = entry.id ? '#' + String(entry.id).slice(-6) : '';
+  const anxiety = journalAnxiety(entry);
   const emotions = journalLabels(entry.emotions, locale);
   const distortions = journalLabels(entry.cognitive_distortions, locale, 'distortions');
 
@@ -125,10 +126,10 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
         </div>
 
         <div className="mb-4 flex flex-wrap gap-2">
-          {emotions.slice(0, 3).map((emotion) => (
-            <Badge key={emotion} variant="secondary" className="max-w-full rounded-full bg-secondary/70 text-foreground">{emotion}</Badge>
+          {(expanded ? emotions : emotions.slice(0, 3)).map((emotion) => (
+            <Badge key={emotion} variant="secondary" className="max-w-full rounded-full bg-secondary/70 text-foreground"><span dir="auto" className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{emotion}</span></Badge>
           ))}
-          {emotions.length > 3 && <Badge variant="secondary" className="rounded-full bg-secondary/70 text-foreground">
+          {!expanded && emotions.length > 3 && <Badge variant="secondary" className="rounded-full bg-secondary/70 text-foreground">
             {t('journal_ui.cards.more', { count: emotions.length - 3 })}
           </Badge>}
           {(entry.tags || []).map((tag) => <Badge key={tag} variant="outline" className="max-w-full gap-1 rounded-full border-border bg-secondary/70 text-primary">
@@ -137,6 +138,9 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
         </div>
 
         <div className="mb-4 flex flex-wrap items-center gap-2">
+          {anxiety !== null && <Badge variant="outline" className="rounded-full">
+            {t('journal_ui.cards.anxiety_rating', { value: anxiety })}
+          </Badge>}
           {hasOutcome && (
             <div className={cn('flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold',
               improvement ? 'bg-primary/12 text-primary' : 'bg-secondary/70 text-foreground')}>
@@ -199,7 +203,7 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
                 <ul className="space-y-3">{entry.homework_tasks.map((task, index) => (
                   <li key={index} className="border-s-2 border-primary/35 ps-3 text-sm text-foreground [overflow-wrap:anywhere]">
                     <p className="font-semibold">{typeof task === 'string' ? task : task.task}</p>
-                    {task.duration_minutes && <p className="mt-1 text-xs">{t('journal_ui.cards.duration', { count: task.duration_minutes })}</p>}
+                    {task.duration_minutes > 0 && <p className="mt-1 text-xs">{t('journal_ui.cards.duration', { count: task.duration_minutes })}</p>}
                     {task.success_criteria && <p className="text-xs">{t('journal_ui.cards.success', { text: task.success_criteria })}</p>}
                   </li>
                 ))}</ul>

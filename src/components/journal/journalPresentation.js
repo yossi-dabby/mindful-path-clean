@@ -4,3 +4,8 @@ export function journalNumberOrNull(value) {
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
+
+export function journalAnxiety(entry) {
+  const rating = journalNumberOrNull(entry?.emotion_ratings?.anxiety);
+  return rating !== null && rating >= 0 && rating <= 10 ? rating : null;
+}

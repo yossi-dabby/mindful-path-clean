@@ -27,6 +27,7 @@ import BottomSheetSelect from '@/components/ui/bottom-sheet-select';
 import { X, Image as ImageIcon, Trash2, Plus, Sparkles, Brain, Lightbulb, Target, Loader2, Link2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import JournalRichTextEditor from './JournalRichTextEditor';
+import { journalAnxiety } from './journalPresentation';
 import { sanitizeJournalRichText } from './journalRichText';
 import AiJournalSuggestions from './AiJournalSuggestions';
 import AiDistortionAnalysis from './AiDistortionAnalysis';
@@ -56,11 +57,13 @@ function sanitizeJournalRichTextFields(data) {
 }
 
 function normalizeJournalForm(data) {
-  return {
-    ...sanitizeJournalRichTextFields(data),
-    emotion_intensity: Math.max(1, Math.min(10, data.emotion_intensity || 5)),
-    outcome_emotion_intensity: Math.max(1, Math.min(10, data.outcome_emotion_intensity || 5))
-  };
+  const normalized = sanitizeJournalRichTextFields(data);
+  for (const field of ['emotion_intensity', 'outcome_emotion_intensity']) {
+    // An empty baseline still needs a key so the edit patch can add an explicit rating.
+    if (data[field] == null || data[field] === '') normalized[field] = '';
+    else normalized[field] = Math.max(1, Math.min(10, Number(data[field])));
+  }
+  return normalized;
 }
 
 const cognitiveDistortions = [
@@ -75,6 +78,28 @@ const cognitiveDistortions = [
   ['Labeling', 'labeling'],
   ['Personalization', 'personalization']
 ];
+
+function IntensityInput({ optional, label, value, onChange }) {
+  const { t } = useTranslation();
+  const update = event => onChange(event.target.value === '' ? '' : Number(event.target.value));
+  if (optional) {
+    return (
+      <BottomSheetSelect title={label} ariaLabel={label} value={String(value)}
+        onValueChange={choice => onChange(choice === '' ? '' : Number(choice))}
+        options={[
+          { value: '', label: t('journal_ui.form.unrated') },
+          ...Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))
+        ]} />
+    );
+  }
+  return (
+    <div className="flex items-center gap-4">
+      <input type="range" min="1" max="10" value={value} onChange={update} className="flex-1"
+        aria-label={label} aria-valuetext={t('journal_ui.form.intensity_value', { value })} />
+      <span className="text-2xl font-bold text-primary w-12 text-center">{value}</span>
+    </div>
+  );
+}
 
 export default function ThoughtRecordForm({ slot, recovered, userId, entry, template, templates = [], onClose, initialSituation = '', returnFocusTo }) {
   const { ai, personal } = useMemberOptions();
@@ -104,12 +129,12 @@ export default function ThoughtRecordForm({ slot, recovered, userId, entry, temp
     situation: sanitizeJournalRichText(source?.situation || initialSituation || ''),
     automatic_thoughts: sanitizeJournalRichText(source?.automatic_thoughts || ''),
     emotions: source?.emotions || [],
-    emotion_intensity: source?.emotion_intensity || 5,
+    emotion_intensity: source ? (source.emotion_intensity ?? '') : 5,
     cognitive_distortions: source?.cognitive_distortions || [],
     evidence_for: sanitizeJournalRichText(source?.evidence_for || ''),
     evidence_against: sanitizeJournalRichText(source?.evidence_against || ''),
     balanced_thought: sanitizeJournalRichText(source?.balanced_thought || ''),
-    outcome_emotion_intensity: source?.outcome_emotion_intensity || 5,
+    outcome_emotion_intensity: source ? (source.outcome_emotion_intensity ?? '') : 5,
     // Keep legacy answers and drafts tied to the questions members saw.
     custom_fields: source?.custom_fields || (!source && !restoredDraft && template?.is_default &&
       ['gratitude', 'anxiety_log', 'mood_journal'].includes(template.entry_type) ? { prompt_version: 1 } : {}),
@@ -280,7 +305,7 @@ Entry:
 **${prompts?.situation || 'Situation:'}** ${formData.situation}
 **${prompts?.automatic_thoughts || 'Automatic Thoughts:'}** ${formData.automatic_thoughts}
 **Emotions:** ${formData.emotions.join(', ')}
-**Intensity:** ${formData.emotion_intensity}/10
+${formData.emotion_intensity ? '**Intensity:** ' + formData.emotion_intensity + '/10' : ''}
 **Cognitive Distortions:** ${formData.cognitive_distortions.join(', ')}
 **${prompts?.evidence_for || 'Evidence For:'}** ${formData.evidence_for}
 **${prompts?.evidence_against || 'Evidence Against:'}** ${formData.evidence_against}
@@ -620,25 +645,16 @@ Provide:
                 </div>
               </div>
 
+              {journalAnxiety(entry) !== null && (
+                <p className="text-sm font-medium">{t('journal_ui.cards.anxiety_rating', { value: journalAnxiety(entry) })}</p>
+              )}
               <div>
                 <label className="text-sm font-medium text-foreground mb-2 block">
                   {t('journal_ui.form.intensity_label')}
                 </label>
-                <div className="flex items-center gap-4">
-                  <input
-                    type="range"
-                    min="1"
-                    max="10"
-                    value={formData.emotion_intensity}
-                    onChange={(e) => setFormData({ ...formData, emotion_intensity: parseInt(e.target.value) || 5 })}
-                    className="flex-1"
-                    aria-label={t('journal_ui.form.intensity_aria')}
-                    aria-valuetext={t('journal_ui.form.intensity_value', { value: formData.emotion_intensity })}
-                  />
-                  <span className="text-2xl font-bold text-primary w-12 text-center">
-                    {formData.emotion_intensity}
-                  </span>
-                </div>
+                <IntensityInput optional={Boolean(entry && entry.emotion_intensity == null)}
+                  label={t('journal_ui.form.intensity_aria')} value={formData.emotion_intensity}
+                  onChange={value => setFormData({ ...formData, emotion_intensity: value })} />
               </div>
 
               <div className="flex gap-3">
@@ -777,21 +793,9 @@ Provide:
                 <label className="text-sm font-medium text-foreground mb-2 block">
                   {t('journal_ui.form.outcome_intensity')}
                 </label>
-                <div className="flex items-center gap-4">
-                  <input
-                    type="range"
-                    min="1"
-                    max="10"
-                    value={formData.outcome_emotion_intensity}
-                    onChange={(e) => setFormData({ ...formData, outcome_emotion_intensity: parseInt(e.target.value) || 5 })}
-                    className="flex-1"
-                    aria-label={t('journal_ui.form.outcome_intensity')}
-                    aria-valuetext={t('journal_ui.form.intensity_value', { value: formData.outcome_emotion_intensity })}
-                  />
-                  <span className="text-2xl font-bold text-primary w-12 text-center">
-                    {formData.outcome_emotion_intensity}
-                  </span>
-                </div>
+                <IntensityInput optional={Boolean(entry && entry.outcome_emotion_intensity == null)}
+                  label={t('journal_ui.form.outcome_intensity')} value={formData.outcome_emotion_intensity}
+                  onChange={value => setFormData({ ...formData, outcome_emotion_intensity: value })} />
               </div>
 
               <div className="flex gap-3">

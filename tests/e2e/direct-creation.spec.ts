@@ -42,6 +42,12 @@ for (const language of ['he', 'en']) {
     await expect(form).toHaveCount(0);
     await expect(prompt).toHaveCount(0);
     expect(db.Goal).toMatchObject([{ title: 'Save this goal' }]);
+    const search = page.getByRole('searchbox');
+    await search.fill('Find nothing 900');
+    await page.getByTestId('goals-clear-search').click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(page.getByTestId('goals-clear-search')).toHaveCount(0);
     await page.getByRole('button', {name:assisted,exact:true}).click();
     await expect(page).toHaveURL(/\/Chat\?intent=goal_work$/);
   });

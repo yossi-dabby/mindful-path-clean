@@ -1,5 +1,6 @@
 export const videoLibraryCopy = {
   "en": {
+    "tutorial": "Tutorial",
     "title": "Video library",
     "mine": "Saved",
     "save": "Save",
@@ -250,6 +251,7 @@ export const videoLibraryCopy = {
     ]
   },
   "he": {
+    "tutorial": "הדרכה",
     "title": "ספריית הווידאו",
     "mine": "השמורים שלי",
     "save": "שמירה",
@@ -500,6 +502,7 @@ export const videoLibraryCopy = {
     ]
   },
   "es": {
+    "tutorial": "Tutorial",
     "title": "Biblioteca de vídeos",
     "mine": "Guardados",
     "save": "Guardar",
@@ -750,6 +753,7 @@ export const videoLibraryCopy = {
     ]
   },
   "fr": {
+    "tutorial": "Tutoriel",
     "title": "Vidéothèque",
     "mine": "Mes favoris",
     "save": "Enregistrer",
@@ -1000,6 +1004,7 @@ export const videoLibraryCopy = {
     ]
   },
   "de": {
+    "tutorial": "Anleitung",
     "title": "Videothek",
     "mine": "Gemerkt",
     "save": "Merken",
@@ -1250,6 +1255,7 @@ export const videoLibraryCopy = {
     ]
   },
   "it": {
+    "tutorial": "Tutorial",
     "title": "Videoteca",
     "mine": "Salvati",
     "save": "Salva",
@@ -1500,6 +1506,7 @@ export const videoLibraryCopy = {
     ]
   },
   "pt": {
+    "tutorial": "Tutorial",
     "title": "Biblioteca de vídeos",
     "mine": "Salvos",
     "save": "Salvar",

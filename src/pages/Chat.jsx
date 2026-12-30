@@ -1,3 +1,4 @@
+import { readConversationSources, openingAction } from '@/lib/conversationSources';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { mediaLabel } from '../lib/mediaCopy.js';
 import MediaPicker from '../components/media/MediaPicker.jsx';
@@ -576,6 +577,11 @@ export default function Chat() {
   const refetchDebounceRef = useRef(null);
   const mountedRef = useRef(true);
   const processedIntentRef = useRef(null);
+  const [openingTask, setOpeningTask] = useState(null);
+  const entryIntent = openingTask?.id === currentConversationId
+    ? openingTask?.intent : new URLSearchParams(location.search).get('intent');
+  const openingPreview = canUseChatAI && openingAction(entryIntent)
+    ? t('chat_stage2.' + entryIntent) : t('chat_stage.opening_preview');
   const sessionTriggeredRef = useRef(new Set());
   const inFlightIntentRef = useRef(false);
   // Tracks pending/succeeded/failed memory writes by conversation ID. Pending
@@ -2170,6 +2176,7 @@ export default function Chat() {
     // Prevent duplicate processing of the same intent
     if (intentParam && processedIntentRef.current !== intentParam) {
       processedIntentRef.current = intentParam;
+      const requestedAction = openingAction(intentParam);
 
       const handleIntent = async () => {
         if (riskPanelOpenRef.current) return;
@@ -2216,6 +2223,7 @@ export default function Chat() {
             });
 
             rememberConversationSessionIdentity(conversation.id, newSessionInstanceId);
+            setOpeningTask(requestedAction ? { intent: intentParam, id: conversation.id } : null);
             setCurrentConversationId(conversation.id);
             setMessages([]);
             clearLocalAudioDraft();
@@ -2244,6 +2252,7 @@ export default function Chat() {
                   base44,
                   {
                     sessionLanguage: i18n.language,
+                    ...(requestedAction ? { message_text: requestedAction } : {}),
                     conversation_id: conversation.id,
                     continuation_session_id: newSessionInstanceId,
                     runtime_context_composer_v2_override: sessionComposerSelection.context_composer_v2_effective,
@@ -2253,7 +2262,8 @@ export default function Chat() {
                 if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
                 await base44.agents.addMessage(conversation, {
                   role: 'user',
-                  content: addLangDirective(sessionStartContent, sessionLanguageRef.current)
+                  content: addLangDirective(sessionStartContent, sessionLanguageRef.current) +
+                    (requestedAction ? '\n\n' + requestedAction : '')
                 });
                 // Match the regular new-session path: poll immediately if the live
                 // subscription is late so the opening assistant message is visible.
@@ -2289,6 +2299,7 @@ export default function Chat() {
             });
 
             rememberConversationSessionIdentity(conversation.id, newSessionInstanceId);
+            setOpeningTask(requestedAction ? { intent: intentParam, id: conversation.id } : null);
             setCurrentConversationId(conversation.id);
             setMessages([]);
             clearLocalAudioDraft();
@@ -2317,6 +2328,7 @@ export default function Chat() {
                   base44,
                   {
                     sessionLanguage: i18n.language,
+                    ...(requestedAction ? { message_text: requestedAction } : {}),
                     conversation_id: conversation.id,
                     continuation_session_id: newSessionInstanceId,
                     runtime_context_composer_v2_override: sessionComposerSelection.context_composer_v2_effective,
@@ -2326,7 +2338,8 @@ export default function Chat() {
                 if (riskPanelOpenRef.current || riskEpochRef.current !== sendRiskEpoch) return;
                 await base44.agents.addMessage(conversation, {
                   role: 'user',
-                  content: addLangDirective(sessionStartContent, sessionLanguageRef.current)
+                  content: addLangDirective(sessionStartContent, sessionLanguageRef.current) +
+                    (requestedAction ? '\n\n' + requestedAction : '')
                 });
                 // Match the regular new-session path: poll immediately if the live
                 // subscription is late so the opening assistant message is visible.
@@ -2818,32 +2831,25 @@ export default function Chat() {
     };
   }, [currentConversationId]);
 
-  const { data: conversations, refetch: refetchConversations, isError: conversationsError, isFetching: conversationsFetching } = useQuery({
-    queryKey: ['conversations'],
+  const { data: historyResult, refetch: refetchConversations, isError: historyError, isFetching: conversationsFetching } = useQuery({
+    queryKey: ['conversations', authenticatedUser?.id],
+    enabled: !!authenticatedUser?.id,
     queryFn: async () => {
-      // In test environment, return empty array immediately
       if (window.__TEST_APP_ID__ || document.body.getAttribute('data-test-env') === 'true') {
-        return [];
+        return { rows: [], partial: false };
       }
-
-      // Fetch conversations sequentially to avoid rate-limit bursts
-      const allConversations = [];
-      for (const agentName of ['cbt_therapist_lenient', 'cbt_therapist_standard', 'cbt_therapist_strict', 'cbt_therapist']) {
-        const result = await base44.agents.listConversations({ agent_name: agentName });
-        allConversations.push(result);
-      }
-
-      const flatConversations = allConversations.flat();
-      const deletedConversations = await base44.entities.UserDeletedConversations.list();
-      const deletedIds = Array.isArray(deletedConversations) ? deletedConversations.map((d) => d.agent_conversation_id) : [];
-      const conversationsArray = Array.isArray(flatConversations) ? flatConversations : [];
-      sessionLabels.observe(conversationsArray, Array.isArray(deletedConversations) ? deletedConversations : []);
-      return conversationsArray.filter((c) => !deletedIds.includes(c.id));
+      const existing = queryClient.getQueryData(['conversations', authenticatedUser.id]);
+      const result = await readConversationSources(base44, existing?.rows);
+      if (!result.blocked) sessionLabels.observe(result.observed, result.deleted);
+      return { rows: result.rows, partial: result.partial, cached: result.cached };
     },
-    initialData: [],
+    initialData: { rows: [], partial: false },
     refetchOnWindowFocus: false,
-    retry: false // Don't retry in test mode
+    retry: false
   });
+  const conversations = historyResult.rows;
+  const conversationsError = historyError || historyResult.partial;
+  const partialHistory = !historyError && !historyResult.cached && historyResult.partial && conversations.length > 0;
 
   const { data: conversationPreferences = [] } = useQuery({
     queryKey: ['conversationPreferences'],
@@ -5641,6 +5647,7 @@ export default function Chat() {
               currentConversationId={currentConversationId}
               isLoading={conversationsFetching && !displayConversations.length}
               loadError={conversationsError}
+              partialHistory={partialHistory}
               onRetry={() => refetchConversations()}
               onSelectConversation={loadConversation}
               onNewConversation={startNewConversation}
@@ -5727,8 +5734,8 @@ export default function Chat() {
 
           {!offline && (conversationLoadError || conversationRefreshError || currentConversationError || conversationsError) && (
             <div role="alert" data-testid="chat-load-error" className="mx-3 my-2 flex flex-wrap items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm shrink-0">
-              <span className="flex-1">{t(conversationLoadError ? 'chat.refresh.load_error' : conversationsError && !conversationRefreshError && !currentConversationError ? 'chat.refresh.list_error' : 'chat.refresh.error')}</span>
-              <Button variant="outline" size="sm" disabled={offline || refreshBlocked || isRefreshingConversation} onClick={() => conversationLoadError ? loadConversation(conversationLoadError) : requestRefresh()}>{t('chat.refresh.retry')}</Button>
+              <span className="flex-1">{t(conversationLoadError ? 'chat.refresh.load_error' : conversationsError && !conversationRefreshError && !currentConversationError ? (partialHistory ? 'chat_stage2.partial_history' : 'chat.refresh.list_error') : 'chat.refresh.error')}</span>
+              <Button variant="outline" size="sm" disabled={offline || refreshBlocked || isRefreshingConversation} onClick={() => conversationLoadError ? loadConversation(conversationLoadError) : partialHistory ? refetchConversations() : requestRefresh()}>{t('chat.refresh.retry')}</Button>
             </div>
           )}
           {showLookupStatus && !offline && (isRefreshingConversation || isConversationLoading) && <p role="status" className="px-4 py-1 text-sm text-muted-foreground shrink-0">{t('chat.refresh.loading')}</p>}
@@ -5737,7 +5744,7 @@ export default function Chat() {
         <div className="garden-chat-content text-foreground my-1 px-1 py-1 flex-1 min-h-0 overflow-hidden flex flex-col">
           {!currentConversationId && !hasPreview ?
             isConversationInitializing ?
-              <p role="status" data-testid="chat-opening" className="p-4 text-primary">{t('chat_stage.opening_preview')}</p> :
+              <p role="status" data-testid="chat-opening" className="p-4 text-primary">{openingPreview}</p> :
             <div
               data-testid="chat-empty-state-scroll"
               className="min-h-0 shrink-0 pb-3 sm:pb-4">
@@ -5876,7 +5883,7 @@ export default function Chat() {
                       }}>
                         <p className="text-sm text-muted-foreground" aria-live="polite">
                           {phase ? mediaLabel(i18n.language,phase) : !hasPreview && messages.length === 0
-                            ? t('chat_stage.opening_preview')
+                            ? openingPreview
                             : responseWaitSeconds >= 20
                               ? t('chat.wait.still_working')
                               : responseWaitSeconds >= 8

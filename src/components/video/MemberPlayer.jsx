@@ -11,7 +11,7 @@ import { createPageUrl } from '@/utils';
 import { getScrollContainer } from '@/lib/scrollContainer';
 import BotanicalAccent from '../brand/BotanicalAccent';
 import AddToPlaylistModal from '../playlists/AddToPlaylistModal';
-import { playhead, two } from './catalog';
+import { numberLabel, playhead, two } from './catalog';
 import { useBookmarks, useCatalog, useLibraryState, useCovers } from './useLibrary';
 import { Save, SavedError } from './LibraryControls';
 import PilotPlayer from './PilotPlayer';
@@ -131,7 +131,7 @@ export default function MemberPlayer({ id, user }) {
             resume={playhead(item, record).fraction} onTime={checkpoint.onTime} />}
         <header className={css.movieTitle} data-testid="library-page-header">
           <div className={css.grow}>
-            {item.number && <span className={css.kicker}>{ui.episode} {two(item.number)}</span>}
+            {item.number && <span className={css.kicker}>{numberLabel(item, ui)}</span>}
             <h1>{item.title}</h1>
           </div>
           <Save item={item} bookmarks={bookmarks} /><Save item={item} add={() => setAdd(true)} />

@@ -460,12 +460,15 @@ ${languageInstruction}`;
                 {t('starter_path.return_home')}
                 </Button>
               </Link>
-              {starterPath.completed && (
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <details className="mt-4" open={!!starterPath.completed} data-testid="starter-manage">
+                <summary className="mx-auto min-h-11 w-fit cursor-pointer rounded-xl px-3 py-3 text-sm font-medium text-primary underline">
+                  {t('starter_path.manage')}
+                </summary>
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
                   <Button variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending || completeDayMutation.isPending}>{copy.starter.restart}</Button>
                   <Button variant="outline" onClick={handleRemovePath} disabled={managePathMutation.isPending || completeDayMutation.isPending}>{copy.starter.remove}</Button>
                 </div>
-              )}
+              </details>
             </CardContent>
           </Card>
         </motion.div>

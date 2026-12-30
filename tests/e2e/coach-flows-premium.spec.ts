@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { preparePathStage3 } from "../helpers/pathStage3";
 import { mockApi, setupHebrewMode, spaNavigate } from '../helpers/ui';
 
 async function expectPremiumFlowLayout(page, testId: string) {
@@ -105,3 +106,52 @@ test.describe('Premium Thought Coach and Goal Coach flows', () => {
   });
 });
 
+
+test('coach retry reloads the failed user request before fetching sessions', async ({ page }) => {
+  await preparePathStage3(page, { language: 'en' });
+  let count = 0;
+  let recovered = false;
+  await page.route(/\/entities\/User\/me/, route => {
+    count++;
+    return count > 1 && !recovered
+      ? route.fulfill({ status: 503, json: { message: 'Synthetic failure' } }) : route.fallback();
+  });
+  await page.goto('/Coach');
+  const retry = page.getByRole('button', { name: /^Retry$|^Try again$/i });
+  await expect(retry).toBeVisible({ timeout: 25000 });
+  const before = count;
+  recovered = true;
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect.poll(() => count).toBeGreaterThan(before);
+});
+
+test('coach deletion confirms the named session, recovers after failure and returns focus', async ({ page }) => {
+  await preparePathStage3(page);
+  const session = { id: 'coach-confirm', title: 'Synthetic QA session', status: 'active',
+    focus_area: 'confidence', created_date: '2026-12-28T12:00:00Z', created_by: 'test@example.com' };
+  let deletes = 0;
+  await page.route(/\/entities\/CoachingSession(?:[/?]|$)/, route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: deletes < 2 ? [session] : [] });
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    deletes++;
+    return deletes === 1 ? route.fulfill({ status: 503, json: { message: 'Synthetic failure' } })
+      : route.fulfill({ json: {} });
+  });
+  await page.goto('/Coach');
+  const remove = page.getByRole('button', { name: /Delete coaching session Synthetic QA session/i });
+  await remove.click();
+  await expect(page.getByRole('alertdialog')).toContainText(session.title);
+  await page.getByTestId('cancel-action').click();
+  await expect(remove).toBeFocused();
+  expect(deletes).toBe(0);
+  await remove.click();
+  await page.getByTestId('confirm-action').click();
+  await expect(page.getByTestId('coach-page').getByRole('alert')).toContainText('could not be deleted');
+  expect(deletes).toBe(1);
+  await remove.click();
+  await page.getByTestId('confirm-action').click();
+  await expect(remove).toHaveCount(0);
+  await expect(page.getByTestId('coach-page')).toBeFocused();
+  expect(deletes).toBe(2);
+});

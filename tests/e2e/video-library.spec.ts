@@ -81,11 +81,14 @@ test('Cora tutorials have their own queue, translated titles and bookmark identi
   await expect(page.getByRole('link', { name: /חזרה לספריית הוו?ידאו/ })).toHaveCount(1);
   const eight = page.locator('[data-film=TC08]');
   await expect(eight).toContainText('מצב הרוח השבועי');
+  await expect(eight).toContainText('הדרכה 08');
+  await expect(eight).not.toContainText('פרק 08');
   await eight.locator('button[aria-pressed]').click();
   await expect(eight.locator('button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true');
   expect(rows.PlaylistVideo.map(row => row.video_id)).toEqual(['TC08']);
   expect(media).toEqual([]);
   await eight.getByRole('link').click();
+  await expect(page.getByTestId('library-page-header')).toContainText('הדרכה 08');
   await expect(page.locator('a[href$="film=TC09"]')).toBeVisible();
   await expect(page.locator('a[href$="film=TC07"]')).toBeVisible();
   await expect(page.locator('a[href$="MoodTracker"]').first()).toBeVisible();

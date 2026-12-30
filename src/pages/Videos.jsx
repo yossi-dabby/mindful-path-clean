@@ -10,7 +10,7 @@ import AddToPlaylistModal from '@/components/playlists/AddToPlaylistModal';
 import PullToRefresh from '@/components/utils/PullToRefresh';
 import VideoThumbnail from '@/components/video/VideoThumbnail';
 import { isPilotAdmin, pilotLabels } from '@/components/video/pilot';
-import { matches, playhead, stamp, suggested, two } from '@/components/video/catalog';
+import { matches, numberLabel, playhead, stamp, suggested, two } from '@/components/video/catalog';
 import { useBookmarks, useCatalog, useCovers, useLibraryState } from '@/components/video/useLibrary';
 import { Save, SavedError, Track, Watched } from '@/components/video/LibraryControls';
 import balance from '@/components/forms/selfPractice/balance.webp';
@@ -53,7 +53,7 @@ function CollectionCard({ n, rows, ui, state, cover, topic = false, pending }) {
       <span className={css.bottom}>
         <span className={css.grow}>{pending ? <PendingProgress /> : <>
           {count === rows.length ? <Watched ui={ui} /> : percent > 0
-          ? <>{topic ? ui.continue : ui.episode + ' ' + two(current.number)} · <bdi>{elapsed}</bdi></>
+          ? <>{topic ? ui.continue : numberLabel(current, ui)} · <bdi>{elapsed}</bdi></>
           : count ? <bdi>{count} / {rows.length}</bdi> : ui.ready}
           <span className={css.blocks}>{rows.map(row => <Track key={row.id}
             progress={state.get(row.id)?.completed ? 100 : state.get(row.id)?.progress} />)}</span>
@@ -74,7 +74,7 @@ function Row({ item, ui, state, bookmarks, user, add, from, pending }) {
         : <TopicArt film={item.id} />}<bdi>{stamp(item.duration)}</bdi></span>
       <span className={css.grow}>
         <span className={css.small}>{item.number
-          ? (item.collection || ui.season + ' ' + two(item.series)) + ' · ' + ui.episode + ' ' + two(item.number)
+          ? (item.collection || ui.season + ' ' + two(item.series)) + ' · ' + numberLabel(item, ui)
           : ui.topics[item.topic - 1] + ' · ' + ui.subtitleLanguages}</span>
         <strong>{item.title}</strong>
         {pending ? <PendingProgress /> : current?.completed ? <Watched ui={ui} /> : percent > 0 &&
@@ -142,7 +142,7 @@ function VideoLibrary({ user, preview }) {
   return <PullToRefresh queryKeys={['videos', 'allVideoProgress', 'videoBookmarks', 'videoCovers']}>
     <div className={css.root} dir={locale === 'he' ? 'rtl' : 'ltr'} lang={locale}>
       <header className={css.top} data-testid="library-page-header">
-        <h1>{ui.title}<BotanicalAccent className="botanical-title-art" /></h1>
+        <h1>{t('quick_actions.video_library.title')}<BotanicalAccent className="botanical-title-art" /></h1>
         <label className={css.search}><Search size={17} />
           <input type="search" value={search} onChange={event => setSearch(event.target.value)}
             aria-label={t('tools_stage5.search_videos')} placeholder={t('tools_stage5.search_videos')} /></label>
@@ -171,7 +171,7 @@ function VideoLibrary({ user, preview }) {
         <div className={css.intro}>
           <div className={css.kicker}>{playing ? <Clock size={17} /> : <Sprout size={17} />}
             {series ? seriesTime(ui, group) : active.topic ? ui.topics[active.topic - 1] : (playing ? ui.continue : current?.completed ? ui.again : active.number === 1 ? ui.start : ui.next)
-              + ' · ' + ui.episode + ' ' + two(active.number)}</div>
+              + ' · ' + numberLabel(active, ui)}</div>
           <h2>{series ? ui.covers[series - 1] : active.title}</h2>
           <p>{series ? ui.stories[series - 1] : active.topic ? ui.more : active.story}</p>
           {playing > 0 && <div className={css.bottom}><Track progress={playing} />

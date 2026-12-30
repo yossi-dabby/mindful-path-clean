@@ -1,3 +1,4 @@
+import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { useOffline } from '../components/media/ConnectionNotice.jsx';
 import { mediaLabel } from '../lib/mediaCopy.js';
@@ -21,6 +22,9 @@ import CoachingChat from '../components/coaching/CoachingChat';
 import PersonalizedInsights from '../components/coaching/PersonalizedInsights';
 
 export default function Coach() {
+  const confirmAction = useConfirmAction();
+  const deleteTrigger = React.useRef(null);
+  const hub = React.useRef(null);
   const { personal } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const offline = useOffline();
@@ -37,7 +41,7 @@ export default function Coach() {
   };
   const queryClient = useQueryClient();
 
-  const { data: user, isLoading: isUserLoading, isError: isUserError } = useQuery({
+  const { data: user, isLoading: isUserLoading, isError: isUserError, refetch: refetchUser } = useQuery({
     queryKey: ['currentUser'],
     queryFn: () => base44.auth.me()
   });
@@ -86,18 +90,21 @@ export default function Coach() {
     mutationFn: (sessionId) => base44.entities.CoachingSession.delete(sessionId),
     onSuccess: (_, sessionId) => {
       memory.forget(sessionId);
+      if (document.activeElement === deleteTrigger.current || document.activeElement === document.body) {
+        hub.current?.focus();
+      }
+      queryClient.setQueryData(['coachingSessions', user.email], rows =>
+        rows?.filter(row => row.id !== sessionId));
       queryClient.invalidateQueries({ queryKey: ['coachingSessions'] });
-    },
-    onError: (error) => {
-      console.error('Failed to delete session:', error);
-      alert(t('coach.delete_error'));
     }
   });
 
   const handleDeleteSession = (sessionId) => {
-    if (confirm(t('coach.delete_confirm'))) {
-      deleteSessionMutation.mutate(sessionId);
-    }
+    const session = safeSessions.find(row => row.id === sessionId);
+    if (!session || deleteSessionMutation.isPending) return;
+    deleteTrigger.current = document.activeElement;
+    confirmAction(t('coach.session.delete'), session.title || t('coach.title'),
+      () => deleteSessionMutation.mutate(sessionId));
   };
 
   // If session is selected, show chat
@@ -116,7 +123,7 @@ export default function Coach() {
   // button when the user dismisses the wizard.
   return (
     <>
-    <main data-testid="coach-page" className="min-h-[100dvh] w-full bg-transparent p-3 sm:p-5">
+    <main ref={hub} tabIndex={-1} aria-label={t('coach.title')} data-testid="coach-page" className="min-h-[100dvh] w-full bg-transparent p-3 sm:p-5">
       {offline && <p role="status" className="p-2 text-center text-sm">{mediaLabel(i18n.language, 'offline')}</p>}
       {/* Mobile Header - Matches web structure */}
       <motion.header className="rounded-[26px] border border-border/70 bg-card/95 p-3 shadow-[var(--shadow-sm)] backdrop-blur-2xl md:hidden"
@@ -214,6 +221,7 @@ export default function Coach() {
 
       {/* Content */}
       <div className="mx-auto w-full max-w-7xl p-3 pb-32 sm:p-4 md:p-6 md:pb-24">
+        {deleteSessionMutation.isError && <p className="mb-3 text-destructive" role="alert">{t('coach.delete_error')}</p>}
         {isCoachLoading ? (
           <div className="min-h-[40vh] flex flex-col items-center justify-center gap-3" role="status" aria-live="polite">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -224,7 +232,7 @@ export default function Coach() {
             <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
               <AlertCircle className="h-10 w-10 text-red-500" />
               <p className="font-medium text-muted-foreground">{t('coach.load_error')}</p>
-              <Button variant="outline" onClick={() => refetchSessions()}>{t('coach.retry')}</Button>
+              <Button variant="outline" onClick={() => isUserError ? refetchUser() : refetchSessions()}>{t('coach.retry')}</Button>
             </CardContent>
           </Card>
         ) : safeSessions.length === 0 ?
@@ -245,10 +253,10 @@ export default function Coach() {
                 </motion.div>
                 <h2 className="mb-3 text-xl font-bold text-foreground md:text-3xl">{t('coach.welcome.title')}</h2>
                 <p className="mx-auto mb-6 max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">{t('coach.welcome.description')}</p>
-                <ul className="text-left text-sm md:text-base mb-6 max-w-lg mx-auto space-y-2 text-foreground/85">
-                  <li className="text-muted-foreground">• {t('coach.welcome.bullet_1')}</li>
-                  <li className="text-muted-foreground">• {t('coach.welcome.bullet_2')}</li>
-                  <li className="text-muted-foreground">• {t('coach.welcome.bullet_3')}</li>
+                <ul className="list-disc ps-5 text-start text-sm md:text-base mb-6 max-w-lg mx-auto space-y-2 text-foreground/85">
+                  <li className="text-muted-foreground">{t('coach.welcome.bullet_1')}</li>
+                  <li className="text-muted-foreground">{t('coach.welcome.bullet_2')}</li>
+                  <li className="text-muted-foreground">{t('coach.welcome.bullet_3')}</li>
                 </ul>
                 <Button
                 data-testid="coach-start-first"
@@ -259,9 +267,9 @@ export default function Coach() {
                   <Target className="w-5 h-5 mr-2" />
                   {t('coach.welcome.start')}
                 </Button>
-                <ul className="text-left text-sm md:text-base mt-6 max-w-lg mx-auto space-y-2 text-foreground/85">
-                  <li className="text-muted-foreground">• {t('coach.welcome.bullet_4')}</li>
-                  <li className="text-muted-foreground">• {t('coach.welcome.bullet_5')}</li>
+                <ul className="list-disc ps-5 text-start text-sm md:text-base mt-6 max-w-lg mx-auto space-y-2 text-foreground/85">
+                  <li className="text-muted-foreground">{t('coach.welcome.bullet_4')}</li>
+                  <li className="text-muted-foreground">{t('coach.welcome.bullet_5')}</li>
                 </ul>
               </CardContent>
             </Card>

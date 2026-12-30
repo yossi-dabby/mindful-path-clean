@@ -104,6 +104,7 @@ function ReminderForm({ user, finish = null }) {
     <div className="space-y-4">
       {finish ? <DialogDescription>{info}</DialogDescription> :
         <p className="text-sm text-muted-foreground">{info}</p>}
+      {!finish && !nativePractice() && <p className="text-sm text-muted-foreground">{copy.channels}</p>}
       {!finish && (
         <div role="status" aria-atomic="true" className="space-y-2 text-sm">
           <p className="font-semibold" data-testid={enabled && nativePractice() ? 'practice-phone-scheduled' : undefined}>

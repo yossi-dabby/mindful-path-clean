@@ -62,6 +62,13 @@ for (const language of ['en', 'he']) {
     await page.reload();
     await expect(summary.getByTestId('starter-takeaway')).toHaveText(text);
     await expect(page.getByTestId('starter-path-begin')).toHaveCount(0);
+    const manage = summary.getByTestId('starter-manage');
+    await manage.locator('summary').click();
+    for (const action of [0, 1]) {
+      await manage.getByRole('button').nth(action).click();
+      await page.getByTestId('cancel-action').click();
+      await expect(summary.getByTestId('starter-takeaway')).toHaveText(text);
+    }
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(requests).toBe(1);
     expect(writes.filter(write => write.entity === 'StarterPath')).toHaveLength(1);

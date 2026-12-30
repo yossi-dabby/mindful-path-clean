@@ -37,6 +37,7 @@ export default function Goals() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
+  const searchField = React.useRef(null);
   const [search, setSearch] = useState('');
   const { toast } = useToast();
   const [recovered, setRecovered] = useState(null);
@@ -94,7 +95,7 @@ export default function Goals() {
       if (isAuthError(error) && shouldShowAuthError()) {
         setShowAuthError(true);
       } else {
-        alert('Failed to delete goal. Check your connection and try again.');
+        toast({ title: t('progress_ui.goals.delete_error'), variant: 'destructive' });
       }
     },
     onSettled: () => {
@@ -385,7 +386,7 @@ export default function Goals() {
                 {t('goals.get_ai_suggestions')}
               </Button>}
               <Button onClick={openBlank} variant="outline" className="h-auto min-h-12 w-full whitespace-normal rounded-full">
-                {t('goals.form.create_goal')}
+                {t('goals.new_goal')}
               </Button>
             </div>
           </CardContent>
@@ -394,14 +395,23 @@ export default function Goals() {
           <div className="space-y-8">
           {/* Motivation */}
           <input
-            type="search"
+            type="search" ref={searchField}
             aria-label={t('progress_ui.goals.search')}
             placeholder={t('progress_ui.goals.search')}
             value={search}
             onChange={event => setSearch(event.target.value)}
             className="min-h-12 w-full rounded-2xl border border-border bg-card px-4 text-foreground shadow-sm focus-visible:ring-2 focus-visible:ring-primary"
           />
-          {!matches.length && <p role="status" className="rounded-2xl bg-card p-4 text-foreground">{t('progress_ui.goals.no_matches')}</p>}
+          {term && !matches.length && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-card p-4 text-foreground">
+              <p role="status">{t('progress_ui.goals.no_matches')}</p>
+              <Button type="button" variant="outline" className="min-h-11" data-testid="goals-clear-search"
+                onClick={() => {
+                  searchField.current?.focus();
+                  setSearch('');
+                }}>{t('journal.clear_filters')}</Button>
+            </div>
+          )}
           {ai && personal && !term && <GoalMotivation goals={activeGoals} />}
 
           {/* Calendar View */}

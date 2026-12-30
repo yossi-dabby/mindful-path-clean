@@ -1,3 +1,4 @@
+import { formatServerTime } from '@/lib/serverTime';
 import { ux } from '@/lib/uxCopy';
 import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import { useReminderDraft } from '@/components/practice/useReminderDraft';
@@ -312,12 +313,12 @@ export default function ReminderSettings({ goal, onClose }) {
                         </p>
                         {reminder.reminder_type === 'custom' && Number.isFinite(Date.parse(reminder.next_send_date)) && (
                           <p className="text-sm" data-testid="goal-schedule">
-                            {frequencies.find(option => option.value === reminder.frequency)?.label} · <bdi>{new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(reminder.next_send_date))}</bdi>
+                            {frequencies.find(option => option.value === reminder.frequency)?.label} · <bdi>{formatServerTime(reminder.next_send_date, i18n.resolvedLanguage || i18n.language)}</bdi>
                           </p>
                         )}
                         {reminder.last_sent && (
                           <p className="text-xs text-gray-400 mt-1">
-                            {t('path_ui.last_sent')}: {new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(reminder.last_sent))}
+                            {t('path_ui.last_sent')}: {formatServerTime(reminder.last_sent, i18n.resolvedLanguage || i18n.language)}
                           </p>
                         )}
                       </div>
@@ -337,7 +338,7 @@ export default function ReminderSettings({ goal, onClose }) {
                           size="icon"
                           disabled={busy}
                           onClick={() => {
-                            confirmAction(t('path_ui.delete_confirm'), [goal.title, reminder.custom_message || getReminderTypeLabel(reminder.reminder_type), reminder.next_send_date].filter(Boolean).join(' · '), () => {
+                            confirmAction(t('path_ui.delete_confirm'), [goal.title, reminder.custom_message || getReminderTypeLabel(reminder.reminder_type), formatServerTime(reminder.next_send_date, i18n.resolvedLanguage || i18n.language)].filter(Boolean).join(' · '), () => {
                               setConflict(null);
                               deleteReminder.mutate(reminder.id);
                             });

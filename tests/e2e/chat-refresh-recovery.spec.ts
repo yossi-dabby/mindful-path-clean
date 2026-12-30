@@ -302,3 +302,21 @@ test('returns to the latest saved turn once even when a stale opener was cached'
   await expect(log.getByText('Synthetic saved response after-cache.', { exact: true })).toHaveCount(1);
   expect(state.requests.filter(request => request.startsWith('POST'))).toEqual([]);
 });
+
+test('one unavailable history source shows the other sessions and can recover', async ({ page }, info) => {
+  const { width } = await setup(page, info.project.name);
+  let fail = true;
+  await page.route(list, route => {
+    const agent = new URL(route.request().url()).searchParams.get('agent_name');
+    return fail && agent?.endsWith('_strict')
+      ? route.fulfill({ status: 503, json: { message: 'Synthetic partial failure' } }) : route.fallback();
+  });
+  await refresh(page);
+  await expect(page.getByTestId('chat-load-error')).toContainText('Some conversations could not be loaded.');
+  if (width < 1280) await page.getByRole('button', { name: 'Open conversations sidebar', exact: true }).click();
+  const alert = page.getByTestId('chat-list-error');
+  await expect(page.getByRole('button', { name: /^QA stage 2 conversation/ })).toBeVisible();
+  fail = false;
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(alert).toHaveCount(0);
+});

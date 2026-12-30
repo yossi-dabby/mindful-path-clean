@@ -475,9 +475,8 @@ for (const [language, tutorial, episode] of [['he', 'הדרכה 08', 'פרק 08'
   });
 }
 
-test('a paused mobile player updates English captions even without cuechange', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await member(page);
+async function openCaptionFixture(page: Page, language = 'en') {
+  await member(page, language);
   await page.addInitScript(() => Object.defineProperty(window, 'MediaSource', { value: undefined }));
   await page.route('https://media.mindful-path.me/**', route => {
     const req = route.request();
@@ -490,19 +489,75 @@ test('a paused mobile player updates English captions even without cuechange', a
     return route.fulfill({ headers, contentType: 'video/mp4', path: 'tests/fixtures/stage5/sample.webm' });
   });
   await page.goto('/VideoPlayer?film=MP01');
-  await page.locator('.mp-controls select').selectOption('en');
+}
+
+for (const [device, width, height] of [['mobile', 390, 844], ['desktop', 1920, 959], ['tablet', 768, 1024]] as const) {
+  test('a paused ' + device + ' player updates English captions even without cuechange', async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openCaptionFixture(page);
+    await page.locator('.mp-controls select').selectOption('en');
+    const video = page.locator('video');
+    const band = page.locator('.mp-caption');
+    const track = video.locator('track[srclang=en]');
+    await expect.poll(() => track.evaluate((t: HTMLTrackElement) => t.readyState)).toBe(2);
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
+    await expect(band).toBeVisible();
+    await expect.poll(() => track.evaluate((t: HTMLTrackElement) => t.track.mode)).toBe('hidden');
+    await track.evaluate((t: HTMLTrackElement) => { t.track.oncuechange = null; });
+    for (const [seconds, expected] of [[0.2, 'First'], [0.8, 'Second'], [0.5, ''], [0.2, 'First']] as const) {
+      await video.evaluate((v: HTMLVideoElement, time) => { v.currentTime = time; }, seconds);
+      await expect(band).toHaveText(expected);
+      await expect(video).toHaveJSProperty('paused', true);
+    }
+    await page.locator('.mp-controls select').selectOption('');
+    await expect(band).toHaveCount(0);
+    await expect(video.locator('track')).toHaveCount(0);
+  });
+}
+
+test('Hebrew default, explicit Italian, reset and a blocked fullscreen request keep playback intact', async ({ page }) => {
+  await openCaptionFixture(page, 'he');
+  const menu = page.locator('.mp-controls select');
+  await expect(menu).toHaveValue('he');
+  await menu.selectOption('it');
+  await page.reload();
+  await expect(menu).toHaveValue('it');
+  await page.getByRole('button', { name: 'חזרה לברירת המחדל של הכתוביות' }).click();
+  await expect(menu).toHaveValue('he');
+  await page.reload();
+  await expect(menu).toHaveValue('he');
+  await expect(page.locator('.mp-caption')).toHaveAttribute('dir', 'rtl');
   const video = page.locator('video');
-  const band = page.locator('.mp-caption');
-  const track = video.locator('track[srclang=en]');
-  await expect.poll(() => track.evaluate((t: HTMLTrackElement) => t.readyState)).toBe(2);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
-  await track.evaluate((t: HTMLTrackElement) => { t.track.oncuechange = null; });
-  for (const [seconds, expected] of [[0.2, 'First'], [0.8, 'Second'], [0.5, ''], [0.2, 'First']] as const) {
-    await video.evaluate((v: HTMLVideoElement, time) => { v.currentTime = time; }, seconds);
-    await expect(band).toHaveText(expected);
-    await expect(video).toHaveJSProperty('paused', true);
-  }
-  await page.locator('.mp-controls select').selectOption('');
-  await expect(band).toHaveCount(0);
-  await expect(video.locator('track')).toHaveCount(0);
+  await video.evaluate((v: HTMLVideoElement) => {
+    v.currentTime = 0.25;
+    v.parentElement!.requestFullscreen = async () => { throw new Error('blocked'); };
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true });
+  });
+  await page.getByTestId('player-screen').click();
+  await expect(page.getByText('לא ניתן לפתוח כאן מסך מלא.')).toBeVisible();
+  await expect(video).toHaveJSProperty('paused', true);
+  await expect(page.locator('.mp-caption')).toHaveText('First');
+  await expect(menu).toHaveValue('he');
+});
+
+test('a video-only fullscreen transition uses native cues and restores the caption band on return', async ({ page }) => {
+  await openCaptionFixture(page, 'he');
+  const video = page.locator('video');
+  const track = video.locator('track');
+  await expect.poll(() => track.evaluate((t: HTMLTrackElement) => t.readyState)).toBe(2);
+  await video.evaluate((v: HTMLVideoElement) => {
+    Object.defineProperty(document, 'fullscreenEnabled', { value:false, configurable:true });
+    Object.defineProperty(v, 'webkitSupportsFullscreen', { value:true, configurable:true });
+    Object.defineProperty(v, 'webkitEnterFullscreen', { value:() => v.dispatchEvent(new Event('webkitbeginfullscreen')) });
+    v.currentTime = 0.25;
+  });
+  const mode = () => track.evaluate((t: HTMLTrackElement) => t.track.mode);
+  await expect(page.locator('.mp-caption')).toHaveText('First');
+  await page.getByTestId('player-screen').click();
+  await expect.poll(mode).toBe('showing');
+  await expect(page.locator('.mp-caption')).toHaveText('');
+  await video.evaluate((v: HTMLVideoElement) => { v.currentTime = 0.75; v.dispatchEvent(new Event('webkitendfullscreen')); });
+  await expect.poll(mode).toBe('hidden');
+  await expect(page.locator('.mp-caption')).toHaveText('Second');
 });

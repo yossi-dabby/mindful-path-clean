@@ -23,6 +23,22 @@ export function rememberCaption(viewerId, code, id) {
   catch { /* The current selection still works in memory. */ }
 }
 
+export function resetCaption(viewerId) {
+  if (!viewerId) return;
+  try { window.localStorage.removeItem(captionKey(viewerId)); }
+  catch { /* Still reset the current session. */ }
+}
+
+const playerControls = {
+  en: ['Full screen', 'Exit full screen', 'Full screen is unavailable here.', 'Use default subtitles'],
+  he: ['מסך מלא', 'יציאה ממסך מלא', 'לא ניתן לפתוח כאן מסך מלא.', 'חזרה לברירת המחדל של הכתוביות'],
+  es: ['Pantalla completa', 'Salir de pantalla completa', 'La pantalla completa no está disponible aquí.', 'Restablecer subtítulos'],
+  fr: ['Plein écran', 'Quitter le plein écran', 'Le plein écran est indisponible ici.', 'Réinitialiser les sous-titres'],
+  de: ['Vollbild', 'Vollbild beenden', 'Vollbild ist hier nicht verfügbar.', 'Untertitel zurücksetzen'],
+  it: ['Schermo intero', 'Esci da schermo intero', 'Schermo intero non disponibile qui.', 'Ripristina sottotitoli'],
+  pt: ['Ecrã inteiro', 'Sair do ecrã inteiro', 'O ecrã inteiro não está disponível aqui.', 'Repor legendas'],
+};
+
 const copy = {
   en: ['Why did the shoes go back?', 'Admin preview', 'Subtitles', 'Off', 'English audio', 'Loading video…', 'Video unavailable', 'Retry', 'Subtitles unavailable'],
   he: ['למה הנעליים חזרו לארון?', 'תצוגה למנהלים', 'כתוביות', 'ללא כתוביות', 'קריינות באנגלית', 'טוען את הסרטון…', 'הסרטון אינו זמין', 'ניסיון חוזר', 'הכתוביות אינן זמינות'],
@@ -35,7 +51,9 @@ const copy = {
 export function pilotLabels(locale) {
   const lang = (locale || 'en').split('-')[0];
   const [title, preview, label, off, audio, loading, error, retry, trackError] = Object.hasOwn(copy, lang) ? copy[lang] : copy.en;
-  return { title, preview, label, off, audio, loading, error, retry, trackError, initial: Object.hasOwn(captions, lang) ? lang : '' };
+  const [expand, collapse, unavailable, reset] = Object.hasOwn(playerControls, lang) ? playerControls[lang] : playerControls.en;
+  return { title, preview, label, off, audio, loading, error, retry, trackError, expand, collapse, unavailable, reset,
+    initial: Object.hasOwn(captions, lang) ? lang : '' };
 }
 
 export function isPilotAdmin(auth) {

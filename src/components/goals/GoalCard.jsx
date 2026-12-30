@@ -1,3 +1,4 @@
+import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { goalPatch, milestonePercent, normalizeGoal, refreshGoals } from '@/lib/goalProgress';
 import { isGoalDateOverdue } from './goalDatePresentation';
@@ -31,6 +32,7 @@ const categoryColors = {
 };
 
 function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
+  const confirmAction = useConfirmAction();
   const { ai } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const appLocale = getCurrentAppLocale(i18n);
@@ -175,7 +177,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
   };
 
   return (
-    <Card className={cn('border border-border/70 bg-card shadow-[var(--shadow-md)] w-full min-w-0', isCompleted && 'opacity-75')}>
+    <Card className={cn('border border-border/70 bg-card shadow-[var(--shadow-md)] w-full min-w-0', isCompleted && 'border-primary/40')}>
       <CardContent className="p-4 md:p-6">
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3 md:gap-0 mb-4">
           <div className="flex-1 min-w-0">
@@ -186,7 +188,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
               {isCompleted && <CheckCircle2 className="w-5 h-5 text-green-600" />}
             </div>
             {goal.description &&
-            <p className="text-sm text-muted-foreground mb-3 break-words [overflow-wrap:anywhere]">{goal.description}</p>
+            <p className="text-sm text-foreground mb-3 break-words [overflow-wrap:anywhere]">{goal.description}</p>
             }
             <div className="flex items-center gap-2 flex-wrap">
                 {goal.category &&
@@ -234,9 +236,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
               onClick={(e) => {
                 e.stopPropagation();
                 if (isDeleting) return;
-                if (confirm(t('goals.card.delete_confirm', { title: goal.title }))) {
-                  onDelete(goal.id);
-                }
+                confirmAction(t('goals.card.delete_confirm', { title: goal.title }), '', () => onDelete(goal.id));
               }}
               disabled={isDeleting}
               aria-label={t('goals.card.delete_aria')} mobileLabelKey="delete">
@@ -318,7 +318,7 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
                 <Checkbox
                   disabled={updateMilestone.isPending}
                   checked={Boolean(milestone.completed)}
-                  onCheckedChange={(checked) => toggleMilestone(index, checked)} className="bg-card mt-0.5 rounded-sm peer h-4 w-4 shrink-0 border border-primary shadow focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground flex-shrink-0"
+                  onCheckedChange={(checked) => toggleMilestone(index, checked)} className="bg-card mt-0.5 rounded-sm peer h-6 w-6 shrink-0 border border-primary shadow focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground flex-shrink-0"
 
                   id={`milestone-${goal.id}-${index}`} />
 
@@ -330,8 +330,8 @@ function GoalCard({ goal, onEdit, onDelete, isDeleting }) {
                     className={cn(
                       'text-sm font-medium block break-words [overflow-wrap:anywhere]',
                       milestone.completed ?
-                      'line-through text-muted-foreground' :
-                      'text-muted-foreground'
+                      'line-through text-foreground' :
+                      'text-foreground'
                     )}>
 
                     {safeText(milestone.title, t('goals.card.step_default', { number: index + 1 }))}

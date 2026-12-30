@@ -37,7 +37,7 @@ describe('Premium public introduction — approved design, feature scope and dis
       expect(html.match(/data-feature=/g)).toHaveLength(10);
       expect(html).toContain('<html lang="'+lang+'" dir="'+(lang==='he'?'rtl':'ltr')+'">');
       expect(html).toContain(escape(c.adult));
-      expect(html).toContain('href="https://app.mindful-path.me/login"');
+      expect(html).toContain('href="https://app.mindful-path.me/signin?lang='+lang+'"');
       expect(html).toContain('href="/account-deletion?lang='+lang+'"');
       expect(html).toContain('href="/data-deletion?lang='+lang+'"');
       expect(html).toContain('href="/privacy?lang='+lang+'"');

@@ -10,7 +10,7 @@ import { stage6UiCopy } from '../../src/components/i18n/stage6UiTranslations.js'
 import { INFORMATION_LANGUAGES } from '../../src/lib/publicLegalUrls.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const expectedIds=['what','age','care','try','account','seven-days','languages','ai','data','export','delete','premium','price','refund','support'];
-const entry='https://app.mindful-path.me/login';
+const entry=lang=>'https://app.mindful-path.me/signin?lang='+lang;
 describe('Public FAQ and account bridge: all locales, source fidelity and public boundaries',()=>{
  it.each(INFORMATION_LANGUAGES)('renders complete FAQ and account choices in %s',lang=>{
   const t=getTrustCopy(lang),c=getIntroductionCopy(lang),legal=getLegalCopy(lang),ui=stage6UiCopy[lang],commerce=getCommercialCopy(lang);
@@ -31,7 +31,7 @@ describe('Public FAQ and account bridge: all locales, source fidelity and public
    expect(html).toContain('<html lang="'+lang+'" dir="'+(lang==='he'?'rtl':'ltr')+'">');
    expect(html).toContain('rel="canonical" href="'+discoveryUrl(path,lang)+'"');
    expect(html.match(/<link rel="alternate" hreflang=/g)).toHaveLength(8);
-   expect(html).toContain('href="'+entry+'"');
+   expect(html).toContain('href="'+entry(lang)+'"');
    expect(html).toContain('href="/privacy?lang='+lang+'"');
    expect(html).toContain('href="mailto:'+LEGAL_CONTACT_EMAIL+'"');
    expect(html).not.toMatch(/<script|<form|<input|<textarea|<iframe|onclick=|undefined|\/api\/|buy\.paddle\.com|checkout\.stripe\.com/i);

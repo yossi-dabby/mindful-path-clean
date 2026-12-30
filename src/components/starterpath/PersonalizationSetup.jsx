@@ -1,3 +1,4 @@
+import { ux } from '@/lib/uxCopy';
 import PremiumOverlay from '@/components/ui/PremiumOverlay';
 import React, { useState, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -7,8 +8,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 
-export default function PersonalizationSetup({ onComplete, initialPreferences, isPending = false, error = '', backLink, welcome }) {
-  const { t } = useTranslation();
+export default function PersonalizationSetup({ onComplete, allowSkip = false, initialPreferences, isPending = false, error = '', backLink, welcome }) {
+  const { t, i18n } = useTranslation();
   const [step, setStep] = useState(1);
   const [selectedConcerns, setSelectedConcerns] = useState(() => initialPreferences?.concerns || []);
   const [selectedGoals, setSelectedGoals] = useState(() => initialPreferences?.goals || []);
@@ -70,6 +71,13 @@ export default function PersonalizationSetup({ onComplete, initialPreferences, i
         }}>
           <CardContent className="p-6 sm:p-8">
             {backLink}
+            <p className="mb-3 text-foreground">{ux(i18n.language, 'week')}</p>
+            {allowSkip && <Button type="button" variant="outline" className="mb-4 min-h-12 h-auto whitespace-normal"
+              data-testid="starter-skip" disabled={isPending} onClick={() => {
+                if (clicked.current || isPending) return;
+                clicked.current = true;
+                onComplete({ skipPersonalization: true });
+              }}>{ux(i18n.language, 'skip')}</Button>}
             {step === 1 && welcome}
             {/* Progress Indicator */}
             <div className="flex items-center gap-2 mb-6">

@@ -1,3 +1,4 @@
+import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import { journalQuestions } from './journalQuestions';
 import { practiceMarkState, changePracticeMark } from '@/lib/practiceIdentification';
 import { practiceLabels } from '@/components/i18n/practiceLabels';
@@ -37,6 +38,7 @@ const journalPreviewText = (html) => {
 const normalizeKey = (value = '') => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 function ThoughtRecordCard({ entry, ownerId, onEdit }) {
+  const confirmAction = useConfirmAction();
   const { ai } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -114,7 +116,7 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" disabled={marker.isPending} onClick={(event) => onEdit(entry, event.currentTarget)}
               aria-label={t('journal_ui.common.edit_aria', { item: itemLabel })} mobileLabelKey="edit"><Edit className="h-4 w-4 text-blue-700" /></Button>
             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full text-red-600" onClick={() => {
-              if (window.confirm(t('journal_ui.cards.delete_entry_confirm'))) deleteMutation.mutate(entry.id);
+              confirmAction(t('journal_ui.cards.delete_entry_confirm'), formattedDate, () => deleteMutation.mutate(entry.id));
             }} disabled={deleteMutation.isPending || marker.isPending} aria-label={t('journal_ui.common.delete_aria', { item: itemLabel })} mobileLabelKey="delete">
               <Trash2 className="h-4 w-4" />
             </Button>

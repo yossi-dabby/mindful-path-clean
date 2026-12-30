@@ -1,3 +1,4 @@
+import { ux } from '@/lib/uxCopy';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +15,7 @@ export default function MyPath() {
   const items = [
     { label: t('my_path.goals'), description: t('botanical.goals'), path: 'Goals', art: 'sprout' },
     { label: t('my_path.progress'), description: t('botanical.progress'), path: 'Progress', art: 'progress' },
-    { label: t('my_path.starter'), description: t('botanical.starter'), path: 'StarterPath', art: 'route' },
+    { label: t('my_path.starter'), description: ux(i18n.language, 'week'), path: 'StarterPath', art: 'route' },
   ];
 
   return <main className="page-container mx-auto min-h-[100dvh] max-w-5xl px-4 pb-28 pt-6" dir={isRtl ? 'rtl' : 'ltr'}>

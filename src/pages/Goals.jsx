@@ -212,10 +212,23 @@ export default function Goals() {
           </Button>
           <div>
             <div className="botanical-title-row"><h1 className="mb-1 text-2xl font-medium md:text-3xl lg:text-4xl md:mb-2" style={{ color: 'hsl(var(--foreground))' }}>{t('goals.title')}</h1><BotanicalAccent variant="leaves" className="botanical-title-art" /></div>
-            <p className="text-foreground text-sm font-medium text-start md:text-base" style={{ color: 'hsl(var(--muted-foreground))' }}>{t('goals.subtitle')}</p>
+            <p className="rounded-lg bg-card px-2 py-1 text-foreground text-sm font-medium text-start md:text-base">{t('goals.subtitle')}</p>
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">
+          <Button
+                onClick={openBlank} data-testid="goal-create-direct" className="bg-primary text-primary-foreground px-3 text-sm font-medium tracking-[0.005em] rounded-[var(--radius-control)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-8 min-h-[44px] md:min-h-0 md:text-base"
+
+                size="sm"
+                style={{
+                  borderRadius: '24px',
+                  backgroundColor: 'hsl(var(--primary))',
+                  boxShadow: 'var(--shadow-md)'
+                }}>
+
+            <Plus className="w-4 h-4 md:w-5 md:h-5 mr-1 md:mr-2" />
+            {t('goals.new_goal')}
+          </Button>
           <MoreActions>
           <Button variant="outline" onClick={openBlank} data-testid="goal-create-manual">{t('goals.form.create_title')}</Button>
           <Button
@@ -274,19 +287,7 @@ export default function Goals() {
               className="min-h-12 h-auto gap-2 whitespace-normal" data-testid="goal-with-cora">
             <Sparkles className="h-4 w-4" />{createWithCora(i18n)}
           </Button>}
-          <Button
-                onClick={openBlank} data-testid="goal-create-direct" className="bg-primary text-primary-foreground px-3 text-sm font-medium tracking-[0.005em] rounded-[var(--radius-control)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-8 min-h-[44px] md:min-h-0 md:text-base"
 
-                size="sm"
-                style={{
-                  borderRadius: '24px',
-                  backgroundColor: 'hsl(var(--primary))',
-                  boxShadow: 'var(--shadow-md)'
-                }}>
-
-            <Plus className="w-4 h-4 md:w-5 md:h-5 mr-1 md:mr-2" />
-            {t('goals.new_goal')}
-          </Button>
         </div>
       </div>
 

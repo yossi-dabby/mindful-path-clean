@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom';
+import { normalizeAppLocale, changeAppLocale } from '@/components/i18n/appLocale';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React from "react";
 import { ShieldCheck } from "lucide-react";
@@ -7,6 +9,19 @@ import AuthLanguageSwitcher from "@/components/AuthLanguageSwitcher";
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   const { t, i18n } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const requested = normalizeAppLocale(params.get('lang'));
+  React.useEffect(() => {
+    if (requested) void changeAppLocale(i18n, requested);
+  }, [requested, i18n]);
+  const selectLanguage = code => {
+    void changeAppLocale(i18n, code);
+    if (params.has('lang')) {
+      const next = new URLSearchParams(params);
+      next.set('lang', code);
+      setParams(next, { replace: true });
+    }
+  };
   const isRtl = i18n.dir() === "rtl";
 
   return (
@@ -31,7 +46,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
             <GrowingShieldMark size={44} />
             <AppWordmark name={t("global.app_name")} className="max-w-[170px]" />
           </div>
-          <AuthLanguageSwitcher />
+          <AuthLanguageSwitcher onSelect={selectLanguage} />
         </div>
 
         <section className="overflow-hidden rounded-[30px] border border-border/70 bg-card/95 shadow-[0_28px_80px_rgba(36,105,92,0.18)] backdrop-blur-xl">

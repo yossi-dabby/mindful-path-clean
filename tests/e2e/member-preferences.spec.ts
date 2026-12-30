@@ -110,7 +110,7 @@ test('sign out clears device credentials and returns through the server to login
     localStorage.setItem('base44_access_token', 'synthetic');
     localStorage.setItem('token', 'synthetic');
   });
-  const from = new URL('/login', page.url()).href;
+  const from = new URL('/signin?lang=en', page.url()).href;
   await page.route('**/api/apps/auth/logout**', async route => {
     const redirect = new URL(route.request().url()).searchParams.get('from_url');
     if (redirect !== from) return route.abort();
@@ -148,9 +148,9 @@ test('custom domain keeps logout on the cookie origin and provider login on Base
   await page.getByRole('button', { name: 'Log Out', exact: true }).click();
   const url = new URL((await signOut).url());
   expect(url.origin).toBe(origin);
-  expect(url.searchParams.get('from_url')).toBe(origin + '/login');
+  expect(url.searchParams.get('from_url')).toBe(origin + '/signin?lang=en');
   await page.waitForURL('**/api/apps/auth/logout**');
-  await page.goto(origin + '/login');
+  await page.goto(origin + '/signin?lang=en');
   const signIn = page.waitForRequest('**/api/apps/auth/login**');
   await page.getByRole('button', { name: /Google/i }).click();
   expect(new URL((await signIn).url()).hostname).toMatch(/\.base44\.app$/);

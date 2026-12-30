@@ -58,7 +58,7 @@ export function renderPublicInformation(pathname, language = 'en') {
       + section(commerce.howTitle, paragraph(commerce.how));
     body += policyLinks
       + section(copy.businessDetails.title, copy.businessDetails.paragraphs.map(paragraph).join(''))
-      + `<p><a href="https://app.mindful-path.me/login">${escapeHtml(c.open)}</a></p>`;
+      + `<p><a href="https://app.mindful-path.me/signin?lang=${encodeURIComponent(lang)}">${escapeHtml(c.open)}</a></p>`;
   } else if (pathname === '/privacy' || pathname === '/terms') {
     const document = pathname === '/privacy' ? copy.privacy : copy.terms;
     title = document.title;

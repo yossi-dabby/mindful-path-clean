@@ -1,3 +1,5 @@
+import { ux } from '@/lib/uxCopy';
+import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import { patchPractice } from '@/lib/practiceReturn';
 import { practiceCompleted } from '@/components/practice/PracticeReminder';
 import { normalizeAppLocale } from '@/components/i18n/appLocale';
@@ -79,7 +81,8 @@ const DAY_STRUCTURE = [
 
 
 export default function StarterPath() {
-  const { personal } = useMemberOptions();
+  const confirmAction = useConfirmAction();
+  const { personal: personalizationAllowed } = useMemberOptions();
   const { t, i18n } = useTranslation();
   const locale = normalizeAppLocale(i18n.resolvedLanguage || i18n.language, 'en');
   const copy = getStage11Copy(locale);
@@ -114,6 +117,9 @@ export default function StarterPath() {
   const editing = draft?.activity === activity && draft.open;
   const userResponse = editing ? draft.text : '';
   const dayStructure = DAY_STRUCTURE[currentDay - 1];
+  const skipped = starterPath?.personalization?.concerns?.length === 0 && starterPath?.personalization?.goals?.length === 0;
+  const personal = personalizationAllowed && !skipped;
+  const [setupFor, setSetupFor] = useState(null);
   const userPreferences = personal ? normalizeStarterPreferences(starterPath?.personalization || user?.starter_path_preferences) : {};
 
   const { data: userContext, isFetching: contextFetching } = useQuery({
@@ -132,6 +138,19 @@ export default function StarterPath() {
 
   // Store the selections on the owner-protected path itself, not on an
   // undeclared User field. A single confirmed write starts the path.
+  const preferencesMutation = useMutation({
+    mutationFn: async value => {
+      const personalization = normalizeStarterPreferences(value);
+      if (!skipped || !ownerId || ownerRef.current !== ownerId || !personalization.concerns.length || !personalization.goals.length) throw new Error('INVALID_SETUP');
+      return base44.entities.StarterPath.update(starterPath.id, { personalization });
+    },
+    onSuccess: updated => {
+      if (!mounted.current || ownerRef.current !== ownerId) return;
+      queryClient.setQueryData(pathKey, previous => ({ ...previous, personalization: updated.personalization }));
+      setSetupFor(null);
+      queryClient.invalidateQueries({ queryKey: pathKey });
+    },
+  });
   const startMutation = useMutation({
     mutationFn: preferences => startStarterPath(
       base44.entities.StarterPath, user, preferences,
@@ -234,7 +253,7 @@ RULES:
   const history = earlier.length > 0 && (
     <details key={starterPath.id} className="mb-5 rounded-2xl border border-border bg-card px-4 text-start text-foreground"
       data-testid="starter-takeaway-history">
-      <summary className="cursor-pointer py-3 font-medium text-primary">{t('starter_path.previous_takeaways')}</summary>
+      <summary className="cursor-pointer py-4 font-semibold text-foreground">{t('starter_path.previous_takeaways')} <bdi className="rounded-full bg-secondary px-2 py-1 text-foreground">{earlier.length}</bdi></summary>
       <ol className="space-y-3 pb-4">
         {earlier.map(([day, entry]) => (
           <li key={day}>
@@ -332,11 +351,11 @@ ${languageInstruction}`;
   });
 
   const handleRestartPath = () => {
-    if (window.confirm(copy.starter.restartConfirm + ' ' + t('starter_path.clear_takeaways'))) managePathMutation.mutate('restart');
+    confirmAction(copy.starter.restartConfirm, t('starter_path.clear_takeaways'), () => managePathMutation.mutate('restart'), 'reset');
   };
 
   const handleRemovePath = () => {
-    if (window.confirm(copy.starter.removeConfirm + ' ' + t('starter_path.clear_takeaways'))) managePathMutation.mutate('remove');
+    confirmAction(copy.starter.removeConfirm, t('starter_path.clear_takeaways'), () => managePathMutation.mutate('remove'), 'remove');
   };
 
   useEffect(() => {
@@ -355,10 +374,15 @@ ${languageInstruction}`;
     </div>;
   }
   if (ownerId && !pathQuery.isPending && !pathQuery.isFetching && starterPathNeedsSetup(starterPath)) {
-    return <PersonalizationSetup onComplete={preferences => startMutation.mutate(preferences)}
+    return <PersonalizationSetup allowSkip onComplete={preferences => startMutation.mutate(preferences)}
       initialPreferences={userPreferences} isPending={startMutation.isPending}
       error={startMutation.isError ? t('starter_path.premium.start_error') : ''}
       backLink={backToPath} welcome={<CoraWeek index={0} />} />;
+  }
+  if (skipped && setupFor === activity) {
+    return <PersonalizationSetup onComplete={value => preferencesMutation.mutate(value)}
+      isPending={preferencesMutation.isPending} error={preferencesMutation.isError ? t('starter_path.premium.start_error') : ''}
+      backLink={<Button variant="outline" disabled={preferencesMutation.isPending} onClick={() => setSetupFor(null)}>{t('goals.form.cancel')}</Button>} />;
   }
   if (!complete && exercise.isError) {
     return <div className="mx-auto max-w-xl space-y-3 p-6 text-foreground" data-testid="starter-path-generation-error">
@@ -391,19 +415,24 @@ ${languageInstruction}`;
           className="w-full max-w-2xl">
           
           <Card data-testid="starter-path-completion" className="border border-border bg-card/95 shadow-lg">
-            <CardContent className="p-6 sm:p-10 text-center">
+            <CardContent className="p-4 sm:p-10 text-center">
               <motion.div
                 animate={{ scale: [1, 1.15, 1] }}
                 transition={{ duration: 2, repeat: Infinity, ease: [0.2, 0.8, 0.2, 1] }}
-                className="inline-flex w-12 h-12 sm:w-20 sm:h-20 items-center justify-center mb-4 sm:mb-6 rounded-2xl bg-primary/10">
+                className="inline-flex w-10 h-10 sm:w-20 sm:h-20 items-center justify-center mb-2 sm:mb-6 rounded-2xl bg-primary/10">
                 
                 <CheckCircle2 className="w-8 h-8 sm:w-10 sm:h-10 text-primary" strokeWidth={2} />
               </motion.div>
               <h2 ref={completionHeading} tabIndex={-1} className="text-xl sm:text-2xl font-semibold mb-3 text-foreground">
                 {t('starter_path.day_complete', { day: completedDay })}
               </h2>
+              <div className="mx-auto mb-2 sm:mb-4 max-w-sm text-foreground" data-testid="starter-completed-count">
+                <p>{t('starter_path.premium.progress_label', { completed: completedDays })}</p>
+                <progress className="block mt-1 h-2 w-full accent-primary" max={7} value={completedDays}
+                  aria-label={t('starter_path.premium.progress_label', { completed: completedDays })} />
+              </div>
               {takeaway &&
-              <div className="mb-4 sm:mb-6 p-4 rounded-2xl bg-secondary/70 border border-border">
+              <div className="mb-2 sm:mb-6 p-3 sm:p-4 rounded-2xl bg-secondary/70 border border-border">
                   <p className="text-sm font-medium mb-2 text-primary">
                     {starterPath.last_completed_date === today
                       ? t('starter_path.todays_takeaway')
@@ -412,6 +441,7 @@ ${languageInstruction}`;
                   <p className="text-foreground break-words" dir="auto" lang={takeaway.locale} data-testid="starter-takeaway">
                     {takeaway.text}
                   </p>
+                  {completedDay < 7 && <p className="mt-3 text-sm text-foreground">{ux(locale, 'history')}</p>}
                 </div>
               }
               {unconfirmed && (
@@ -475,6 +505,7 @@ ${languageInstruction}`;
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
+            {skipped && personalizationAllowed && !editing && <Button variant="outline" onClick={() => setSetupFor(activity)}>{t('personalization.title_step1')}</Button>}
             <Button type="button" variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending || completeDayMutation.isPending} className="min-h-11 rounded-xl border-border bg-[hsl(var(--card)/0.97)] text-primary">
               <RotateCcw className="me-2 h-4 w-4" />
               {copy.starter.restart}
@@ -527,7 +558,7 @@ ${languageInstruction}`;
                   <Button
                   onClick={() => setDraft({ activity, text: draft?.activity === activity ? draft.text : '', open: true })}
                   data-testid="starter-path-begin"
-                  className="w-full transition-calm text-white px-7 py-6"
+                  className="w-full transition-calm text-primary-foreground px-7 py-6"
                   style={{
                     borderRadius: '9999px',
                     backgroundColor: 'hsl(var(--primary))',
@@ -593,7 +624,7 @@ ${languageInstruction}`;
                     <Button
                     onClick={() => completeDayMutation.mutate()}
                     disabled={!userResponse.trim() || completeDayMutation.isPending || managePathMutation.isPending}
-                    className="flex-1 transition-calm text-white px-6 py-5"
+                    className="flex-1 transition-calm text-primary-foreground px-6 py-5"
                     style={{
                       borderRadius: '9999px',
                       backgroundColor: 'hsl(var(--primary))',

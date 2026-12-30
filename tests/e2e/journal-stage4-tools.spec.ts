@@ -30,10 +30,10 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     await expect(template()).toContainText('QA edited description');
     const removeTemplate=()=>template().getByRole('button',{name:itemLabel(c.common.delete_aria,c.templates.item),exact:true});
     const beforeDelete=state.writes.length;
-    page.once('dialog',dialog=>dialog.dismiss());await removeTemplate().click();expect(state.writes).toHaveLength(beforeDelete);
-    state.failWrites.JournalTemplate=1;page.once('dialog',dialog=>dialog.accept());await removeTemplate().click();
+    await removeTemplate().click();await page.getByTestId('cancel-action').click();expect(state.writes).toHaveLength(beforeDelete);
+    state.failWrites.JournalTemplate=1;await removeTemplate().click();await page.getByTestId('confirm-action').click();
     await expect(d.getByRole('alert')).toContainText(c.templates.delete_error);await expect(template()).toBeVisible();
-    page.once('dialog',dialog=>dialog.accept());await removeTemplate().click();await expect(template()).toHaveCount(0);
+    await removeTemplate().click();await page.getByTestId('confirm-action').click();await expect(template()).toHaveCount(0);
     await closeJournalDialog(page,page.getByRole('button',{name:names[0],exact:true}));
 
     d=await open(1);await d.getByRole('button',{name:c.reminders.create,exact:true}).click();
@@ -57,9 +57,9 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     await d.getByLabel(c.reminders.message,{exact:true}).fill('QA edited reminder');
     await d.getByRole('button',{name:c.common.update,exact:true}).click();await expect(reminder()).toContainText('QA edited reminder');
     await page.screenshot({path:info.outputPath('journal-reminders-updated.png')});
-    page.once('dialog',dialog=>dialog.dismiss());await reminder().getByRole('button',{name:itemLabel(c.common.delete_aria,c.reminders.item),exact:true}).click();
+    await reminder().getByRole('button',{name:itemLabel(c.common.delete_aria,c.reminders.item),exact:true}).click();await page.getByTestId('cancel-action').click();
     await expect(reminder()).toBeVisible();
-    page.once('dialog',dialog=>dialog.accept());await reminder().getByRole('button',{name:itemLabel(c.common.delete_aria,c.reminders.item),exact:true}).click();await expect(reminder()).toHaveCount(0);
+    await reminder().getByRole('button',{name:itemLabel(c.common.delete_aria,c.reminders.item),exact:true}).click();await page.getByTestId('confirm-action').click();await expect(reminder()).toHaveCount(0);
     await closeJournalDialog(page,page.getByRole('button',{name:names[1],exact:true}));
 
     d=await open(2);state.failAi=true;await d.getByRole('button',{name:c.prompts.generate,exact:true}).click();

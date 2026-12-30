@@ -1,0 +1,81 @@
+import { test, expect } from '@playwright/test';
+import { preparePathStage3 } from '../helpers/pathStage3';
+import { prepareChatStage2, openStage2Conversation } from '../helpers/chatStage2';
+import { journalCopy } from '../helpers/journalStage4';
+
+test('user chooses, edits, cancels and explicitly saves only one chat excerpt', async ({ page }) => {
+  const state = await prepareChatStage2(page);
+  await openStage2Conversation(page, 390);
+  const open = page.getByTestId('journal-excerpt-open');
+  await expect(open).toHaveCount(1);
+  await open.click();
+  const draft = page.getByRole('dialog').getByRole('textbox');
+  await expect(draft).toHaveValue('Synthetic UI check only.');
+  await draft.fill('discard');
+  await page.keyboard.press('Escape');
+  expect(state.db.ThoughtJournal).toHaveLength(0);
+  await open.click();
+  await draft.fill('only <sample>');
+  await page.getByTestId('journal-excerpt-save').click();
+  await expect.poll(() => state.db.ThoughtJournal.length).toBe(1);
+  expect(state.db.ThoughtJournal[0].situation).toBe('<p>only &lt;sample&gt;</p>');
+  expect(JSON.stringify(state.db.ThoughtJournal)).not.toMatch(/Synthetic UI|small step|qa-chat-stage2/);
+});
+
+test('generic starter path persists without manufacturing answers', async ({ page }) => {
+  const { db, writes } = await preparePathStage3(page, { populated: false, language: 'he' });
+  await page.goto('/StarterPath');
+  await page.getByTestId('starter-skip').click();
+  await expect(page.getByTestId('starter-path-begin')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('starter-path-begin')).toBeVisible();
+  expect(db.StarterPath).toHaveLength(1);
+  expect(db.StarterPath[0].personalization).toEqual({ concerns: [], goals: [] });
+  expect(writes.filter(w => w.entity === 'StarterPath')).toHaveLength(1);
+});
+
+test('Tools opens mood tracker and empty dashboard makes no comparison', async ({ page }) => {
+  await preparePathStage3(page, { populated: false, language: 'en' });
+  await page.goto('/Tools');
+  await page.locator('[data-tool="mood"]').click();
+  await expect(page).toHaveURL(/MoodTracker/);
+  await page.goto('/Progress');
+  await expect(page.getByTestId('mood-trend-pending')).toBeVisible();
+  await expect(page.getByTestId('mood-trend-pending')).toContainText('14');
+  await page.getByTestId('mood-trend-pending').getByRole('link').click();
+  await expect(page).toHaveURL(/MoodTracker/);
+});
+
+for (const dest of ['Goals', 'Journal']) {
+  test(dest + ' can create an inactive reminder, with no activation after reload', async ({ page }) => {
+    const { db, writes } = await preparePathStage3(page, { language: 'en' });
+    const goals = dest === 'Goals';
+    const key = goals ? 'GoalReminder' : 'JournalReminder';
+    db[key] = [];
+    await page.goto('/' + dest);
+    const open = page.getByRole('button', { name: 'Reminders', exact: true }).first();
+    await open.click();
+    const copy = journalCopy('en');
+    await page.getByRole('dialog').getByRole('button', { name: goals ? 'Daily practice' : copy.reminders.create, exact: true }).click();
+    if (!goals) await page.locator('#journal-reminder-title').fill('QA dormant');
+    await page.getByTestId(goals ? 'save-paused-goal' : 'save-paused-journal').check();
+    if (goals) await page.getByTestId('goal-reminder-submit').click();
+    else await page.getByRole('dialog').getByRole('button', { name: copy.common.create, exact: true }).click();
+    await expect.poll(() => db[key].length).toBe(1);
+    expect(db[key][0].active).toBe(false);
+    await page.reload();
+    await open.click();
+    await expect(page.getByRole('dialog').getByRole('switch').first()).not.toBeChecked();
+    expect(writes.filter(w => w.entity === key)).toHaveLength(1);
+  });
+}
+
+test('invitation link keeps Hebrew through password recovery', async ({ page }) => {
+  await preparePathStage3(page, { language: 'en' });
+  await page.goto('/signin?lang=he');
+  await expect(page.getByTestId('auth-layout')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('link', { name: 'סיור ללא חשבון' })).toHaveAttribute('href', 'https://mindful-path.me/tour?lang=he');
+  await page.locator('a[href^="/forgot-password"]').click();
+  await expect(page).toHaveURL(/forgot-password\?lang=he/);
+  await expect(page.getByTestId('auth-layout')).toHaveAttribute('dir', 'rtl');
+});

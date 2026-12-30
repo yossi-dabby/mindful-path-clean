@@ -109,7 +109,8 @@ describe('P5 active Coach viewport boundaries', () => {
     expect(chat).not.toContain("position: 'fixed', inset: 0");
     expect(chat).toContain('data-testid="coach-human-support"');
     expect(css).toContain('.app-global-background:has([data-testid="coach-chat"]) #app-scroll-container');
-    expect(css).toContain('#app-scroll-container:has([data-testid="coach-chat"]) > [data-testid="persistent-human-support"]');
+    const duplicateSupport = '.app-global-background:has([data-testid="coach-chat"]) [data-mobile-header] > div > div:has(> [data-testid="persistent-human-support"])';
+    expect(css.split(duplicateSupport)[1]?.split('}')[0]).toContain('display: none;');
     expect(chat).toContain('container.scrollTop = container.scrollHeight');
     expect(chat).not.toContain('messagesEndRef.current?.scrollIntoView');
   });

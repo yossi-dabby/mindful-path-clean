@@ -1,3 +1,5 @@
+import { useConfirmAction } from '@/components/ui/ConfirmAction';
+import { ux } from '@/lib/uxCopy';
 import { useAuth } from '@/lib/AuthContext';
 import { catalogEvidence } from '@/lib/catalogEvidence';
 import { localCalendarDate } from '@/lib/localCalendarDate';
@@ -62,6 +64,7 @@ function JourneyGrid({ journeys, progressMap, onStart, onContinue, onView, onRes
 }
 
 export default function JourneysPage() {
+  const confirmAction = useConfirmAction();
   const { t, i18n } = useTranslation();
   const copy = getStage11Copy(i18n.resolvedLanguage || i18n.language);
   const [selectedJourney, setSelectedJourney] = useState(null);
@@ -225,17 +228,17 @@ export default function JourneysPage() {
   });
 
   const handleRestartJourney = (journey, progress) => {
-    if (window.confirm(copy.journey.restartConfirm)) {
+    confirmAction(copy.journey.restartConfirm, journey.title, () => {
       setActionError('');
       manageJourneyMutation.mutate({ action: 'restart', journey, progress });
-    }
+    }, 'reset');
   };
 
   const handleRemoveJourney = (journey, progress) => {
-    if (window.confirm(copy.journey.removeConfirm)) {
+    confirmAction(copy.journey.removeConfirm, journey.title, () => {
       setActionError('');
       manageJourneyMutation.mutate({ action: 'remove', journey, progress });
-    }
+    }, 'remove');
   };
 
   const handleProgressChange = (nextProgress) => {
@@ -295,7 +298,7 @@ export default function JourneysPage() {
                   </h1><BotanicalAccent variant="route" className="botanical-title-art" /></div>
                 </div>
                 <p className="max-w-3xl break-words text-sm leading-7 text-muted-foreground sm:text-base">
-                  {t('journeys.premium.hero_description')}
+                  {ux(i18n.language, 'journey')}
                 </p>
               </div>
 

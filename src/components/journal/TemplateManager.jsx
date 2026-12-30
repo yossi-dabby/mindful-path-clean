@@ -1,3 +1,4 @@
+import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import PremiumDialog from '@/components/ui/PremiumDialog';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -138,6 +139,7 @@ export default function TemplateManager({ templates = [], onClose, onSelectTempl
 }
 
 function TemplateCard({ template, displayName, displayDescription, onSelect, onEdit, onDelete, editLabel, t }) {
+  const confirmAction = useConfirmAction();
   const Icon = templateIcons[template.entry_type] || FileText;
   return (
     <Card className="group border-border bg-[hsl(var(--card)/0.97)] shadow-sm transition hover:border-border hover:shadow-md">
@@ -150,7 +152,7 @@ function TemplateCard({ template, displayName, displayDescription, onSelect, onE
             {onEdit && <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" onClick={onEdit}
               aria-label={editLabel || t('journal_ui.common.edit_aria', { item: displayName })} mobileLabelKey="edit"><Edit className="h-4 w-4" /></Button>}
             {onDelete && <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full text-red-600" onClick={() => {
-              if (window.confirm(t('journal_ui.templates.delete_confirm'))) onDelete();
+              confirmAction(t('journal_ui.templates.delete_confirm'), displayName, () => onDelete());
             }} aria-label={t('journal_ui.common.delete_aria', { item: t('journal_ui.templates.item') })} mobileLabelKey="delete"><Trash2 className="h-4 w-4" /></Button>}
           </div>
         </div>

@@ -124,11 +124,10 @@ test('a fresh session recovers the exact takeaway, preserves earlier days and cl
     state.db.StarterPath[0].last_completed_date = '2025-01-02';
     await next.reload();
     await expect(history.locator('li')).toHaveCount(2);
-    let warning = '';
-    next.once('dialog', async dialog => { warning = dialog.message(); await dialog.accept(); });
     await next.getByRole('button', { name: 'Start again', exact: true }).click();
+    await expect(next.getByRole('alertdialog')).toContainText('Saved takeaways');
+    await next.getByTestId('confirm-action').click();
     await expect.poll(() => state.db.StarterPath[0].day_exercises).toEqual({});
-    expect(warning).toContain('Saved takeaways');
     await next.reload();
     await expect(next.getByTestId('starter-path-begin')).toBeVisible();
     await expect(history).toHaveCount(0);

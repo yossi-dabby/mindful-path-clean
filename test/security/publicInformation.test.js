@@ -97,7 +97,7 @@ describe('public information HTTP access without a session or JavaScript', () =>
     for (const route of ['/about', '/pricing', '/refunds', '/terms', '/privacy', '/contact']) {
       expect(html).toContain(`href="${route}?lang=${lang}"`);
     }
-    expect(html).toContain('href="https://app.mindful-path.me/login"');
+    expect(html).toContain('href="https://app.mindful-path.me/signin?lang='+lang+'"');
     expect(html).not.toMatch(/<script|<form|buy\.paddle\.com|undefined/);
     expect(verifyAdmin).not.toHaveBeenCalled();
   });
@@ -191,7 +191,7 @@ describe('public information HTTP access without a session or JavaScript', () =>
     expect(html).toContain(`href="/terms?lang=${lang}"`);
     expect(html).toContain(`href="/contact?lang=${lang}"`);
     expect(html).toContain('mailto:contact@mindful-path.me');
-    expect(html).toContain('href="https://app.mindful-path.me/login"');
+    expect(html).toContain('href="https://app.mindful-path.me/signin?lang='+lang+'"');
     expect(html).toContain('558524088');
     expect(html).not.toContain('<script');
     expect(verifyAdmin).not.toHaveBeenCalled();
@@ -258,7 +258,7 @@ describe('accessible public policy and commercial documents',()=>{
       expect(back.href).toBe('https://info.mindful-path.me/?lang=' + lang);
       expect(back.textContent).toBe(getLegalCopy(lang).common.back);
       expect(window.document.querySelector('footer a[href="https://info.mindful-path.me/tour?lang=' + lang + '"]')).toBeTruthy();
-      if (path === '/about') expect(window.document.querySelector('main a[href="https://app.mindful-path.me/login"]').textContent).toBe(c.open);
+      if (path === '/about') expect(window.document.querySelector('main a[href="https://app.mindful-path.me/signin?lang='+lang+'"]').textContent).toBe(c.open);
       window.close();
       const labels=[...html.matchAll(/<nav aria-label="([^"]+)">/g)].map(m=>m[1]);
       expect(labels.length).toBeGreaterThanOrEqual(2);

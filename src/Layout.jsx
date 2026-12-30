@@ -1,3 +1,4 @@
+import { ConfirmActionProvider } from '@/components/ui/ConfirmAction';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { mediaLabel } from './lib/mediaCopy.js';
 import ThemeChromeSync from './components/layout/ThemeChromeSync';
@@ -221,18 +222,15 @@ export default function Layout({ children, currentPageName }) {
 
   // Use the existing navigation slot so support cannot cover form hints,
   // practice actions or video controls, including in right-to-left layouts.
-  const dockSupport = ['TherapeuticForms', 'Videos', 'VideoPlayer', 'Settings'].includes(currentPageName);
   const isMobile = useIsMobile();
   const supportLabel = getHumanSupportCopy(i18n.resolvedLanguage || i18n.language).buttonLabel;
-  const supportLink = currentPageName !== 'Chat' && (
+  const supportLink = currentPageName === 'Chat' ? null : (
     <Link
       to="/contact"
       data-testid="persistent-human-support"
       className={cn(
         'inline-flex items-center rounded-full border border-border bg-[hsl(var(--card)/0.97)] text-sm font-semibold text-primary backdrop-blur hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        dockSupport
-          ? 'min-h-12 max-w-full justify-center gap-1.5 px-2 py-1 text-center leading-tight shadow-sm [overflow-wrap:anywhere]'
-          : 'fixed end-4 bottom-[calc(var(--mobile-bottom-nav-height,80px)+8px)] z-[36] max-w-[min(240px,calc(100vw-32px))] min-h-11 gap-2 px-4 py-2 shadow-lg md:bottom-6'
+        'min-h-12 max-w-full justify-center gap-1.5 px-2 py-1 text-center leading-tight shadow-sm [overflow-wrap:anywhere]'
       )}
       aria-label={supportLabel}
     >
@@ -267,10 +265,10 @@ export default function Layout({ children, currentPageName }) {
 
 
       {/* Sidebar - Desktop only */}
-      <Sidebar currentPageName={currentPageName} supportAction={dockSupport && !isMobile ? supportLink : null} />
+      <Sidebar currentPageName={currentPageName} supportAction={!isMobile ? supportLink : null} />
 
       {/* Main Content - Single scroll container with page transitions */}
-      <AppContent currentPageName={currentPageName} headerAction={dockSupport && isMobile ? supportLink : null}>
+      <AppContent currentPageName={currentPageName} headerAction={isMobile ? supportLink : null}>
         <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
           {/* min-h-full (not h-full): lets page content taller than the viewport
                  drive #app-scroll-container's scrollHeight. With h-full the wrapper
@@ -293,10 +291,9 @@ export default function Layout({ children, currentPageName }) {
               resetScroll={location.state?.resetPageScroll === true}
             />
 
-            {children}
+            <ConfirmActionProvider>{children}</ConfirmActionProvider>
           </motion.div>
         </MotionConfig>
-        {!dockSupport && supportLink}
       </AppContent>
 
 

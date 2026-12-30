@@ -1,3 +1,4 @@
+import { readStoredAppLocale } from '../components/i18n/appLocale.js';
 import { releasePractice } from './practiceDevice.js';
 import { practiceKey } from './practiceReturn.js';
 import { withTimeout } from './promiseTimeout.js';
@@ -53,7 +54,8 @@ export async function performLogout() {
     // without a token, ensuring a clean unauthenticated app startup.
     window.location.href = '/';
   } else {
-    base44.auth.logout(new URL('/login', window.location.href).href);
+    const locale = readStoredAppLocale();
+    base44.auth.logout(new URL(locale ? '/signin?lang=' + locale : '/login', window.location.href).href);
   }
 }
 

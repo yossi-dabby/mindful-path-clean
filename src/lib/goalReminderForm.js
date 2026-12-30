@@ -73,7 +73,7 @@ export function prepareGoalReminder(draft, goal, now = new Date()) {
   const type = draft.reminder_type;
   let frequency = type === 'weekly_checkin' ? 'weekly' : draft.frequency;
   if (!['once','daily','weekly','monthly'].includes(frequency)) throw new Error('REMINDER_FREQUENCY_INVALID');
-  const result = {reminder_type:type, notification_method:method, frequency, active:true,
+  const result = {reminder_type:type, notification_method:method, frequency, active:draft.active !== false,
     time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'};
   if (type === 'goal_deadline' || type === 'milestone_deadline') {
     if (!Number.isInteger(draft.days_before) || draft.days_before < 0 || draft.days_before > 365) throw new Error('REMINDER_DAYS_INVALID');

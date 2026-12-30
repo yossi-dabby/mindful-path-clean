@@ -8,7 +8,7 @@ const pageTitles = {
   settings: 'sidebar.settings.name', mypath: 'my_path.title', goals: 'my_path.goals',
   progress: 'my_path.progress', starterpath: 'my_path.starter', tools: 'tools_hub.title',
   moodtracker: 'mood_tracker.page_title', exercises: 'exercises.page_title',
-  journeys: 'tools_hub.journeys', videos: 'tools_hub.videos', videoplayer: 'home_practice.media.video',
+  journeys: 'tools_hub.journeys', videos: 'quick_actions.video_library.title', videoplayer: 'home_practice.media.video',
   experientialgames: 'tools_hub.games', resources: 'tools_hub.resources',
   therapeuticforms: 'therapeutic_forms.page_title', thoughtcoach: 'thought_coach.title',
   goalcoach: 'goal_coach_wizard.title', login: 'auth.login.title', signin: 'auth.login.title',

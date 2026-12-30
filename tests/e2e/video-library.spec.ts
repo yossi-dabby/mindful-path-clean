@@ -453,3 +453,56 @@ test('a failed first history read offers a retry, never a default resume action'
   await expect(hero).toHaveAttribute('href', /film=MP01$/);
   expect(media).toEqual([]);
 });
+
+for (const [language, tutorial, episode] of [['he', 'הדרכה 08', 'פרק 08'], ['en', 'Tutorial 08', 'Episode 08']]) {
+  test('search and player distinguish tutorial 08 from episode 08 in ' + language, async ({ page }) => {
+    await member(page, language);
+    await page.goto('/Videos');
+    const header = page.getByTestId('library-page-header');
+    const search = header.getByRole('searchbox');
+    for (const [query, id, duration] of [[tutorial, 'TC08', '00:21'], [episode, 'MP08', '03:00']]) {
+      await search.fill(query);
+      const cards = page.locator('article[data-film]');
+      await expect(cards).toHaveCount(1);
+      await expect(cards).toHaveAttribute('data-film', id);
+      await expect(cards).toContainText(duration);
+      await cards.getByRole('link').click();
+      await expect(header).toContainText(query);
+      await expect(page).toHaveURL(new RegExp('film=' + id));
+      await page.goBack();
+      await expect(search).toBeVisible();
+    }
+  });
+}
+
+test('a paused mobile player updates English captions even without cuechange', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await member(page);
+  await page.addInitScript(() => Object.defineProperty(window, 'MediaSource', { value: undefined }));
+  await page.route('https://media.mindful-path.me/**', route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (path.endsWith('.json')) return route.fulfill({ headers, json: {} });
+    if (path.endsWith('.vtt')) return route.fulfill({ headers, contentType: 'text/vtt',
+      body: 'WEBVTT\n\n00:00:00.100 --> 00:00:00.350\nFirst\n\n00:00:00.600 --> 00:00:00.950\nSecond\n' });
+    return route.fulfill({ headers, contentType: 'video/mp4', path: 'tests/fixtures/stage5/sample.webm' });
+  });
+  await page.goto('/VideoPlayer?film=MP01');
+  await page.locator('.mp-controls select').selectOption('en');
+  const video = page.locator('video');
+  const band = page.locator('.mp-caption');
+  const track = video.locator('track[srclang=en]');
+  await expect.poll(() => track.evaluate((t: HTMLTrackElement) => t.readyState)).toBe(2);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
+  await track.evaluate((t: HTMLTrackElement) => { t.track.oncuechange = null; });
+  for (const [seconds, expected] of [[0.2, 'First'], [0.8, 'Second'], [0.5, ''], [0.2, 'First']] as const) {
+    await video.evaluate((v: HTMLVideoElement, time) => { v.currentTime = time; }, seconds);
+    await expect(band).toHaveText(expected);
+    await expect(video).toHaveJSProperty('paused', true);
+  }
+  await page.locator('.mp-controls select').selectOption('');
+  await expect(band).toHaveCount(0);
+  await expect(video.locator('track')).toHaveCount(0);
+});

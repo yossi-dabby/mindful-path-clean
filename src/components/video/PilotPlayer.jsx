@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { inlineCaption } from './captionTime';
 import { pauseVideoOnBackground } from '../../lib/videoLifecycle';
 import { LoaderCircle } from 'lucide-react';
 import { videoLibraryCopy } from '../i18n/videoLibraryCopy';
@@ -84,12 +85,18 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
     // below the image, and use the native track when the video goes fullscreen.
     const narrow = window.matchMedia('(max-width: 639px)');
     let nativeFull = false;
+    const refreshCue = () => {
+      if (!active || element.track.mode !== 'hidden') return;
+      setCue(video.ended ? '' : inlineCaption(element.track.cues, video.currentTime));
+    };
+    const clockEvents = ['seeking', 'seeked', 'timeupdate', 'ended'];
     const sync = () => {
       if (!active) return;
       const inline = (portrait || narrow.matches) && !nativeFull &&
         document.fullscreenElement !== video && !video.webkitDisplayingFullscreen;
       element.track.mode = inline ? 'hidden' : 'showing';
-      setCue(inline ? Array.from(element.track.activeCues || [], item => item.text).join(' ') : '');
+      if (inline) refreshCue();
+      else setCue('');
     };
     const enter = () => { nativeFull = true; sync(); };
     const leave = () => { nativeFull = false; sync(); };
@@ -97,9 +104,8 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
     video.addEventListener('webkitendfullscreen', leave);
     narrow.addEventListener('change', sync);
     document.addEventListener('fullscreenchange', sync);
-    element.track.oncuechange = () => {
-      if (active && element.track.mode === 'hidden') setCue(Array.from(element.track.activeCues || [], item => item.text).join(' '));
-    };
+    element.track.oncuechange = refreshCue;
+    for (const event of clockEvents) video.addEventListener(event, refreshCue);
     const fail = () => {
       if (!active) return;
       setTrackLoading(false);
@@ -133,6 +139,7 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
       document.removeEventListener('fullscreenchange', sync);
       video.removeEventListener('webkitbeginfullscreen', enter);
       video.removeEventListener('webkitendfullscreen', leave);
+      for (const event of clockEvents) video.removeEventListener(event, refreshCue);
       element.track.oncuechange = null;
       element.track.mode = 'disabled';
       element.remove();

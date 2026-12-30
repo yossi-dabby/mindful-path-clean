@@ -12,7 +12,7 @@ import { thoughtWorkSave } from '@/lib/thoughtWorkWrite';
 import { getRuntimeRecoveryCopy } from '@/lib/runtimeRecoveryCopy';
 
 export default function ThoughtWorkSaveHandler({
-  ownerId, conversationId, conversationMessages, operation, review = false, onSaveComplete, onCancel
+  ownerId, conversationId, conversationMessages, operation, review = false, returnFocusRef, onSaveComplete, onCancel
 }) {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState('idle');
@@ -94,6 +94,11 @@ export default function ThoughtWorkSaveHandler({
   return (
     <Dialog open onOpenChange={open => { if (!open) dismiss(); }}>
       <DialogContent data-testid="thought-review" dir={i18n.dir()} closeLabel={t('common.cancel')}
+        onCloseAutoFocus={event => {
+          if (!returnFocusRef?.current?.isConnected) return;
+          event.preventDefault();
+          returnFocusRef.current.focus({ preventScroll: true });
+        }}
         className="max-h-[85dvh] overflow-y-auto overscroll-contain text-start">
         <DialogTitle className="pe-10">{t('chat_stage2.review_action')}</DialogTitle>
         <DialogDescription>{t('chat_stage2.review_hint')}</DialogDescription>

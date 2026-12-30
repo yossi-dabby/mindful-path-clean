@@ -466,9 +466,12 @@ export default function Chat() {
     riskPanelOpenRef.current = open;
     setRiskPanelVisible(open);
   }, []);
+  const reviewMenuTrigger = useRef(null);
+  const pendingReviewScope = useRef(null);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [savePromptData, setSavePromptData] = useState(null);
   useEffect(() => {
+    pendingReviewScope.current = null;
     setShowSavePrompt(false);
     setSavePromptData(null);
   }, [authenticatedUser?.id, currentConversationId]);
@@ -5736,18 +5739,26 @@ export default function Chat() {
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" data-testid="chat-refresh-menu" aria-label={t('chat.refresh.menu')} className="ms-auto shrink-0 min-h-[44px] min-w-[44px] text-primary">
+                <Button variant="ghost" size="icon" ref={reviewMenuTrigger} data-testid="chat-refresh-menu" aria-label={t('chat.refresh.menu')} className="ms-auto shrink-0 min-h-[44px] min-w-[44px] text-primary">
                   <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" aria-describedby="chat-planner-info"
+                onCloseAutoFocus={() => {
+                  // Finish dismissing the menu before the dialog acquires focus.
+                  // A late menu focus restore can otherwise close a reopened menu.
+                  const scope = pendingReviewScope.current;
+                  pendingReviewScope.current = null;
+                  if (scope && scope === getRefreshScope()) requestThoughtReview();
+                }}
                 className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
                 <DropdownMenuItem onSelect={() => requestRefresh()} disabled={offline || refreshBlocked || isRefreshingConversation}>
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   {t(currentConversationId ? 'chat.refresh.action' : 'chat.refresh.list_action')}
                 </DropdownMenuItem>
                 {canReviewThought && journalConversation(messages).some(turn => turn.role === 'user') &&
-                  <DropdownMenuItem data-testid="chat-review-thought" onSelect={requestThoughtReview}
+                  <DropdownMenuItem data-testid="chat-review-thought"
+                    onSelect={() => { pendingReviewScope.current = getRefreshScope(); }}
                     disabled={offline || refreshBlocked || isRefreshingConversation || (currentOffer && savePromptData.turn === (messages.at(-1)?.id || messages.length) && savePromptData.operation.entryId != null)}
                     className="min-h-11 max-w-[calc(100vw-3rem)] whitespace-normal">
                     {t('chat_stage2.review_action')}
@@ -5931,6 +5942,7 @@ export default function Chat() {
                   <div className="max-w-3xl mx-auto">
                     <ThoughtWorkSaveHandler
                     key={savePromptData.operation.requestId}
+                    returnFocusRef={reviewMenuTrigger}
                     review={savePromptData.review}
                     operation={savePromptData.operation}
                     ownerId={authenticatedUser.id}

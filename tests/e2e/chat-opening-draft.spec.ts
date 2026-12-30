@@ -115,10 +115,13 @@ for (const [language, width] of [['he', 320], ['en', 768]] as const) {
       await page.getByTestId('chat-review-thought').click();
       await expect(panel.locator('[name=situation]')).toHaveValue('Synthetic QA situation');
       await expect(panel.locator('[name=automatic_thoughts]')).toHaveValue('Synthetic thought');
+      await expect(page.getByTestId('chat-refresh-menu')).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByTestId('chat-review-thought')).toHaveCount(0);
     }
     await review();
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
+    await expect(page.getByTestId('chat-refresh-menu')).toBeFocused();
     expect(state.db.ThoughtJournal).toHaveLength(0);
     await review();
     await panel.locator('[name=situation]').fill('   ');

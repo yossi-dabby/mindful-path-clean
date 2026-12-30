@@ -23,6 +23,7 @@ import {
   applyAppLocaleToDocument,
   getCurrentAppLocale,
   resolveInitialAppLocale,
+  normalizeAppLocale,
   SUPPORTED_APP_LOCALES
 } from './appLocale';
 
@@ -55,6 +56,11 @@ function keyToHumanFallback(key) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+// Resolve the public invitation locale before any auth component subscribes.
+const authLocale = typeof window !== 'undefined' && /^\/(?:signin|login|forgot-password|reset-password)\/?$/i.test(window.location.pathname)
+  ? normalizeAppLocale(new URLSearchParams(window.location.search).get('lang'))
+  : null;
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
@@ -64,7 +70,7 @@ i18n
     supportedLngs: SUPPORTED_APP_LOCALES,
     // Preserve intentional empty translations when upgrading to i18next 27.
     returnEmptyString: true,
-    lng: resolveInitialAppLocale(),
+    lng: authLocale || resolveInitialAppLocale(),
     
     detection: {
       order: ['localStorage', 'navigator'],

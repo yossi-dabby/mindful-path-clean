@@ -19,7 +19,7 @@ const OPTIONS = [
   { code: 'pt', label: 'Português' },
 ];
 
-export default function AuthLanguageSwitcher() {
+export default function AuthLanguageSwitcher({ onSelect }) {
   const { t, i18n } = useTranslation();
   const current = String(i18n.resolvedLanguage || i18n.language || 'en').split('-')[0];
   const currentLabel = OPTIONS.find((option) => option.code === current)?.label || 'English';
@@ -41,7 +41,7 @@ export default function AuthLanguageSwitcher() {
         {OPTIONS.map((option) => (
           <DropdownMenuItem
             key={option.code}
-            onSelect={() => i18n.changeLanguage(option.code)}
+            onSelect={() => onSelect ? onSelect(option.code) : i18n.changeLanguage(option.code)}
             className="min-h-10 rounded-xl"
             dir={option.code === 'he' ? 'rtl' : 'ltr'}
           >

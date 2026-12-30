@@ -1,3 +1,5 @@
+import { ux } from '@/lib/uxCopy';
+import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import { useReminderDraft } from '@/components/practice/useReminderDraft';
 import { useAuth } from '@/lib/AuthContext';
 import { activeHomePractice } from '@/lib/practiceDevice';
@@ -43,6 +45,7 @@ const initialDraft = {
 };
 
 export default function ReminderSettings({ goal, onClose }) {
+  const confirmAction = useConfirmAction();
   const { t, i18n } = useTranslation();
   const copy = getGoalReminderCopy(i18n.resolvedLanguage || i18n.language);
   const { time } = useMemberOptions();
@@ -54,7 +57,7 @@ export default function ReminderSettings({ goal, onClose }) {
   const { draft: newReminder, begin, setDraft, requestExit, confirmation } = useReminderDraft();
   const showAddForm = Boolean(newReminder);
   const homeActive = useActiveHomePractice(user?.id);
-  const homeConflict = homeActive && isDailyPractice(newReminder);
+  const homeConflict = homeActive && newReminder?.active !== false && isDailyPractice(newReminder);
 
   const setNewReminder = (draft) => {
     setConflict(null);
@@ -151,6 +154,10 @@ export default function ReminderSettings({ goal, onClose }) {
     setFormError(false);
     setConflict(null);
     try {
+      if (!data.id && data.active === false) {
+        await createReminder.mutateAsync(data);
+        return;
+      }
       const daily = data.reminder_type === 'custom' && data.frequency === 'daily';
       if (confirmedId && (!daily || data.id)) {
         setFormError(true);
@@ -213,7 +220,7 @@ export default function ReminderSettings({ goal, onClose }) {
     setFormError(false);
     createReminder.reset();
     setConflict(null);
-    begin({ reminder_type: 'custom', custom_message: copy.dailyLabel, frequency: 'daily',
+    begin({ active: true, reminder_type: 'custom', custom_message: copy.dailyLabel, frequency: 'daily',
       notification_method: 'in_app', scheduled_local: localReminderInput(next), days_before: 3 });
   };
 
@@ -330,10 +337,10 @@ export default function ReminderSettings({ goal, onClose }) {
                           size="icon"
                           disabled={busy}
                           onClick={() => {
-                            if (confirm(t('path_ui.delete_confirm'))) {
+                            confirmAction(t('path_ui.delete_confirm'), [goal.title, reminder.custom_message || getReminderTypeLabel(reminder.reminder_type), reminder.next_send_date].filter(Boolean).join(' · '), () => {
                               setConflict(null);
                               deleteReminder.mutate(reminder.id);
-                            }
+                            });
                           }}
                           aria-label={t('path_ui.delete_reminder')}
                          mobileLabelKey="delete">
@@ -457,6 +464,11 @@ export default function ReminderSettings({ goal, onClose }) {
                     </div>
                   )}
 
+                  <label className="flex min-h-12 items-center gap-3 text-foreground">
+                    <input type="checkbox" className="size-5" data-testid="save-paused-goal" checked={newReminder.active === false}
+                      disabled={busy} onChange={e => setNewReminder({ ...newReminder, active: !e.target.checked })} />
+                    {ux(i18n.language, 'disabled')}
+                  </label>
                   {!homeConflict && duplicateAlert}
                   <div className="flex flex-wrap gap-2">
                     <Button

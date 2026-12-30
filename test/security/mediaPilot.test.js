@@ -8,7 +8,7 @@ const auth = { Authorization: 'Bearer synthetic-test-only' };
 const movie = '/MP01-v1.mp4';
 const me = { id: 'synthetic', role: 'admin' };
 const grant = { schema_version: 1, user_id: me.id, policy_version: '2026-11-11', eligible: true, adult_status: 'confirmed' };
-function prepare(user = me, access = grant) {
+function prepare(user = me, access = grant, englishPilot = undefined) {
   const store = new Map();
   vi.stubGlobal('caches', { default: { put: (key, value) => store.set(key, value),
     match: key => store.get(key)?.clone(), delete: key => store.delete(key) } });
@@ -16,7 +16,7 @@ function prepare(user = me, access = grant) {
   const bucket = { head: vi.fn(async () => ({ size: 10, etag: 'v1' })),
     get: vi.fn(async (_, { range: { offset, length } }) => ({ body: '0123456789'.slice(offset, offset + length) })) };
   const run = (path = movie, headers = {}, method = 'GET') =>
-    worker.fetch(new Request(host + path, { headers: { Origin: origin, ...headers }, method }), { PILOT: bucket });
+    worker.fetch(new Request(host + path, { headers: { Origin: origin, ...headers }, method }), { PILOT: bucket, MP01_EN_CAPTIONS: englishPilot });
   return { run, bucket };
 }
 afterEach(() => vi.unstubAllGlobals());
@@ -148,6 +148,22 @@ describe('Registered library access', () => {
     expect((await run(root + 'session', { Cookie }, 'DELETE')).status).toBe(204);
     expect((await run(path, { Cookie })).status).toBe(401);
     expect((await run(track, { Cookie })).status).toBe(401);
+  });
+  it('keeps optional English captions behind the same MP01 member checks', async () => {
+    const { run, bucket } = prepare(member, grant, '1');
+    const pilot = root + 'MP01.en.vtt';
+    expect((await run(pilot)).status).toBe(401);
+    expect((await run(pilot, { ...auth, Origin: 'https://elsewhere.invalid' })).status).toBe(403);
+    expect((await run(root + 'MP02.en.vtt', auth)).status).toBe(404);
+    expect(bucket.head).not.toHaveBeenCalled();
+    expect((await run(pilot, auth, 'HEAD')).status).toBe(200);
+    expect(bucket.head).toHaveBeenCalledWith('library-v1/MP01.en.vtt');
+    const { availableCaptions } = await import('../../src/components/video/pilot.js');
+    try {
+      vi.stubEnv('VITE_MP01_EN_CAPTIONS', '1');
+      expect(availableCaptions('MP01').en).toBe('English');
+      expect(availableCaptions('MP02').en).toBeUndefined();
+    } finally { vi.unstubAllEnvs(); }
   });
   it('rejects anonymous, cross-site, invalid or non-catalog objects before storage', async () => {
     const { run, bucket } = prepare(member);

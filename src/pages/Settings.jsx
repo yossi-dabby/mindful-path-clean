@@ -406,11 +406,17 @@ export default function Settings() {
                     </Badge>
                   </div>
                   <div className="flex flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end">
-                    {showProfileSaved && !updateProfileMutation.isPending && (
+                    {showProfileSaved && fullName === displayName(user) && !updateProfileMutation.isPending && (
                       <span className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-700" role="status">
                         <CheckCircle2 className="h-4 w-4" />
                         {t('settings_ui.saved')}
                       </span>
+                    )}
+                    {fullName !== displayName(user) && (
+                      <Button type="button" variant="outline" disabled={updateProfileMutation.isPending}
+                        onClick={() => setFullName(displayName(user))} data-testid="cancel-name-edit">
+                        {t('goals.form.cancel')}
+                      </Button>
                     )}
                     <Button
                       type="submit"

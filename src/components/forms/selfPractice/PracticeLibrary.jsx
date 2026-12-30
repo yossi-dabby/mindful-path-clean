@@ -1,3 +1,4 @@
+import { ux } from '@/lib/uxCopy';
 import { catalogEvidence } from '@/lib/catalogEvidence';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -103,7 +104,7 @@ export default function PracticeLibrary({ user, locale, topic, backButton }) {
           {backButton}
           <header className={shelf.header}>
             <h1><Leaf aria-hidden="true" />{entry.title}<Leaf aria-hidden="true" /></h1>
-            <p>{entry.intro}</p>
+            <p>{ux(language, 'practice')}</p>
           </header>
           <div className={shelf.filters} role="group" aria-label={entry.title}>
             {Object.keys(groups).map(key => (

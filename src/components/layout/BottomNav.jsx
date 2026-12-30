@@ -65,7 +65,7 @@ export default function BottomNav({ currentPageName }) {
       <div className="grid grid-cols-5 items-stretch gap-1 px-1 py-2">
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = activeTab === item.path;
+          const isActive = currentPageName !== 'Settings' && activeTab === item.path;
           // Text enlargement must settle tab geometry before focus scrolling.
           return (
             <Link

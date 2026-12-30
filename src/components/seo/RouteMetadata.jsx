@@ -1,3 +1,16 @@
+import { useTranslation } from 'react-i18next';
+
+const pageTitles = {
+  home: 'sidebar.home.name', journal: 'sidebar.journal.name', chat: 'chat.title',
+  settings: 'sidebar.settings.name', mypath: 'my_path.title', goals: 'my_path.goals',
+  progress: 'my_path.progress', starterpath: 'my_path.starter', tools: 'tools_hub.title',
+  moodtracker: 'mood_tracker.page_title', exercises: 'exercises.page_title',
+  journeys: 'tools_hub.journeys', videos: 'tools_hub.videos', videoplayer: 'tools_hub.videos',
+  experientialgames: 'tools_hub.games', resources: 'tools_hub.resources',
+  therapeuticforms: 'therapeutic_forms.page_title', thoughtcoach: 'thought_coach.title',
+  goalcoach: 'goal_coach_wizard.title', login: 'auth.login.title', signin: 'auth.login.title',
+};
+
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -39,6 +52,7 @@ function ensureDescriptionMeta() {
 
 export default function RouteMetadata() {
   const location = useLocation();
+  const { t, i18n } = useTranslation();
 
   useEffect(() => {
     const path = location.pathname !== '/' && location.pathname.endsWith('/')
@@ -46,10 +60,12 @@ export default function RouteMetadata() {
       : location.pathname;
     const meta = ROUTE_META[path] || ROUTE_META['/'];
 
-    document.title = meta?.title || DEFAULT_TITLE;
+    const key = pageTitles[path.slice(1).toLowerCase()];
+    const label = key && i18n.exists(key) ? t(key) : '';
+    document.title = label ? label + ' | Mindful Path' : meta?.title || DEFAULT_TITLE;
     const descriptionMeta = ensureDescriptionMeta();
     descriptionMeta.setAttribute('content', meta?.description || DEFAULT_DESCRIPTION);
-  }, [location.pathname]);
+  }, [location.pathname, i18n, t]);
 
   return null;
 }

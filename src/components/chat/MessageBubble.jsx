@@ -1,3 +1,4 @@
+import JournalExcerpt from './JournalExcerpt';
 import AIContentReportButton from './AIContentReportButton';
 import PrivateAttachmentMedia from '@/components/PrivateAttachmentMedia';
 import LocalAttachment from './LocalAttachment';
@@ -607,6 +608,8 @@ export default function MessageBubble({ message, conversationId, messageIndex, a
 
           }
                   </div>
+                  {isUser && context === 'chat' && conversationId && content?.trim() &&
+                    <JournalExcerpt key={conversationId + ':' + messageIndex} text={content} />}
                   </div>
       {isUser &&
       <div className="bg-primary text-primary-foreground rounded-xl h-9 w-9 flex items-center justify-center flex-shrink-0 shadow-[var(--shadow-sm)]" aria-label={t('common.you_label')}>

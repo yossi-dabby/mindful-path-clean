@@ -1,3 +1,5 @@
+import { ux } from '@/lib/uxCopy';
+import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import { useReminderDraft } from '@/components/practice/useReminderDraft';
 import { isJournalPractice } from '@/lib/goalReminderForm';
 import { activeHomePractice } from '@/lib/practiceDevice';
@@ -18,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { X, Plus, Bell, Clock, Trash2, Edit } from 'lucide-react';
 
 export default function ReminderManager({ onClose }) {
+  const confirmAction = useConfirmAction();
   const { t } = useTranslation();
   const { user } = useAuth();
   const homeActive = useActiveHomePractice(user?.id);
@@ -154,7 +157,7 @@ export default function ReminderManager({ onClose }) {
                             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" onClick={() => openDraft(reminder)}
                               aria-label={t('journal_ui.common.edit_aria', { item: t('journal_ui.reminders.item') })} mobileLabelKey="edit"><Edit className="h-4 w-4" /></Button>
                             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full text-red-600" onClick={() => {
-                              if (window.confirm(t('journal_ui.reminders.delete_confirm'))) deleteReminderMutation.mutate(reminder.id);
+                              confirmAction(t('journal_ui.reminders.delete_confirm'), reminder.title + ' · ' + reminder.time, () => deleteReminderMutation.mutate(reminder.id));
                             }} aria-label={t('journal_ui.common.delete_aria', { item: t('journal_ui.reminders.item') })} mobileLabelKey="delete"><Trash2 className="h-4 w-4" /></Button>
                           </div>
                         </div>
@@ -176,6 +179,7 @@ export default function ReminderManager({ onClose }) {
 }
 
 function ReminderForm({ formData, setFormData, saveMutation, onClose, t, homeActive, conflicts }) {
+  const { i18n } = useTranslation();
   const homeConflict = homeActive && formData.active === true && isJournalPractice(formData);
   const typeOptions = [
     { value: 'any', label: t('journal_ui.reminders.any') },
@@ -215,6 +219,11 @@ function ReminderForm({ formData, setFormData, saveMutation, onClose, t, homeAct
           <Input id="journal-reminder-message" value={formData.message} onChange={(event) => setFormData({ ...formData, message: event.target.value })}
             placeholder={t('journal_ui.reminders.message_placeholder')} className="h-12 rounded-xl" />
         </div>
+        {!formData.id && <label className="flex min-h-12 items-center gap-3 text-foreground">
+          <input type="checkbox" className="size-5" data-testid="save-paused-journal" checked={formData.active === false}
+            onChange={e => setFormData({ ...formData, active: !e.target.checked })} />
+          {ux(i18n.language, 'disabled')}
+        </label>}
         {saveMutation.isError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-foreground">{t('journal_ui.reminders.save_error')}</p>}
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
           <Button type="button" onClick={onClose} variant="outline" className="min-h-12 flex-1 rounded-xl">{t('journal_ui.common.cancel')}</Button>

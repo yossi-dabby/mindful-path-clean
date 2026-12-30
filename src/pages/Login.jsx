@@ -1,3 +1,5 @@
+import { normalizeAppLocale } from '@/components/i18n/appLocale';
+import { ux } from '@/lib/uxCopy';
 import { publicLegalUrl } from '@/lib/publicLegalUrls';
 import React, { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
@@ -36,13 +38,14 @@ export default function Login() {
       window.location.replace(safeReturnTo());
     } catch (loginError) {
       if (attemptRef.current !== attempt || loginError?.name === 'AbortError') return;
-      setError(loginError?.code === 'PROMISE_TIMEOUT' ? copy.loginTimeout : loginError?.message === "incomplete" ? t("auth.login.incomplete") : t("auth.login.failed"));
+      setError(loginError?.code === 'PROMISE_TIMEOUT' ? copy.loginTimeout : loginError?.message === "incomplete" ? t("auth.login.incomplete") : t("auth.login.failed") + " " + ux(i18n.language, "loginError"));
       attemptRef.current = null;
       setLoading(false);
     }
   };
 
-  const forgotTo = "/forgot-password" + (email ? `?email=${encodeURIComponent(email)}` : "");
+  const locale = normalizeAppLocale(i18n.language, 'en');
+  const forgotTo = '/forgot-password?lang=' + locale + (email ? '&email=' + encodeURIComponent(email) : '');
   const registerTo = "/register" + (safeReturnTo() !== "/" ? `?returnTo=${encodeURIComponent(safeReturnTo())}` : "");
 
   return (
@@ -59,6 +62,10 @@ export default function Login() {
         </>
       }
     >
+      <p className="mb-4 text-center text-sm text-foreground">
+        {ux(locale, 'invite')}{' '}
+        <a className="font-semibold underline" href={'https://mindful-path.me/tour?lang=' + locale}>{ux(locale, 'tour')}</a>
+      </p>
       <SocialAuthButtons />
 
       <div className="relative my-5">
@@ -81,7 +88,7 @@ export default function Login() {
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor="password">{t("auth.login.password")}</Label>
-            <Link to={forgotTo} className="text-xs font-semibold text-primary hover:underline">{t("auth.login.forgot")}</Link>
+            <Link to={forgotTo} className="inline-flex items-center min-h-11 text-sm font-semibold text-foreground underline">{t("auth.login.forgot")}</Link>
           </div>
           <div className="relative">
             <Lock className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />

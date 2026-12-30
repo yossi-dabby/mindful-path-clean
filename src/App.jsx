@@ -114,7 +114,7 @@ const SessionRoutes = () => {
   return <Outlet />;
 };
 
-const authDestinations = ['/register', '/login', '/forgot-password', '/reset-password'].map(path => ({ path }));
+const authDestinations = ['/register', '/signin', '/login', '/forgot-password', '/reset-password'].map(path => ({ path }));
 
 const RegistrationEntry = () => {
   const { isLoadingAuth, isLoadingPublicSettings, isAuthenticated } = useAuth();
@@ -220,6 +220,7 @@ function App() {
           <AndroidNativeBridge />
           <IOSNativeBridge />
           <Routes>
+            <Route path="/signin" element={<Login />} />
             <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />

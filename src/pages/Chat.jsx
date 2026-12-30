@@ -5677,6 +5677,7 @@ export default function Chat() {
               ? <PanelLeftOpen className="h-5 w-5 rtl:scale-x-[-1]" />
               : <PanelLeftClose className="h-5 w-5 rtl:scale-x-[-1]" />}
           </Button>
+          <h1 className="sr-only md:hidden">{t('chat.title')}</h1>
           <div data-chat-heading className="hidden md:flex flex-1 min-w-0 items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-secondary/70 text-primary flex items-center justify-center border border-border shadow-[var(--shadow-sm)]">
               <Sparkles className="w-5 h-5" aria-hidden="true" />

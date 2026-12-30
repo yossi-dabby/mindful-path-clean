@@ -1,3 +1,4 @@
+import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import { formatServerTime } from '@/lib/serverTime';
 import MoreActions from '@/components/ui/MoreActions';
 import React from 'react';
@@ -12,6 +13,7 @@ import ReactMarkdown from 'react-markdown';
 import { toast } from 'sonner';
 
 export default function SessionSummaryCard({ summary, onDelete }) {
+  const confirmAction = useConfirmAction();
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const itemLabel = t('journal_ui.cards.summary_item');
@@ -55,7 +57,7 @@ export default function SessionSummaryCard({ summary, onDelete }) {
           <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" onClick={() => exportSessionSummaryPdf(summary)}
             aria-label={t('journal_ui.common.export_pdf')} mobileLabelKey="download"><Download className="h-4 w-4 text-primary" /></Button>
           <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full text-red-600" onClick={() => {
-            if (window.confirm(t('journal_ui.cards.delete_summary_confirm'))) deleteSummaryMutation.mutate(summary.id);
+            confirmAction(t('journal_ui.cards.delete_summary_confirm'), date, () => deleteSummaryMutation.mutate(summary.id));
           }} disabled={deleteSummaryMutation.isPending} aria-label={t('journal_ui.common.delete_aria', { item: itemLabel })} mobileLabelKey="delete">
             <Trash2 className="h-4 w-4" />
           </Button>

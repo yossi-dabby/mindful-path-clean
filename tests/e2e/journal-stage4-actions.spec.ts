@@ -7,8 +7,12 @@ async function action(page:Page,card:Locator,width:number,language:string,label:
   else await card.getByRole('button',{name:label,exact:true}).click();
 }
 async function confirmAction(page:Page,accept:boolean,click:()=>Promise<void>){
-  const handled=new Promise<void>(resolve=>page.once('dialog',async dialog=>{if(accept)await dialog.accept();else await dialog.dismiss();resolve();}));
-  await click();await handled;
+  await click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expect(page.getByTestId('cancel-action')).toBeFocused();
+  if (accept) await page.getByTestId('confirm-action').click();
+  else await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
 }
 for(const language of ['en','he'])for(const width of [360,768,1440]){
   test(`Stage 4 Journal edit delete PDF and summary links ${language}/${width}`,async({page},info)=>{

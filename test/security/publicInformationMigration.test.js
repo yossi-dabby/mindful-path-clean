@@ -183,7 +183,7 @@ describe('phase 7C — guarded public host migration', () => {
     expect(signed.headers['set-cookie']).toBeUndefined();
     expect(signed.headers['referrer-policy']).toBe('no-referrer');
     expect(clean.body).not.toMatch(/fixture-secret|PRIVATE SHELL|<script|<form|<iframe|<input|<video|<audio|media\.mindful-path|\/api\//i);
-    expect(clean.body).toContain('href="https://app.mindful-path.me/login"');
+    expect(clean.body).toContain('href="https://app.mindful-path.me/signin?lang=he"');
     for (const route of ['/tour', '/pricing', '/terms', '/privacy', '/refunds', '/contact']) {
       expect(clean.body).toContain('href="' + route + '?lang=he"');
     }

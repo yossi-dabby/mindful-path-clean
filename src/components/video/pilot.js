@@ -4,7 +4,10 @@ const options = { cache: 'no-store', redirect: 'error', referrerPolicy: 'no-refe
 export const captions = { he: 'עברית', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
 const isWeekFilm = id => typeof id === 'string' && /^W0[0-8]$/.test(id);
 const tutorialCaptions = { en: 'English', ...captions };
-export const availableCaptions = id => (id?.startsWith('TC') || isWeekFilm(id)) ? tutorialCaptions : captions;
+export const availableCaptions = id => (
+  id?.startsWith('TC') || isWeekFilm(id) ||
+  (id === 'MP01' && import.meta.env.VITE_MP01_EN_CAPTIONS === '1')
+) ? tutorialCaptions : captions;
 const captionKey = viewerId => 'mp:caption-language:v1:' + viewerId;
 export function captionPreference(viewerId, fallback, id) {
   if (!viewerId) return fallback;

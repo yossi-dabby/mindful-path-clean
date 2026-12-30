@@ -1,3 +1,4 @@
+import { ux } from '@/lib/uxCopy';
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent } from '@/components/ui/card';
@@ -6,7 +7,11 @@ import { Sparkles, Heart, TrendingUp, Target, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import PremiumIcon from '@/components/ui/PremiumIcon';
 
+import { useTranslation } from 'react-i18next';
+
 export default function GoalMotivation({ goals }) {
+  const { i18n } = useTranslation();
+  const label = key => ux(i18n.language, key);
   const [motivation, setMotivation] = useState(null);
   const [showMotivation, setShowMotivation] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -103,16 +108,16 @@ Keep it warm, personal, and actionable.`,
                 </div>
                 <div>
                   <h3 className="min-w-0 break-words font-semibold text-foreground flex items-center gap-2">
-                    Goal Check-in: {motivation.goal.title}
+                    {label('goal')}: {motivation.goal.title}
                   </h3>
-                  <p className="text-xs text-muted-foreground">AI-powered motivation boost</p>
+                  <p className="text-xs text-muted-foreground">{label('boost')}</p>
                 </div>
               </div>
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={() => setShowMotivation(false)}
-                aria-label="Close"
+                aria-label={label('close')}
               >
                 <X className="w-4 h-4" />
               </Button>
@@ -131,7 +136,7 @@ Keep it warm, personal, and actionable.`,
               <div className="bg-[hsl(var(--card)/0.97)] p-4 rounded-lg border-2 border-border">
                 <h4 className="font-semibold text-foreground mb-2 flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-blue-600" />
-                  Progress Reflection
+                  {label('reflect')}
                 </h4>
                 <ul className="space-y-2">
                   {motivation.progress_questions?.map((question, i) => (
@@ -147,7 +152,7 @@ Keep it warm, personal, and actionable.`,
               <div className="bg-secondary/70 p-4 rounded-lg border-2 border-border">
                 <h4 className="font-semibold text-foreground mb-2 flex items-center gap-2">
                   <Target className="w-4 h-4 text-green-600" />
-                  Today's Action
+                  {label('today')}
                 </h4>
                 <p className="text-sm text-muted-foreground">{motivation.next_action}</p>
               </div>
@@ -167,13 +172,13 @@ Keep it warm, personal, and actionable.`,
                 }}
                 className="flex-1 bg-primary hover:bg-primary/90"
               >
-                <PremiumIcon name="movement" size="sm" bare className="me-1" /> I'm On It!
+                <PremiumIcon name="movement" size="sm" bare className="me-1" /> {label('onIt')}
               </Button>
               <Button
                 onClick={() => setShowMotivation(false)}
                 variant="outline"
               >
-                Remind Me Later
+                {label('later')}
               </Button>
             </div>
           </CardContent>

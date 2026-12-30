@@ -52,8 +52,9 @@ export function starterPathProgress(path, today = localCalendarDate()) {
 export function startStarterPath(entity, { id: ownerId, email }, value, isCurrent = () => true) {
   if (!ownerId || !email) return Promise.reject(new Error('AUTH_REQUIRED'));
   if (pending.has(ownerId)) return pending.get(ownerId);
-  const personalization = normalizeStarterPreferences(value);
-  if (!personalization.concerns.length || !personalization.goals.length) {
+  const skip = value?.skipPersonalization === true;
+  const personalization = normalizeStarterPreferences(skip ? null : value);
+  if (!skip && (!personalization.concerns.length || !personalization.goals.length)) {
     return Promise.reject(new Error('STARTER_PREFERENCES_REQUIRED'));
   }
   const job = (async () => {

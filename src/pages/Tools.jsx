@@ -1,9 +1,10 @@
+import { ux } from '@/lib/uxCopy';
 import { catalogEvidence } from '@/lib/catalogEvidence';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { BookOpenCheck, Brain, ChevronRight, Dumbbell, Gamepad2, Library, PlaySquare, Route, Sprout, Target } from 'lucide-react';
+import { Heart, BookOpenCheck, Brain, ChevronRight, Dumbbell, Gamepad2, Library, PlaySquare, Route, Sprout, Target } from 'lucide-react';
 import { createPageUrl } from '../utils';
 import { Card } from '@/components/ui/card';
 import { THERAPEUTIC_FORMS_CONTENT_AVAILABLE, getTherapeuticFormsAvailabilityCopy } from '@/data/therapeuticForms/availability.js';
@@ -23,12 +24,13 @@ export default function Tools() {
   const isRtl = i18n.dir() === 'rtl';
   const Arrow = isRtl ? ({ className }) => <ChevronRight className={cn(className, 'rotate-180')} /> : ChevronRight;
   const items = [
-  { key: 'exercises', path: 'Exercises', Icon: Dumbbell, art: 'progress' },
-  ...(entry ? [{ key: 'practice', path: 'TherapeuticForms', search: practiceSearch(), Icon: Sprout, art: 'leaves', entry, description: pendingForms?.practiceIntro }] : []),
+  { key: 'exercises', description: ux(language, 'exercise'), path: 'Exercises', Icon: Dumbbell, art: 'progress' },
+  ...(entry ? [{ key: 'practice', path: 'TherapeuticForms', search: practiceSearch(), Icon: Sprout, art: 'leaves', entry, description: pendingForms?.practiceIntro || ux(language, 'practice') }] : []),
   ...(showForms ? [{ key: 'forms', path: 'TherapeuticForms', Icon: BookOpenCheck, art: 'sprout', description: pendingForms?.reviewDescription }] : []),
   { key: 'videos', path: 'Videos', Icon: PlaySquare, art: 'leaves' },
   { key: 'games', path: 'ExperientialGames', Icon: Gamepad2, art: 'sprout' },
-  { key: 'journeys', path: 'Journeys', Icon: Route, art: 'route' },
+  { key: 'mood', path: 'MoodTracker', Icon: Heart, art: 'leaves', titleKey: 'mood_tracker.page_title', description: t('mood_tracker.page_subtitle') },
+  { key: 'journeys', description: ux(language, 'journey'), path: 'Journeys', Icon: Route, art: 'route' },
   { key: 'resources', path: 'Resources', Icon: Library, art: 'leaves' },
   { key: 'thought', path: 'ThoughtCoach', Icon: Brain, art: 'progress', titleKey: 'thought_coach.title', fromTools: true },
   { key: 'goal', path: 'GoalCoach', Icon: Target, art: 'route', titleKey: 'goal_coach_wizard.title', fromTools: true }];

@@ -212,7 +212,7 @@ export default function Goals() {
           </Button>
           <div>
             <div className="botanical-title-row"><h1 className="mb-1 text-2xl font-medium md:text-3xl lg:text-4xl md:mb-2" style={{ color: 'hsl(var(--foreground))' }}>{t('goals.title')}</h1><BotanicalAccent variant="leaves" className="botanical-title-art" /></div>
-            <p className="text-foreground text-sm font-medium text-start md:text-base" style={{ color: 'hsl(var(--muted-foreground))' }}>{t('goals.subtitle')}</p>
+            <p className="rounded-lg bg-card px-2 py-1 text-foreground text-sm font-medium text-start md:text-base">{t('goals.subtitle')}</p>
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">

@@ -49,10 +49,10 @@ export default function InsightsPanel({ consecutiveCheckInDays, moodEntries = []
         </div>
         {commonEmotions.length > 0 && <section><h3 className="mb-2 text-sm font-semibold text-foreground">{t('progress_ui.insights.common_emotions')}</h3><div className="flex flex-wrap gap-2">{commonEmotions.map((emotion) => <Badge key={emotion} variant="secondary">{taxonomyLabel('emotions', emotion)}</Badge>)}</div></section>}
         {topDistortions.length > 0 && <section><h3 className="mb-2 text-sm font-semibold text-foreground">{t('progress_ui.insights.patterns')}</h3><div className="space-y-2">{topDistortions.map(([distortion, count]) => <div key={distortion} className="rounded-xl border border-border/60 bg-secondary/35 p-3"><p className="text-sm font-medium text-foreground">{taxonomyLabel('distortions', distortion)}</p><p className="mt-1 text-xs text-primary">{t(count === 1 ? 'progress_ui.insights.identified_once' : 'progress_ui.insights.identified', { count })}</p></div>)}</div></section>}
-        <div className="rounded-xl border border-border bg-secondary/70 p-4">
+        {checkInStreak > 0 && <div className="rounded-xl border border-border bg-secondary/70 p-4">
           <p className="mb-1 text-sm font-semibold text-primary">{t('progress_ui.insights.keep_going')}</p>
           <p className="text-sm text-primary">{t(safeJournals.length > 5 ? 'progress_ui.insights.encouragement_many' : 'progress_ui.insights.encouragement_few')}</p>
-        </div>
+        </div>}
       </CardContent>
     </Card>
   );

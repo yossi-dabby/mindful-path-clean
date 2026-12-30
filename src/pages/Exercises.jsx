@@ -1,3 +1,4 @@
+import { ux } from '@/lib/uxCopy';
 import { practiceCompleted } from '@/components/practice/PracticeReminder';
 import { catalogEvidence } from '@/lib/catalogEvidence';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
@@ -224,7 +225,7 @@ export default function Exercises() {
     <PullToRefresh queryKeys={['exercises']}>
       <div className="min-h-dvh w-full bg-transparent">
         <div className="mx-auto pb-32 p-4 md:p-8 md:pb-24 max-w-6xl w-full">
-      <LibraryPageHeader title={t('exercises.page_title')} subtitle={t('exercises.page_subtitle_full')} onBack={() => navigate('/')} backLabel={t('exercises.go_back_aria')}>
+      <LibraryPageHeader title={t('exercises.page_title')} subtitle={ux(i18n.language, 'exercise')} onBack={() => navigate('/')} backLabel={t('exercises.go_back_aria')}>
         <Button aria-haspopup="dialog" onClick={event => {
           event.currentTarget.focus({ preventScroll: true });
           setShowBreathingTool(true);

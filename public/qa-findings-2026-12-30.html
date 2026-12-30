@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mindful Path — ריכוז ממצאי בדיקה</title>
+<style>
+  :root{
+    --ink:#1f2a2e; --muted:#5f6b70; --line:#dfe4e6; --bg:#f7f9f9; --card:#ffffff;
+    --teal:#0f6b5c; --teal-soft:#e6f2ef;
+    --high:#b4342a; --high-soft:#fdeceb;
+    --med:#a4620b; --med-soft:#fdf3e3;
+    --low:#5b6b78; --low-soft:#eef2f5;
+    --ok:#1f7a4d; --ok-soft:#e9f5ee;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:32px 20px 64px;
+    background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI", Arial, "Noto Sans Hebrew", sans-serif;
+    font-size:16px; line-height:1.7;
+  }
+  .wrap{max-width:980px;margin:0 auto}
+  header.hero{
+    background:linear-gradient(135deg,#0f6b5c,#14795f 60%,#1f8f6d);
+    color:#fff;border-radius:20px;padding:28px 28px 24px;
+    box-shadow:0 16px 40px rgba(15,107,92,.22);
+  }
+  header.hero h1{margin:0 0 6px;font-size:26px;line-height:1.3}
+  header.hero p{margin:0;color:#dff1ea;font-size:15px}
+  .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);
+    border-radius:999px;padding:4px 12px;font-size:13px;color:#fff}
+  section{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:22px 24px;margin-top:20px}
+  h2{font-size:19px;margin:0 0 12px;color:var(--teal)}
+  h3{font-size:16px;margin:0 0 6px}
+  p{margin:0 0 10px}
+  ul,ol{margin:0 0 10px;padding-inline-start:22px}
+  li{margin-bottom:6px}
+  .note{background:var(--teal-soft);border:1px solid #c9e3dc;border-radius:12px;
+    padding:12px 14px;font-size:14.5px;color:#14574a}
+  .warn{background:#fdf7e8;border:1px solid #f0dfae;border-radius:12px;
+    padding:12px 14px;font-size:14.5px;color:#6b5312}
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:8px}
+  th,td{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f2f6f5;font-weight:600;font-size:13.5px;color:#33454a}
+  tbody tr:last-child td{border-bottom:none}
+  .badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600;white-space:nowrap}
+  .b-med{background:var(--med-soft);color:var(--med)}
+  .b-low{background:var(--low-soft);color:var(--low)}
+  .b-high{background:var(--high-soft);color:var(--high)}
+  .b-ok{background:var(--ok-soft);color:var(--ok)}
+  .finding{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px;background:#fcfdfd}
+  .finding h3{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .finding dl{display:grid;grid-template-columns:120px 1fr;gap:4px 12px;margin:10px 0 0;font-size:14.5px}
+  .finding dt{color:var(--muted);font-weight:600}
+  .finding dd{margin:0}
+  code{background:#eef2f3;border-radius:6px;padding:1px 6px;font-size:13.5px;
+    font-family:Consolas,"Courier New",monospace;direction:ltr;display:inline-block}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:720px){ .cols{grid-template-columns:1fr} .finding dl{grid-template-columns:1fr} }
+  footer{margin-top:22px;color:var(--muted);font-size:13.5px;text-align:center}
+  @media print{
+    body{background:#fff;padding:0}
+    section{break-inside:avoid;box-shadow:none}
+    header.hero{box-shadow:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>Mindful Path — ריכוז ממצאי בדיקה</h1>
+  <p>איחוד כל הממצאים מסבבי הבדיקה שתועדו בצ׳אט, למסמך אחד להורדה ולשמירה.</p>
+  <div class="meta">
+    <span class="chip">תאריך: 30 בדצמבר 2026</span>
+    <span class="chip">שיטה: קריאת קוד בלבד</span>
+    <span class="chip">14 ממצאים פתוחים</span>
+    <span class="chip">1 ממצא בוטל</span>
+  </div>
+</header>
+
+<section>
+  <h2>הצהרת היקף ומגבלות</h2>
+  <div class="note">
+    כל הממצאים במסמך זה נאספו מקריאת קוד סטטית בלבד. <strong>לא בוצעה כתיבה, לא שונו קבצים או נתונים,
+    ולא הורצו בדיקות, פעולות חיצוניות או תצוגה חיה.</strong> אין במסמך תוצאות בפיקסלים, מדידות ביצועים,
+    בדיקות נגישות עם קורא מסך או משוב אנושי. כל תא כיסוי מסומן ״קוד בלבד״ או ״חלקי״ — אין סימון ״עבר״.
+  </div>
+  <p style="margin-top:12px">
+    המסמך מרכז ארבעה סבבי בדיקה שתועדו בצ׳אט. אם היה סבב נוסף שאינו שמור בצ׳אט, הוא אינו נכלל כאן.
+  </p>
+</section>
+
+<section>
+  <h2>סיכום</h2>
+  <div class="cols">
+    <div>
+      <h3>פילוח לפי חומרה</h3>
+      <table>
+        <thead><tr><th>חומרה</th><th>כמות</th></tr></thead>
+        <tbody>
+          <tr><td><span class="badge b-high">גבוהה</span></td><td>0</td></tr>
+          <tr><td><span class="badge b-med">בינונית</span></td><td>2</td></tr>
+          <tr><td><span class="badge b-low">נמוכה</span></td><td>12</td></tr>
+          <tr><td>סביבה (לא קוד)</td><td>1</td></tr>
+          <tr><td>בוטל לאחר אימות</td><td>1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>פילוח לפי אזור</h3>
+      <table>
+        <thead><tr><th>אזור</th><th>ממצאים</th></tr></thead>
+        <tbody>
+          <tr><td>שיחה ומאמן (סעיף 10)</td><td>7</td></tr>
+          <tr><td>סרטונים וספרייה (סעיף 11)</td><td>2</td></tr>
+          <tr><td>שפה וכותרות (סעיף 12)</td><td>1</td></tr>
+          <tr><td>מטרות ואישורים (סעיף 8)</td><td>1</td></tr>
+          <tr><td>בית ותרגול (סעיפים 6–7)</td><td>1</td></tr>
+          <tr><td>פריסה ונגישות (סעיפים 13–14)</td><td>1</td></tr>
+          <tr><td>אמינות (סעיף 15)</td><td>1</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>טבלת כל הממצאים</h2>
+  <table>
+    <thead>
+      <tr><th style="width:64px">מזהה</th><th>נושא</th><th style="width:110px">אזור</th><th style="width:100px">חומרה</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>MP-01</td><td>ניסיון חוזר בשמירת ״עבודת מחשבה״ עלול ליצור רשומה כפולה</td><td>10</td><td><span class="badge b-med">בינונית</span></td></tr>
+      <tr><td>MP-02</td><td>כשל שמירה בהשלמת תרגיל מהבית משאיר חלון פתוח בלי שגיאה ובלי השתקפות</td><td>6–7</td><td><span class="badge b-med">בינונית</span></td></tr>
+      <tr><td>MP-03</td><td>כותרת לשונית גנרית באנגלית במסכים שאינם במפת הכותרות</td><td>12</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-04</td><td>טקסט אנגלי קבוע נשמר ליומן כשהחילוץ נכשל</td><td>10</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-05</td><td>מחיקת שיחת מאמן משתמשת ב־<code>confirm()</code> וב־<code>alert()</code> חוסמים</td><td>10 / 8</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-06</td><td>כשל בטעינת המשתמש במאמן אינו ניתן לניסיון חוזר</td><td>10</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-07</td><td>רשימת השיחות תלויה בארבע קריאות עוקבות; כשל באחת מרוקן את ההיסטוריה</td><td>10 / 15</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-08</td><td>עוצמת רגש נשמרת מדירוג החרדה גם כשהיא אינה הרגש המרכזי</td><td>10</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-09</td><td>תו תבליט בתוך פריט רשימה — הקראה כפולה בקורא מסך</td><td>10 / 14</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-10</td><td>הודעת כשל במחיקת מטרה באנגלית קבועה דרך חלון חוסם</td><td>8</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-11</td><td>משכי פרקים מקודדים בקוד ואינם נמדדים מהמדיה</td><td>11</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-12</td><td>עשר ההדרכות מוצגות כ״פרק 01–10״ במקום כתווית הדרכה</td><td>11</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-13</td><td>ספריית הסרטונים מציגה מסך ריק ללא הסבר כשאין דוא״ל או שמחיקת חשבון ממתינה</td><td>11</td><td><span class="badge b-low">נמוכה</span></td></tr>
+      <tr><td>MP-14</td><td>כלל גלובלי עם <code>!important</code> כופה 48×48 על כל כפתור וקישור עד 768px</td><td>13–14</td><td><span class="badge b-low">נמוכה</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>פירוט הממצאים</h2>
+
+  <div class="finding">
+    <h3>MP-01 · ניסיון חוזר בשמירת ״עבודת מחשבה״ עלול ליצור רשומה כפולה <span class="badge b-med">בינונית</span></h3>
+    <dl>
+      <dt>תדירות</dt><dd>בכל כשל רשת אחרי שהשרת כבר שמר את הרשומה.</dd>
+      <dt>השפעה</dt><dd>שתי רשומות ביומן עבור אותה שיחה, ובלבול אצל המשתמש לגבי מה נשמר.</dd>
+      <dt>מה צפוי</dt><dd>ניסיון חוזר אחרי כשל אינו מייצר יותר מרשומה אחת.</dd>
+      <dt>מה נמצא</dt><dd>השמירה יוצרת רשומה חדשה ללא מזהה בקשה יציב, ובמצב שגיאה מוצג כפתור ניסיון חוזר שמייצר יצירה נוספת. זרימת ״שמירה ליומן״ מהודעה נעזרת במזהה יציב ובאיתור רשומה קיימת — ולכן מוגנת.</dd>
+      <dt>קבלה</dt><dd>ניסיון חוזר אחרי כשל מייצר רשומה אחת בלבד.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-02 · כשל שמירה בהשלמת תרגיל מהבית משאיר חלון פתוח בלי שגיאה ובלי השתקפות <span class="badge b-med">בינונית</span></h3>
+    <dl>
+      <dt>תדירות</dt><dd>בכל כשל שמירה בהשלמת תרגיל.</dd>
+      <dt>השפעה</dt><dd>המשתמש אינו יודע שהשמירה נכשלה, אינו מקבל שלב השתקפות, ואין דרך לנסות שוב.</dd>
+      <dt>מה צפוי</dt><dd>הודעת כשל ברורה וכפתור ניסיון חוזר, בלי לאבד את מה שהוזן.</dd>
+      <dt>מה נמצא</dt><dd>ההשלמה ממתינה לשמירה ללא טיפול בשגיאה, ולכן כשל משאיר את החלון במצבו.</dd>
+      <dt>קבלה</dt><dd>כשל שמירה מציג שגיאה ומאפשר ניסיון חוזר.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-03 · כותרת לשונית גנרית באנגלית במסכים שאינם במפת הכותרות <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>תדירות</dt><dd>בכל ביקור במסך כזה.</dd>
+      <dt>השפעה</dt><dd>משתמש עברי, ספרדי או איטלקי רואה בלשונית כותרת אנגלית כללית במקום את שם המסך.</dd>
+      <dt>מה נמצא</dt><dd>מפת הכותרות מכסה 23 נתיבים בלבד. נתיבים כמו לוח היומן, פלייליסטים, קהילה, תוכניות וחיוב, אנליטיקת אימון, הסרת חשבון וצפייה ב־PDF נופלים לכותרת האנגלית הכללית.</dd>
+      <dt>קבלה</dt><dd>לכל מסך מוצג שם המסך בשפת הממשק.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-04 · טקסט אנגלי קבוע נשמר ליומן כשהחילוץ נכשל <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>רשומת יומן עם כותרת אנגלית אצל משתמש בשש השפות האחרות.</dd>
+      <dt>מה נמצא</dt><dd>כששדה המצב לא חולץ, נשמרת מחרוזת ברירת מחדל באנגלית במקום טקסט מתורגם או עצירה עם שגיאה.</dd>
+      <dt>קבלה</dt><dd>טקסט ברירת מחדל מתורגם, או הודעת שגיאה במקום שמירה חלקית.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-05 · מחיקת שיחת מאמן משתמשת בחלונות דפדפן חוסמים <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>אין הצגת שם הפריט לפני מחיקה, אין ניהול מיקוד, והחוויה שונה משאר האפליקציה.</dd>
+      <dt>מה נמצא</dt><dd>אישור לפני מחיקה והודעת כשל מוצגים בחלונות הדפדפן, בעוד יומן, מטרות, תזכורות, מסע ומסלול משתמשים ברכיב האישור המשותף.</dd>
+      <dt>קבלה</dt><dd>מחיקה במאמן עוברת לרכיב האישור המשותף ומחזירה מיקוד לכפתור הפותח.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-06 · כשל בטעינת המשתמש במאמן אינו ניתן לניסיון חוזר <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>מסך שגיאה קבוע — כפתור הניסיון החוזר אינו מטפל בכשל הזהות.</dd>
+      <dt>מה נמצא</dt><dd>מסך השגיאה מוצג עבור כשל זהות או כשל רשימה, אך הניסיון החוזר מרענן רק את רשימת השיחות.</dd>
+      <dt>קבלה</dt><dd>ניסיון חוזר מטפל גם בכשל טעינת הזהות.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-07 · רשימת השיחות תלויה בארבע קריאות עוקבות <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>כשל בקריאה אחת מרוקן את כל ההיסטוריה, ללא ניסיון חוזר אוטומטי.</dd>
+      <dt>מה נמצא</dt><dd>הרשימה נבנית מארבעה שמות סוכנים ברצף, שלושה מהם ותיקים, ואין טיפול בנפרד לכל קריאה.</dd>
+      <dt>קבלה</dt><dd>כשל בקריאה אחת אינו מונע הצגת שאר השיחות.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-08 · עוצמת רגש נשמרת מדירוג החרדה <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>איכות נתונים: עוצמה שנשמרה אינה משקפת את הרגש המרכזי של המשתמש.</dd>
+      <dt>מה נמצא</dt><dd>השדה הכללי של עוצמה מקבל את דירוג החרדה גם כשהוא אפס או כשהרגש המרכזי אחר.</dd>
+      <dt>קבלה</dt><dd>העוצמה נשמרת מהרגש המרכזי, או נשארת ריקה כשאין דירוג מתאים.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-09 · תו תבליט בתוך פריט רשימה <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>קורא מסך משמיע תבליט כפול; פגיעה קלה בהבנה.</dd>
+      <dt>מה נמצא</dt><dd>פריטי הרשימה במסך הריק של המאמן מכילים תו תבליט כטקסט בתוך פריט רשימה.</dd>
+      <dt>קבלה</dt><dd>התבליט מופק מהרשימה עצמה ולא מטקסט.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-10 · הודעת כשל במחיקת מטרה באנגלית קבועה <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>משתמש בשפה אחרת מקבל הודעת שגיאה באנגלית, בחלון חוסם.</dd>
+      <dt>מה נמצא</dt><dd>ההודעה אינה עוברת דרך מנגנון התרגום ומוצגת בחלון דפדפן במקום ברכיב האישור המשותף.</dd>
+      <dt>קבלה</dt><dd>ההודעה מתורגמת ומוצגת ברכיב המשותף.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-11 · משכי פרקים מקודדים בקוד <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>סכומי זמן וזמן קריאה בספרייה עלולים לסטות מהמדיה בפועל.</dd>
+      <dt>מה נמצא</dt><dd>המשך כל פרק מוגדר כשלוש דקות, עם שלושה חריגים, ואינו נמדד מקובץ המדיה.</dd>
+      <dt>קבלה</dt><dd>המשך נמדד מהמדיה, או מסומן כמשוער.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-12 · ההדרכות מוצגות כ״פרק״ <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>עשר ההדרכות מופיעות כ״דקה עם קורה · פרק 01״ עד 10, בעוד שהן הדרכות ולא פרקי סדרה.</dd>
+      <dt>מה נמצא</dt><dd>לכל פריט עם מספר מוצגת תבנית ״סדרה · פרק N״, גם כשמדובר בהדרכה.</dd>
+      <dt>קבלה</dt><dd>תווית נפרדת להדרכות בכל שבע השפות.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-13 · ספריית הסרטונים ללא הסבר במצב חסום <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>משתמש חסר דוא״ל, או משתמש שמחיקת חשבונו ממתינה, רואה מסך ריק בלי הסבר ובלי דרך פעולה.</dd>
+      <dt>מה נמצא</dt><dd>המסך מציג תוכן רק למשתמש זכאי, ואינו מציג הודעה במצבים האחרים.</dd>
+      <dt>קבלה</dt><dd>מצב חסום מוסבר בשפת המשתמש, עם דרך פעולה.</dd>
+    </dl>
+  </div>
+
+  <div class="finding">
+    <h3>MP-14 · כלל גלובלי כופה 48×48 על כל פקד <span class="badge b-low">נמוכה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>סיכון לעיוות פריסה בגדלים קטנים ובמסכי מגע, במיוחד בפקדים קטנים בתוך שורות.</dd>
+      <dt>מה נמצא</dt><dd>כלל עם <code>!important</code> מחיל גודל מינימלי על כל כפתור, קישור ופקד עד 768px ועל מצביע גס.</dd>
+      <dt>קבלה</dt><dd>גודל המגע נשמר בלי לשבור פריסות קיימות.</dd>
+    </dl>
+  </div>
+</section>
+
+<section>
+  <h2>ממצא שבוטל לאחר אימות</h2>
+  <div class="finding" style="border-color:#cfe6d8;background:#f6fbf8">
+    <h3>MP-W1 · חשד לקריסה כשאין רשומת רצף מצב רוח <span class="badge b-ok">בוטל</span></h3>
+    <p style="margin-top:8px">
+      החשד היה שגישה לרשומת רצף מצב רוח ללא בדיקה עלולה להפיל את אזור התובנות במסך ההתקדמות.
+      לאחר מעבר על מנגנון סיכום הפעילות התברר שהוא יוצר תמיד ארבע רשומות רצף, כולל רצף מצב רוח.
+      <strong>הממצא הוסר.</strong>
+    </p>
+  </div>
+</section>
+
+<section>
+  <h2>ממצא סביבה — אינו קוד</h2>
+  <div class="finding">
+    <h3>MP-E1 · וידאו מוגן חסום בתצוגה המקדימה <span class="badge b-low">סביבה</span></h3>
+    <dl>
+      <dt>השפעה</dt><dd>לא ניתן להראות השמעת וידאו מוגן בעורך; אין לכך השלכה על האתר החי.</dd>
+      <dt>מה נמצא</dt><dd>מסלול ההשמעה המאומת מותר רק לשני מארחים מוגדרים; בכל מארח אחר נדרש מסלול חלופי, ושרת המדיה דוחה את מקור התצוגה המקדימה.</dd>
+      <dt>קבלה</dt><dd>השמעה מוצלחת באתר החי, או הוספת המארח לרשימת המקורות המותרים.</dd>
+    </dl>
+  </div>
+</section>
+
+<section>
+  <h2>מה נמצא תקין בקוד</h2>
+  <ul>
+    <li><strong>שמירה ליומן מהודעה:</strong> מוצעת רק על הודעת טקסט של המשתמש, ללא קבצים וללא תשובות הסוכן.</li>
+    <li><strong>עריכה וביטול:</strong> העורך נפתח עם הטקסט המקורי, מוגבל באורך, ושמירה חסומה כשריק; סגירה אינה כותבת דבר.</li>
+    <li><strong>מניעת כפילות בשמירה מהודעה:</strong> מזהה בקשה יציב, שמירת מצב לפני שליחה, איתור רשומה קיימת, וסריאליזציה לפי בעלים ובקשה.</li>
+    <li><strong>שימור טיוטה:</strong> זיכרון לפי חשבון ולפי שיחה, ניקוי בעת שליחה ואיפוס בהחלפת חשבון.</li>
+    <li><strong>שיחה ארוכה:</strong> 50 הודעות מוצגות תחילה, 30 נוספות בגלילה למעלה, עם שימור נקודת הגלילה.</li>
+    <li><strong>עזרה בשיחה:</strong> הקישור הצף לסיוע אינו מוצג בעמוד השיחה, ולכן אינו מכסה את שדה ההקלדה.</li>
+    <li><strong>מוני הסרטונים בשבע שפות:</strong> 56 פרקים + 17 סרטוני העמקה + 10 הדרכות = 83 סרטונים, 8 סדרות, 3 אוספים — עקבי בכל שבע החבילות.</li>
+    <li><strong>אנגלית כפיילוט:</strong> כתוביות באנגלית מוצעות רק לפרק הפיילוט, להדרכות ולפרקי השבוע; לכל השאר שש שפות.</li>
+    <li><strong>בחירת כתוביות:</strong> ההעדפה נשמרת לפי משתמש ונבדקת מול הפריט הנוכחי, כך שלא נבחרת שפה לא זמינה.</li>
+    <li><strong>כותרות ללא חשיפת פרטים:</strong> הכותרת נגזרת מהנתיב ומפתחות תרגום בלבד, בלי ערכי טופס או פרמטרים.</li>
+    <li><strong>מסכי כניסה ואיפוס:</strong> ארבעת המסכים משתמשים במפתחות תרגום, במסגרת משותפת עם כותרת ראשית, במתג שפה ובכיוון מימין לשמאל.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>מה עדיין דורש בדיקה</h2>
+  <div class="cols">
+    <div>
+      <h3>נתונים סינתטיים</h3>
+      <ul>
+        <li>שיחה של 60+ הודעות.</li>
+        <li>כשל שמירה מכוון וניסיון חוזר אחרי תשובה אבודה.</li>
+        <li>שחזור טיוטה אחרי רענון.</li>
+        <li>מעבר בין פרקים, השהיה, דילוג וחידוש.</li>
+        <li>משתמש ללא רשומת רצף מצב רוח.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>מכשיר אמיתי ומשוב אנושי</h3>
+      <ul>
+        <li>מקלדת מעל שדה ההקלדה, גלילה פנימית, חלון במסך נמוך.</li>
+        <li>נגן וכתוביות בכיוון מימין לשמאל.</li>
+        <li>קורא מסך על רשימת ההודעות ועל עורך הקטע.</li>
+        <li>פריסות בכל שש המידות ובנקודות המעבר.</li>
+        <li>סיור ציבורי, מחירים, פרטיות והזמנה.</li>
+      </ul>
+    </div>
+  </div>
+  <p style="margin-top:10px">
+    <strong>לא נבדק כלל:</strong> הסיור הציבורי, חמשת התמלולים, מסכי המחירים וההזמנה, וקובצי התרגום הכלליים של הממשק.
+    רק חבילות הטקסט של הסרטונים וקובץ הכותרות נבדקו לעומק.
+  </p>
+</section>
+
+<footer>
+  Mindful Path · ריכוז ממצאי בדיקה · 30 בדצמבר 2026<br />
+  קריאת קוד בלבד · לא בוצעה כתיבה, לא שונו קבצים או נתונים, לא הורצו בדיקות
+</footer>
+
+</div>
+</body>
+</html>

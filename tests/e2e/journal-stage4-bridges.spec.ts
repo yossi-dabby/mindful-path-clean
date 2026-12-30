@@ -22,7 +22,16 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('journal-record-form')).toHaveCount(0);
     await page.getByTestId('journal-with-cora').click();await expect(page).toHaveURL(/\/Chat\?intent=thought_work$/);
-    await page.route('**/functions/extractThoughtWorkData',route=>route.fulfill({json:{success:true,data:{situation:'QA chat saved situation',automatic_thoughts:'QA chat automatic thought',balanced_thought:'QA chat balanced perspective',homework:[]}}}));
+    const situation = language === 'he' ? 'פגישה לדוגמה' : 'QA chat saved situation';
+    const balanced = language === 'he' ? 'אפשר לנסות שוב' : 'QA chat balanced perspective';
+    const custom = language === 'he' ? 'מתח קל' : 'A little tense';
+    const labels = language === 'he' ? ['חרדה', 'עצב', custom] : ['Anxious', 'Sad', custom];
+    const locales: string[] = [];
+    await page.route('**/functions/extractThoughtWorkData', route => {
+      locales.push(route.request().postDataJSON().locale);
+      return route.fulfill({ json:{ success:true, data:{ situation, automatic_thoughts:'QA chat automatic thought',
+        emotions:['anxious','עצב',custom], balanced_thought:balanced, homework:[] } } });
+    });
     // Mount the actual save-offer component using the existing isolated Stage 2
     // fixture. This checks the save bridge, not a live agent's offer trigger.
     await page.evaluate(async()=>{const fixture=await import('/tests/fixtures/chat-stage2-preview.jsx');fixture.renderStage2Fixture('save');});
@@ -31,8 +40,10 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     state.failWriteStatus=422;state.failWrites.ThoughtJournal=1;
     await offer.getByRole('button').first().click();
     const review = page.getByTestId('thought-review');
-    await expect(review.locator('[name=situation]')).toHaveValue('QA chat saved situation');
-    await expect(review.locator('[name=balanced_thought]')).toHaveValue('QA chat balanced perspective');
+    await expect(review.locator('[name=situation]')).toHaveValue(situation);
+    expect(locales).toEqual([language]);
+    await expect(review.locator('[name=emotions]')).toHaveValue(labels.join(', '));
+    await expect(review.locator('[name=balanced_thought]')).toHaveValue(balanced);
     expect(state.db.ThoughtJournal).toHaveLength(1);
     await review.getByTestId('thought-confirm').click();
     await expect(review.getByRole('alert')).toBeVisible();
@@ -40,6 +51,11 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     await review.getByTestId('thought-confirm').click();
     await expect(review.getByRole('status')).toBeVisible();
     await expect.poll(()=>state.db.ThoughtJournal.length).toBe(2);await page.goto('/Journal');await expect(page.getByTestId('journal-entry-card')).toHaveCount(2);
-    expect(state.db.ThoughtJournal[1]).toMatchObject({situation:'QA chat saved situation',balanced_thought:'QA chat balanced perspective',custom_fields:{conversation_id:'qa-only'}});await assertPathWidth(page);
+    expect(state.db.ThoughtJournal[1]).toMatchObject({situation,balanced_thought:balanced,emotions:['Anxious','Sad',custom],custom_fields:{conversation_id:'qa-only'}});
+    const card = page.getByTestId('journal-entry-card').filter({ hasText:situation });
+    for (const label of labels) await expect(card).toContainText(label);
+    await expect(card).not.toContainText(/taxonomy/i);
+    expect(locales).toEqual([language]);
+    await assertPathWidth(page);
   });
 }

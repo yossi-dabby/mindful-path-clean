@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Card } from '@/components/ui/card';
 import { CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 
+import { normalizeAppLocale } from '@/components/i18n/appLocale';
 import { thoughtWorkSave } from '@/lib/thoughtWorkWrite';
 import { getRuntimeRecoveryCopy } from '@/lib/runtimeRecoveryCopy';
 
@@ -23,7 +24,9 @@ export default function ThoughtWorkSaveHandler({
   const timer = useRef(null);
   const [offer] = useState(() => thoughtWorkSave({
     ownerId, conversationId, operation, messages: conversationMessages,
-    extract: input => base44.functions.invoke('extractThoughtWorkData', input),
+    extract: input => base44.functions.invoke('extractThoughtWorkData', {
+      ...input, locale: normalizeAppLocale(i18n.language, 'en')
+    }),
     journal: base44.entities.ThoughtJournal, active: () => active.current
   }));
   useLayoutEffect(() => {

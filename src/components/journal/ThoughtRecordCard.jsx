@@ -1,3 +1,4 @@
+import { journalLabels } from '../i18n/journalUiTranslations';
 import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import { journalQuestions } from './journalQuestions';
 import { practiceMarkState, changePracticeMark } from '@/lib/practiceIdentification';
@@ -35,7 +36,6 @@ const journalPreviewText = (html) => {
   });
   return temporary.textContent.replace(/\s+/g, ' ').trim();
 };
-const normalizeKey = (value = '') => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 function ThoughtRecordCard({ entry, ownerId, onEdit }) {
   const confirmAction = useConfirmAction();
@@ -52,10 +52,8 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
     ? t('journal.filters.entry_types.' + entry.entry_type) : itemLabel;
   const formattedDate = formatServerTime(entry.created_date, locale, { dateStyle: 'medium', timeStyle: 'medium' });
   const reference = entry.id ? '#' + String(entry.id).slice(-6) : '';
-  const localizeEmotion = (emotion) => t(`journal_ui.taxonomy.emotions.${normalizeKey(emotion)}`, {
-    defaultValue: t(`mood_tracker.taxonomy.emotions.${normalizeKey(emotion)}`, { defaultValue: emotion })
-  });
-  const localizeDistortion = (distortion) => t(`journal_ui.taxonomy.distortions.${normalizeKey(distortion)}`, { defaultValue: distortion });
+  const emotions = journalLabels(entry.emotions, locale);
+  const distortions = journalLabels(entry.cognitive_distortions, locale, 'distortions');
 
   const marked = practiceMarkState(entry, ownerId);
   const marker = useMutation({
@@ -127,11 +125,11 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
         </div>
 
         <div className="mb-4 flex flex-wrap gap-2">
-          {(entry.emotions || []).slice(0, 3).map((emotion) => (
-            <Badge key={emotion} variant="secondary" className="max-w-full rounded-full bg-secondary/70 text-foreground">{localizeEmotion(emotion)}</Badge>
+          {emotions.slice(0, 3).map((emotion) => (
+            <Badge key={emotion} variant="secondary" className="max-w-full rounded-full bg-secondary/70 text-foreground">{emotion}</Badge>
           ))}
-          {(entry.emotions || []).length > 3 && <Badge variant="secondary" className="rounded-full bg-secondary/70 text-foreground">
-            {t('journal_ui.cards.more', { count: entry.emotions.length - 3 })}
+          {emotions.length > 3 && <Badge variant="secondary" className="rounded-full bg-secondary/70 text-foreground">
+            {t('journal_ui.cards.more', { count: emotions.length - 3 })}
           </Badge>}
           {(entry.tags || []).map((tag) => <Badge key={tag} variant="outline" className="max-w-full gap-1 rounded-full border-border bg-secondary/70 text-primary">
             <Tag className="h-3 w-3 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]" dir="auto">{tag}</span>
@@ -183,11 +181,11 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
             {/[^\s\u200B]/.test(journalPreviewText(entry.automatic_thoughts)) && (
               <RichSection title={prompts?.automatic_thoughts || t('journal_ui.cards.automatic_thoughts')} html={entry.automatic_thoughts} />
             )}
-            {(entry.cognitive_distortions || []).length > 0 && (
+            {distortions.length > 0 && (
               <section>
                 <h3 className="mb-2 text-sm font-bold text-foreground">{t('journal_ui.cards.thinking_patterns')}</h3>
-                <div className="flex flex-wrap gap-2">{entry.cognitive_distortions.map((distortion) =>
-                  <Badge key={distortion} variant="outline" className="rounded-full text-xs">{localizeDistortion(distortion)}</Badge>)}</div>
+                <div className="flex flex-wrap gap-2">{distortions.map((distortion) =>
+                  <Badge key={distortion} variant="outline" className="rounded-full text-xs">{distortion}</Badge>)}</div>
               </section>
             )}
             {entry.evidence_for && <RichSection title={prompts?.evidence_for || t('journal_ui.cards.evidence_for')} html={entry.evidence_for} />}

@@ -74,8 +74,14 @@ test('invitation link keeps Hebrew through password recovery', async ({ page }) 
   await preparePathStage3(page, { language: 'en' });
   await page.goto('/signin?lang=he');
   await expect(page.getByTestId('auth-layout')).toHaveAttribute('dir', 'rtl');
+  await expect(page).toHaveTitle('שמחים שחזרתם | Mindful Path');
   await expect(page.getByRole('link', { name: 'סיור ללא חשבון' })).toHaveAttribute('href', 'https://mindful-path.me/tour?lang=he');
   await page.locator('a[href^="/forgot-password"]').click();
   await expect(page).toHaveURL(/forgot-password\?lang=he/);
   await expect(page.getByTestId('auth-layout')).toHaveAttribute('dir', 'rtl');
+  await expect(page).toHaveTitle('איפוס סיסמה | Mindful Path');
+  await page.reload();
+  await expect(page).toHaveTitle('איפוס סיסמה | Mindful Path');
+  await page.goBack();
+  await expect(page).toHaveTitle('שמחים שחזרתם | Mindful Path');
 });

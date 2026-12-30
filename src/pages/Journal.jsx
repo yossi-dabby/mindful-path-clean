@@ -1,3 +1,4 @@
+import { createWithCora } from '@/lib/createWithCora';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { reloadSlot } from '@/lib/reloadDraft';
 import { RestoreDraft } from '@/components/ui/ReloadDraft';
@@ -25,7 +26,7 @@ import AiTrendsSummary from '../components/journal/AiTrendsSummary';
 import PullToRefresh from '../components/utils/PullToRefresh';
 import { useCrossTabInvalidation } from '../components/utils/useCrossTabInvalidation';
 
-const actionClass = 'min-h-11 rounded-2xl gap-2 text-sm font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2';
+const actionClass = 'min-h-11 h-auto py-2 min-w-0 whitespace-normal [overflow-wrap:anywhere] rounded-2xl gap-2 text-sm font-semibold shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2';
 
 export default function Journal() {
   const { ai } = useMemberOptions();
@@ -144,6 +145,8 @@ export default function Journal() {
     setShowForm(true);
   }, []);
 
+  const openBlank = (event) => handleNewEntry(null, '', event.currentTarget);
+
   const openTemplates = (event) => {
     templateTriggerRef.current = event.currentTarget;
     setShowTemplateManager(true);
@@ -160,13 +163,13 @@ export default function Journal() {
     <PullToRefresh queryKeys={['thoughtJournals', 'sessionSummaries', 'journalTemplates']}>
       <main data-testid="journal-page" className="mx-auto min-h-[100dvh] w-full max-w-6xl px-3 pb-32 pt-4 sm:px-5 md:px-8 md:pb-24">
         <header className="mb-6 rounded-[28px] border border-border/70 bg-[hsl(var(--card)/0.97)] p-4 shadow-[0_18px_55px_rgba(20,92,82,0.12)] backdrop-blur-xl sm:p-6">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex min-w-0 items-start gap-3">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+            <div className="flex min-w-0 items-start gap-3 xl:flex-1">
               <Button variant="ghost" size="icon" onClick={() => window.history.back()} className="min-h-11 min-w-11 shrink-0 rounded-full" aria-label={t('journal.go_back_aria')}>
                 <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
               </Button>
               <div className="min-w-0">
-                <div className="botanical-title-row"><h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+                <div className="botanical-title-row"><h1 style={{ overflowWrap: "anywhere" }} className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
                   {focusedEntryId ? t('journal.title_entry') : focusedSummaryId ? t('journal.title_summary') : t('journal.title_default')}
                 </h1><BotanicalAccent variant="leaves" className="botanical-title-art" /></div>
                 <p className="mt-1 max-w-2xl text-sm font-medium text-primary sm:text-base">
@@ -180,12 +183,17 @@ export default function Journal() {
               </div>
             </div>
 
-            <div className="w-full lg:w-auto">
-              <Button onClick={() => navigate('/Chat?intent=thought_work')} className={`${actionClass} w-full bg-primary text-primary-foreground hover:bg-primary lg:w-auto`}>
+            <div className="w-full min-w-0 xl:w-1/2">
+              <Button onClick={openBlank} className={`${actionClass} w-full bg-primary text-primary-foreground hover:bg-primary lg:w-auto`}>
                 <Plus className="h-4 w-4" />
                 {t('journal.new_entry')}
               </Button>
-              <div role="group" aria-label={t('journal_ui.main.actions_aria')} className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:flex lg:justify-end">
+              <div role="group" aria-label={t('journal_ui.main.actions_aria')} className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:justify-end">
+                {ai && <Button onClick={() => navigate('/Chat?intent=thought_work')} variant="outline"
+                  data-testid="journal-with-cora" className={actionClass}>
+                  <Sparkles className="h-4 w-4" />
+                  {createWithCora(i18n)}
+                </Button>}
                 <Button onClick={() => navigate('/JournalDashboard')} variant="outline" className={actionClass}>
                   <BarChart2 className="h-4 w-4" />
                   {t('journal_ui.main.progress')}
@@ -266,7 +274,7 @@ export default function Journal() {
               <h2 className="text-2xl font-bold text-foreground">{t('journal.first_entry_title')}</h2>
               <p className="mx-auto mt-2 max-w-md text-primary">{t('journal.first_entry_description')}</p>
               <div className="mx-auto mt-6 flex max-w-md flex-col gap-3 sm:flex-row">
-                <Button onClick={() => navigate('/Chat?intent=thought_work')} className="min-h-12 flex-1 rounded-2xl bg-primary text-primary-foreground hover:bg-primary">
+                <Button onClick={openBlank} className="min-h-12 flex-1 rounded-2xl bg-primary text-primary-foreground hover:bg-primary">
                   {t('journal.create_entry')}
                 </Button>
                 <Button onClick={openTemplates} variant="outline" className="min-h-12 flex-1 rounded-2xl">
@@ -285,7 +293,7 @@ export default function Journal() {
                   setSelectedTags([]);
                   setSelectedType('all');
                 }}>{t('journal.clear_filters')}</Button>
-                <Button className="min-h-11 rounded-2xl" onClick={() => navigate('/Chat?intent=thought_work')}>{t('journal.new_entry')}</Button>
+                <Button className="min-h-11 rounded-2xl" onClick={openBlank}>{t('journal.new_entry')}</Button>
               </div>
             </CardContent>
           </Card>

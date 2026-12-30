@@ -1,3 +1,4 @@
+import { useDraftExit } from '@/components/practice/useReminderDraft';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { emitEntityChange } from '@/components/utils/crossTabSync';
 import { goalPatch, refreshGoals, normalizeGoal } from '@/lib/goalProgress';
@@ -53,6 +54,25 @@ export default function GoalForm({ goal, prefilledData, onClose }) {
   const [showAuthError, setShowAuthError] = useState(false);
   const isSavingRef = useRef(false);
   const queryClient = useQueryClient();
+  // The initial form includes nested SMART answers, milestones and template defaults.
+  const [initial] = useState(() => JSON.stringify(formData));
+  const dirty = JSON.stringify(formData) !== initial;
+  const { requestExit, confirmation } = useDraftExit(dirty);
+  const closeForm = () => {
+    if (!isSavingRef.current) requestExit(onClose);
+  };
+
+  const saved = useRef(false);
+  React.useLayoutEffect(() => {
+    if (!dirty) return;
+    const warn = event => {
+      if (saved.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const saveMutation = useMutation({
     mutationFn: (data) => {
@@ -79,14 +99,17 @@ export default function GoalForm({ goal, prefilledData, onClose }) {
       return { previousGoals };
     },
     onSuccess: (savedGoal) => {
+      saved.current = true;
       emitEntityChange('Goal', goal ? 'update' : 'create');
-      isSavingRef.current = false;
       queryClient.setQueryData(['allGoals'], (old = []) =>
         goal
           ? old.map((item) => item.id === goal.id ? normalizeGoal({ ...item, ...savedGoal }) : item)
           : [normalizeGoal(savedGoal), ...old.filter((item) => !String(item.id).startsWith('temp-'))]
       );
-      onClose();
+      // Keep the editor mounted until Layout has consumed its Back entry.
+      // Otherwise a delayed history.back() can cancel a reload or the next route.
+      const event = new CustomEvent('goal-editor-saved', { cancelable: true, detail: onClose });
+      if (window.dispatchEvent(event)) onClose();
     },
     onError: (error, _data, context) => {
       isSavingRef.current = false;
@@ -214,7 +237,8 @@ ${t('goals.form.ai_prompt_request')}`,
   return (
     <>
       {showAuthError && <AuthErrorBanner onDismiss={() => setShowAuthError(false)} />}
-      <PremiumDialog onClose={onClose} label={goal ? t('goals.form.edit_title') : t('goals.form.create_title')}
+      {confirmation}
+      <PremiumDialog data-goal-form="" onClose={closeForm} label={goal ? t('goals.form.edit_title') : t('goals.form.create_title')}
         className="goal-dialog fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 pb-24 overflow-y-auto"
         style={{ 
           zIndex: 50,
@@ -229,7 +253,7 @@ ${t('goals.form.ai_prompt_request')}`,
               <CardTitle>{goal ? t('goals.form.edit_title') : t('goals.form.create_title')}</CardTitle>
               <p className="text-sm text-muted-foreground mt-1">{t('goals.form.subtitle')}</p>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label={t('goals.form.close_aria')}>
+            <Button variant="ghost" size="icon" onClick={closeForm} aria-label={t('goals.form.close_aria')}>
               <X className="w-5 h-5" />
             </Button>
           </div>
@@ -501,7 +525,7 @@ ${t('goals.form.ai_prompt_request')}`,
                 {saveError}
               </div>
             )}
-            <Button variant="outline" onClick={onClose} className="flex-1">
+            <Button variant="outline" onClick={closeForm} className="flex-1">
               {t('goals.form.cancel')}
             </Button>
             <Button

@@ -51,6 +51,7 @@ export default function Layout({ children, currentPageName }) {
   // A unique ID stamped into each sentinel pushState so we can reliably
   // identify it even when other navigations happened while the overlay was open.
   const overlayHistorySentinelId = React.useRef(null);
+  const closingEditor = React.useRef(null);
 
   // Observe overlay open/close via MutationObserver and manage the sentinel entry.
   React.useEffect(() => {
@@ -60,6 +61,7 @@ export default function Layout({ children, currentPageName }) {
     const handleMutation = () => {
       const hasOpenOverlay = !!document.querySelector(OVERLAY_SELECTOR);
 
+      if (closingEditor.current) return;
       if (hasOpenOverlay && !overlayHistoryPushed.current) {
         // Overlay just opened: push a sentinel entry so back gesture closes the overlay
         // instead of navigating away from the page.
@@ -94,6 +96,15 @@ export default function Layout({ children, currentPageName }) {
       rafId = requestAnimationFrame(handleMutation);
     };
 
+    // Radix may mount an already-open goal editor directly in the body.
+    // Observe portal insertions/removals, including a nested discard prompt,
+    // so Back remains guarded when the user chooses to continue editing.
+    const goalPortals = new MutationObserver(records => {
+      if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(
+        node => node.matches?.('[data-goal-form], [role="alertdialog"]')
+      ))) debouncedMutation();
+    });
+    goalPortals.observe(document.body, { childList: true });
     const observer = new MutationObserver(debouncedMutation);
     observer.observe(document.body, {
       attributes: true,
@@ -101,6 +112,7 @@ export default function Layout({ children, currentPageName }) {
       attributeFilter: ['data-state']
     });
     return () => {
+      goalPortals.disconnect();
       observer.disconnect();
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
@@ -113,7 +125,28 @@ export default function Layout({ children, currentPageName }) {
     const OVERLAY_SELECTOR =
     '[role="dialog"][data-state="open"], [data-vaul-drawer-overlay][data-state="open"]';
 
+    const finishEditor = () => {
+      const pending = closingEditor.current;
+      closingEditor.current = null;
+      clearTimeout(pending.timer);
+      overlayHistoryPushed.current = false;
+      overlayHistorySentinelId.current = null;
+      pending.close();
+    };
+    const handleGoalSaved = event => {
+      if (!overlayHistoryPushed.current || !window.history.state?.overlayOpen ||
+        window.history.state.sentinelId !== overlayHistorySentinelId.current ||
+        typeof event.detail !== 'function') return;
+      event.preventDefault();
+      if (closingEditor.current) return;
+      closingEditor.current = { close: event.detail, timer: setTimeout(finishEditor, 700) };
+      window.history.back();
+    };
     const handlePopState = () => {
+      if (closingEditor.current) {
+        finishEditor();
+        return;
+      }
       const hasOpenOverlay = !!document.querySelector(OVERLAY_SELECTOR);
 
       if (hasOpenOverlay) {
@@ -130,6 +163,7 @@ export default function Layout({ children, currentPageName }) {
       }
     };
 
+    window.addEventListener('goal-editor-saved', handleGoalSaved);
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);

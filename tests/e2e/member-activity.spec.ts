@@ -14,6 +14,8 @@ test('a manual goal can finish and reopen across Goals and Progress', async ({ p
     await dialog.getByRole('button', { name: /Update Goal/i }).click();
     await expect.poll(() => db.Goal[0].status).toBe(status);
     await expect(card.getByText(expected + '%', { exact: true })).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => Boolean(history.state?.overlayOpen))).toBe(false);
     await page.goto('/Progress');
     await expect(page.getByTestId('goal-count')).toHaveText(status === 'active' ? '0' : '1');
     await expect(page.getByTestId('overview-points')).toHaveText(status === 'active' ? '0' : '50');

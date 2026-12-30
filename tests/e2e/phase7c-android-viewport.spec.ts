@@ -34,7 +34,8 @@ for(const language of ['en','he']){
   test(`Android ${language}: auth scrollport stays outside system bars at both scroll extremes`,async({page,baseURL})=>{
     await isolate(page,baseURL!);await mockApi(page);
     await page.addInitScript(language=>{localStorage.setItem('language',language);localStorage.setItem('i18nextLng',language);},language);
-    await page.goto('/login');
+    await page.route(/\/entities\/User\/me(?:[?]|$)/, route => route.fulfill({status:401,json:{}}));
+  await page.goto('/login');
     const auth=page.getByTestId('auth-layout');await expect(auth).toBeVisible();
     await nativeGeometry(page,390,580,'portrait');
     await assertClipped(page,'[data-testid="auth-layout"]');

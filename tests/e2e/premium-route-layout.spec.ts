@@ -22,7 +22,11 @@ for (const route of routes) {
       (window as any).__TEST_APP_ID__ = 'test-app-id';
       (window as any).__DISABLE_ANALYTICS__ = true;
     });
+    if (route === '/login' || route === '/register') {
+      await page.route('**/entities/User/me', route => route.fulfill({status:401,json:{}}));
+    }
     await page.goto(route);
+    if (route === '/login' || route === '/register') await expect(page.getByTestId('auth-layout')).toBeVisible();
     await expect(page.locator('#root')).not.toBeEmpty({ timeout: 20000 });
     for (const viewport of [{width:360,height:780}, {width:768,height:1024}, {width:1440,height:900}]) {
       await page.setViewportSize(viewport);

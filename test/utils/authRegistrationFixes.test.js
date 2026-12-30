@@ -336,7 +336,12 @@ describe('Fix 5 – email login completes the custom-auth navigation', () => {
   });
 
   it('navigates through the bounded same-origin return target after sign-in', () => {
-    expect(loginSource).toContain('window.location.replace(safeReturnTo())');
+    const router = fs.readFileSync(path.resolve(process.cwd(), 'src/App.jsx'), 'utf8');
+    expect(router).toContain('const target = safeReturnTo();');
+    expect(router).toContain("const returnTo = matchRoutes(authDestinations, target) ? '/' : target;");
+    expect(router).toContain('<Login returnTo={returnTo} />');
+    expect(loginSource).toContain('window.location.replace(returnTo)');
+    expect(loginSource).not.toContain('new URLSearchParams(');
     expect(loginSource).not.toContain('Do not add a manual redirect');
   });
 });

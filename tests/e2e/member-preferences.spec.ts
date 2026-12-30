@@ -150,6 +150,7 @@ test('custom domain keeps logout on the cookie origin and provider login on Base
   expect(url.origin).toBe(origin);
   expect(url.searchParams.get('from_url')).toBe(origin + '/signin?lang=en');
   await page.waitForURL('**/api/apps/auth/logout**');
+  await page.route(/\/entities\/User\/me(?:[?]|$)/, route => route.fulfill({status:401,json:{}}));
   await page.goto(origin + '/signin?lang=en');
   const signIn = page.waitForRequest('**/api/apps/auth/login**');
   await page.getByRole('button', { name: /Google/i }).click();

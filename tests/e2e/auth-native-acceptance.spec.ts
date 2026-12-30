@@ -292,3 +292,53 @@ test('OTP rejection stays retryable and successful verification commits the new 
   await expect(page).toHaveURL(/\/privacy$/);
   expect(await page.evaluate(()=>localStorage.getItem('base44_access_token'))).toBe(token);
 });
+
+for (const path of ['/signin', '/login']) {
+  test('hosted authentication resolves before rendering a second form on ' + path, async ({page,baseURL}) => {
+    const f = await fixture(page, baseURL!);
+    f.sessions.push({status:401,body:{}}, {body:user});
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.querySelector('input[type="password"]')) sessionStorage.setItem('duplicate-form', 'yes');
+      }).observe(document, {childList:true, subtree:true});
+    });
+    await page.goto(path + '?lang=he');
+    await expect(page.getByTestId('account-access-gate')).toBeVisible();
+    await expect(page).toHaveURL(new URL('/', baseURL!).href);
+    await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+    expect(await page.evaluate(() => sessionStorage.getItem('duplicate-form'))).toBeNull();
+    expect(f.accessChecks).toEqual(['status']);
+    expect(f.calls).toEqual([]);
+  });
+}
+
+test('sign-in preserves validated destinations and replaces the callback in history', async ({page,baseURL}) => {
+  const f = await fixture(page, baseURL!);
+  await page.goto('/terms');
+  f.sessions.push({body:user});
+  await page.goto('/signin?returnTo=' + encodeURIComponent('/privacy?lang=he&access_token=discard'));
+  await expect(page).toHaveURL('/privacy?lang=he');
+  await page.goBack();
+  await expect(page).toHaveURL('/terms');
+  for (const path of ['/signin?lang=he','/login','/REGISTER/','//example.invalid']) {
+    f.sessions.push({body:user});
+    await page.goto('/signin?returnTo=' + encodeURIComponent(path));
+    await expect(page).toHaveURL(new URL('/',baseURL!).href);
+    await expect(page.getByTestId('account-access-gate')).toBeVisible();
+  }
+  expect(f.calls).toEqual([]);
+});
+
+test('sign-in keeps a failed lookup and a restricted member out of the app', async ({page,baseURL}) => {
+  const f = await fixture(page, baseURL!);
+  f.sessions.push({status:503,body:{}},{status:403,body:{extra_data:{reason:'user_not_registered'}}});
+  await page.goto('/signin');
+  const error = page.getByTestId('startup-error-screen');
+  await expect(error).toBeVisible();
+  await expect(page.locator('#email')).toHaveCount(0);
+  await error.getByRole('button').click();
+  await expect(page.getByRole('alert').getByRole('heading',{name:'Access restricted'})).toBeVisible();
+  await expect(page.locator('#email')).toHaveCount(0);
+  expect(f.accessChecks).toEqual([]);
+  expect(f.calls).toEqual([]);
+});

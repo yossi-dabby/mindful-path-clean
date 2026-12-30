@@ -1,3 +1,4 @@
+import { appSignInPath } from '@/lib/authReturnTo';
 import { PracticeSettings } from '@/components/practice/PracticeReminder';
 import { displayName, saveDisplayName } from '@/lib/memberProfile';
 import { saveUserPreferences } from '@/lib/userPreferences';
@@ -120,7 +121,7 @@ export default function Settings() {
     base44.auth.me().then((userData) => {
       if (!active) return;
       if (!userData || userData.id !== account?.id) {
-        window.location.replace('/login');
+        window.location.replace(appSignInPath(i18n.language));
         return;
       }
       setUser(userData);
@@ -132,7 +133,7 @@ export default function Settings() {
 
     }).catch((error) => {
       if (!active) return;
-      if ([401,403].includes(error?.response?.status)) window.location.replace('/login');
+      if ([401,403].includes(error?.response?.status)) window.location.replace(appSignInPath(i18n.language));
       else setLoadError(true);
     });
 

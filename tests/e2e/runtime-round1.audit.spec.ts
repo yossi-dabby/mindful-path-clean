@@ -153,6 +153,7 @@ test('R1-NET-02 stalled login offers recovery after 60 seconds', async ({ page }
     await new Promise<void>(resolve => { release = resolve; });
     await route.fulfill({ status: 503, json: { message: 'Synthetic service recovery' } }).catch(() => {});
   });
+  await page.route(/\/entities\/User\/me(?:[?]|$)/, route => route.fulfill({status:401,json:{}}));
   await page.goto('/login');
   await page.locator('#email').fill('synthetic-login@example.test');
   await page.locator('#password').fill('Synthetic-NonCredential-Only');
@@ -224,6 +225,7 @@ test('R1-RECOVERY-03 timed-out SDK login cannot commit a late token; retry can s
     if (++calls===1) await new Promise<void>(resolve=>{release=resolve;});
     return route.fulfill({json:{access_token:calls===1?'synthetic-stale':'synthetic-current',user:{id:'test-user-123'}}});
   });
+  await page.route(mePattern, route => calls < 2 ? route.fulfill({status:401,json:{}}) : route.fallback());
   await page.goto('/login?returnTo=%2FJournal');
   await page.locator('#email').fill('test@example.com');await page.locator('#password').fill('Synthetic-NonCredential-Only');
   await page.clock.install();await page.locator('button[type="submit"]').click();

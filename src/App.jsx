@@ -12,6 +12,7 @@ import AndroidNativeBridge from '@/components/native/AndroidNativeBridge'
 import IOSNativeBridge from '@/components/native/IOSNativeBridge'
 import { pagesConfig } from './pages.config'
 import { BrowserRouter as Router, matchRoutes, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { changeAppLocale, normalizeAppLocale } from '@/components/i18n/appLocale';
 import { safeReturnTo } from '@/lib/authReturnTo';
 import PageNotFound from './lib/PageNotFound';
 import About from './pages/About';
@@ -116,14 +117,23 @@ const SessionRoutes = () => {
 
 const authDestinations = ['/register', '/signin', '/login', '/forgot-password', '/reset-password'].map(path => ({ path }));
 
-const RegistrationEntry = () => {
+// An invitation-only host may authenticate the member before serving the
+// SPA. Resolve that session before displaying either credential form.
+const MemberEntry = ({ registration = false }) => {
+  const { i18n } = useTranslation();
+  const { search } = useLocation();
+  const language = normalizeAppLocale(new URLSearchParams(search).get('lang'));
+  React.useEffect(() => {
+    if (language) void changeAppLocale(i18n, language);
+  }, [language, i18n]);
   const { isLoadingAuth, isLoadingPublicSettings, isAuthenticated } = useAuth();
   if (isLoadingAuth || isLoadingPublicSettings) return <PageLoadingFallback />;
 
   // Match exactly as the router does, including encoded paths and trailing slashes.
   const target = safeReturnTo();
   const returnTo = matchRoutes(authDestinations, target) ? '/' : target;
-  return isAuthenticated ? <Navigate to={returnTo} replace /> : <Register returnTo={returnTo} />;
+  if (isAuthenticated) return <Navigate to={returnTo} replace />;
+  return registration ? <Register returnTo={returnTo} /> : <Login returnTo={returnTo} />;
 };
 
 const GamesRedirect = () => {
@@ -220,8 +230,6 @@ function App() {
           <AndroidNativeBridge />
           <IOSNativeBridge />
           <Routes>
-            <Route path="/signin" element={<Login />} />
-            <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/about" element={<About />} />
@@ -231,7 +239,9 @@ function App() {
             <Route path="/account-deletion" element={<AccountDeletion />} />
             <Route path="/data-deletion" element={<AccountDeletion defaultSection="data" />} />
             <Route element={<AuthProvider><SessionRoutes /></AuthProvider>}>
-              <Route path="/register" element={<RegistrationEntry />} />
+              <Route path="/signin" element={<MemberEntry />} />
+              <Route path="/login" element={<MemberEntry />} />
+              <Route path="/register" element={<MemberEntry registration />} />
               <Route path="/*" element={<ProtectedApp />} />
             </Route>
           </Routes>

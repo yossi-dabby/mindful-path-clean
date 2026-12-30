@@ -18,7 +18,11 @@ for(const route of routes) {
   test('botanical layout stays usable: '+route, async ({page})=>{
     test.setTimeout(120000);
     await prepare(page);
+    if (route === '/login' || route === '/register') {
+      await page.route('**/entities/User/me', route => route.fulfill({status:401,json:{}}));
+    }
     await page.goto(route);
+    if (route === '/login' || route === '/register') await expect(page.getByTestId('auth-layout')).toBeVisible();
     await expect(page.locator('#root')).not.toBeEmpty({timeout:30000});
     for(const width of [360,768,1440]){
       await page.setViewportSize({width,height:900});

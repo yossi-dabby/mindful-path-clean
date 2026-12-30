@@ -1,7 +1,7 @@
 import { inlineCaption } from '../../src/components/video/captionTime.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { libraryCatalog, matches, originalFor, playhead, progressMap, suggested } from '../../src/components/video/catalog.js';
-import { captionPreference, loadCovers, openLibrary, rememberCaption } from '../../src/components/video/pilot.js';
+import { captionPreference, loadCovers, openLibrary, pilotLabels, rememberCaption, resetCaption } from '../../src/components/video/pilot.js';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Member video catalog', () => {
@@ -87,6 +87,24 @@ describe('Member video catalog', () => {
     expect(captionPreference('a', 'fr')).toBe('fr');
   });
 
+  it.each(['en','he','es','fr','de','it','pt'])('restores the %s default without affecting other viewers', lang => {
+    const store = new Map();
+    vi.stubGlobal('window', { localStorage: { getItem: key => store.get(key) ?? null,
+      setItem: (k,v) => store.set(k,v), removeItem: key => store.delete(key) } });
+    const ui = pilotLabels(lang);
+    const initial = lang === 'en' ? '' : lang;
+    expect(ui.initial).toBe(initial);
+    for (const title of [ui.expand, ui.collapse, ui.unavailable, ui.reset]) expect(title).toBeTruthy();
+    const selected = id => captionPreference(id, null, 'MP01') ?? ui.initial;
+    expect(selected('member')).toBe(initial);
+    rememberCaption('member', 'it', 'MP01');
+    rememberCaption('other', '', 'MP01');
+    expect(selected('member')).toBe('it');
+    resetCaption('member');
+    expect(selected('member')).toBe(initial);
+    expect(selected('other')).toBe('');
+  });
+
   it('maps previous playlist files without ever reusing query credentials', () => {
     for (const film of catalog.originals) {
       const videoUrl = 'https://example.invalid/o/' + encodeURIComponent(film.file) + '?token=synthetic';
@@ -151,12 +169,17 @@ describe('Member video catalog', () => {
 
 describe('Inline captions and the media clock', () => {
   const cues = [
+    { startTime: 83.66, endTime: 87.337, text: 'Before A' },
     { startTime: 88.06, endTime: 91.868, text: 'A' },
+    { startTime: 150.06, endTime: 154.002, text: 'Before B' },
     { startTime: 154.56, endTime: 157.4, text: 'B' },
     { startTime: 156.5, endTime: 158, text: 'C' }
   ];
 
   it('handles both MP01 checkpoints, backward seeking, gaps and exclusive ends', () => {
+    expect(inlineCaption(cues, 84)).toBe('Before A');
+    expect(inlineCaption(cues, 150)).toBe('');
+    expect(inlineCaption(cues, 150.06)).toBe('Before B');
     expect(inlineCaption(cues, 90)).toBe('A');
     expect(inlineCaption(cues, 156)).toBe('B');
     expect(inlineCaption(cues, 156.5)).toBe('B C');

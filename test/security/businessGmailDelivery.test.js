@@ -11,7 +11,7 @@ function source(name) {
   return readFileSync(path, 'utf8');
 }
 
-function loadModule(name, dependencies, fetchMock) {
+function loadModule(name, dependencies, fetchMock, logger = { error: vi.fn(), log: vi.fn() }) {
   const exports = {};
   const output = ts.transpileModule(source(name), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -27,7 +27,7 @@ function loadModule(name, dependencies, fetchMock) {
       return dependencies[specifier];
     },
     fetch: fetchMock, Response, Request, URL, TextEncoder, btoa, AbortSignal,
-    console: { error: vi.fn(), log: vi.fn() },
+    console: logger,
   });
   new vm.Script(output.outputText).runInContext(context);
   return exports;
@@ -51,14 +51,15 @@ function setup({ caller = { id: 'member-id', email: 'member@example.com', role: 
       },
     },
   };
-  const helper = loadModule('helper', {}, fetchMock);
+  const logger = { error: vi.fn(), log: vi.fn() };
+  const helper = loadModule('helper', {}, fetchMock, logger);
   const dependencies = {
     'npm:@base44/sdk@0.8.63': { createClientFromRequest: () => client },
     '../../shared/businessEmail.ts': helper,
   };
   return {
-    client, helper, fetchMock,
-    notification: loadModule('sendNotification', dependencies, fetchMock).default,
+    client, helper, fetchMock, logger,
+    notification: loadModule('sendNotification', dependencies, fetchMock, logger).default,
     reminders: loadModule('checkGoalReminders', dependencies, fetchMock).default,
   };
 }
@@ -78,6 +79,34 @@ const decodeMessage = fetchMock => {
 };
 
 describe('business Gmail delivery through the actual backend handlers', () => {
+  it.each(['recipient', 'create'])('keeps %s failures out of the response and logs', async stage => {
+    const h = setup();
+    const { User, AppNotification } = h.client.asServiceRole.entities;
+    const operation = stage === 'recipient' ? User.filter : AppNotification.create;
+    operation.mockRejectedValueOnce(new Error('private storage detail ' + payload.user_email));
+    const response = await h.notification(request(payload));
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: 'Unable to send notification. Please try again later.' });
+    expect(h.logger.error.mock.calls).toEqual([['[sendNotification] Notification failed']]);
+    expect(h.logger.log).not.toHaveBeenCalled();
+    expect(AppNotification.create).toHaveBeenCalledTimes(stage === 'recipient' ? 0 : 1);
+    expect(h.fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps confirmed delivery when recording the email status fails, without logging details or retrying', async () => {
+    const h = setup();
+    const { AppNotification } = h.client.asServiceRole.entities;
+    AppNotification.update.mockRejectedValueOnce(new Error('private write detail ' + payload.message));
+    const response = await h.notification(request(payload));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, notification_id: 'notification-1', email_sent: true });
+    expect(h.logger.error.mock.calls).toEqual([['[sendNotification] Email status update failed']]);
+    expect(h.logger.log).not.toHaveBeenCalled();
+    expect(AppNotification.create).toHaveBeenCalledTimes(1);
+    expect(h.fetchMock).toHaveBeenCalledTimes(1);
+    expect(AppNotification.update).toHaveBeenCalledTimes(1);
+  });
+
   it('sends UTF-8 HTML from the fixed business mailbox and confirms delivery', async () => {
     const h = setup();
     const result = await h.notification(request({ ...payload, action_url: '/Goals', message: '<script>private</script>\nשלום' }));
@@ -143,6 +172,7 @@ describe('business Gmail delivery through the actual backend handlers', () => {
     const result = await (await h.notification(request(payload))).json();
     expect(result).toMatchObject({ success: true, email_sent: false });
     expect(JSON.stringify(result)).not.toContain('provider-private-detail');
+    expect(h.logger.error.mock.calls).toEqual([['[sendNotification] Email delivery failed']]);
     expect(h.fetchMock).toHaveBeenCalledTimes(1);
     expect(h.client.asServiceRole.entities.AppNotification.update).not.toHaveBeenCalled();
   });

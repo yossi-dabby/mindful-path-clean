@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import React, { useState, useRef, useLayoutEffect } from 'react';
+import { useState, useRef, useLayoutEffect, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import ThoughtRecordReview from './ThoughtRecordReview';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Card } from '@/components/ui/card';
 import { CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 
@@ -10,10 +12,11 @@ import { thoughtWorkSave } from '@/lib/thoughtWorkWrite';
 import { getRuntimeRecoveryCopy } from '@/lib/runtimeRecoveryCopy';
 
 export default function ThoughtWorkSaveHandler({
-  ownerId, conversationId, conversationMessages, operation, onSaveComplete, onCancel
+  ownerId, conversationId, conversationMessages, operation, review = false, onSaveComplete, onCancel
 }) {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState('idle');
+  const [draft, setDraft] = useState(null);
   const queryClient = useQueryClient();
   const active = useRef(false);
   const locked = useRef(false);
@@ -28,11 +31,38 @@ export default function ThoughtWorkSaveHandler({
     return () => { active.current = false; clearTimeout(timer.current); };
   }, []);
 
-  async function handleSave() {
+  async function prepare() {
+    if (locked.current) return;
+    if (offer.unconfirmed() && operation?.reviewed) {
+      setDraft(operation.reviewed);
+      setStatus('error');
+      return;
+    }
+    locked.current = true;
+    setStatus('extracting');
+    try {
+      const record = await offer.preview();
+      if (!active.current) return;
+      setDraft(record);
+      setStatus('review');
+    } catch {
+      if (!active.current) return;
+      setDraft({});
+      setStatus('manual');
+    } finally {
+      locked.current = false;
+    }
+  }
+  useEffect(() => { if (review) void prepare(); }, [review]);
+
+  async function handleSave(approved) {
     if (locked.current) return;
     locked.current = true;
     try {
-      const data = await offer.run(setStatus);
+      // In-memory only, so a lost response can be checked after closing the dialog.
+      if (operation) operation.reviewed = approved;
+      const data = await offer.run(setStatus, approved);
+      if (operation) delete operation.reviewed;
       if (!active.current) return;
       setStatus('success');
       for (const key of ['thoughtJournals', 'memberActivity', 'journalCount']) {
@@ -45,17 +75,43 @@ export default function ThoughtWorkSaveHandler({
     }
   }
 
-  const busy = status === 'extracting' || status === 'saving';
-  return (
-    <Card className="min-w-0 rounded-[28px] border border-border/70 bg-card p-4 text-foreground shadow-[var(--shadow-md)] sm:p-5" data-testid="chat-thought-save">
-      {status === 'idle' && <p className="mb-4 text-sm leading-relaxed">{t('chat_stage2.save_prompt')}</p>}
-      {busy && <div role="status" className="flex items-start gap-3"><Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" /><p className="text-sm leading-relaxed text-muted-foreground">{t(status === 'extracting' ? 'chat_stage2.extracting' : 'chat_stage2.saving')}</p></div>}
-      {status === 'success' && <div role="status" className="flex items-start gap-3"><CheckCircle className="h-5 w-5 shrink-0 text-primary" /><p className="text-sm font-medium leading-relaxed">{t('chat_stage2.saved')}</p></div>}
-      {status === 'error' && <div role="alert" className="mb-3 flex items-start gap-3"><AlertCircle className="h-5 w-5 shrink-0 text-red-700 dark:text-red-300" /><p className="text-sm leading-relaxed">{offer.unconfirmed() ? getRuntimeRecoveryCopy(i18n.language).saveUnconfirmed : t('chat_stage2.save_error')}</p></div>}
-      {(status === 'idle' || status === 'error') && <div className="flex flex-wrap gap-2">
-        <Button onClick={handleSave} disabled={busy} className="h-auto min-h-11 whitespace-normal">{t(status === 'error' ? 'common.retry' : 'chat_stage2.save_action')}</Button>
+  function dismiss() {
+    if (status === 'saving') return;
+    if (status === 'success') {
+      clearTimeout(timer.current);
+      onSaveComplete?.();
+    } else onCancel?.();
+  }
+  if (status === 'idle') return review ? null : (
+    <Card className="min-w-0 rounded-[28px] border border-border/70 bg-card p-4 text-foreground" data-testid="chat-thought-save">
+      <p className="mb-4 text-sm leading-relaxed">{t('chat_stage2.save_prompt')}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={prepare} className="h-auto min-h-11 whitespace-normal">{t('chat_stage2.review_action')}</Button>
         <Button onClick={onCancel} variant="outline" className="h-auto min-h-11 whitespace-normal">{t('common.cancel')}</Button>
-      </div>}
+      </div>
     </Card>
+  );
+  return (
+    <Dialog open onOpenChange={open => { if (!open) dismiss(); }}>
+      <DialogContent data-testid="thought-review" dir={i18n.dir()} closeLabel={t('common.cancel')}
+        className="max-h-[85dvh] overflow-y-auto overscroll-contain text-start">
+        <DialogTitle className="pe-10">{t('chat_stage2.review_action')}</DialogTitle>
+        <DialogDescription>{t('chat_stage2.review_hint')}</DialogDescription>
+        {status === 'extracting' && <p role="status"><Loader2 aria-hidden className="inline h-5 w-5 animate-spin" /> {t('chat_stage2.extracting')}</p>}
+        {status === 'success' && <p role="status"><CheckCircle aria-hidden className="inline h-5 w-5" /> {t('chat_stage2.saved')}</p>}
+        {status === 'manual' && <div>
+          <p role="alert">{t('chat_stage2.review_error')}</p>
+          <Button className="min-h-11" variant="outline" onClick={prepare}>{t('common.retry')}</Button>
+        </div>}
+        {draft && status !== 'success' && status !== 'extracting' &&
+          <ThoughtRecordReview draft={draft} saving={status === 'saving'} locked={offer.unconfirmed()}
+            failed={status === 'error'} onEdit={() => { if (status !== 'review') setStatus('review'); }}
+            onCancel={dismiss} onSave={handleSave} />}
+        {status === 'error' && <div role="alert" className="flex items-start gap-3 text-red-700 dark:text-red-300">
+          <AlertCircle aria-hidden className="h-5 w-5 shrink-0" />
+          <p className="text-sm">{offer.unconfirmed() ? getRuntimeRecoveryCopy(i18n.language).saveUnconfirmed : t('chat_stage2.save_error')}</p>
+        </div>}
+      </DialogContent>
+    </Dialog>
   );
 }

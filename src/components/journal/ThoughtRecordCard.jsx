@@ -50,7 +50,8 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
   const prompts = journalQuestions(entry, locale);
   const entryKind = ['gratitude', 'anxiety_log', 'mood_journal', 'cbt_standard'].includes(entry.entry_type)
     ? t('journal.filters.entry_types.' + entry.entry_type) : itemLabel;
-  const formattedDate = formatServerTime(entry.created_date, locale);
+  const formattedDate = formatServerTime(entry.created_date, locale, { dateStyle: 'medium', timeStyle: 'medium' });
+  const reference = entry.id ? '#' + String(entry.id).slice(-6) : '';
   const localizeEmotion = (emotion) => t(`journal_ui.taxonomy.emotions.${normalizeKey(emotion)}`, {
     defaultValue: t(`mood_tracker.taxonomy.emotions.${normalizeKey(emotion)}`, { defaultValue: emotion })
   });
@@ -99,7 +100,7 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
         {deleteMutation.isError && <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-foreground">{t('journal_ui.cards.delete_error')}</p>}
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
-            <time className="mb-1 block text-sm text-muted-foreground" dateTime={entry.created_date}>{formattedDate}</time>
+            <time className="mb-1 block text-sm text-muted-foreground" dateTime={entry.created_date}>{formattedDate} <bdi dir="ltr">{reference}</bdi></time>
             {expanded ? (
               <RichSection title={prompts?.situation || t('journal_ui.form.situation_label')} html={entry.situation} />
             ) : ai && hasSummary ? (
@@ -118,7 +119,7 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" disabled={marker.isPending} onClick={(event) => onEdit(entry, event.currentTarget)}
               aria-label={t('journal_ui.common.edit_aria', { item: itemLabel })} mobileLabelKey="edit"><Edit className="h-4 w-4 text-blue-700" /></Button>
             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full text-red-600" onClick={() => {
-              confirmAction(t('journal_ui.cards.delete_entry_confirm'), [entryKind, formattedDate].filter(Boolean).join(' · '), () => deleteMutation.mutate(entry.id));
+              confirmAction(t('journal_ui.cards.delete_entry_confirm'), [entryKind, formattedDate, reference].filter(Boolean).join(' · '), () => deleteMutation.mutate(entry.id));
             }} disabled={deleteMutation.isPending || marker.isPending} aria-label={t('journal_ui.common.delete_aria', { item: itemLabel })} mobileLabelKey="delete">
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -199,7 +200,7 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
                 <h3 className="mb-2 text-sm font-bold text-foreground">{t('journal_ui.cards.homework')}</h3>
                 <ul className="space-y-3">{entry.homework_tasks.map((task, index) => (
                   <li key={index} className="border-s-2 border-primary/35 ps-3 text-sm text-foreground [overflow-wrap:anywhere]">
-                    <p className="font-semibold">{task.task}</p>
+                    <p className="font-semibold">{typeof task === 'string' ? task : task.task}</p>
                     {task.duration_minutes && <p className="mt-1 text-xs">{t('journal_ui.cards.duration', { count: task.duration_minutes })}</p>}
                     {task.success_criteria && <p className="text-xs">{t('journal_ui.cards.success', { text: task.success_criteria })}</p>}
                   </li>

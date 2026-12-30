@@ -1,4 +1,4 @@
-import { readConversationSources, openingAction } from '@/lib/conversationSources';
+import { readConversationSources, openingAction, isOpeningInstruction, journalConversation } from '@/lib/conversationSources';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { mediaLabel } from '../lib/mediaCopy.js';
 import MediaPicker from '../components/media/MediaPicker.jsx';
@@ -468,6 +468,10 @@ export default function Chat() {
   }, []);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [savePromptData, setSavePromptData] = useState(null);
+  useEffect(() => {
+    setShowSavePrompt(false);
+    setSavePromptData(null);
+  }, [authenticatedUser?.id, currentConversationId]);
   const [attachedFile, setAttachedFile] = useState(() => {
     const restored = conversationMemory.file?.(currentConversationId);
     if (restored) attachmentOwners.current.set(restored,currentConversationId);
@@ -1727,6 +1731,7 @@ export default function Chat() {
     const withRuntimeMetadata = outputShaped.map((msg, rawIndex) => {
       if (!msg) return null;
       const resolvedRawIndex = Number.isInteger(msg.__rawIndex) ? msg.__rawIndex : rawIndex;
+      if (isOpeningInstruction(raw[resolvedRawIndex], msg)) return null;
       const guardMode = guardModesByRawIndex[resolvedRawIndex] || null;
       return {
         ...msg,
@@ -2720,10 +2725,10 @@ export default function Chat() {
               const turn = processedMessages.at(-1)?.id || processedMessages.length;
               setSavePromptData(previous => previous?.conversationId === currentConversationId &&
                 previous.turn === turn ? previous : {
-                operation, turn,
+                operation, turn, ownerId: authenticatedUser?.id,
                 structuredData: lastStructuredData,
                 conversationId: currentConversationId,
-                messages: processedMessages
+                messages: journalConversation(processedMessages)
               });
               setShowSavePrompt(true);
             }
@@ -2917,6 +2922,24 @@ export default function Chat() {
   const refreshBlocked = isLoading || isConversationInitializing || isConversationLoading ||
     audioDraftStatus === 'recording' || isTranscribingAudio || isUploadingFile ||
     legacyMessagePersistencePendingRef.current || legacyAwaitingReplyRef.current;
+  const canReviewThought = authenticatedUser?.id && currentConversationId && canUseChatAI && !showRiskPanel;
+  const currentOffer = canReviewThought && savePromptData?.conversationId === currentConversationId &&
+    savePromptData.ownerId === authenticatedUser.id;
+  function requestThoughtReview() {
+    if (!canReviewThought || offline || refreshBlocked || isRefreshingConversation) return;
+    const turns = journalConversation(messages);
+    if (!turns.some(turn => turn.role === 'user')) return;
+    const turn = messages.at(-1)?.id || messages.length;
+    const reuse = currentOffer && (savePromptData.turn === turn || savePromptData.operation.state === 'unconfirmed');
+    setSavePromptData({
+      ...(reuse ? savePromptData : {
+        ownerId: authenticatedUser.id, conversationId: currentConversationId, turn,
+        operation: newJournalWrite(), messages: turns
+      }),
+      review: true
+    });
+    setShowSavePrompt(true);
+  }
   const refreshBusyRef = useRef(refreshBlocked);
   refreshBusyRef.current = refreshBlocked;
   const getRefreshScope = () => `${currentConversationIdRef.current || ''}:${refreshSendRevisionRef.current}:${conversationSelectionRef.current}`;
@@ -5723,6 +5746,12 @@ export default function Chat() {
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   {t(currentConversationId ? 'chat.refresh.action' : 'chat.refresh.list_action')}
                 </DropdownMenuItem>
+                {canReviewThought && journalConversation(messages).some(turn => turn.role === 'user') &&
+                  <DropdownMenuItem data-testid="chat-review-thought" onSelect={requestThoughtReview}
+                    disabled={offline || refreshBlocked || isRefreshingConversation || (currentOffer && savePromptData.turn === (messages.at(-1)?.id || messages.length) && savePromptData.operation.entryId != null)}
+                    className="min-h-11 max-w-[calc(100vw-3rem)] whitespace-normal">
+                    {t('chat_stage2.review_action')}
+                  </DropdownMenuItem>}
                 {refreshBlocked && <p className="max-w-64 px-2 py-1 text-xs text-muted-foreground">{t('chat.refresh.busy')}</p>}
                 <div id="chat-planner-info" dir={i18n.dir()} className="mt-1 w-80 max-w-[calc(100vw-3rem)] border-t border-border px-2 py-3 text-start text-sm leading-relaxed">
                   <p className="font-semibold">{plannerCopy.title}</p>
@@ -5897,22 +5926,22 @@ export default function Chat() {
               </div>
 
               {/* Save Prompt - After homework commitment */}
-              {showSavePrompt && !isLoading && authenticatedUser?.id && savePromptData && savePromptData.conversationId === currentConversationId &&
+              {showSavePrompt && !isLoading && currentOffer &&
               <div className="p-4 md:p-6 border-t border-border/70 bg-secondary/35">
                   <div className="max-w-3xl mx-auto">
                     <ThoughtWorkSaveHandler
                     key={savePromptData.operation.requestId}
+                    review={savePromptData.review}
                     operation={savePromptData.operation}
                     ownerId={authenticatedUser.id}
                     conversationId={savePromptData.conversationId}
                     conversationMessages={savePromptData.messages}
                     onSaveComplete={() => {
                       setShowSavePrompt(false);
-                      setSavePromptData(null);
                     }}
                     onCancel={() => {
                       setShowSavePrompt(false);
-                      setSavePromptData(null);
+                      if (savePromptData.operation.state === 'new') setSavePromptData(null);
                     }} />
 
                   </div>

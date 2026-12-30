@@ -77,7 +77,11 @@ for(const language of ['en','he'])for(const theme of ['light','dark'])test(`Stag
 
 for(const language of ['en','he'])for(const theme of ['light','dark'])test(`Stage 2 thought save stays localized and retry saves once ${language}/${theme}`,async({page})=>{
  const state=await prepareChatStage2(page,{language,theme,width:333,height:597});await page.evaluate(async()=>{const {renderStage2Fixture}=await import('/tests/fixtures/chat-stage2-preview.jsx');renderStage2Fixture('save');});
- const panel=page.getByTestId('chat-thought-save');state.failSave=true;await panel.getByRole('button',{name:language==='he'?'שמירה ביומן':'Save to Journal',exact:true}).click();await expect(panel.getByRole('alert')).toBeVisible();await expect(panel).not.toContainText('Synthetic write failure');expect(state.db.ThoughtJournal).toHaveLength(0);
+ await page.getByTestId('chat-thought-save').getByRole('button').first().click();
+ const panel=page.getByTestId('thought-review');
+ await expect(panel.locator('[name=situation]')).toHaveValue('Synthetic QA situation');
+ expect(state.db.ThoughtJournal).toHaveLength(0);
+ state.failSave=true;await panel.getByRole('button',{name:language==='he'?'שמירה ביומן':'Save to Journal',exact:true}).click();await expect(panel.getByRole('alert')).toBeVisible();await expect(panel).not.toContainText('Synthetic write failure');expect(state.db.ThoughtJournal).toHaveLength(0);
  state.failSave=false;await panel.getByRole('button',{name:language==='he'?'נסו שוב':'Retry',exact:true}).click();await expect(panel.getByRole('status')).toContainText(language==='he'?'נשמרו':'Saved');expect(state.db.ThoughtJournal).toHaveLength(1);expect(state.db.ThoughtJournal[0].custom_fields.conversation_id).toBe('qa-only');expect(state.db.ThoughtJournal[0].situation).toBe('Synthetic QA situation');expect(state.db.ThoughtJournal[0].homework_tasks).toEqual(['Synthetic practice']);
 });
 
@@ -162,10 +166,12 @@ test('Thought save recovers a committed record after a lost response without ano
     return route.fulfill({status:504,json:{message:'Synthetic lost response'}});
   });
   await page.evaluate(async()=>{const fixture=await import('/tests/fixtures/chat-stage2-preview.jsx');fixture.renderStage2Fixture('save');});
-  const panel = page.getByTestId('chat-thought-save');
-  await panel.getByRole('button').first().click();
+  await page.getByTestId('chat-thought-save').getByRole('button').first().click();
+  const panel = page.getByTestId('thought-review');
+  await panel.getByTestId('thought-confirm').click();
   await expect(panel.getByRole('alert')).toBeVisible();
-  await panel.getByRole('button').first().click();
+  await expect(panel.locator('[name=situation]')).toBeDisabled();
+  await panel.getByTestId('thought-confirm').click();
   await expect(panel.getByRole('status')).toContainText('נשמרו');
   expect(state.db.ThoughtJournal).toHaveLength(1);
   expect(state.writes.filter(w => w.entity === 'ThoughtJournal')).toHaveLength(0);

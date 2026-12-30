@@ -1,4 +1,5 @@
 const appEntry = lang => 'https://app.mindful-path.me/signin?lang=' + encodeURIComponent(lang);
+import { getEntryCopy } from './app-entry.mjs';
 import { practiceCopy } from './practice-copy.mjs';
 import { getTrustCopy } from './trust-copy.mjs';
 import { getTourCopy } from './tour-copy.mjs';
@@ -58,8 +59,8 @@ export function renderStart(c,lang,copy,ui,commerce){
  const t=getTrustCopy(lang);
  return '<main id="main" tabindex="-1"><section class="detail-hero"><div class="wrap">'+link(c.backHome,href('/',lang))+eyebrow(t.startKicker)+'<h1>'+esc(t.startTitle)+'</h1><p class="lede">'+esc(t.startLead)+'</p><p class="micro">'+esc(c.adult)+'</p><div class="hero-buttons">'+button(t.startKicker,'#start-options')+'</div></div></section><section id="start-options" class="section section-tight"><div class="wrap"><div class="start-grid">'
  +'<article class="start-card" data-start="explore">'+icon('explore')+'<h2>'+esc(t.exploreTitle)+'</h2>'+p(t.exploreText)+'<div class="start-actions">'+link(practiceCopy[lang].example,href('/tour#practice-walkthrough',lang))+button(getTourCopy(lang).nav,href('/tour',lang),'secondary')+link(getKnowledgeCopy(lang).nav,href('/knowledge',lang))+'</div></article>'
- +'<article class="start-card start-card-accent" data-start="new">'+icon('new')+'<h2>'+esc(t.newTitle)+'</h2>'+p(t.newText)+'<div class="start-actions">'+button(t.continueAccount,appEntry(lang))+'</div></article>'
- +'<article class="start-card" data-start="existing">'+icon('existing')+'<h2>'+esc(t.existingTitle)+'</h2>'+p(t.existingText)+'<div class="start-actions">'+button(t.signin,appEntry(lang),'secondary')+'</div></article></div>'
+ +'<article class="start-card start-card-accent" data-start="new">'+icon('new')+'<h2>'+esc(t.newTitle)+'</h2>'+p(t.newText)+p(getEntryCopy(lang).signInHelp)+'<div class="start-actions">'+button(t.continueAccount,appEntry(lang))+'</div></article>'
+ +'<article class="start-card" data-start="existing">'+icon('existing')+'<h2>'+esc(t.existingTitle)+'</h2>'+p(t.existingText)+p(getEntryCopy(lang).signInHelp)+'<div class="start-actions">'+button(t.signin,appEntry(lang),'secondary')+'</div></article></div>'
  +'<section class="start-before"><h2>'+esc(t.beforeTitle)+'</h2>'+p(t.beforeText)+p(commerce.how)+'<p class="start-availability">'+esc(commerce.availability)+'</p><div class="faq-links">'+link(commerce.pricing,href('/pricing',lang))+link(copy.common.terms,href('/terms',lang))+'</div></section>'
  +'<section class="start-before"><h2>'+esc(t.privacyTitle)+'</h2>'+p(c.rightsText)+'<div class="faq-links">'+link(copy.common.privacy,href('/privacy',lang))+link(ui.account_delete_title,href('/account-deletion',lang))+link(ui.data_delete_title,href('/data-deletion',lang))+'</div></section>'
  +'<section class="start-before"><h2>'+esc(c.responsible)+'</h2>'+p(ui.about_limits)+p(t.emergency)+'</section>'+help(t,lang,copy)+'<div class="knowledge-cta">'+button(t.all,href('/faq',lang),'secondary')+'</div></div></section></main>';

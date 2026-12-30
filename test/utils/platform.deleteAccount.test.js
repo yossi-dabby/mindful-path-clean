@@ -69,7 +69,7 @@ vi.mock('@/lib/query-client', () => ({
 }));
 
 // ── Import after mocks ─────────────────────────────────────────────────────
-import { deleteAccount } from '../../src/lib/platform.js';
+import { deleteAccount, performLogout } from '../../src/lib/platform.js';
 import { base44 } from '@/api/base44Client';
 import { queryClientInstance } from '@/lib/query-client';
 import { chatDraftSession } from '../../src/lib/chatDraftSession.js';
@@ -108,6 +108,18 @@ describe('platform.deleteAccount', () => {
     base44.functions.invoke.mockResolvedValueOnce({ data: { success: true, accountDeleted: true } });
     await deleteAccount();
     expect(sessionStorageClearSpy).toHaveBeenCalled();
+  });
+
+  it('returns a web logout to the selected public language without private page details', async () => {
+    locationHref = 'https://app.mindful-path.me/Journal?private=fixture#section';
+    localStorage.setItem('language', 'he');
+    try {
+      await performLogout();
+      expect(base44.auth.logout).toHaveBeenCalledTimes(1);
+      expect(base44.auth.logout).toHaveBeenCalledWith('https://mindful-path.me/app?lang=he');
+    } finally {
+      localStorage.removeItem('language');
+    }
   });
 
   it('calls base44.auth.logout (web logout path) on success', async () => {

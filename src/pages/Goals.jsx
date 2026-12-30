@@ -364,7 +364,7 @@ export default function Goals() {
                 {t('goals.get_ai_suggestions')}
               </Button>}
               <Button onClick={openBlank} variant="outline" className="h-auto min-h-12 w-full whitespace-normal rounded-full">
-                {t('goals.form.create_title')}
+                {t('goals.form.create_goal')}
               </Button>
             </div>
           </CardContent>

@@ -134,7 +134,7 @@ export default function Layout({ children, currentPageName }) {
       overlayHistorySentinelId.current = null;
       pending.close();
     };
-    const handleGoalSaved = event => {
+    const handleGoalClose = event => {
       if (!overlayHistoryPushed.current || !window.history.state?.overlayOpen ||
         window.history.state.sentinelId !== overlayHistorySentinelId.current ||
         typeof event.detail !== 'function') return;
@@ -164,9 +164,14 @@ export default function Layout({ children, currentPageName }) {
       }
     };
 
-    window.addEventListener('goal-editor-saved', handleGoalSaved);
+    window.addEventListener('goal-editor-close', handleGoalClose);
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('goal-editor-close', handleGoalClose);
+      window.removeEventListener('popstate', handlePopState);
+      clearTimeout(closingEditor.current?.timer);
+      closingEditor.current = null;
+    };
   }, []);
 
   React.useEffect(() => {

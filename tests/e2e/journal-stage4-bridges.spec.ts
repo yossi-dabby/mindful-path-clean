@@ -26,7 +26,9 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     // Mount the actual save-offer component using the existing isolated Stage 2
     // fixture. This checks the save bridge, not a live agent's offer trigger.
     await page.evaluate(async()=>{const fixture=await import('/tests/fixtures/chat-stage2-preview.jsx');fixture.renderStage2Fixture('save');});
-    const offer=page.getByTestId('chat-thought-save');await expect(offer).toBeVisible();state.failWrites.ThoughtJournal=1;
+    const offer=page.getByTestId('chat-thought-save');await expect(offer).toBeVisible();
+    // Explicit rejection before commit. Lost responses are covered by the separate reconciliation test.
+    state.failWriteStatus=422;state.failWrites.ThoughtJournal=1;
     await offer.getByRole('button').first().click();await expect(offer.getByRole('alert')).toBeVisible();
     await offer.getByRole('button').first().click();await expect(offer.getByRole('status')).toBeVisible();
     await expect.poll(()=>state.db.ThoughtJournal.length).toBe(2);await page.goto('/Journal');await expect(page.getByTestId('journal-entry-card')).toHaveCount(2);

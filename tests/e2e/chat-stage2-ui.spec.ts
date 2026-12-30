@@ -153,3 +153,20 @@ test('Hebrew CBT history repairs only assistant prose and leaves the stored turn
   expect(state.conversation.messages[1].content).toContain(raw);
   expect(state.requests.filter(request => request.startsWith('POST ') && request.includes('/messages'))).toEqual([]);
 });
+
+test('Thought save recovers a committed record after a lost response without another write', async ({ page }) => {
+  const state = await prepareChatStage2(page, {language:'he'});
+  await page.route(/\/entities\/ThoughtJournal(?:[/?]|$)/, route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    state.db.ThoughtJournal.push({ ...route.request().postDataJSON(), id:'stored', created_by_id:'test-user-123' });
+    return route.fulfill({status:504,json:{message:'Synthetic lost response'}});
+  });
+  await page.evaluate(async()=>{const fixture=await import('/tests/fixtures/chat-stage2-preview.jsx');fixture.renderStage2Fixture('save');});
+  const panel = page.getByTestId('chat-thought-save');
+  await panel.getByRole('button').first().click();
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await panel.getByRole('button').first().click();
+  await expect(panel.getByRole('status')).toContainText('נשמרו');
+  expect(state.db.ThoughtJournal).toHaveLength(1);
+  expect(state.writes.filter(w => w.entity === 'ThoughtJournal')).toHaveLength(0);
+});

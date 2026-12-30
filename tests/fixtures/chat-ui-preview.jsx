@@ -19,7 +19,7 @@ export function renderChatFixture(kind='message') {
   summary:<SessionSummary conversation={{session_summary:'We chose one small, achievable step for today.',suggested_exercises:[]}}/>,
   consent:<InlineConsentBanner onAccept={noop}/>,
   flow:<TherapyStateMachine onComplete={noop}/>,
-  save:<ThoughtWorkSaveHandler conversationId="synthetic-only" conversationMessages={[]} onCancel={noop} onSaveComplete={noop}/>,
+  save:<ThoughtWorkSaveHandler ownerId="test-user-123" conversationId="synthetic-only" conversationMessages={[]} onCancel={noop} onSaveComplete={noop}/>,
   sidebar:<div style={{height:'calc(100dvh - 32px)',maxWidth:320}}><ConversationsList conversations={[{id:'synthetic-only',metadata:{name:'One small step for today'},created_date:'2026-10-27T08:00:00Z'},{id:'synthetic-two',metadata:{name:'Another sample session'},created_date:'2026-10-26T08:00:00Z'}]} currentConversationId="synthetic-only" onSelectConversation={noop} onNewConversation={noop} onDeleteConversation={noop} onClose={noop}/></div>
  }[kind];
  // Portals must appear above this test overlay, just as they do above the app.

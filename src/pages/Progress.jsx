@@ -1,3 +1,5 @@
+import { readMoodWindow } from '@/lib/memberActivity';
+import { useLocalDay } from '@/lib/LocalDayProvider';
 import VerifiedHistory from '@/components/progress/VerifiedHistory';
 import { useActivityProgress } from '@/components/progress/useActivityProgress';
 import { BREATHING_EXERCISES } from '@/components/exercises/breathingExercisesData';
@@ -39,6 +41,7 @@ export default function Progress() {
   // from the all-time metadata used to compute points and activity counts.
   const owner = { created_by_id: userId };
   const enabled = Boolean(userId);
+  const today = useLocalDay();
   const moodsQuery = useQuery({
     queryKey: ['moodEntries', 'progress', userId], enabled,
     queryFn: () => base44.entities.MoodEntry.filter(owner, '-date', 30),
@@ -51,7 +54,15 @@ export default function Progress() {
     queryKey: ['exercises', 'progress', userId], enabled,
     queryFn: () => base44.entities.Exercise.list(),
   });
-  const moodEntries = Array.isArray(moodsQuery.data) ? moodsQuery.data : [];
+  const recentMoods = Array.isArray(moodsQuery.data) ? moodsQuery.data : [];
+  // Keep the 30-record export unchanged. If that list could be truncated, fetch
+  // only the chart fields for every check-in inside the actual 30-day window.
+  const needsWindow = recentMoods.length >= 30;
+  const windowQuery = useQuery({
+    queryKey: ['moodEntries', 'trend', userId, today], enabled: enabled && needsWindow,
+    queryFn: ({ signal }) => readMoodWindow(base44.entities.MoodEntry, userId, today, signal),
+  });
+  const moodEntries = needsWindow ? (windowQuery.data || []) : recentMoods;
   const journalEntries = Array.isArray(journalsQuery.data) ? journalsQuery.data : [];
   const exercises = useMemo(() => {
     const catalog = Array.isArray(exercisesQuery.data) ? exercisesQuery.data : [];
@@ -65,21 +76,21 @@ export default function Progress() {
       return { title: label?.title || t('progress_ui.categories.other'), category: label?.category || 'other', ...record };
     });
   }, [activity.exercises, exercisesQuery.data, t, i18n.language]);
-  const isLoading = moodsQuery.isLoading || journalsQuery.isLoading || activity.isLoading || exercisesQuery.isLoading;
-  const isError = moodsQuery.isError || journalsQuery.isError || activity.isError || exercisesQuery.isError;
+  const isLoading = (needsWindow && windowQuery.isLoading) || moodsQuery.isLoading || journalsQuery.isLoading || activity.isLoading || exercisesQuery.isLoading;
+  const isError = (needsWindow && windowQuery.isError) || moodsQuery.isError || journalsQuery.isError || activity.isError || exercisesQuery.isError;
 
   const filteredMoodEntries = useMemo(() => {
-    const cutoff = new Date();
+    const cutoff = new Date(today + 'T12:00:00');
     cutoff.setHours(0, 0, 0, 0);
     cutoff.setDate(cutoff.getDate() - Number(timeRange) + 1);
     return moodEntries.filter((entry) => {
       if (!entry?.date) return false;
       const date = new Date(`${entry.date}T12:00:00`);
-      return !Number.isNaN(date.getTime()) && date >= cutoff;
+      return !Number.isNaN(date.getTime()) && date >= cutoff && entry.date <= today;
     });
-  }, [moodEntries, timeRange]);
+  }, [moodEntries, timeRange, today]);
 
-  const retryAll = () => Promise.all([moodsQuery.refetch(), journalsQuery.refetch(), activity.refetch(), exercisesQuery.refetch()]);
+  const retryAll = () => Promise.all([needsWindow && windowQuery.refetch(), moodsQuery.refetch(), journalsQuery.refetch(), activity.refetch(), exercisesQuery.refetch()]);
   const tabClass = 'min-h-11 min-w-0 whitespace-normal rounded-xl px-2 py-2 text-xs sm:text-sm leading-tight text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm';
 
   return (
@@ -114,7 +125,7 @@ export default function Progress() {
           <TabsContent value="health"><Card className="border border-border/80 bg-card shadow-[var(--shadow-md)] overflow-hidden"><CardHeader className="p-4 sm:p-6"><CardTitle className="flex items-center gap-2 text-foreground"><Activity className="h-5 w-5 text-primary" />{t('progress.health_wellness')}</CardTitle></CardHeader><CardContent className="p-4 sm:p-6"><HealthDashboard /></CardContent></Card></TabsContent>
         </Tabs>}
 
-        {!isLoading && !isError && userId && <ProgressDataPanel totals={activity.totals} points={activity.userPoints.total_points} key={userId} userId={userId} moodEntries={moodEntries} journalEntries={journalEntries} goals={goals} exercises={exercises} />}
+        {!isLoading && !isError && userId && <ProgressDataPanel totals={activity.totals} points={activity.userPoints.total_points} key={userId} userId={userId} moodEntries={recentMoods} journalEntries={journalEntries} goals={goals} exercises={exercises} />}
 
         {!isLoading && !isError && <section className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2" aria-label={t('progress_ui.insights.title')}><InsightsPanel consecutiveCheckInDays={activity.streaks.find(item => item.streak_type === 'mood_check').current_streak} moodEntries={filteredMoodEntries} journalEntries={journalEntries} /><CorrelationInsights moodEntries={moodEntries} journalEntries={journalEntries} exercises={exercises} /></section>}
       </main>

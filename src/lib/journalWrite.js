@@ -8,22 +8,22 @@ export function newJournalWrite() {
   return { requestId: crypto.randomUUID(), state: 'new', entryId: null };
 }
 
-export function saveJournalEntry(entity, { ownerId, operation, data, persist, readOperation }) {
+export function saveJournalEntry(entity, { ownerId, operation, data, persist, readOperation, confirmOnly = false }) {
   if (!ownerId || !operation?.requestId) return Promise.reject(new Error('Journal account is unavailable'));
   const key = `${ownerId}:${operation.requestId}`;
   const run = (pendingWrites.get(key) || Promise.resolve()).catch(() => {}).then(async () => {
     const latest = readOperation?.();
     if (latest?.requestId === operation.requestId) Object.assign(operation, latest);
     const remember = patch => { Object.assign(operation, patch); persist({ ...operation }); };
-    if (operation.entryId) return entity.update(operation.entryId, data);
+    if (operation.entryId) return confirmOnly ? { id: operation.entryId } : entity.update(operation.entryId, data);
     // A completed create whose response was lost can be recovered by its stable,
     // per-draft id. Owner filtering supplements (and never replaces) entity RLS.
     if (operation.state !== 'new') {
       const rows = await entity.filter({ created_by_id: ownerId, client_request_id: operation.requestId });
       const existing = rows.find(row => row.client_request_id === operation.requestId && row.created_by_id === ownerId);
-      if (!existing) throw new JournalSaveUnconfirmedError();
+      if (!existing?.id) throw new JournalSaveUnconfirmedError();
       remember({ state: 'saved', entryId: existing.id });
-      return entity.update(existing.id, data);
+      return confirmOnly ? existing : entity.update(existing.id, data);
     }
     // Persist the intent *before* POST. A transport/5xx failure is ambiguous:
     // recheck on retry, but never blindly issue another create.

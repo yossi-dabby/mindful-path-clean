@@ -111,3 +111,19 @@ it('never invents a trend from a manual percentage or a step without a date', ()
   expect(goalTimeline(goal, now).map(point => point.progress)).toEqual([50, 100]);
   expect(goalTimeline({ ...goal, progress: 12 }, now)).toEqual([]);
 });
+
+it('pages the full 30-day mood window without loading notes or crossing accounts', async () => {
+  const { readMoodWindow } = await import('../../src/lib/memberActivity.js');
+  const rows = Array.from({length:201}, (_,i) => ({
+    id:String(i), created_by_id:'owner', date:'2026-12-30', mood:'good', notes:'private',
+  }));
+  rows.push({id:'other',created_by_id:'other',date:'2026-12-30',mood:'low'});
+  const filter = vi.fn(async (q, sort, limit, skip) => rows.slice(skip, skip + limit));
+  const result = await readMoodWindow({filter}, 'owner','2027-01-05');
+  expect(result).toHaveLength(201);
+  expect(filter.mock.calls[1].slice(0,4)).toEqual([
+    {created_by_id:'owner', date:{$gte:'2026-12-07',$lte:'2027-01-05'}},'-created_date',200,200,
+  ]);
+  expect(filter.mock.calls[0][4]).not.toContain('notes');
+  expect(result[0]).not.toHaveProperty('notes');
+});

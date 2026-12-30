@@ -27,7 +27,7 @@ export async function prepareChatStage2(page: Page, { language='en', theme='ligh
     const [,entity,id]=match;
     if(req.method()==='GET'){const q=JSON.parse(url.searchParams.get('q')||'{}');return route.fulfill({json:db[entity].filter(row=>Object.entries(q).every(([k,v])=>row[k]===v))});}
     const data=req.postDataJSON();state.writes.push({entity,id,data,method:req.method()});
-    if((entity==='TherapyFeedback'&&state.failFeedback)||(entity==='ThoughtJournal'&&state.failSave)||(entity==='Conversation'&&state.failPreference))return route.fulfill({status:503,json:{message:'Synthetic write failure'}});
+    if((entity==='TherapyFeedback'&&state.failFeedback)||(entity==='ThoughtJournal'&&state.failSave)||(entity==='Conversation'&&state.failPreference))return route.fulfill({status:entity==='ThoughtJournal'?422:503,json:{message:'Synthetic write failure'}});
     const row=id?db[entity].find(row=>row.id===id):{id:`qa-${entity}-${state.writes.length}`,created_by:'test@example.com'};Object.assign(row,data);if(!id)db[entity].push(row);return route.fulfill({json:row});
   });
   await page.route(/\/functions\/extractThoughtWorkData(?:[/?]|$)/, route => route.fulfill({json:{success:true,data:{situation:'Synthetic QA situation',automatic_thoughts:'Synthetic thought',balanced_thought:'A balanced QA perspective',homework:['Synthetic practice']}}}));

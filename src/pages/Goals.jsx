@@ -1,3 +1,5 @@
+import { RestoreDraft } from '@/components/ui/ReloadDraft';
+import { reloadSlot } from '@/lib/reloadDraft';
 import { createWithCora } from '@/lib/createWithCora';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { useAuth } from '@/lib/AuthContext';
@@ -37,6 +39,11 @@ export default function Goals() {
   const { user, isAuthenticated } = useAuth();
   const [search, setSearch] = useState('');
   const { toast } = useToast();
+  const [recovered, setRecovered] = useState(null);
+  const slots = React.useMemo(() => ({
+    create: reloadSlot(user?.id, 'goal:new'),
+    edit: reloadSlot(user?.id, 'goal:edit'),
+  }), [user?.id]);
   const [showForm, setShowForm] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);
   const [showCalendar, setShowCalendar] = useState(false);
@@ -115,6 +122,7 @@ export default function Goals() {
   };
 
   const handleClose = () => {
+    setRecovered(null);
     setShowForm(false);
     setEditingGoal(null);
     setPrefilledGoal(null);
@@ -198,6 +206,18 @@ export default function Goals() {
       {showAuthError && <AuthErrorBanner onDismiss={() => setShowAuthError(false)} />}
       <PullToRefresh queryKeys={['allGoals', 'recentGoals']}>
         <div data-testid="goals-page" className="p-4 md:p-8 pb-32 md:pb-24 max-w-5xl mx-auto" style={{ minHeight: '100dvh' }}>
+      {!showForm && !isLoading && !isError && Object.entries(slots).map(([kind, slot]) =>
+        slot.has() && <div key={kind} className="mb-4" data-testid={'goal-recovery-' + kind}>
+          <p className="mb-1 font-medium">{t(kind === 'create' ? 'goals.form.create_title' : 'goals.form.edit_title')}</p>
+          <RestoreDraft slot={slot} language={i18n.language} restore={draft => {
+            if (!draft.formData || !slot.matches(draft.requestId)) return false;
+            const original = kind === 'edit' ? goals.find(item => item.id === draft.goalId) : null;
+            if (kind === 'edit' && (!original || original.updated_date !== draft.updated)) return false;
+            setEditingGoal(original);
+            setRecovered(draft);
+            setShowForm(true);
+          }} />
+        </div>)}
       {/* Header */}
       <div className="garden-responsive-heading flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-8 mt-4">
         <div className="flex min-w-0 items-center gap-3">
@@ -490,7 +510,7 @@ export default function Goals() {
           }
 
       {/* Goal Form Modal */}
-      {showForm && <GoalForm goal={editingGoal} prefilledData={prefilledGoal} onClose={handleClose} />}
+      {showForm && <GoalForm slot={editingGoal ? slots.edit : slots.create} recovered={recovered} goal={editingGoal} prefilledData={prefilledGoal} onClose={handleClose} />}
 
       {/* AI Goal Suggestions */}
       {ai && personal && showAiSuggestions &&

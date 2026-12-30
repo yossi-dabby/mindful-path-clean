@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { inlineCaption } from './captionTime';
+import { alignRiverCaption, inlineCaption } from './captionTime';
 import { pauseVideoOnBackground } from '../../lib/videoLifecycle';
 import { usePlayerScreen } from './playerScreen';
 import './playerScreen.css';
@@ -117,6 +117,7 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
     };
     element.onload = () => {
       if (!active) return;
+      alignRiverCaption(element.track, item?.id, language);
       // Native fullscreen hides our external caption band. Reserve the lower
       // part of the portrait frame for the original burned-in English text.
       if (portrait) {
@@ -147,7 +148,7 @@ export default function PilotPlayer({ locale, viewerId, open = openPilot, item, 
       element.track.mode = 'disabled';
       element.remove();
     };
-  }, [language, source, error, trackAttempt, portrait, captions]);
+  }, [language, source, error, trackAttempt, portrait, captions, item?.id]);
 
   const retry = () => {
     started.current = performance.now();

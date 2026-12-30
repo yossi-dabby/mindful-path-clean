@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { mockAccountAccess } from '../helpers/accountAccess';
 import { prepareJournalStage4, advanceJournalToSave, journalCopy } from '../helpers/journalStage4';
 import { preparePathStage3 } from '../helpers/pathStage3';
 
@@ -151,3 +152,43 @@ test('Recover a goal edit only against the same goal, then opt out',async ({page
   await expect(page.getByTestId('goal-recovery-edit')).toHaveCount(0);
   expect(db.Goal.some(row=>row.title==='A changed title')).toBeFalsy();
 });
+
+for (const scenario of ['account change', 'expiry', 'rejected save']) {
+  test('Opted-in goal recovery after ' + scenario, async ({page}) => {
+    const {user, db} = await preparePathStage3(page, {language: 'he', populated: false});
+    const start = Date.parse('2026-12-30T10:00:00Z');
+    await page.clock.setFixedTime(start);
+    await page.goto('/Goals');
+    await page.getByTestId('goal-create-direct').click();
+    const form = page.locator('[data-goal-form]');
+    const title = form.locator('input').first();
+    await title.fill('QA private goal title');
+    await form.getByRole('checkbox', {name:/30/}).check();
+    await expect(form.getByText('הטיוטה מוכנה לשחזור')).toBeVisible();
+    if (scenario === 'account change') {
+      user.id = 'test-user-B';
+      user.email = 'test-b@example.invalid';
+      await mockAccountAccess(page, user.id, true);
+    } else if (scenario === 'expiry') {
+      await page.clock.setFixedTime(start + 31 * 60000);
+    } else {
+      await page.route(/\/entities\/Goal(?:[/?]|$)/, route => route.request().method() === 'POST'
+        ? route.fulfill({status: 422, json: {message: 'QA_INTERNAL_DETAIL'}}) : route.fallback());
+      await form.getByRole('button', {name:'יצירת מטרה',exact:true}).click();
+      await expect(title).toHaveValue('QA private goal title');
+      await expect(form.getByRole('alert')).toContainText('שמירת המטרה נכשלה');
+      await expect(form).not.toContainText('QA_INTERNAL_DETAIL');
+    }
+    await page.reload();
+    await expect(page.getByTestId('goal-create-direct')).toBeVisible();
+    const recovery = page.getByTestId('goal-recovery-create');
+    if (scenario === 'rejected save') {
+      await recovery.getByRole('button',{name:'שחזור טיוטה'}).click();
+      await expect(title).toHaveValue('QA private goal title');
+    } else {
+      await expect(recovery).toHaveCount(0);
+      expect(await page.evaluate(() => sessionStorage.getItem('mp:reload-draft:v1:goal:new'))).toBeNull();
+    }
+    expect(db.Goal).toHaveLength(0);
+  });
+}

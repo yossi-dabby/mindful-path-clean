@@ -346,9 +346,12 @@ ${languageInstruction}`;
       startMutation.reset();
       if (action === 'remove') queryClient.setQueryData(pathKey, null);
       queryClient.invalidateQueries({ queryKey: pathKey });
-    },
-    onError: () => alert(copy.starter.actionError)
+    }
   });
+
+  const managementError = managePathMutation.isError && (
+    <p role="alert" className="mt-3 text-sm text-destructive">{copy.starter.actionError}</p>
+  );
 
   const handleRestartPath = () => {
     confirmAction(copy.starter.restartConfirm, t('starter_path.clear_takeaways'), () => managePathMutation.mutate('restart'), 'reset');
@@ -469,6 +472,7 @@ ${languageInstruction}`;
                   <Button variant="outline" onClick={handleRemovePath} disabled={managePathMutation.isPending || completeDayMutation.isPending}>{copy.starter.remove}</Button>
                 </div>
               </details>
+              {managementError}
             </CardContent>
           </Card>
         </motion.div>
@@ -507,6 +511,7 @@ ${languageInstruction}`;
               </div>
             </div>
           </div>
+          {managementError}
           <div className="mt-4 flex flex-wrap gap-2">
             {skipped && personalizationAllowed && !editing && <Button variant="outline" onClick={() => setSetupFor(activity)}>{t('personalization.title_step1')}</Button>}
             <Button type="button" variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending || completeDayMutation.isPending} className="min-h-11 rounded-xl border-border bg-[hsl(var(--card)/0.97)] text-primary">

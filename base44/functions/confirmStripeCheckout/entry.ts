@@ -1,5 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import Stripe from 'npm:stripe';
+import { stripeEnabled, stripeKeyMatchesApp, stripeObjectMatchesApp } from '../../shared/billingPolicy.ts';
+
+const read = (name: string) => Deno.env.get(name);
 
 function asRows(value: unknown): any[] {
   if (Array.isArray(value)) return value;
@@ -24,8 +27,12 @@ Deno.serve(async (req) => {
     });
   }
 
+  if (!stripeEnabled(read)) {
+    return Response.json({ error: 'Subscriptions are not available yet.' }, { status: 503 });
+  }
+
   const stripeSecret = Deno.env.get('STRIPE_SECRET_KEY');
-  if (!stripeSecret) {
+  if (!stripeSecret || !stripeKeyMatchesApp(read, stripeSecret)) {
     return Response.json({ error: 'Web billing is not configured.' }, { status: 503 });
   }
 
@@ -44,6 +51,9 @@ Deno.serve(async (req) => {
     const stripe = new Stripe(stripeSecret, { apiVersion: '2023-10-16' });
     const session = await stripe.checkout.sessions.retrieve(sessionId);
 
+    if (!stripeObjectMatchesApp(read, session.livemode)) {
+      return Response.json({ error: 'Invalid checkout session.' }, { status: 409 });
+    }
     const sessionUserId = session.client_reference_id || session.metadata?.user_id;
     if (sessionUserId !== user.id || (session.metadata?.user_id && session.metadata.user_id !== user.id) || session.metadata?.plan_id !== 'premium_monthly') {
       return Response.json({ error: 'Checkout session does not belong to this user.' }, { status: 403 });
@@ -53,6 +63,9 @@ Deno.serve(async (req) => {
     }
 
     const stripeSubscription: any = await stripe.subscriptions.retrieve(session.subscription);
+    if (!stripeObjectMatchesApp(read, stripeSubscription.livemode)) {
+      return Response.json({ error: 'Unable to confirm checkout.' }, { status: 409 });
+    }
     if (stripeSubscription.metadata?.user_id && stripeSubscription.metadata.user_id !== user.id) {
       return Response.json({ error: 'Subscription does not belong to this user.' }, { status: 403 });
     }
@@ -116,11 +129,8 @@ Deno.serve(async (req) => {
       planType: data.plan_type,
       verifiedAt: data.last_verified_at,
     });
-  } catch (error) {
-    console.error(
-      '[confirmStripeCheckout] Error:',
-      error instanceof Error ? error.message : 'Unknown error',
-    );
+  } catch {
+    console.error('[confirmStripeCheckout] Error');
     return Response.json({ error: 'Unable to confirm checkout.' }, { status: 500 });
   }
 });

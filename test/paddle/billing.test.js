@@ -7,7 +7,7 @@ import { resolveAccount, grantsAccess } from '../../base44/shared/paddleMirror.t
 import { readFileSync } from 'node:fs';
 
 function setup(mode = 'sandbox-tiers') {
-  const vars = { PADDLE_CATALOG: mode, PADDLE_ENABLED: 'true', PADDLE_ENVIRONMENT: 'sandbox',
+  const vars = { BASE44_APP_ID: 'a'.repeat(24), PADDLE_CATALOG: mode, PADDLE_ENABLED: 'true', PADDLE_ENVIRONMENT: 'sandbox',
     PADDLE_CLIENT_TOKEN: 'test_' + randomBytes(10).toString('hex'),
     PADDLE_API_KEY: 'pdl_sdbx_apikey_' + randomBytes(12).toString('hex'),
     PADDLE_WEBHOOK_SECRET: randomBytes(32).toString('hex'), PADDLE_ANALYTICS_TIERS: 'Pro,Advanced',
@@ -69,6 +69,21 @@ function setup(mode = 'sandbox-tiers') {
 }
 
 describe('Paddle billing', () => {
+  it.each([{ PADDLE_ENABLED:'false' }, { PADDLE_ENABLED:undefined }, { WEB_BILLING_ENABLED:'true' },
+    { CREEM_TEST_ENABLED:'true' }, { BASE44_APP_ID:undefined }, { BASE44_APP_ID:'69504b725a07f5aa75aeaf7d' },
+    { PADDLE_ENVIRONMENT:'live' }])('blocks the API and signed webhook before SDK or store access %j', async flags => {
+    const { deps,vars,call,deliver,event,customer } = setup();
+    Object.assign(vars,flags);
+    deps.sdk = vi.fn(deps.sdk);
+    deps.read = vi.fn(deps.read);
+    expect((await call('status')).status).toBe(503);
+    expect((await deliver(event('customer.created',customer,1))).status).toBe(503);
+    expect(deps.store).not.toHaveBeenCalled();
+    expect(deps.sdk).not.toHaveBeenCalled();
+    expect(deps.read).not.toHaveBeenCalledWith('PADDLE_API_KEY');
+    expect(deps.read).not.toHaveBeenCalledWith('PADDLE_WEBHOOK_SECRET');
+  });
+
   it('verifies the raw signed body through the real SDK before opening the database', async () => {
     const { deliver, event, deps, customer, db } = setup();
     const evt = event('customer.created',customer,1);

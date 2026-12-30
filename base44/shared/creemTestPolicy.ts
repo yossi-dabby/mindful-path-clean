@@ -1,4 +1,6 @@
 // Server only. One Premium monthly checkout in a separate test copy of the app.
+import { privateTestEnabled } from './billingPolicy.ts';
+
 export type Read = (key: string) => string | undefined;
 export type Intent = {
   id: string; owner_user_id: string; product_id: string; request_id: string;
@@ -20,20 +22,20 @@ export function id(value: unknown): string {
 }
 
 export function configuration(read: Read) {
+  check(privateTestEnabled(read));
   const app = read('BASE44_APP_ID');
   const tester = read('CREEM_TEST_USER_ID');
   const product = read('CREEM_TEST_PRODUCT_ID');
   const origin = read('CREEM_TEST_RETURN_ORIGIN');
-  const key = read('CREEM_TEST_API_KEY');
-  const secret = read('CREEM_TEST_WEBHOOK_SECRET');
-  check(read('CREEM_TEST_ENABLED') === 'true' && read('CREEM_MODE') === 'test' &&
-    read('WEB_BILLING_ENABLED') === 'false' && read('PADDLE_ENABLED') !== 'true');
-  check(app && /^[a-f0-9]{24}$/.test(app) && app !== '69504b725a07f5aa75aeaf7d' &&
-    app === read('CREEM_TEST_APP_ID') && tester && /^[a-f0-9]{24}$/.test(tester));
-  check(product && /^prod_[a-zA-Z0-9]+$/.test(product) && key && /^creem_test_\S+$/.test(key) &&
-    secret && secret.length >= 16 && secret !== key);
+  check(app && tester && /^[a-f0-9]{24}$/.test(tester));
+  check(product && /^prod_[a-zA-Z0-9]+$/.test(product));
   check(origin && /^https:\/\/[a-z0-9-]+\.base44\.app$/.test(origin) &&
     new URL(origin).hostname.endsWith('-' + app.slice(-8) + '.base44.app'));
+
+  // Reject unrelated builds and return origins before requesting any credentials.
+  const key = read('CREEM_TEST_API_KEY');
+  const secret = read('CREEM_TEST_WEBHOOK_SECRET');
+  check(key && /^creem_test_\S+$/.test(key) && secret && secret.trim().length >= 16 && secret !== key);
   return { product, tester, key, secret, origin };
 }
 

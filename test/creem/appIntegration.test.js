@@ -147,6 +147,22 @@ describe('Private Creem checkout rehearsal',()=>{
     expect(db.updateMany).toHaveBeenCalledTimes(2);
     expect((await t.status()).active).toBe(false);
   });
+  it.each([{CREEM_TEST_ENABLED:'false'},{CREEM_MODE:'live'},{BASE44_APP_ID:undefined},
+    {CREEM_TEST_APP_ID:'b'.repeat(24)},{NATIVE_BILLING_ENABLED:'true'},{PADDLE_ENABLED:'TRUE'},
+    {WEB_BILLING_ENABLED:'true'},{CREEM_TEST_RETURN_ORIGIN:'https://app.mindful-path.me'},
+    {BASE44_APP_ID:'69504b725a07f5aa75aeaf7d',CREEM_TEST_APP_ID:'69504b725a07f5aa75aeaf7d',
+      CREEM_TEST_RETURN_ORIGIN:'https://mindful-path-75aeaf7d.base44.app'}])(
+    'rejects both test paths before touching private credentials or storage %j',async flags=>{
+      const t=setup();
+      Object.assign(t.vars,flags);
+      t.deps.read=vi.fn(t.deps.read);
+      expect((await t.run('start')).ok).toBe(false);
+      expect((await t.send()).ok).toBe(false);
+      expect(t.deps.read).not.toHaveBeenCalledWith('CREEM_TEST_API_KEY');
+      expect(t.deps.read).not.toHaveBeenCalledWith('CREEM_TEST_WEBHOOK_SECRET');
+      expect(t.deps.store).not.toHaveBeenCalled();
+      expect(t.fetch).not.toHaveBeenCalled();
+    });
   it('disables writes on main, Live, misconfiguration, mixed providers and unrelated accounts',async()=>{
     for(const bad of [{CREEM_TEST_ENABLED:undefined},{CREEM_MODE:'live'},{CREEM_TEST_API_KEY:'x'},
       {CREEM_TEST_WEBHOOK_SECRET:''},{CREEM_TEST_RETURN_ORIGIN:'https://app.mindful-path.me'},

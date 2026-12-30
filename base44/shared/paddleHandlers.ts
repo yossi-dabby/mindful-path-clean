@@ -1,4 +1,5 @@
 import type { Paddle, CountryCode, Price } from 'npm:@paddle/paddle-node-sdk@3.13.0';
+import { paddleEnabled } from './billingPolicy.ts';
 import { countryCode, validCountry, required, settings, type Env, type Mode, type Plan } from './paddleSettings.ts';
 import { mirror, resolveAccount, type Store } from './paddleMirror.ts';
 
@@ -13,6 +14,7 @@ const error = (status: number, code: string) => reply(status, { error: code });
 
 export async function webhook(request: Request, deps: Dependencies) {
   if (request.method !== 'POST') return error(405, 'POST_REQUIRED');
+  if (!paddleEnabled(deps.read)) return error(503, 'BILLING_DISABLED');
   const signature = request.headers.get('paddle-signature');
   if (!signature) return error(401, 'MISSING_SIGNATURE');
   try {
@@ -49,7 +51,7 @@ export async function billing(request: Request, deps: Dependencies & {
   if (member.disabled || member.mp_adult_policy !== '2026-11-11' || member.mp_account_deletion_pending !== false) {
     return error(403, 'ACCOUNT_RESTRICTED');
   }
-  if (deps.read('PADDLE_ENABLED') !== 'true') return error(503, 'BILLING_DISABLED');
+  if (!paddleEnabled(deps.read)) return error(503, 'BILLING_DISABLED');
   const input = await request.json().catch(() => null);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return error(400, 'INVALID_REQUEST');
   if ('customerId' in input || 'customer_id' in input || 'userId' in input || 'email' in input) return error(400, 'UNEXPECTED_IDENTITY');

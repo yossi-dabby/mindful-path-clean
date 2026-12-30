@@ -67,6 +67,7 @@ Server secrets:
 
 ```
 WEB_BILLING_ENABLED=false
+NATIVE_BILLING_ENABLED=false
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 STRIPE_PREMIUM_MONTHLY_PRICE_ID=
@@ -81,7 +82,7 @@ RevenueCat public Apple/Google SDK keys may be present in the compiled native ap
 
 ## Activation order
 
-1. Keep all three feature flags false in production. Enable REVENUECAT_ALLOW_SANDBOX only in an isolated test app, never on the public production app.
+1. Keep all client and server channels off until separately approved. Review [server billing controls](billing-controls.md) before enabling a service. The server now requires NATIVE_BILLING_ENABLED for RevenueCat including restores and callbacks. Enable REVENUECAT_ALLOW_SANDBOX only in an isolated test app.
 2. Complete Apple sandbox and Google license-tester purchases.
 3. Test purchase, restore, renewal, cancellation, expiration, refund, billing failure and grace period.
 4. Complete Stripe test-mode Checkout and signed webhook tests.
@@ -90,7 +91,7 @@ RevenueCat public Apple/Google SDK keys may be present in the compiled native ap
 7. Enable Production server configuration.
 8. Enable only the client channel being released.
 9. Monitor webhook errors, subscription mismatches and support requests.
-10. Roll back instantly by setting the relevant client and server billing flags to false.
+10. To pause sales, hide the purchase UI first. Before disabling a server channel, arrange for pending confirmations, renewals and cancellations to be reconciled. A disabled server channel also rejects incoming events.
 
 ## Release gate
 

@@ -120,6 +120,7 @@ test('URL intent and session start stay inert during unresolved or missing conse
 test('auth screen respects injected top, bottom and landscape side insets',async({page,baseURL})=>{
   await page.setViewportSize({width:390,height:500});
   await prepare(page,baseURL!,'he');
+  await page.route(/\/entities\/User\/me(?:[?]|$)/, route => route.fulfill({status:401,json:{}}));
   await page.goto('/login');
   const layout=page.getByTestId('auth-layout');
   await expect(layout).toBeVisible();

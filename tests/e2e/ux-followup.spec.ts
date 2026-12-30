@@ -72,6 +72,7 @@ for (const dest of ['Goals', 'Journal']) {
 
 test('invitation link keeps Hebrew through password recovery', async ({ page }) => {
   await preparePathStage3(page, { language: 'en' });
+  await page.route(/\/entities\/User\/me(?:[?]|$)/, route => route.fulfill({status:401,json:{}}));
   await page.goto('/signin?lang=he');
   await expect(page.getByTestId('auth-layout')).toHaveAttribute('dir', 'rtl');
   await expect(page).toHaveTitle('שמחים שחזרתם | Mindful Path');

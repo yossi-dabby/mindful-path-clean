@@ -10,11 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import AuthLayout, { AuthLegalLinks } from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/SocialAuthButtons";
-import { safeReturnTo } from "@/lib/authReturnTo";
 import { startLoginAttempt } from "@/lib/loginAttempt";
 import { getRuntimeRecoveryCopy } from "@/lib/runtimeRecoveryCopy";
 
-export default function Login() {
+export default function Login({ returnTo = "/" }) {
   const { t, i18n } = useTranslation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,7 +33,7 @@ export default function Login() {
     try {
       await attempt.promise;
       if (attemptRef.current !== attempt) return;
-      window.location.replace(safeReturnTo());
+      window.location.replace(returnTo);
     } catch (loginError) {
       if (attemptRef.current !== attempt || loginError?.name === 'AbortError') return;
       setError(loginError?.code === 'PROMISE_TIMEOUT' ? copy.loginTimeout : loginError?.message === "incomplete" ? t("auth.login.incomplete") : t("auth.login.failed") + " " + ux(i18n.language, "loginError"));
@@ -45,7 +44,7 @@ export default function Login() {
 
   const locale = normalizeAppLocale(i18n.language, 'en');
   const forgotTo = '/forgot-password?lang=' + locale + (email ? '&email=' + encodeURIComponent(email) : '');
-  const registerTo = "/register" + (safeReturnTo() !== "/" ? `?returnTo=${encodeURIComponent(safeReturnTo())}` : "");
+  const registerTo = "/register" + (returnTo !== "/" ? `?returnTo=${encodeURIComponent(returnTo)}` : "");
 
   return (
     <AuthLayout

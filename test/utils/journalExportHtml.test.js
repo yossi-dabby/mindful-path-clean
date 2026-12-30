@@ -64,3 +64,14 @@ it.each(languages)('separates anxiety from overall intensity in %s', language =>
   }
   expect(buildThoughtRecordHtml(entry, c)).not.toContain(c.t('journal_ui.cards.anxiety_rating', { value: 0 }));
 });
+
+it('keeps legacy practice text alongside structured tasks in the Hebrew export', () => {
+  const html = buildThoughtRecordHtml({
+    ...entry, homework_tasks: ['נשימה <רגועה> & הפסקה', { task: 'הליכה', duration_minutes: 3, success_criteria: 'הטיימר צלצל' }]
+  }, context('he'));
+  expect(html).toContain('1. נשימה &lt;רגועה&gt; &amp; הפסקה');
+  expect(html).not.toContain('<רגועה>');
+  expect(html).toContain('2. הליכה');
+  expect(html).toContain('משך: 3 דקות');
+  expect(html).toContain('מדד הצלחה: הטיימר צלצל');
+});

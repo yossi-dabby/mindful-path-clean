@@ -33,7 +33,7 @@ export function buildThoughtRecordHtml(entry, context) {
   const initial = before === null ? '' : t('journal_ui.pdf.initial_intensity', { value: before });
   const outcome = after === null ? '' : t('journal_ui.pdf.after_intensity', { value: after }) + (before !== null && before > after ? ` (${t('journal_ui.pdf.reduced', { count: before - after })})` : '');
   const homework = entry.homework_tasks?.length ? `<section style="margin-bottom:18px;">${title(t('journal_ui.cards.homework'))}${entry.homework_tasks.map((task, index) => `<div style="margin-bottom:8px;">
-    <div dir="auto" style="font-size:13px;font-weight:bold;color:#373737;">${index + 1}. ${escape(task.task)}</div>
+    <div dir="auto" style="font-size:13px;font-weight:bold;color:#373737;">${index + 1}. ${escape(typeof task === 'string' ? task : task.task)}</div>
     ${task.duration_minutes ? `<div style="font-size:11px;color:#595959;">${escape(t('journal_ui.cards.duration', { count: task.duration_minutes }))}</div>` : ''}
     ${task.success_criteria ? `<div dir="auto" style="font-size:11px;color:#595959;">${escape(t('journal_ui.cards.success', { text: task.success_criteria }))}</div>` : ''}
   </div>`).join('')}</section>` : '';

@@ -44,6 +44,12 @@ function safeLegacyReturnTo(search) {
 
 function legacyAppRedirect(res, path, search) {
   const lower = path.toLowerCase();
+  // Shareable public sign-in link. The private provider callback remains on
+  // app.mindful-path.me. Only a supported language may enter the public page.
+  if (lower === '/signin') {
+    const lang = getLegalCopy(search.get('lang')).language;
+    return redirect(res, 302, discoveryUrl('/app', lang), privateHeaders);
+  }
   if (lower === '/reset-password') {
     // Do NOT transfer a password reset token to another origin. The old link
     // cannot be considered compatible until the owner approves a reissue flow

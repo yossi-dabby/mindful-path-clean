@@ -172,6 +172,21 @@ describe('phase 7C — guarded public host migration', () => {
     expect((await send('invalid',apex,'/')).body).toContain('PRIVATE SHELL FIXTURE');
   });
 
+  it('opens the localized public handoff without forwarding callback parameters or credentials', async () => {
+    for (const host of [apex, www]) {
+      for (const [language, expected] of [['he-IL', 'he'], ['it', 'it'], ['invalid', 'en']]) {
+        const path = '/signin?lang=' + language + '&access_token=fixture&returnTo=/Journal&from_url=/Home';
+        const r = await send('final', host, path);
+        expect(r.status).toBe(302);
+        expect(r.headers.location).toBe(apexOrigin + '/app?lang=' + expected + '#');
+        expect(r.headers['referrer-policy']).toBe('no-referrer');
+        expect(r.headers['cache-control']).toBe('no-store');
+        expect(r.headers['set-cookie']).toBeUndefined();
+        expect((await send('final', host, path, { method:'POST' })).status).toBe(405);
+      }
+    }
+  });
+
   it('keeps app entry anonymous and separate from account actions on every host', async () => {
     const path = '/app?lang=he';
     const clean = await send('final', apex, path);

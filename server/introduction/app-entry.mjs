@@ -1,36 +1,43 @@
 // Only release-owned content. No user state, redirect parameters, or app bundles.
 const entryCopy = {
   en: {
+    signInHelp: 'The sign-in screen uses your browser’s language when supported. After signing in, you’ll return to the app in English.',
     title: 'Your space in Mindful Path',
     lead: 'Track your mood, write in a thought journal or try a guided exercise. Explore the app tour without an account.',
     access: 'The personal space is by invitation. Sign in with the account that received your invitation.',
   },
   he: {
+    signInHelp: 'התחברו עם החשבון שאליו נשלחה ההזמנה. גם אם מסך הכניסה באנגלית, האפליקציה תיפתח בעברית.',
     title: 'המרחב שלכם ב־Mindful Path',
     lead: 'עקבו אחרי מצב הרוח, כתבו ביומן מחשבות או בחרו תרגיל מודרך. אפשר להכיר את האפליקציה בסיור פתוח לכולם.',
-    access: 'הכניסה למרחב האישי היא למוזמנים בלבד. התחברו עם החשבון שאליו קיבלתם את ההזמנה.',
+    access: 'הכניסה למרחב האישי היא למוזמנים בלבד.',
   },
   es: {
+    signInHelp: 'La pantalla de acceso puede aparecer en el idioma del navegador o en inglés. Al iniciar sesión, volverás a la aplicación en español.',
     title: 'Tu espacio en Mindful Path',
     lead: 'Registra tu estado de ánimo, escribe en el diario de pensamientos o prueba un ejercicio guiado. Puedes recorrer la aplicación sin una cuenta.',
     access: 'El acceso al espacio personal es por invitación. Inicia sesión con la cuenta que recibió la invitación.',
   },
   fr: {
+    signInHelp: 'La page de connexion peut apparaître dans la langue du navigateur ou en anglais. Une fois connecté, vous retrouverez l’application en français.',
     title: 'Votre espace Mindful Path',
     lead: 'Suivez votre humeur, tenez un journal de pensées ou essayez un exercice guidé. Découvrez l’application sans créer de compte.',
     access: 'L’espace personnel est accessible sur invitation. Connectez-vous avec le compte qui a reçu votre invitation.',
   },
   de: {
+    signInHelp: 'Die Anmeldung kann in der Browsersprache oder auf Englisch erscheinen. Nach der Anmeldung öffnet sich die App auf Deutsch.',
     title: 'Ihr Bereich bei Mindful Path',
     lead: 'Halten Sie Ihre Stimmung fest, führen Sie ein Gedankentagebuch oder probieren Sie eine angeleitete Übung aus. Die App-Tour ist ohne Konto verfügbar.',
     access: 'Der persönliche Bereich ist nur auf Einladung zugänglich. Melden Sie sich mit dem Konto an, das die Einladung erhalten hat.',
   },
   it: {
+    signInHelp: 'La schermata di accesso potrebbe essere in inglese. Dopo aver effettuato l’accesso, l’app si aprirà in italiano.',
     title: 'Il tuo spazio su Mindful Path',
     lead: 'Monitora il tuo umore, scrivi nel diario dei pensieri o prova un esercizio guidato. Puoi esplorare l’app senza un account.',
     access: 'Lo spazio personale è accessibile solo su invito. Accedi con l’account che ha ricevuto l’invito.',
   },
   pt: {
+    signInHelp: 'O início de sessão pode aparecer no idioma do navegador ou em inglês. Depois de iniciar sessão, a aplicação abre em português.',
     title: 'O seu espaço no Mindful Path',
     lead: 'Registe o seu estado de espírito, escreva no diário de pensamentos ou experimente um exercício guiado. Pode fazer a visita à aplicação sem conta.',
     access: 'O acesso ao espaço pessoal é feito por convite. Inicie sessão com a conta que recebeu o convite.',
@@ -47,6 +54,10 @@ export const ENTRY_CSS = `
 .entry .lede{margin-block:18px 24px}
 .entry-access{display:flex;align-items:flex-start;gap:10px;margin:20px 0 0;max-width:56ch;font-size:15px;color:var(--deep)}
 .entry-access svg{flex:none;margin-block-start:2px}
+.entry-help{margin:8px 0 0;max-width:56ch;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+.entry-policies{display:flex;flex-wrap:wrap;gap:0 22px}
+.entry-policies a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.entry .entry-policies+.hero-buttons{margin-top:8px}
 .entry-art{background:url('/art/botanical/landscape.svg') center bottom/cover no-repeat,linear-gradient(135deg,#e2f0e9,#fcf3d9);border:1px solid var(--line);border-radius:32px;padding:clamp(20px,3vw,46px)}
 .entry-paper{background:var(--white);padding:clamp(22px,2.5vw,36px);border-radius:8px 24px 24px 8px;box-shadow:0 14px 36px #183c3421;border-inline-start:7px solid #387268}
 [dir=rtl] .entry-paper{border-radius:24px 8px 8px 24px}

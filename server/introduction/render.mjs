@@ -128,7 +128,7 @@ function details(c,lang,commerce) {
     +practiceCatalogue(lang)
     +'<section class="section section-tight"><div class="wrap detail-stack">'+c.features.map(f=>{const v=visual(c,f.id,lang);return '<article class="detail-card" id="'+f.id+'" data-feature="'+f.id+'"><div><div class="feature-top">'+ico(f.icon)+'<h2>'+esc(f.title)+'</h2></div><p class="tag">'+esc(f.premium?c.premiumLabel:c.inApp)+'</p>'+p(f.summary)+p(f.detail)+(additional[f.id] || '')+(f.id==='ai'?plannerInfo:'')+'</div><aside class="example-box"><h3>'+esc(c.example)+'</h3>'+p(f.example)+v+(v?'<p class="illustration-caption">'+esc(c.sample)+'</p>':'')+'</aside></article>';}).join('')+'</div></section>'+closing(c,lang,commerce)+'</main>';
 }
-function appEntry(c, lang, commerce, offer) {
+function appEntry(c, lang, commerce, offer, copy) {
   const entry = getEntryCopy(lang);
   const tour = getTourCopy(lang);
   const price = new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(offer.monthlyUsd);
@@ -140,6 +140,11 @@ function appEntry(c, lang, commerce, offer) {
         <h1 id="entry-heading">${esc(entry.title)}</h1>
         <p class="lede">${esc(entry.lead)}</p>
         <p class="entry-access">${icon('shield')}<span>${esc(entry.access)}</span></p>
+        <p class="entry-help">${esc(entry.signInHelp)}</p>
+        <div class="entry-policies">
+          <a class="inline-link" href="${pathFor('/privacy', lang)}">${esc(copy.common.privacy)}</a>
+          <a class="inline-link" href="${pathFor('/terms', lang)}">${esc(copy.common.terms)}</a>
+        </div>
         <div class="hero-buttons">
           ${button(getTrustCopy(lang).signin, appUrl(lang))}
           ${button(tour.nav, pathFor('/tour', lang), 'secondary', false)}
@@ -178,7 +183,7 @@ function appEntry(c, lang, commerce, offer) {
 export function renderIntroduction({ pathname, copy, ui, commerce, offer }) {
   const lang=copy.language, dir=copy.direction, c=getIntroductionCopy(lang);
   const title=pathname==='/app'?getEntryCopy(lang).title:isTrustPath(pathname)?getTrustMeta(pathname,lang).title:isKnowledgePath(pathname)?getKnowledgeMeta(pathname,lang).title:pathname==='/tour'?getTourCopy(lang).title:pathname==='/features'?c.detailTitle:'Mindful Path';
-  const body=pathname==='/app'?appEntry(c,lang,commerce,offer):pathname==='/faq'?renderFaq(c,lang,copy,ui,commerce,offer):pathname==='/start'?renderStart(c,lang,copy,ui,commerce):isKnowledgePath(pathname)?renderKnowledge(c,lang,pathname):pathname==='/tour'?renderTour(c,lang):pathname==='/features'?details(c,lang,commerce):home(c,lang,dir,ui,copy,commerce,offer);
+  const body=pathname==='/app'?appEntry(c,lang,commerce,offer,copy):pathname==='/faq'?renderFaq(c,lang,copy,ui,commerce,offer):pathname==='/start'?renderStart(c,lang,copy,ui,commerce):isKnowledgePath(pathname)?renderKnowledge(c,lang,pathname):pathname==='/tour'?renderTour(c,lang):pathname==='/features'?details(c,lang,commerce):home(c,lang,dir,ui,copy,commerce,offer);
   const filmStyles = hasIntroFilm(pathname, lang) ? FILM_CSS : '';
   return '<!doctype html><html lang="'+lang+'" dir="'+dir+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+publicSeoHead({pathname,language:lang,pageTitle:title,copy,ui,commerce})+'<style>'+INTRODUCTION_CSS+KNOWLEDGE_CSS+TRUST_CSS+PRACTICE_CSS+POLICY_NAV_CSS+filmStyles+(pathname==='/app'?ENTRY_CSS:pathname==='/tour'?PREMIUM_CSS:'')+'</style></head><body'+(pathname==='/'?siteScope:'')+'>'+(pathname==='/'?websiteProperties():'')+header(c,lang,pathname,copy,commerce)+body+footer(c,lang,copy,ui,commerce,pathname)+'</body></html>';
 }

@@ -56,14 +56,18 @@ function sanitizeJournalRichTextFields(data) {
   return sanitized;
 }
 
+// Keep the key in the edit baseline so members can add an explicit rating.
+function normalizeIntensity(value) {
+  if (value == null || value === '' || !Number.isFinite(Number(value))) return '';
+  return Math.max(1, Math.min(10, Number(value)));
+}
+
 function normalizeJournalForm(data) {
-  const normalized = sanitizeJournalRichTextFields(data);
-  for (const field of ['emotion_intensity', 'outcome_emotion_intensity']) {
-    // An empty baseline still needs a key so the edit patch can add an explicit rating.
-    if (data[field] == null || data[field] === '') normalized[field] = '';
-    else normalized[field] = Math.max(1, Math.min(10, Number(data[field])));
-  }
-  return normalized;
+  return {
+    ...sanitizeJournalRichTextFields(data),
+    emotion_intensity: normalizeIntensity(data.emotion_intensity),
+    outcome_emotion_intensity: normalizeIntensity(data.outcome_emotion_intensity)
+  };
 }
 
 const cognitiveDistortions = [

@@ -816,7 +816,12 @@ export default function Chat() {
     refreshTherapistRuntimeFlagTransportDiagnostic(currentConversationId || null);
   }, [currentConversationId, refreshTherapistRuntimeFlagTransportDiagnostic]);
 
-  // Reset visible window when conversation changes
+  // Restore the history window before the first paint. A delayed passive
+  // reset can undo an immediate request to show the previous page of messages.
+  React.useLayoutEffect(() => {
+    setVisibleCount(conversationMemory.position(currentConversationId)?.visibleCount || 50);
+  }, [conversationMemory, currentConversationId]);
+
   useEffect(() => {
     if (mediaRecorderRef.current?.state === 'recording') {
       mediaRecorderRef.current.ondataavailable = null;
@@ -828,7 +833,6 @@ export default function Chat() {
       mediaStreamRef.current = null;
     }
     audioChunksRef.current = [];
-    setVisibleCount(conversationMemory.position(currentConversationId)?.visibleCount || 50);
     setVariantProfileBlocked(false); // MF-7: reset block state whenever conversation switches
     setAudioDraftStatus('idle');
     setAudioDraftFile(null);

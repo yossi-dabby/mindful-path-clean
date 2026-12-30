@@ -27,7 +27,7 @@ test('managed name survives a refresh, web logout returns to login without carry
   await expect(input).toHaveValue('Updated Member');
   await page.evaluate(() => sessionStorage.setItem('mp:reload-draft:v1:journal', 'synthetic'));
   await page.route('**/api/apps/auth/logout**', route => route.fulfill({ contentType: 'text/html', body: 'Signed out' }));
-  const from = new URL('/login', page.url()).href;
+  const from = new URL('/signin?lang=en', page.url()).href;
   const logout = page.waitForRequest('**/api/apps/auth/logout**');
   await page.getByRole('button', { name: 'Log Out', exact: true }).click();
   expect(new URL((await logout).url()).searchParams.get('from_url')).toBe(from);

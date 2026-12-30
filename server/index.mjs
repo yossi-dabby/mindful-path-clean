@@ -1,3 +1,4 @@
+import { isQaReport } from './qa-reports.mjs';
 import { createServer } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lstat, readFile } from 'node:fs/promises';
@@ -25,6 +26,15 @@ export async function createAppServer({ verifyAdmin, pilot, distRoot } = {}) {
   const handleAttachment = createPrivateAttachmentHandler();
   return createServer(async (req, res) => {
     try {
+      // Return a real 404 even if an old report or the SPA fallback is present.
+      let path;
+      try { path = decodeURIComponent(req.url.split('?')[0]); }
+      catch { res.writeHead(400); res.end(); return; }
+      if (isQaReport(path)) {
+        res.writeHead(404, { 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      }
       if (handlePublicDomainMigration(req, res)) return;
       const migrationHost = isPublicMigrationHost(req.headers.host);
       if (handleAppleAppSiteAssociation(req, res)) return;

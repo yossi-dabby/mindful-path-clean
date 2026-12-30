@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { isQaReport } from "./server/qa-reports.mjs";
 import base44 from "@base44/vite-plugin";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -61,6 +63,15 @@ export default defineConfig({
   },
 
   plugins: [
+    {
+      name: "exclude-internal-qa-reports",
+      apply: "build",
+      configResolved({ publicDir }) {
+        if (publicDir && readdirSync(publicDir, { recursive: true }).some(isQaReport)) {
+          throw new Error("Move internal QA reports out of public/ before building.");
+        }
+      },
+    },
     base44({
       legacySDKImports: process.env.BASE44_LEGACY_SDK_IMPORTS === "true",
       appBaseUrl: process.env.VITE_BASE44_AUTH_BASE_URL || undefined,

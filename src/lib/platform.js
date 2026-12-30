@@ -1,4 +1,4 @@
-import { signedOutLanding } from './authReturnTo.js';
+import { appSignInPath } from './authReturnTo.js';
 import { readStoredAppLocale } from '../components/i18n/appLocale.js';
 import { releasePractice } from './practiceDevice.js';
 import { practiceKey } from './practiceReturn.js';
@@ -56,7 +56,7 @@ export async function performLogout() {
     window.location.href = '/';
   } else {
     const locale = readStoredAppLocale();
-    base44.auth.logout(signedOutLanding(window.location.href, locale || globalThis.document?.documentElement?.lang));
+    base44.auth.logout(new URL(appSignInPath(locale || globalThis.document?.documentElement?.lang), window.location.href).href);
   }
 }
 

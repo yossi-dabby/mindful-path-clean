@@ -8,16 +8,6 @@ export function appSignInPath(language, returnTo = '/') {
   return '/signin?' + params.toString();
 }
 
-// Only the deployed web app returns signed-out members to the public invitation
-// page. Never carry private paths, account IDs, query parameters or fragments.
-export function signedOutLanding(href, language) {
-  const lang = normalizeAppLocale(language, 'en');
-  if (new URL(href).origin === 'https://app.mindful-path.me') {
-    return 'https://mindful-path.me/app?lang=' + lang;
-  }
-  return new URL(appSignInPath(lang), href).href;
-}
-
 // Shared by the auth pages (Login, Register, and any page that resumes a flow
 // after sign-in, e.g. the MCP OAuth consent page). Keep the redirect
 // validation in one place — it is security-sensitive and easy to drift.

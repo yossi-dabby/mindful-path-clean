@@ -9,6 +9,6 @@ Base44 can present its built-in login before the app runs. The [provider guide](
 ## Review before release
 
 1. Check the public entry on narrow screens in both directions. Change language and open each policy link. Use Back and verify the chosen language and invitation notice.
-2. In a controlled preview of the public and private hosts, sign out with a synthetic invited account. Verify session cleanup and that the provider accepts the public return address. A local SDK mock can verify the requested destination only. If the provider rejects that address, keep the existing same-origin sign-out destination until corrected.
+2. Sign out with a synthetic invited account. Verify session cleanup. Both logout and the return to /signin?lang=... stay on the private app origin. The provider may display its own screen after sign-out. The public entry is a separate invitation link.
 3. Open the public entry in a fresh session and sign in once. Verify the same language and no second credentials prompt. Repeat in an already signed-in session. Test a non-invited account in an isolated environment and confirm access is still denied.
 4. Check the native sign-in and password recovery routes separately. They do not go through the public page.

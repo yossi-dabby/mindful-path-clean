@@ -110,13 +110,13 @@ describe('platform.deleteAccount', () => {
     expect(sessionStorageClearSpy).toHaveBeenCalled();
   });
 
-  it('returns a web logout to the selected public language without private page details', async () => {
+  it.each(['he','en','es','fr','pt','it','de'])('keeps a web logout on the app origin with only the selected language %s', async lang => {
     locationHref = 'https://app.mindful-path.me/Journal?private=fixture#section';
-    localStorage.setItem('language', 'he');
+    localStorage.setItem('language', lang);
     try {
       await performLogout();
       expect(base44.auth.logout).toHaveBeenCalledTimes(1);
-      expect(base44.auth.logout).toHaveBeenCalledWith('https://mindful-path.me/app?lang=he');
+      expect(base44.auth.logout).toHaveBeenCalledWith('https://app.mindful-path.me/signin?lang=' + lang);
     } finally {
       localStorage.removeItem('language');
     }

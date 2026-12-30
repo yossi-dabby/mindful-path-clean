@@ -8,7 +8,7 @@ const auth = { Authorization: 'Bearer synthetic-test-only' };
 const movie = '/MP01-v1.mp4';
 const me = { id: 'synthetic', role: 'admin' };
 const grant = { schema_version: 1, user_id: me.id, policy_version: '2026-11-11', eligible: true, adult_status: 'confirmed' };
-function prepare(user = me, access = grant, englishPilot = undefined) {
+function prepare(user = me, access = grant) {
   const store = new Map();
   vi.stubGlobal('caches', { default: { put: (key, value) => store.set(key, value),
     match: key => store.get(key)?.clone(), delete: key => store.delete(key) } });
@@ -16,7 +16,7 @@ function prepare(user = me, access = grant, englishPilot = undefined) {
   const bucket = { head: vi.fn(async () => ({ size: 10, etag: 'v1' })),
     get: vi.fn(async (_, { range: { offset, length } }) => ({ body: '0123456789'.slice(offset, offset + length) })) };
   const run = (path = movie, headers = {}, method = 'GET') =>
-    worker.fetch(new Request(host + path, { headers: { Origin: origin, ...headers }, method }), { PILOT: bucket, MP01_EN_CAPTIONS: englishPilot });
+    worker.fetch(new Request(host + path, { headers: { Origin: origin, ...headers }, method }), { PILOT: bucket });
   return { run, bucket };
 }
 afterEach(() => vi.unstubAllGlobals());
@@ -149,8 +149,8 @@ describe('Registered library access', () => {
     expect((await run(path, { Cookie })).status).toBe(401);
     expect((await run(track, { Cookie })).status).toBe(401);
   });
-  it('keeps optional English captions behind the same MP01 member checks', async () => {
-    const { run, bucket } = prepare(member, grant, '1');
+  it('keeps English captions behind the same MP01 member checks', async () => {
+    const { run, bucket } = prepare(member);
     const pilot = root + 'MP01.en.vtt';
     expect((await run(pilot)).status).toBe(401);
     expect((await run(pilot, { ...auth, Origin: 'https://elsewhere.invalid' })).status).toBe(403);
@@ -159,19 +159,21 @@ describe('Registered library access', () => {
     expect((await run(pilot, auth, 'HEAD')).status).toBe(200);
     expect(bucket.head).toHaveBeenCalledWith('library-v1/MP01.en.vtt');
     const { availableCaptions } = await import('../../src/components/video/pilot.js');
-    try {
-      vi.stubEnv('VITE_MP01_EN_CAPTIONS', '1');
-      expect(availableCaptions('MP01').en).toBe('English');
-      expect(availableCaptions('MP02').en).toBeUndefined();
-    } finally { vi.unstubAllEnvs(); }
+    expect(availableCaptions('MP01').en).toBe('English');
+    expect(availableCaptions('MP02').en).toBeUndefined();
+    expect(availableCaptions().en).toBeUndefined();
+    const track = await run(pilot, auth);
+    expect(track.status).toBe(200);
+    expect(track.headers.get('content-type')).toBe('text/vtt; charset=utf-8');
+    expect(track.headers.get('cache-control')).toContain('no-store');
   });
   it('rejects anonymous, cross-site, invalid or non-catalog objects before storage', async () => {
     const { run, bucket } = prepare(member);
-    for (const name of ['W09.mp4','W00.en.vtt?x=1','W1.mp4','W08.xx.vtt','W10.mp4','MP00.mp4','MP57.mp4','MP99.mp4','MP01.en.vtt','CB18.mp4','CB00.he.vtt','CB18.fr.vtt','CB01.en.vtt','CB01.HE.vtt','CB01.he.vtt?x=1','CB00.mp4','covers11.json','TC00.mp4','TC11.mp4','TC1.mp4','TC08.xx.vtt','TC08.en.vtt?x=1',
+    for (const name of ['W09.mp4','W00.en.vtt?x=1','W1.mp4','W08.xx.vtt','W10.mp4','MP00.mp4','MP57.mp4','MP99.mp4','MP02.en.vtt','MP01.en.vtt?x=1','MP01.EN.vtt','CB18.mp4','CB00.he.vtt','CB18.fr.vtt','CB01.en.vtt','CB01.HE.vtt','CB01.he.vtt?x=1','CB00.mp4','covers11.json','TC00.mp4','TC11.mp4','TC1.mp4','TC08.xx.vtt','TC08.en.vtt?x=1',
       'MP01.mp4?x=1','legacy-cbt/CB01.mp4','MP01-v1.mp4','%2FMP01.mp4']) {
       expect((await run(root + name, auth)).status, name).toBe(404);
     }
-    for (const name of ['MP01.he.vtt','MP21.mp4','MP22.mp4','MP56.mp4','MP56.pt.vtt','covers9.json','TC10.mp4','TC01.en.vtt','covers10.json','CB01.mp4','CB01.he.vtt','CB17.pt.vtt','covers2.json']) {
+    for (const name of ['MP01.he.vtt','MP01.en.vtt','MP21.mp4','MP22.mp4','MP56.mp4','MP56.pt.vtt','covers9.json','TC10.mp4','TC01.en.vtt','covers10.json','CB01.mp4','CB01.he.vtt','CB17.pt.vtt','covers2.json']) {
       expect((await run(root + name)).status).toBe(401);
       expect((await run(root + name, { ...auth, Origin: 'https://elsewhere.invalid' })).status).toBe(403);
     }

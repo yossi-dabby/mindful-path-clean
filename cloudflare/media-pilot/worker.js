@@ -23,9 +23,8 @@ const originals = [
   'Practical CBT Tools.mp4',
   'Tame Your Worries.mp4',
 ];
-function libraryKey(path, englishPilot) {
-  // Activate only after the timed, reviewed English source is present in private storage.
-  if (englishPilot === '1' && path === '/library-v1/MP01.en.vtt') return path.slice(1);
+function libraryKey(path) {
+  if (path === '/library-v1/MP01.en.vtt') return path.slice(1);
   if (/^\/library-v1\/W0[0-8]\.(?:mp4|(?:en|he|es|fr|de|it|pt)\.vtt)$/.test(path)) return path.slice(1);
   if (/^\/library-v1\/(?:TC(?:0[1-9]|10)\.(?:mp4|(?:en|he|es|fr|de|it|pt)\.vtt)|covers10\.json)$/.test(path)) return path.slice(1);
   const film = /^\/library-v1\/CB(0[1-9]|1[0-7])\.mp4$/.exec(path);
@@ -76,7 +75,7 @@ export default {
     if (path === '/health' && method === 'GET') return env.PILOT ? reply(200, 'MP01 online') : reply(503);
     const library = path.startsWith('/library-v1/');
     const session = path === (library ? '/library-v1/session' : '/session');
-    const key = library ? libraryKey(path, env.MP01_EN_CAPTIONS) : asset.test(path) && path.slice(1);
+    const key = library ? libraryKey(path) : asset.test(path) && path.slice(1);
     if (!session && !key) return reply(404);
     const cookie = library ? '__Host-mplibrary' : '__Host-mp01';
     // Project previews are read-only, bearer-only and never share a media session.

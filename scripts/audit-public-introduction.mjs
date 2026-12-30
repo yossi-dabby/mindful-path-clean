@@ -259,7 +259,7 @@ try {
      }
      if(path==='/app'){
        assert.equal(await page.locator('form,input,textarea,script,iframe,video,audio').count(),0);
-       assert.equal(await page.locator('main .hero-buttons a').first().getAttribute('href'),'https://app.mindful-path.me/login');
+       assert.equal(await page.locator('main .hero-buttons a').first().getAttribute('href'),'https://app.mindful-path.me/signin?lang='+lang);
        assert.equal(await page.locator('main a[href="/tour?lang='+lang+'"]').count(),1);
        assert.equal(await page.locator('main a[href="/pricing?lang='+lang+'"]').count(),1);
        if(['en','he'].includes(lang)&&[390,1440].includes(width)){
@@ -270,7 +270,7 @@ try {
        assert.equal(await page.locator('[data-start]').count(),3);
        assert.equal(await page.locator('form,input,textarea,script').count(),0);
        for(const id of ['new','existing']){
-         assert.equal(await page.locator('[data-start="'+id+'"] a.btn').getAttribute('href'),'https://app.mindful-path.me/login');
+         assert.equal(await page.locator('[data-start="'+id+'"] a.btn').getAttribute('href'),'https://app.mindful-path.me/signin?lang='+lang);
        }
        if(['en','he'].includes(lang)&&[390,1440].includes(width)){
          await page.screenshot({path:dir+'/'+lang+'-'+width+'-start.jpg',type:'jpeg',quality:68,animations:'disabled'});

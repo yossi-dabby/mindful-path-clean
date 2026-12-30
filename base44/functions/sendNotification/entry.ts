@@ -189,14 +189,19 @@ export default async function(req) {
         emailSent = true;
         // Mark email as sent
         await base44.asServiceRole.entities.AppNotification.update(notification.id, { email_sent: true });
-      } catch (emailErr) {
-        console.error('[sendNotification] Email failed:', emailErr.message);
+      } catch {
+        // Delivery may have succeeded even if recording its status failed.
+        // Keep both diagnostics independent of the provider or storage payload.
+        console.error(emailSent
+          ? '[sendNotification] Email status update failed'
+          : '[sendNotification] Email delivery failed');
       }
     }
 
     return Response.json({ success: true, notification_id: notification.id, email_sent: emailSent });
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('[sendNotification] Notification failed');
+    return Response.json({ error: 'Unable to send notification. Please try again later.' }, { status: 500 });
   }
 }
 

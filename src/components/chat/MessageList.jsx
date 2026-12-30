@@ -41,6 +41,7 @@ export default function MessageList({ messages, visibleCount, conversationId, se
           messageIndex={messageIndex}
           agentName="cbt_therapist"
           context="chat"
+          allowJournalExcerpt={message.role === 'user' && !hasUserAttachment(message)}
           userMessage={prevUserMessage}
           scheduleLimits={workdayLimits(arr[index - 2], prevUserMessage)}
           sessionLanguage={sessionLanguage}

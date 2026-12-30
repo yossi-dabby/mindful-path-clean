@@ -162,7 +162,7 @@ function PdfFullTextCard({ text, pageCount }) {
   );
 }
 
-export default function MessageBubble({ message, conversationId, messageIndex, agentName = 'cbt_therapist', context = 'chat', userMessage, sessionLanguage, scheduleLimits, showFeedback = false }) {
+export default function MessageBubble({ message, conversationId, messageIndex, agentName = 'cbt_therapist', context = 'chat', userMessage, sessionLanguage, scheduleLimits, showFeedback = false, allowJournalExcerpt = false }) {
   // Stage 1 runtime-path lock:
   // Shared bubble renderer used by multiple surfaces.
   // Therapist /Chat runtime reaches this component via pages/Chat.jsx -> MessageList.jsx.
@@ -608,7 +608,7 @@ export default function MessageBubble({ message, conversationId, messageIndex, a
 
           }
                   </div>
-                  {isUser && context === 'chat' && conversationId && content?.trim() &&
+                  {allowJournalExcerpt && isUser && context === 'chat' && conversationId && content?.trim() &&
                     <JournalExcerpt key={conversationId + ':' + messageIndex} text={content} />}
                   </div>
       {isUser &&

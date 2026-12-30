@@ -18,6 +18,7 @@ test('Stage 2: long session summary stays in the message scroll area',async({pag
 
 test('Stage 2: attachment chip stays inside the user bubble',async({page})=>{
  await prepareChatStage2(page,{width:333,height:597});await page.evaluate(async()=>{const {renderStage2Fixture}=await import('/tests/fixtures/chat-stage2-preview.jsx');renderStage2Fixture('attachment');});
+ await expect(page.locator('#stage2-fixture').getByTestId('journal-excerpt-open')).toHaveCount(0);
  const link=page.locator('#stage2-fixture a');await expect(link).toBeVisible();expect(await link.evaluate(el=>{const r=el.getBoundingClientRect(),p=el.parentElement!.parentElement!.getBoundingClientRect();return r.right<=p.right+1&&r.left>=p.left-1&&el.scrollWidth<=el.clientWidth+1;})).toBe(true);
 });
 

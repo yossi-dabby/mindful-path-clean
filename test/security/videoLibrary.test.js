@@ -1,3 +1,4 @@
+import { inlineCaption } from '../../src/components/video/captionTime.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { libraryCatalog, matches, originalFor, playhead, progressMap, suggested } from '../../src/components/video/catalog.js';
 import { captionPreference, loadCovers, openLibrary, rememberCaption } from '../../src/components/video/pilot.js';
@@ -145,5 +146,25 @@ describe('Member video catalog', () => {
     abort.abort();
     for (const src of [controller.video, caption, old.video, originalCaption]) expect(revoke).toHaveBeenCalledWith(src);
     revoke.mockRestore();
+  });
+});
+
+describe('Inline captions and the media clock', () => {
+  const cues = [
+    { startTime: 88.06, endTime: 91.868, text: 'A' },
+    { startTime: 154.56, endTime: 157.4, text: 'B' },
+    { startTime: 156.5, endTime: 158, text: 'C' }
+  ];
+
+  it('handles both MP01 checkpoints, backward seeking, gaps and exclusive ends', () => {
+    expect(inlineCaption(cues, 90)).toBe('A');
+    expect(inlineCaption(cues, 156)).toBe('B');
+    expect(inlineCaption(cues, 156.5)).toBe('B C');
+    expect(inlineCaption(cues, 157.4)).toBe('C');
+    expect(inlineCaption(cues, 91.868)).toBe('');
+    expect(inlineCaption(cues, 88.06)).toBe('A');
+    expect(inlineCaption(cues, 88.059)).toBe('');
+    expect(inlineCaption(null, 90)).toBe('');
+    expect(inlineCaption(cues, NaN)).toBe('');
   });
 });

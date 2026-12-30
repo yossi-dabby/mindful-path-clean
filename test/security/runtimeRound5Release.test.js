@@ -12,6 +12,7 @@ describe('release cache behavior through the actual HTTP server',()=>{
   beforeAll(async()=>{
     dir=await mkdtemp(join(tmpdir(),'mp-r5-release-'));
     await mkdir(join(dir,'assets'));
+    await writeFile(join(dir,'qa-findings-2026-12-30.html'),'PRIVATE TEST REPORT');
     await writeFile(join(dir,'index.html'),'<html>synthetic-app</html>');
     await writeFile(join(dir,'assets','index-NEW12345.js'),'export const synthetic=true;');
     server=await createAppServer({distRoot:dir,pilot:await loadPilot(),verifyAdmin:async()=>({status:403})});
@@ -21,6 +22,18 @@ describe('release cache behavior through the actual HTTP server',()=>{
   afterAll(async()=>{
     if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
     if(dir)await rm(dir,{recursive:true,force:true});
+  });
+  it('keeps internal QA documents out of releases and denies stale copies before SPA fallback',async()=>{
+    const { isQaReport } = await import('../../server/qa-reports.mjs');
+    const { readdirSync } = await import('node:fs');
+    expect(readdirSync('public', { recursive: true }).filter(isQaReport)).toEqual([]);
+    for (const path of ['/qa-findings-2026-12-30.html','/qa-findings-2026-12-30',
+      '/qa-report.html?v=1','/docs/QA_REPORT.htm','/qa-findings-2026-12-30.html?lang=he']) {
+      const response=await fetch(origin+path);
+      expect(response.status).toBe(404);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(await response.text()).toBe('');
+    }
   });
   it('requires revalidation for the app shell and deep routes',async()=>{
     for(const path of ['/','/Journal','/Settings']){

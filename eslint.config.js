@@ -68,17 +68,6 @@ export default [
     },
   },
   {
-    // Build metadata injected at build time by Vite `define` (see vite.config.js).
-    files: ["src/**/*.{js,mjs,cjs,jsx}"],
-    languageOptions: {
-      globals: {
-        __PDF_VIEWER_BUILD__: "readonly",
-        __S2_V8_BUILD_SHA__: "readonly",
-        __S2_V8_BUILD_TIMESTAMP__: "readonly",
-      },
-    },
-  },
-  {
     // Catch render-time reference errors on both authorized and unavailable forms views.
     files: ["src/pages/TherapeuticForms.jsx"],
     rules: { "no-undef": "error" },

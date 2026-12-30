@@ -1,3 +1,4 @@
+import { createWithCora } from '@/lib/createWithCora';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { useAuth } from '@/lib/AuthContext';
 import { readAllGoals } from '@/lib/memberActivity';
@@ -31,7 +32,7 @@ import { useTranslation } from 'react-i18next';
 
 export default function Goals() {
   const { ai, personal } = useMemberOptions();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
   const [search, setSearch] = useState('');
@@ -101,6 +102,12 @@ export default function Goals() {
   const activeGoals = matches.filter(g => g.status === 'active');
   const completedGoals = matches.filter(g => g.status === 'completed');
   const pausedGoals = matches.filter(g => g.status === 'paused');
+
+  const openBlank = () => {
+    setEditingGoal(null);
+    setPrefilledGoal(null);
+    setShowForm(true);
+  };
 
   const handleEdit = (goal) => {
     setEditingGoal(goal);
@@ -210,7 +217,7 @@ export default function Goals() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <MoreActions>
-          <Button variant="outline" onClick={() => { setEditingGoal(null); setPrefilledGoal(null); setShowForm(true); }} data-testid="goal-create-manual">{t('goals.form.create_title')}</Button>
+          <Button variant="outline" onClick={openBlank} data-testid="goal-create-manual">{t('goals.form.create_title')}</Button>
           <Button
                 onClick={() => setShowCalendar(!showCalendar)}
                 variant="outline" className="bg-primary text-primary-foreground px-3 text-sm font-medium tracking-[0.005em] rounded-[var(--radius-control)] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-border/70 shadow-[var(--shadow-sm)] hover:bg-secondary/92 hover:text-foreground active:bg-secondary/96 h-8 min-h-[44px] md:min-h-0 md:text-base"
@@ -263,8 +270,12 @@ export default function Goals() {
             <Sparkles className="w-4 h-4 md:w-5 md:h-5 md:mr-2" />
             <span className="inline">{t('goals.ai_suggestions')}</span>
           </Button>}
-          {ai && <Button
-                onClick={() => navigate('/Chat?intent=goal_work')} className="bg-primary text-primary-foreground px-3 text-sm font-medium tracking-[0.005em] rounded-[var(--radius-control)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-8 min-h-[44px] md:min-h-0 md:text-base"
+          {ai && <Button onClick={() => navigate('/Chat?intent=goal_work')} variant="outline"
+              className="min-h-12 h-auto gap-2 whitespace-normal" data-testid="goal-with-cora">
+            <Sparkles className="h-4 w-4" />{createWithCora(i18n)}
+          </Button>}
+          <Button
+                onClick={openBlank} data-testid="goal-create-direct" className="bg-primary text-primary-foreground px-3 text-sm font-medium tracking-[0.005em] rounded-[var(--radius-control)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-transparent transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-[var(--shadow-md)] hover:bg-primary/92 hover:shadow-[var(--shadow-lg)] active:bg-primary/95 h-8 min-h-[44px] md:min-h-0 md:text-base"
 
                 size="sm"
                 style={{
@@ -275,7 +286,7 @@ export default function Goals() {
 
             <Plus className="w-4 h-4 md:w-5 md:h-5 mr-1 md:mr-2" />
             {t('goals.new_goal')}
-          </Button>}
+          </Button>
         </div>
       </div>
 
@@ -352,14 +363,9 @@ export default function Goals() {
                 <Sparkles className="w-5 h-5 mr-2" />
                 {t('goals.get_ai_suggestions')}
               </Button>}
-              {ai && <Button
-                  onClick={() => navigate('/Chat?intent=goal_work')}
-                  variant="outline"
-                  className="h-auto min-h-12 whitespace-normal px-4 py-3 text-base w-full"
-                  style={{ borderRadius: '32px' }}>
-
-                {t('goals.create_with_ai')}
-              </Button>}
+              <Button onClick={openBlank} variant="outline" className="h-auto min-h-12 w-full whitespace-normal rounded-full">
+                {t('goals.form.create_title')}
+              </Button>
             </div>
           </CardContent>
         </Card> :

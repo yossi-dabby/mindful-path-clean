@@ -8,21 +8,26 @@ import { practiceText } from '@/lib/practiceCopy';
 // Each opening has its own baseline, including presets and existing reminders.
 // Edits use immutable updates, so reverting a value also clears its dirty state.
 export function useReminderDraft() {
-  const { i18n } = useTranslation();
-  const copy = practiceText[normalizeAppLocale(i18n.resolvedLanguage || i18n.language, 'en')];
   const baseline = useRef(null);
   const [draft, setDraft] = useState(null);
-  const [pending, setPending] = useState(null);
+  const changed = draft && Object.keys(draft).some(key => (draft[key] ?? '') !== (baseline.current[key] ?? ''));
+  const { requestExit, confirmation } = useDraftExit(changed);
 
   function begin(value) {
     baseline.current = value;
     setDraft(value);
-    setPending(null);
   }
+
+  return { draft, begin, setDraft, requestExit, confirmation };
+}
+
+export function useDraftExit(changed) {
+  const { i18n } = useTranslation();
+  const copy = practiceText[normalizeAppLocale(i18n.resolvedLanguage || i18n.language, 'en')];
+  const [pending, setPending] = useState(null);
 
   function requestExit(exit) {
     if (pending) return;
-    const changed = draft && Object.keys(draft).some(key => (draft[key] ?? '') !== (baseline.current[key] ?? ''));
     if (changed) setPending({ exit, focus: document.activeElement });
     else exit();
   }
@@ -58,5 +63,5 @@ export function useReminderDraft() {
       </AlertDialog.Portal>
     </AlertDialog.Root>
   );
-  return { draft, begin, setDraft, requestExit, confirmation };
+  return { requestExit, confirmation };
 }

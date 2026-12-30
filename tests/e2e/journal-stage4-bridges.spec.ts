@@ -16,7 +16,12 @@ for(const language of ['en','he'])for(const width of [360,768,1440]){
     state.failWrites.ThoughtJournal=1;await page.getByTestId('thoughtcoach-save').click();await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByTestId('thoughtcoach-step-4')).toBeVisible();
     await page.getByTestId('thoughtcoach-save').click();await expect(page).toHaveURL(/\/Home$/);await page.goto('/Journal');await expect(page.getByTestId('journal-entry-card')).toHaveCount(1);
     expect(state.db.ThoughtJournal[0].balanced_thought).toContain('QA coach balanced perspective');
-    await page.getByRole('button',{name:language==='he'?'רשומה חדשה':'New Entry',exact:true}).first().click();await expect(page).toHaveURL(/\/Chat\?intent=thought_work$/);
+    await page.getByRole('button',{name:language==='he'?'רשומה חדשה':'New Entry',exact:true}).first().click();
+    await expect(page.getByTestId('journal-record-form')).toBeVisible();
+    await expect(page).toHaveURL(/\/Journal$/);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('journal-record-form')).toHaveCount(0);
+    await page.getByTestId('journal-with-cora').click();await expect(page).toHaveURL(/\/Chat\?intent=thought_work$/);
     await page.route('**/functions/extractThoughtWorkData',route=>route.fulfill({json:{success:true,data:{situation:'QA chat saved situation',automatic_thoughts:'QA chat automatic thought',balanced_thought:'QA chat balanced perspective',homework:[]}}}));
     // Mount the actual save-offer component using the existing isolated Stage 2
     // fixture. This checks the save bridge, not a live agent's offer trigger.

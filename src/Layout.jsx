@@ -94,6 +94,15 @@ export default function Layout({ children, currentPageName }) {
       rafId = requestAnimationFrame(handleMutation);
     };
 
+    // Radix may mount an already-open goal editor directly in the body.
+    // Observe portal insertions/removals, including a nested discard prompt,
+    // so Back remains guarded when the user chooses to continue editing.
+    const goalPortals = new MutationObserver(records => {
+      if (records.some(r => [...r.addedNodes, ...r.removedNodes].some(
+        node => node.matches?.('[data-goal-form], [role="alertdialog"]')
+      ))) debouncedMutation();
+    });
+    goalPortals.observe(document.body, { childList: true });
     const observer = new MutationObserver(debouncedMutation);
     observer.observe(document.body, {
       attributes: true,
@@ -101,6 +110,7 @@ export default function Layout({ children, currentPageName }) {
       attributeFilter: ['data-state']
     });
     return () => {
+      goalPortals.disconnect();
       observer.disconnect();
       if (rafId !== null) cancelAnimationFrame(rafId);
     };

@@ -1,3 +1,4 @@
+import { createWithCora } from '@/lib/createWithCora';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { reloadSlot } from '@/lib/reloadDraft';
 import { RestoreDraft } from '@/components/ui/ReloadDraft';
@@ -144,6 +145,8 @@ export default function Journal() {
     setShowForm(true);
   }, []);
 
+  const openBlank = (event) => handleNewEntry(null, '', event.currentTarget);
+
   const openTemplates = (event) => {
     templateTriggerRef.current = event.currentTarget;
     setShowTemplateManager(true);
@@ -181,11 +184,16 @@ export default function Journal() {
             </div>
 
             <div className="w-full lg:w-auto">
-              <Button onClick={() => navigate('/Chat?intent=thought_work')} className={`${actionClass} w-full bg-primary text-primary-foreground hover:bg-primary lg:w-auto`}>
+              <Button onClick={openBlank} className={`${actionClass} w-full bg-primary text-primary-foreground hover:bg-primary lg:w-auto`}>
                 <Plus className="h-4 w-4" />
                 {t('journal.new_entry')}
               </Button>
               <div role="group" aria-label={t('journal_ui.main.actions_aria')} className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:flex lg:justify-end">
+                {ai && <Button onClick={() => navigate('/Chat?intent=thought_work')} variant="outline"
+                  data-testid="journal-with-cora" className={actionClass}>
+                  <Sparkles className="h-4 w-4" />
+                  {createWithCora(i18n)}
+                </Button>}
                 <Button onClick={() => navigate('/JournalDashboard')} variant="outline" className={actionClass}>
                   <BarChart2 className="h-4 w-4" />
                   {t('journal_ui.main.progress')}
@@ -266,7 +274,7 @@ export default function Journal() {
               <h2 className="text-2xl font-bold text-foreground">{t('journal.first_entry_title')}</h2>
               <p className="mx-auto mt-2 max-w-md text-primary">{t('journal.first_entry_description')}</p>
               <div className="mx-auto mt-6 flex max-w-md flex-col gap-3 sm:flex-row">
-                <Button onClick={() => navigate('/Chat?intent=thought_work')} className="min-h-12 flex-1 rounded-2xl bg-primary text-primary-foreground hover:bg-primary">
+                <Button onClick={openBlank} className="min-h-12 flex-1 rounded-2xl bg-primary text-primary-foreground hover:bg-primary">
                   {t('journal.create_entry')}
                 </Button>
                 <Button onClick={openTemplates} variant="outline" className="min-h-12 flex-1 rounded-2xl">
@@ -285,7 +293,7 @@ export default function Journal() {
                   setSelectedTags([]);
                   setSelectedType('all');
                 }}>{t('journal.clear_filters')}</Button>
-                <Button className="min-h-11 rounded-2xl" onClick={() => navigate('/Chat?intent=thought_work')}>{t('journal.new_entry')}</Button>
+                <Button className="min-h-11 rounded-2xl" onClick={openBlank}>{t('journal.new_entry')}</Button>
               </div>
             </CardContent>
           </Card>

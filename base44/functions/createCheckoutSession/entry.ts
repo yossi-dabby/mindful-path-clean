@@ -1,5 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import Stripe from 'npm:stripe';
+import { stripeEnabled, stripeKeyMatchesApp, stripeObjectMatchesApp } from '../../shared/billingPolicy.ts';
+
+const read = (name: string) => Deno.env.get(name);
 
 const PLAN_ID = 'premium_monthly';
 const EXPECTED_AMOUNT = 999;
@@ -43,13 +46,13 @@ Deno.serve(async (req) => {
     });
   }
 
-  if (Deno.env.get('WEB_BILLING_ENABLED') !== 'true') {
+  if (!stripeEnabled(read)) {
     return Response.json({ error: 'Subscriptions are not available yet.' }, { status: 503 });
   }
 
   const stripeSecret = Deno.env.get('STRIPE_SECRET_KEY');
   const priceId = Deno.env.get('STRIPE_PREMIUM_MONTHLY_PRICE_ID');
-  if (!stripeSecret || !priceId) {
+  if (!stripeSecret || !stripeKeyMatchesApp(read, stripeSecret) || !priceId) {
     return Response.json({ error: 'Web billing is not configured.' }, { status: 503 });
   }
 
@@ -77,6 +80,7 @@ Deno.serve(async (req) => {
     const stripe = new Stripe(stripeSecret, { apiVersion: '2023-10-16' });
     const price = await stripe.prices.retrieve(priceId);
     if (
+      !stripeObjectMatchesApp(read, price.livemode) ||
       !price.active ||
       price.type !== 'recurring' ||
       price.unit_amount !== EXPECTED_AMOUNT ||
@@ -136,7 +140,7 @@ Deno.serve(async (req) => {
       store: 'web',
       stripe_customer_id: customerId,
       last_verified_at: new Date().toISOString(),
-      environment: stripeSecret.startsWith('sk_live_') ? 'production' : 'sandbox',
+      environment: price.livemode ? 'production' : 'sandbox',
     };
 
     if (subscription) {
@@ -179,11 +183,8 @@ Deno.serve(async (req) => {
     }
 
     return Response.json({ url: session.url, sessionId: session.id });
-  } catch (error) {
-    console.error(
-      '[createCheckoutSession] Error:',
-      error instanceof Error ? error.message : 'Unknown error',
-    );
+  } catch {
+    console.error('[createCheckoutSession] Error');
     return Response.json({ error: 'Unable to create checkout session.' }, { status: 500 });
   }
 });

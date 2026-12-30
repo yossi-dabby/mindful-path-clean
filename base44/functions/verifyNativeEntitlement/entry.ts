@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { nativeEnabled, nativePurchaseAllowed } from '../../shared/billingPolicy.ts';
 
+const read = (name: string) => Deno.env.get(name);
 const ENTITLEMENT_ID = Deno.env.get('REVENUECAT_ENTITLEMENT_ID') || 'premium';
 const EXPECTED_PRODUCT_IDS = new Set([
   'mindful_path_premium_monthly',
@@ -37,6 +39,10 @@ Deno.serve(async (req) => {
       status: 405,
       headers: { Allow: 'POST' },
     });
+  }
+
+  if (!nativeEnabled(read)) {
+    return Response.json({ error: 'Native billing is unavailable.' }, { status: 503 });
   }
 
   const declaredLength = Number(req.headers.get('content-length') || 0);
@@ -101,8 +107,8 @@ Deno.serve(async (req) => {
     if (unexpired && (typeof sandbox !== 'boolean' || !['app_store', 'play_store'].includes(store))) {
       return Response.json({ error: 'Unconfirmed subscription environment.' }, { status: 502 });
     }
-    if (sandbox === true && Deno.env.get('REVENUECAT_ALLOW_SANDBOX') !== 'true') {
-      return Response.json({ error: 'Sandbox purchase is not enabled here.' }, { status: 409 });
+    if (typeof sandbox === 'boolean' && !nativePurchaseAllowed(read, sandbox)) {
+      return Response.json({ error: 'Purchase environment is not enabled here.' }, { status: 409 });
     }
     const entitlementActive = unexpired;
     const billingIssue = Boolean(productSubscription?.billing_issues_detected_at);

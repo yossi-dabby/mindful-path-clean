@@ -1,5 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import Stripe from 'npm:stripe';
+import { stripeEnabled, stripeKeyMatchesApp, stripeObjectMatchesApp } from '../../shared/billingPolicy.ts';
+
+const read = (name: string) => Deno.env.get(name);
 
 function asRows(value: unknown): any[] {
   if (Array.isArray(value)) return value;
@@ -42,8 +45,8 @@ const markEventAsProcessed = async (
       event_type: eventType,
       processed_at: new Date().toISOString(),
     });
-  } catch (error) {
-    console.error('[stripeWebhook] Failed to record processed event:', eventId, error);
+  } catch {
+    console.error('[stripeWebhook] Failed to record processed event');
   }
 };
 
@@ -92,6 +95,7 @@ async function upsertStripeSubscription(
   stripeSubscription: any,
   fallbackMetadata: Record<string, string> = {},
 ) {
+  if (!stripeObjectMatchesApp(read, stripeSubscription.livemode)) throw new Error('Wrong subscription environment');
   const metadata = {
     ...fallbackMetadata,
     ...(stripeSubscription.metadata || {}),
@@ -152,11 +156,15 @@ Deno.serve(async (req) => {
     });
   }
 
+  if (!stripeEnabled(read)) {
+    return Response.json({ error: 'Subscriptions are not available yet.' }, { status: 503 });
+  }
+
   const signature = req.headers.get('stripe-signature');
   const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET');
   const stripeSecret = Deno.env.get('STRIPE_SECRET_KEY');
 
-  if (!signature || !webhookSecret || !stripeSecret) {
+  if (!signature || !webhookSecret || !stripeSecret || !stripeKeyMatchesApp(read, stripeSecret)) {
     return Response.json({ error: 'Webhook is not configured' }, { status: 503 });
   }
 
@@ -169,6 +177,9 @@ Deno.serve(async (req) => {
     const stripe = new Stripe(stripeSecret, { apiVersion: '2023-10-16' });
     const body = await req.text();
     const event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
+    if (!stripeObjectMatchesApp(read, event.livemode)) {
+      return Response.json({ error: 'Invalid webhook event.' }, { status: 400 });
+    }
     const base44 = createClientFromRequest(req);
 
     if (await isEventAlreadyProcessed(base44, event.id)) {
@@ -217,11 +228,8 @@ Deno.serve(async (req) => {
 
     await markEventAsProcessed(base44, event.id, event.type);
     return Response.json({ received: true });
-  } catch (error) {
-    console.error(
-      '[stripeWebhook] Rejected event:',
-      error instanceof Error ? error.message : 'Unknown error',
-    );
+  } catch {
+    console.error('[stripeWebhook] Rejected event');
     return Response.json({ error: 'Invalid webhook event.' }, { status: 400 });
   }
 });

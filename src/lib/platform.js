@@ -56,7 +56,7 @@ export async function performLogout() {
     window.location.href = '/';
   } else {
     const locale = readStoredAppLocale();
-    base44.auth.logout(new URL(appSignInPath(locale || document.documentElement.lang), window.location.href).href);
+    base44.auth.logout(new URL(appSignInPath(locale || globalThis.document?.documentElement?.lang), window.location.href).href);
   }
 }
 

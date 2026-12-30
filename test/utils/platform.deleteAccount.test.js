@@ -114,6 +114,7 @@ describe('platform.deleteAccount', () => {
     base44.functions.invoke.mockResolvedValueOnce({ data: { success: true, accountDeleted: true } });
     await deleteAccount();
     expect(base44.auth.logout).toHaveBeenCalledTimes(1);
+    expect(base44.auth.logout).toHaveBeenCalledWith('http://localhost/signin?lang=en');
   });
 
   it('throws when backend returns an error', async () => {

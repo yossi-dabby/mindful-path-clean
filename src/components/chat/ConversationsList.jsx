@@ -33,6 +33,7 @@ export default function ConversationsList({
   isPreferenceSaving = false,
   isLoading = false,
   loadError = false,
+  partialHistory = false,
   onRetry,
   onClose
 }) {
@@ -217,7 +218,7 @@ export default function ConversationsList({
 
         {loadError && (
           <div role="alert" data-testid="chat-list-error" className="mx-3 my-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm">
-            <p>{t('chat.refresh.list_error')}</p>
+            <p>{t(partialHistory ? 'chat_stage2.partial_history' : 'chat.refresh.list_error')}</p>
             <Button variant="outline" size="sm" className="mt-2" disabled={isLoading} onClick={onRetry}>{t('chat.refresh.retry')}</Button>
           </div>
         )}

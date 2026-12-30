@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ArrowLeft, Sparkles, CheckCircle2, Loader2, RotateCcw, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { createPageUrl } from '../utils';
 import CoraWeek from '../components/starterpath/CoraWeek.jsx';
 import { coraDay } from '../components/starterpath/coraWeek.js';
@@ -81,6 +81,7 @@ const DAY_STRUCTURE = [
 
 
 export default function StarterPath() {
+  const navigate = useNavigate();
   const confirmAction = useConfirmAction();
   const { personal: personalizationAllowed } = useMemberOptions();
   const { t, i18n } = useTranslation();
@@ -346,9 +347,12 @@ ${languageInstruction}`;
       startMutation.reset();
       if (action === 'remove') queryClient.setQueryData(pathKey, null);
       queryClient.invalidateQueries({ queryKey: pathKey });
-    },
-    onError: () => alert(copy.starter.actionError)
+    }
   });
+
+  const managementError = managePathMutation.isError && (
+    <p role="alert" className="mt-3 text-sm text-destructive">{copy.starter.actionError}</p>
+  );
 
   const handleRestartPath = () => {
     confirmAction(copy.starter.restartConfirm, t('starter_path.clear_takeaways'), () => managePathMutation.mutate('restart'), 'reset');
@@ -419,7 +423,7 @@ ${languageInstruction}`;
               <motion.div
                 animate={{ scale: [1, 1.15, 1] }}
                 transition={{ duration: 2, repeat: Infinity, ease: [0.2, 0.8, 0.2, 1] }}
-                className="inline-flex w-10 h-10 sm:w-20 sm:h-20 items-center justify-center mb-2 sm:mb-6 rounded-2xl bg-primary/10">
+                className="hidden min-[350px]:inline-flex w-10 h-10 sm:w-20 sm:h-20 items-center justify-center mb-2 sm:mb-6 rounded-2xl bg-primary/10">
                 
                 <CheckCircle2 className="w-8 h-8 sm:w-10 sm:h-10 text-primary" strokeWidth={2} />
               </motion.div>
@@ -455,17 +459,28 @@ ${languageInstruction}`;
               </p>
               {completedDay === 7 && <CoraWeek index={8} />}
               {finishedToday && !justCompleted && <CoraWeek index={coraDay(starterPath, today)} />}
-              <Link to={createPageUrl('Home')}>
-                <Button className="min-h-11 rounded-full px-7">
-                {t('starter_path.return_home')}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button type="button" className="min-h-12 rounded-full px-3 sm:px-7"
+                  onClick={() => navigate(createPageUrl('Home'))}>
+                  {t('starter_path.return_home')}
                 </Button>
-              </Link>
-              {starterPath.completed && (
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  <Button variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending || completeDayMutation.isPending}>{copy.starter.restart}</Button>
-                  <Button variant="outline" onClick={handleRemovePath} disabled={managePathMutation.isPending || completeDayMutation.isPending}>{copy.starter.remove}</Button>
-                </div>
-              )}
+                <details className="max-w-full open:w-full scroll-mb-[var(--mobile-bottom-nav-height,76px)] md:scroll-mb-0"
+                  open={!!starterPath.completed} data-testid="starter-manage"
+                  onToggle={event => {
+                    if (event.currentTarget.open && !starterPath.completed) {
+                      event.currentTarget.scrollIntoView({ block: 'nearest' });
+                    }
+                  }}>
+                  <summary className="mx-auto min-h-12 w-fit cursor-pointer rounded-xl px-2 py-3 text-sm font-medium text-primary underline">
+                    {t('starter_path.manage')}
+                  </summary>
+                  <div className="mt-2 flex flex-wrap justify-center gap-2">
+                    <Button variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending || completeDayMutation.isPending}>{copy.starter.restart}</Button>
+                    <Button variant="outline" onClick={handleRemovePath} disabled={managePathMutation.isPending || completeDayMutation.isPending}>{copy.starter.remove}</Button>
+                  </div>
+                </details>
+              </div>
+              {managementError}
             </CardContent>
           </Card>
         </motion.div>
@@ -504,6 +519,7 @@ ${languageInstruction}`;
               </div>
             </div>
           </div>
+          {managementError}
           <div className="mt-4 flex flex-wrap gap-2">
             {skipped && personalizationAllowed && !editing && <Button variant="outline" onClick={() => setSetupFor(activity)}>{t('personalization.title_step1')}</Button>}
             <Button type="button" variant="outline" onClick={handleRestartPath} disabled={managePathMutation.isPending || completeDayMutation.isPending} className="min-h-11 rounded-xl border-border bg-[hsl(var(--card)/0.97)] text-primary">

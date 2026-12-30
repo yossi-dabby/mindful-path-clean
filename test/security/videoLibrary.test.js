@@ -9,6 +9,10 @@ describe('Member video catalog', () => {
     const { items, ui, byId, episodes, originals, locale } = libraryCatalog(lang);
     expect(locale).toBe(lang);
     expect(byId.size).toBe(83);
+    expect(ui.tutorial).toBeTruthy();
+    expect(ui.tutorial).not.toBe(ui.episode);
+    expect(items.filter(item => matches(item, ui.tutorial + ' 08', ui)).map(item => item.id)).toEqual(['TC08']);
+    expect(items.filter(item => matches(item, ui.episode + ' 08', ui)).map(item => item.id)).toEqual(['MP08']);
     expect(items.every(item => item.title?.trim() && item.duration > 0)).toBe(true);
     expect(ui.covers).toHaveLength(8);
     expect(new Set(episodes.map(item => item.story)).size).toBe(56);

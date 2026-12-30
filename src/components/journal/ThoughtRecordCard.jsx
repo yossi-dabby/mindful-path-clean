@@ -48,6 +48,8 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
   const itemLabel = t('journal_ui.cards.entry_item');
   const locale = i18n.resolvedLanguage || i18n.language || 'en';
   const prompts = journalQuestions(entry, locale);
+  const entryKind = ['gratitude', 'anxiety_log', 'mood_journal', 'cbt_standard'].includes(entry.entry_type)
+    ? t('journal.filters.entry_types.' + entry.entry_type) : itemLabel;
   const formattedDate = formatServerTime(entry.created_date, locale);
   const localizeEmotion = (emotion) => t(`journal_ui.taxonomy.emotions.${normalizeKey(emotion)}`, {
     defaultValue: t(`mood_tracker.taxonomy.emotions.${normalizeKey(emotion)}`, { defaultValue: emotion })
@@ -116,7 +118,7 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full" disabled={marker.isPending} onClick={(event) => onEdit(entry, event.currentTarget)}
               aria-label={t('journal_ui.common.edit_aria', { item: itemLabel })} mobileLabelKey="edit"><Edit className="h-4 w-4 text-blue-700" /></Button>
             <Button variant="ghost" size="icon" className="min-h-11 min-w-11 rounded-full text-red-600" onClick={() => {
-              confirmAction(t('journal_ui.cards.delete_entry_confirm'), formattedDate, () => deleteMutation.mutate(entry.id));
+              confirmAction(t('journal_ui.cards.delete_entry_confirm'), [entryKind, formattedDate].filter(Boolean).join(' · '), () => deleteMutation.mutate(entry.id));
             }} disabled={deleteMutation.isPending || marker.isPending} aria-label={t('journal_ui.common.delete_aria', { item: itemLabel })} mobileLabelKey="delete">
               <Trash2 className="h-4 w-4" />
             </Button>

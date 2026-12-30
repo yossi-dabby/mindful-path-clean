@@ -133,7 +133,7 @@ export default function GoalForm({ goal, prefilledData, onClose, slot, recovered
       if (isAuthError(error) && shouldShowAuthError()) {
         setShowAuthError(true);
       } else {
-        setSaveError(error.message || t('goals.form.save_failed'));
+        setSaveError('goals.form.save_failed');
       }
     },
     onSettled: () => {
@@ -209,7 +209,7 @@ ${t('goals.form.ai_prompt_request')}`,
       if (isAuthError(error) && shouldShowAuthError()) {
         setShowAuthError(true);
       } else {
-        setSaveError(t('goals.form.ai_failed'));
+        setSaveError('goals.form.ai_failed');
       }
     } finally {
       if (mountedRef.current) {
@@ -540,8 +540,8 @@ ${t('goals.form.ai_prompt_request')}`,
 
           <div className="flex flex-wrap gap-3 pt-6 border-t mt-6">
             {saveError && (
-              <div className="w-full mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-                {saveError}
+              <div role="alert" className="w-full mb-3 p-3 bg-card border border-destructive/40 rounded-lg text-sm text-destructive">
+                {t(saveError)}
               </div>
             )}
             <Button variant="outline" onClick={closeForm} className="flex-1">

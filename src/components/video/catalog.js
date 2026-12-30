@@ -60,8 +60,12 @@ export function originalFor(row, originals) {
     originals.find(item => [item.file, item.english].some(t => identity(t) === name));
 }
 
+export function numberLabel(item, ui) {
+  return (item.tutorial ? ui.tutorial : ui.episode) + ' ' + two(item.number);
+}
+
 export function matches(item, term, ui) {
-  const text = [item.collection, item.tool, item.title, item.english, item.file, item.id, item.number ? ui.episode + ' ' + two(item.number) : 'CBT',
+  const text = [item.collection, item.tool, item.title, item.english, item.file, item.id, item.number ? numberLabel(item, ui) : 'CBT',
     ui.covers[item.series - 1], ui.topics[item.topic - 1], item.step, item.story].filter(Boolean).join(' ');
   return fold(text).includes(fold(term));
 }

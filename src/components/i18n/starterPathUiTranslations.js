@@ -1,6 +1,7 @@
 const languages = ['en', 'he', 'es', 'fr', 'de', 'it', 'pt'];
 
 const rows = [
+  ['starter_path.manage', 'Manage path', 'ניהול המסלול', 'Gestionar el recorrido', 'Gérer le parcours', 'Pfad verwalten', 'Gestisci il percorso', 'Gerir percurso'],
   ['starter_path.previous_takeaways', 'Previous takeaways', 'תובנות מימים קודמים', 'Ideas de días anteriores', 'Leçons des jours précédents', 'Erkenntnisse der letzten Tage', 'Spunti dei giorni precedenti', 'Reflexões dos dias anteriores'],
   ['starter_path.day_takeaway', 'Day {{day}} takeaway', 'התובנה של יום {{day}}', 'Idea del día {{day}}', 'Leçon du jour {{day}}', 'Erkenntnis von Tag {{day}}', 'Spunto del giorno {{day}}', 'Reflexão do dia {{day}}'],
   ['starter_path.clear_takeaways', 'Saved takeaways will also be deleted.', 'גם התובנות השמורות יימחקו.', 'También se borrarán las ideas guardadas.', 'Les leçons enregistrées seront aussi supprimées.', 'Gespeicherte Erkenntnisse werden ebenfalls gelöscht.', 'Anche gli spunti salvati saranno eliminati.', 'As reflexões guardadas também serão eliminadas.'],

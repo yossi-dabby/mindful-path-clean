@@ -57,3 +57,40 @@ for (const origin of ['sidebar', 'welcome']) {
     }
   });
 }
+
+for (const [intent, preview, purpose] of [
+  ['goal_work', 'What would you like to achieve?', 'Help me create a goal.'],
+  ['thought_work', 'What happened?', 'Help me create a thought journal entry.'],
+]) {
+  test('guided opening uses one contextual request for ' + intent, async ({ page }) => {
+    const { conversation } = await prepareChatStage2(page);
+    const next = { ...conversation, id: 'guided-new', messages: [] };
+    let finish!: () => void;
+    const gate = new Promise<void>(resolve => { finish = resolve; });
+    const messages: string[] = [];
+    const starts: string[] = [];
+    await page.route(/\/agents\/conversations(?:[/?]|$)/, async route => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      if (req.method() === 'POST' && path.endsWith('/messages')) {
+        messages.push(req.postDataJSON().content);
+        return route.fulfill({ json: { id: 'opening' } });
+      }
+      if (req.method() === 'POST') {
+        starts.push(req.postDataJSON().metadata.intent);
+        await gate;
+        return route.fulfill({ json: next });
+      }
+      if (path.endsWith('/guided-new')) return route.fulfill({ json: next });
+      return route.fallback();
+    });
+    try {
+      await page.goto('/Chat?intent=' + intent + '&ignored=never-send-this');
+      await expect(page.getByTestId('chat-opening')).toContainText(preview);
+    } finally { finish(); }
+    await expect.poll(() => messages.length).toBe(1);
+    expect(starts).toEqual([intent]);
+    expect(messages[0]).toContain(purpose);
+    expect(messages[0]).not.toContain('never-send-this');
+  });
+}

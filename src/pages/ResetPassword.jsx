@@ -7,9 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lock, Loader2, AlertTriangle } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import { appSignInPath } from "@/lib/authReturnTo";
 
 export default function ResetPassword() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [searchParams] = useSearchParams();
   const resetTokens = searchParams.getAll("token");
   const resetToken = resetTokens.length === 1 && resetTokens[0].trim() ? resetTokens[0] : null;
@@ -32,7 +33,7 @@ export default function ResetPassword() {
     setLoading(true);
     try {
       await base44.auth.resetPassword({ resetToken, newPassword });
-      window.location.href = "/login";
+      window.location.replace(appSignInPath(i18n.language));
     } catch {
       // SDK errors may embed the reset token or new password in request config.
       setError(t("auth.reset.failed"));

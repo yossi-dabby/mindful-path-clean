@@ -93,6 +93,65 @@ test('email sign-in rejects invalid credentials, then commits only a successful 
   expect(f.calls.filter(x=>x.path==='login')).toHaveLength(2);
 });
 
+test('recovery returns to the app sign-in in the selected language even after a reload', async ({page, baseURL}) => {
+  const f = await fixture(page, baseURL!);
+  await page.goto('/signin?lang=he');
+  const layout = page.getByTestId('auth-layout');
+  await expect(layout).toHaveAttribute('dir', 'rtl');
+  await page.locator('#email').fill(email);
+  await page.getByRole('link', { name: 'שכחתם סיסמה?' }).click();
+  await expect(page.locator('#email')).toHaveValue(email);
+  await page.getByRole('link', { name: 'חזרה לכניסה' }).click();
+  // /login renders the same React component locally, but the host takes
+  // over on a full page load. Require the public app entry point as well.
+  await expect(page).toHaveURL('/signin?lang=he');
+  await page.reload();
+  await expect(page).toHaveTitle('שמחים שחזרתם | Mindful Path');
+  await expect(layout).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('input[type=password]')).toHaveCount(1);
+  await expect(page.locator('#email')).toHaveValue('');
+  expect(f.calls).toEqual([]);
+});
+
+test('a language change on the recovery page controls the return link and both policy links', async ({page, baseURL}) => {
+  const f = await fixture(page, baseURL!);
+  await page.goto('/forgot-password?lang=en');
+  await page.getByTestId('auth-layout').getByRole('button').filter({hasText: 'English'}).click();
+  await page.getByRole('menuitem', {name: 'עברית'}).click();
+  await expect(page).toHaveURL('/forgot-password?lang=he');
+  await page.getByRole('link', {name: 'חזרה לכניסה'}).click();
+  await expect(page).toHaveURL('/signin?lang=he');
+  await expect(page.getByRole('link', {name: 'הודעת פרטיות'})).toHaveAttribute('href', /\/privacy\?lang=he$/);
+  await expect(page.getByRole('link', {name: 'תנאי שימוש'})).toHaveAttribute('href', /\/terms\?lang=he$/);
+  expect(f.calls).toEqual([]);
+});
+
+const policyLabels = [
+  ['he', 'הודעת פרטיות', 'תנאי שימוש'],
+  ['en', 'Privacy Notice', 'Terms of Use'],
+  ['es', 'Aviso de privacidad', 'Términos de uso'],
+  ['fr', 'Avis de confidentialité', 'Conditions d’utilisation'],
+  ['de', 'Datenschutzhinweis', 'Nutzungsbedingungen'],
+  ['it', 'Informativa sulla privacy', 'Termini di utilizzo'],
+  ['pt', 'Aviso de privacidade', 'Termos de utilização'],
+];
+for (const [locale, privacy, terms] of policyLabels) {
+  test('sign-in and registration match localized policy titles and URLs in ' + locale, async ({page, baseURL}) => {
+    const f = await fixture(page, baseURL!);
+    for (const route of ['signin', 'register']) {
+      await page.goto('/' + route + '?lang=' + locale);
+      for (const [path, name] of [['privacy', privacy], ['terms', terms]]) {
+        const link = page.getByRole('link', {name, exact: true});
+        await expect(link).toBeVisible();
+        await expect(link).toHaveAttribute('href', 'https://mindful-path-production-7704.up.railway.app/' + path + '?lang=' + locale);
+        await expect(link).toHaveAttribute('target', '_blank');
+        await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      }
+    }
+    expect(f.calls).toEqual([]);
+  });
+}
+
 test('password reset request is single-flight and uses the same account-neutral reply on success and failure', async ({page,baseURL}) => {
   const f=await fixture(page,baseURL!);
   for (const status of [200,404]) {
@@ -138,7 +197,8 @@ test('reset rejects mismatches and provider errors, then returns to login after 
     form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
     form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
   });
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL('/signin?lang=en');
+  await expect(page.locator('input[type=password]')).toHaveCount(1);
   expect(f.calls).toEqual([1,2].map(()=>({path:'reset-password',body:{reset_token:'synthetic-reset',new_password:password}})));
 });
 
@@ -204,7 +264,7 @@ async function register(page:Page) {
   await page.locator('#register-confirm').fill(password);
   await page.getByRole('button',{name:'Create account',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Verify your email'})).toBeVisible();
-  await expect(page.locator('a[href="/login?returnTo=%2Fprivacy"]')).toBeVisible();
+  await expect(page.locator('a[href="/signin?lang=en&returnTo=%2Fprivacy"]')).toBeVisible();
   await page.getByLabel('Verification code').fill('123456');
 }
 
@@ -214,7 +274,7 @@ test('OTP response without a session token routes to login, not a protected retu
   f.results.set('verify-otp',{body:{verified:true}});
   await register(page);
   await page.getByRole('button',{name:'Verify',exact:true}).click();
-  await expect(page).toHaveURL(/\/login\?returnTo=%2Fprivacy$/);
+  await expect(page).toHaveURL('/signin?lang=en&returnTo=%2Fprivacy');
   expect(await page.evaluate(()=>localStorage.getItem('base44_access_token'))).toBeNull();
   expect(f.calls.map(x=>x.path)).toEqual(['register','verify-otp']);
 });

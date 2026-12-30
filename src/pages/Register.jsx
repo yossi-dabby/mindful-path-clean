@@ -1,6 +1,6 @@
-import { publicLegalUrl } from '@/lib/publicLegalUrls';
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { appSignInPath } from "@/lib/authReturnTo";
 import { useTranslation } from "react-i18next";
 import { UserPlus, Mail, Lock, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import AuthLayout from "@/components/AuthLayout";
+import AuthLayout, { AuthLegalLinks } from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/SocialAuthButtons";
 import { toast } from "@/components/ui/use-toast";
 
@@ -22,7 +22,7 @@ export default function Register({ returnTo = "/" }) {
   const [resending,setResending]=useState(false);
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
-  const loginTo = "/login" + (returnTo !== "/" ? "?returnTo=" + encodeURIComponent(returnTo) : "");
+  const loginTo = appSignInPath(i18n.language, returnTo);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -133,11 +133,7 @@ export default function Register({ returnTo = "/" }) {
         </Button>
       </form>
 
-      <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">
-        <a href={publicLegalUrl('/privacy', i18n.language)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-4">{t("settings.data_privacy.privacy_policy")}</a>
-        <span aria-hidden="true"> · </span>
-        <a href={publicLegalUrl('/terms', i18n.language)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-4">{t("settings.data_privacy.terms_of_service")}</a>
-      </p>
+      <AuthLegalLinks />
     </AuthLayout>
   );
 }

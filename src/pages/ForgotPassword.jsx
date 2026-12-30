@@ -7,10 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Mail, ArrowLeft, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import { appSignInPath } from "@/lib/authReturnTo";
 
 export default function ForgotPassword() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const fromSettings = useLocation().state?.fromSettings === true;
+  const backTo = fromSettings ? "/Settings#settings-account" : appSignInPath(i18n.language);
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState(() => searchParams.get("email") || "");
   const [loading, setLoading] = useState(false);
@@ -39,7 +41,7 @@ export default function ForgotPassword() {
       title={t("auth.forgot.title")}
       subtitle={t("auth.forgot.subtitle")}
       footer={
-        <Link to={fromSettings ? "/Settings#settings-account" : "/login"} className="text-primary font-medium hover:underline">
+        <Link to={backTo} className="text-primary font-medium hover:underline">
           <ArrowLeft className="me-1 inline h-3 w-3 rtl:rotate-180" />
           {t(fromSettings ? "settings.account.title" : "auth.forgot.back")}
         </Link>

@@ -6,6 +6,25 @@ import { ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AppWordmark, GrowingShieldMark } from "@/components/brand/AppBrand";
 import AuthLanguageSwitcher from "@/components/AuthLanguageSwitcher";
+import { getLegalCopy } from '@/components/legal/legalContent';
+import { publicLegalUrl } from '@/lib/publicLegalUrls';
+
+export function AuthLegalLinks() {
+  const { i18n } = useTranslation();
+  const { language, privacy, terms } = getLegalCopy(i18n.resolvedLanguage || i18n.language);
+  const linkClass = "font-semibold text-primary underline underline-offset-4";
+  return (
+    <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">
+      <a href={publicLegalUrl('/privacy', language)} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        {privacy.title}
+      </a>
+      <span aria-hidden="true"> · </span>
+      <a href={publicLegalUrl('/terms', language)} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        {terms.title}
+      </a>
+    </p>
+  );
+}
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   const { t, i18n } = useTranslation();

@@ -62,9 +62,11 @@ export default function GoalForm({ goal, prefilledData, onClose }) {
     if (!isSavingRef.current) requestExit(onClose);
   };
 
-  React.useEffect(() => {
+  const saved = useRef(false);
+  React.useLayoutEffect(() => {
     if (!dirty) return;
     const warn = event => {
+      if (saved.current) return;
       event.preventDefault();
       event.returnValue = true;
     };
@@ -97,14 +99,17 @@ export default function GoalForm({ goal, prefilledData, onClose }) {
       return { previousGoals };
     },
     onSuccess: (savedGoal) => {
+      saved.current = true;
       emitEntityChange('Goal', goal ? 'update' : 'create');
-      isSavingRef.current = false;
       queryClient.setQueryData(['allGoals'], (old = []) =>
         goal
           ? old.map((item) => item.id === goal.id ? normalizeGoal({ ...item, ...savedGoal }) : item)
           : [normalizeGoal(savedGoal), ...old.filter((item) => !String(item.id).startsWith('temp-'))]
       );
-      onClose();
+      // Keep the editor mounted until Layout has consumed its Back entry.
+      // Otherwise a delayed history.back() can cancel a reload or the next route.
+      const event = new CustomEvent('goal-editor-saved', { cancelable: true, detail: onClose });
+      if (window.dispatchEvent(event)) onClose();
     },
     onError: (error, _data, context) => {
       isSavingRef.current = false;

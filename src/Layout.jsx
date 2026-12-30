@@ -51,6 +51,7 @@ export default function Layout({ children, currentPageName }) {
   // A unique ID stamped into each sentinel pushState so we can reliably
   // identify it even when other navigations happened while the overlay was open.
   const overlayHistorySentinelId = React.useRef(null);
+  const closingEditor = React.useRef(null);
 
   // Observe overlay open/close via MutationObserver and manage the sentinel entry.
   React.useEffect(() => {
@@ -60,6 +61,7 @@ export default function Layout({ children, currentPageName }) {
     const handleMutation = () => {
       const hasOpenOverlay = !!document.querySelector(OVERLAY_SELECTOR);
 
+      if (closingEditor.current) return;
       if (hasOpenOverlay && !overlayHistoryPushed.current) {
         // Overlay just opened: push a sentinel entry so back gesture closes the overlay
         // instead of navigating away from the page.
@@ -123,7 +125,28 @@ export default function Layout({ children, currentPageName }) {
     const OVERLAY_SELECTOR =
     '[role="dialog"][data-state="open"], [data-vaul-drawer-overlay][data-state="open"]';
 
+    const finishEditor = () => {
+      const pending = closingEditor.current;
+      closingEditor.current = null;
+      clearTimeout(pending.timer);
+      overlayHistoryPushed.current = false;
+      overlayHistorySentinelId.current = null;
+      pending.close();
+    };
+    const handleGoalSaved = event => {
+      if (!overlayHistoryPushed.current || !window.history.state?.overlayOpen ||
+        window.history.state.sentinelId !== overlayHistorySentinelId.current ||
+        typeof event.detail !== 'function') return;
+      event.preventDefault();
+      if (closingEditor.current) return;
+      closingEditor.current = { close: event.detail, timer: setTimeout(finishEditor, 700) };
+      window.history.back();
+    };
     const handlePopState = () => {
+      if (closingEditor.current) {
+        finishEditor();
+        return;
+      }
       const hasOpenOverlay = !!document.querySelector(OVERLAY_SELECTOR);
 
       if (hasOpenOverlay) {
@@ -140,6 +163,7 @@ export default function Layout({ children, currentPageName }) {
       }
     };
 
+    window.addEventListener('goal-editor-saved', handleGoalSaved);
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);

@@ -1,88 +1,49 @@
 import { useTranslation } from 'react-i18next';
-import React, { useState } from 'react';
+import React, { useState, useRef, useLayoutEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 
-/**
- * Non-breaking handler for thought work saves with structured data extraction.
- * Falls back gracefully if extraction fails.
- */
-export default function ThoughtWorkSaveHandler({ 
-  conversationId, 
-  conversationMessages, 
-  onSaveComplete, 
-  onCancel 
+import { thoughtWorkSave } from '@/lib/thoughtWorkWrite';
+import { getRuntimeRecoveryCopy } from '@/lib/runtimeRecoveryCopy';
+
+export default function ThoughtWorkSaveHandler({
+  ownerId, conversationId, conversationMessages, operation, onSaveComplete, onCancel
 }) {
-  const { t } = useTranslation();
-  const [status, setStatus] = useState('idle'); // idle | extracting | saving | success | error
+  const { t, i18n } = useTranslation();
+  const [status, setStatus] = useState('idle');
   const queryClient = useQueryClient();
+  const active = useRef(false);
+  const locked = useRef(false);
+  const timer = useRef(null);
+  const [offer] = useState(() => thoughtWorkSave({
+    ownerId, conversationId, operation, messages: conversationMessages,
+    extract: input => base44.functions.invoke('extractThoughtWorkData', input),
+    journal: base44.entities.ThoughtJournal, active: () => active.current
+  }));
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; clearTimeout(timer.current); };
+  }, []);
 
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      setStatus('extracting');
-      
-      // Step 1: Extract structured data from conversation
-      let structuredData = null;
-      try {
-        const extractResult = await base44.functions.invoke('extractThoughtWorkData', {
-          conversation_messages: conversationMessages
-        });
-        
-        if (extractResult?.data?.success && extractResult?.data?.data) {
-          structuredData = extractResult.data.data;
-        }
-      } catch (error) {
-        console.warn('Structured data extraction failed (non-critical):', error);
-        // Continue with basic save
-      }
-
-      setStatus('saving');
-
-      // Step 2: Save to ThoughtJournal
-      // Use structured data if available, otherwise use basic fields
-      const journalEntry = {
-        entry_type: 'cbt_standard',
-        situation: structuredData?.situation || 'Thought work session',
-        automatic_thoughts: structuredData?.automatic_thoughts || '',
-        emotions: structuredData?.emotions || [],
-        emotion_intensity: structuredData?.emotion_ratings?.anxiety || null,
-        emotion_ratings: structuredData?.emotion_ratings || null,
-        evidence_for: structuredData?.evidence_for || '',
-        evidence_against: structuredData?.evidence_against || '',
-        balanced_thought: structuredData?.balanced_thought || '',
-        homework_tasks: structuredData?.homework || [],
-        custom_fields: {
-          conversation_id: conversationId,
-          extracted_at: new Date().toISOString()
-        }
-      };
-
-      await base44.entities.ThoughtJournal.create(journalEntry);
-      
-      return { structuredData };
-    },
-    onSuccess: ({ structuredData }) => {
+  async function handleSave() {
+    if (locked.current) return;
+    locked.current = true;
+    try {
+      const data = await offer.run(setStatus);
+      if (!active.current) return;
       setStatus('success');
-      queryClient.invalidateQueries({ queryKey: ['thoughtJournals'] });
-      
-      setTimeout(() => {
-        if (onSaveComplete) {
-          onSaveComplete(structuredData);
-        }
-      }, 1500);
-    },
-    onError: (error) => {
-      console.error('Save error:', error);
-      setStatus('error');
+      for (const key of ['thoughtJournals', 'memberActivity', 'journalCount']) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      timer.current = setTimeout(() => onSaveComplete?.(data), 1500);
+    } catch {
+      locked.current = false;
+      if (active.current) setStatus('error');
     }
-  });
-
-  const handleSave = () => {
-    saveMutation.mutate();
-  };
+  }
 
   const busy = status === 'extracting' || status === 'saving';
   return (
@@ -90,9 +51,9 @@ export default function ThoughtWorkSaveHandler({
       {status === 'idle' && <p className="mb-4 text-sm leading-relaxed">{t('chat_stage2.save_prompt')}</p>}
       {busy && <div role="status" className="flex items-start gap-3"><Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" /><p className="text-sm leading-relaxed text-muted-foreground">{t(status === 'extracting' ? 'chat_stage2.extracting' : 'chat_stage2.saving')}</p></div>}
       {status === 'success' && <div role="status" className="flex items-start gap-3"><CheckCircle className="h-5 w-5 shrink-0 text-primary" /><p className="text-sm font-medium leading-relaxed">{t('chat_stage2.saved')}</p></div>}
-      {status === 'error' && <div role="alert" className="mb-3 flex items-start gap-3"><AlertCircle className="h-5 w-5 shrink-0 text-red-700 dark:text-red-300" /><p className="text-sm leading-relaxed">{t('chat_stage2.save_error')}</p></div>}
+      {status === 'error' && <div role="alert" className="mb-3 flex items-start gap-3"><AlertCircle className="h-5 w-5 shrink-0 text-red-700 dark:text-red-300" /><p className="text-sm leading-relaxed">{offer.unconfirmed() ? getRuntimeRecoveryCopy(i18n.language).saveUnconfirmed : t('chat_stage2.save_error')}</p></div>}
       {(status === 'idle' || status === 'error') && <div className="flex flex-wrap gap-2">
-        <Button onClick={handleSave} disabled={saveMutation.isPending} className="h-auto min-h-11 whitespace-normal">{t(status === 'error' ? 'common.retry' : 'chat_stage2.save_action')}</Button>
+        <Button onClick={handleSave} disabled={busy} className="h-auto min-h-11 whitespace-normal">{t(status === 'error' ? 'common.retry' : 'chat_stage2.save_action')}</Button>
         <Button onClick={onCancel} variant="outline" className="h-auto min-h-11 whitespace-normal">{t('common.cancel')}</Button>
       </div>}
     </Card>

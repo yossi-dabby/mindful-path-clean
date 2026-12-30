@@ -26,9 +26,9 @@ export function useDraftExit(changed) {
   const copy = practiceText[normalizeAppLocale(i18n.resolvedLanguage || i18n.language, 'en')];
   const [pending, setPending] = useState(null);
 
-  function requestExit(exit) {
+  function requestExit(exit, focus = document.activeElement) {
     if (pending) return;
-    if (changed) setPending({ exit, focus: document.activeElement });
+    if (changed) setPending({ exit, focus });
     else exit();
   }
 

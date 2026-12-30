@@ -17,7 +17,7 @@ export function renderStage2Fixture(kind) {
   restricted:<AgeRestrictedMessage/>,
   generic:<MessageBubble conversationId="qa-only" messageIndex={0} message={{role:'user',content:'QA text attachment',metadata:{attachment:{url:'https://example.invalid/qa.txt',name:'QA-notes.txt',type:'file'}}}}/>,
   age:<AgeGateModal onConfirm={noop} onDecline={noop}/>,
-  save:<ThoughtWorkSaveHandler conversationId="qa-only" conversationMessages={[{role:'user',content:'Synthetic thought for UI testing only.'}]} onCancel={noop} onSaveComplete={noop}/>,
+  save:<ThoughtWorkSaveHandler ownerId="test-user-123" conversationId="qa-only" conversationMessages={[{role:'user',content:'Synthetic thought for UI testing only.'}]} onCancel={noop} onSaveComplete={noop}/>,
   consent:<InlineConsentBanner onAccept={noop}/>,
  }[kind];
  createRoot(host).render(<BrowserRouter><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{content}</QueryClientProvider></BrowserRouter>);

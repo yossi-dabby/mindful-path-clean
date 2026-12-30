@@ -84,3 +84,64 @@ test('Back can be cancelled repeatedly without losing a goal', async ({page}) =>
     await expect(page).toHaveURL(/\/Goals$/);
   }
 });
+
+for (const width of [390,768,1440]) {
+  test('Goal opt-in restores fields and editing focus at '+width,async ({page})=>{
+    await page.setViewportSize({width,height:width===390?844:900});
+    const { db }=await preparePathStage3(page,{language:'he',populated:false});
+    await page.goto('/Goals');
+    const form=page.locator('[data-goal-form]');
+    const title=form.locator('input').first(), notes=form.locator('textarea').first();
+    const keep=form.getByRole('checkbox',{name:/30/});
+    await page.getByTestId('goal-create-direct').click();
+    await title.fill('Synthetic goal');
+    await notes.fill('A private description');
+    await expect(keep).not.toBeChecked();
+    for (const close of [form.getByRole('button',{name:'ביטול',exact:true}),form.locator('button').first()]) {
+      await notes.focus();
+      await close.click();
+      await page.getByRole('alertdialog').getByRole('button',{name:'המשך עריכה'}).click();
+      await expect(notes).toBeFocused();
+    }
+    await keep.check();
+    await expect(form.getByText('הטיוטה מוכנה לשחזור')).toBeVisible();
+    expect(await page.evaluate(()=>JSON.stringify(sessionStorage))).not.toContain('A private description');
+    await page.reload();
+    const recovery=page.getByTestId('goal-recovery-create');
+    await recovery.getByRole('button',{name:'שחזור טיוטה'}).click();
+    await expect(title).toHaveValue('Synthetic goal');
+    await expect(notes).toHaveValue('A private description');
+    expect(db.Goal).toHaveLength(0);
+    await expect(keep).toBeChecked();
+    if(width===390){
+      await notes.press('Escape');
+      await page.getByRole('button',{name:'יציאה ללא שמירה'}).click();
+    }else{
+      await form.getByRole('button',{name:'יצירת מטרה',exact:true}).click();
+    }
+    await expect(form).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('goal-create-direct')).toBeVisible();
+    await expect(recovery).toHaveCount(0);
+    expect(db.Goal).toHaveLength(width===390?0:1);
+  });
+}
+
+test('Recover a goal edit only against the same goal, then opt out',async ({page})=>{
+  const {db}=await preparePathStage3(page,{language:'en'});
+  await page.goto('/Goals');
+  await page.getByRole('button',{name:'Edit goal',exact:true}).first().click();
+  const form=page.locator('[data-goal-form]');
+  await form.locator('input').first().fill('A changed title');
+  await form.getByRole('checkbox',{name:/30/}).check();
+  await expect(form.getByText('Draft ready for refresh')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('goal-recovery-create')).toHaveCount(0);
+  await page.getByTestId('goal-recovery-edit').getByRole('button',{name:'Restore draft'}).click();
+  await expect(form.locator('input').first()).toHaveValue('A changed title');
+  await form.getByRole('checkbox',{name:/30/}).uncheck();
+  await page.reload();
+  await expect(page.getByTestId('goal-create-direct')).toBeVisible();
+  await expect(page.getByTestId('goal-recovery-edit')).toHaveCount(0);
+  expect(db.Goal.some(row=>row.title==='A changed title')).toBeFalsy();
+});

@@ -85,3 +85,43 @@ test('invitation link keeps Hebrew through password recovery', async ({ page }) 
   await page.goBack();
   await expect(page).toHaveTitle('שמחים שחזרתם | Mindful Path');
 });
+
+test('31 reports on 14 distinct days retain the same daily average and trend', async ({page}) => {
+  await page.clock.setFixedTime(new Date('2026-12-30T10:00:00Z'));
+  await preparePathStage3(page,{language:'he',populated:false});
+  const days = Array.from({length:14},(_,i)=>i);
+  for(let i=0;i<16;i++) days.push(i%13);
+  await page.route(/\/entities\/MoodEntry(?:\?|$)/,route=>{
+    const q=new URL(route.request().url()).searchParams;
+    const rows=[...days].sort((a,b)=>a-b).map((offset,i)=>({
+      id:'qa-'+i,created_by_id:'test-user-123',mood:offset<7?'good':'low',
+      date:new Date(Date.UTC(2026,11,30-offset)).toISOString().slice(0,10),
+    }));
+    return route.fulfill({json:rows.slice(0,Number(q.get('limit')||100))});
+  });
+  await page.goto('/Progress');
+  const card=page.locator('.garden-metric-grid').getByText('מצב רוח ממוצע',{exact:true}).locator('..');
+  for(const total of [30,31]){
+    if(total===31){days.push(0);await page.reload();}
+    await expect(card).toContainText('משתפר');
+    await expect(card).toContainText('3.0');
+    await expect(page.getByTestId('mood-trend-pending')).toHaveCount(0);
+  }
+});
+
+test('sign-in language switch survives a reload without adding a password form', async ({page})=>{
+  await preparePathStage3(page,{language:'en',preservePreferencesOnReload:true});
+  await page.route(/\/entities\/User\/me/,route=>route.fulfill({status:401,json:{}}));
+  await page.goto('/signin?lang=he');
+  const layout=page.getByTestId('auth-layout');
+  await expect(layout).toHaveAttribute('dir','rtl');
+  for(const [code,label,previous] of [['en','English','עברית'],['he','עברית','English']]){
+    await layout.locator('button').filter({hasText:previous}).first().click();
+    await page.getByRole('menuitem',{name:label}).click();
+    await expect(page).toHaveURL(new RegExp('lang='+code));
+    await page.reload();
+    await expect(layout.locator('button').filter({hasText:label})).toHaveCount(1);
+    await expect(layout).toHaveAttribute('dir',code==='he'?'rtl':'ltr');
+    await expect(page.locator('input[type=password]')).toHaveCount(1);
+  }
+});

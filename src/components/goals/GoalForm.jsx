@@ -1,3 +1,4 @@
+import { KeepDraft } from '../ui/ReloadDraft';
 import { useDraftExit } from '@/components/practice/useReminderDraft';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { emitEntityChange } from '@/components/utils/crossTabSync';
@@ -21,15 +22,17 @@ import { useTranslation } from 'react-i18next';
 
 const CATEGORY_VALUES = ['behavioral', 'emotional', 'social', 'cognitive', 'lifestyle'];
 
-export default function GoalForm({ goal, prefilledData, onClose }) {
+export default function GoalForm({ goal, prefilledData, onClose, slot, recovered }) {
   const { ai } = useMemberOptions();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const categories = CATEGORY_VALUES.map((value) => ({ value, label: t(`goals.form.categories.${value}`) }));
-  const [currentTab, setCurrentTab] = useState('basic');
+  const [currentTab, setCurrentTab] = useState(recovered?.currentTab || 'basic');
+  const [requestId] = useState(() => recovered?.requestId || crypto.randomUUID());
+  const lastField = useRef(null);
   const abortControllerRef = useRef(null);
   const mountedRef = useRef(true);
   const [formData, setFormData] = useState(
-    goal || (prefilledData && normalizeGoal(prefilledData)) || {
+    recovered?.formData || goal || (prefilledData && normalizeGoal(prefilledData)) || {
       title: '',
       description: '',
       category: 'behavioral',
@@ -55,11 +58,25 @@ export default function GoalForm({ goal, prefilledData, onClose }) {
   const isSavingRef = useRef(false);
   const queryClient = useQueryClient();
   // The initial form includes nested SMART answers, milestones and template defaults.
-  const [initial] = useState(() => JSON.stringify(formData));
+  const [initial] = useState(() => recovered?.initial || JSON.stringify(formData));
+  const snapshot = React.useMemo(() => ({
+    requestId, initial, formData, currentTab, goalId: goal?.id, updated: goal?.updated_date,
+  }), [requestId, initial, formData, currentTab, goal?.id, goal?.updated_date]);
   const dirty = JSON.stringify(formData) !== initial;
+  React.useEffect(() => {
+    if (!dirty) slot?.clear(requestId);
+  }, [dirty, slot, requestId]);
   const { requestExit, confirmation } = useDraftExit(dirty);
+  // Consume the overlay's history entry before closing, including on discard.
+  const finishEditor = () => {
+    slot?.clear(requestId);
+    const event = new CustomEvent('goal-editor-close', { cancelable: true, detail: onClose });
+    if (window.dispatchEvent(event)) onClose();
+  };
   const closeForm = () => {
-    if (!isSavingRef.current) requestExit(onClose);
+    if (isSavingRef.current) return;
+    const field = lastField.current;
+    requestExit(finishEditor, field?.isConnected ? field : document.activeElement);
   };
 
   const saved = useRef(false);
@@ -106,10 +123,7 @@ export default function GoalForm({ goal, prefilledData, onClose }) {
           ? old.map((item) => item.id === goal.id ? normalizeGoal({ ...item, ...savedGoal }) : item)
           : [normalizeGoal(savedGoal), ...old.filter((item) => !String(item.id).startsWith('temp-'))]
       );
-      // Keep the editor mounted until Layout has consumed its Back entry.
-      // Otherwise a delayed history.back() can cancel a reload or the next route.
-      const event = new CustomEvent('goal-editor-saved', { cancelable: true, detail: onClose });
-      if (window.dispatchEvent(event)) onClose();
+      finishEditor();
     },
     onError: (error, _data, context) => {
       isSavingRef.current = false;
@@ -238,7 +252,9 @@ ${t('goals.form.ai_prompt_request')}`,
     <>
       {showAuthError && <AuthErrorBanner onDismiss={() => setShowAuthError(false)} />}
       {confirmation}
-      <PremiumDialog data-goal-form="" onClose={closeForm} label={goal ? t('goals.form.edit_title') : t('goals.form.create_title')}
+      <PremiumDialog data-goal-form="" onFocusCapture={event => {
+        if (event.target.matches('input:not([type="checkbox"]), textarea')) lastField.current = event.target;
+      }} onClose={closeForm} label={goal ? t('goals.form.edit_title') : t('goals.form.create_title')}
         className="goal-dialog fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 pb-24 overflow-y-auto"
         style={{ 
           zIndex: 50,
@@ -518,6 +534,9 @@ ${t('goals.form.ai_prompt_request')}`,
               </div>
             </TabsContent>
           </Tabs>
+          {slot && (!slot.has() || slot.matches(requestId)) &&
+            <KeepDraft slot={slot} language={i18n.language} value={snapshot} restored={!!recovered}
+              empty={!dirty} disabled={saveMutation.isPending || saved.current} />}
 
           <div className="flex flex-wrap gap-3 pt-6 border-t mt-6">
             {saveError && (

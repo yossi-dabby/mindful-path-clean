@@ -57,6 +57,7 @@ import TherapyStateMachine from '../components/chat/TherapyStateMachine';
 import EnhancedMoodCheckIn from '../components/home/EnhancedMoodCheckIn';
 import InlineConsentBanner from '../components/chat/InlineConsentBanner';
 import { resolveCurrentChatConsent } from '@/lib/chatConsent';
+import { newJournalWrite } from '@/lib/journalWrite';
 import ThoughtWorkSaveHandler from '../components/chat/ThoughtWorkSaveHandler';
 import CrisisSupportDialog, { CrisisComposerNotice, SupportReminder } from '../components/chat/CrisisSupportDialog';
 import ProfileSpecificDisclaimer from '../components/chat/ProfileSpecificDisclaimer';
@@ -2702,7 +2703,11 @@ export default function Chat() {
             // Check if we should offer save (homework + emotion baseline present)
             if (lastStructuredData?.journal_save_candidate?.should_offer_save) {
               console.log('[Save Prompt] Triggering save offer');
-              setSavePromptData({
+              const operation = newJournalWrite();
+              const turn = processedMessages.at(-1)?.id || processedMessages.length;
+              setSavePromptData(previous => previous?.conversationId === currentConversationId &&
+                previous.turn === turn ? previous : {
+                operation, turn,
                 structuredData: lastStructuredData,
                 conversationId: currentConversationId,
                 messages: processedMessages
@@ -5885,10 +5890,13 @@ export default function Chat() {
               </div>
 
               {/* Save Prompt - After homework commitment */}
-              {showSavePrompt && !isLoading && savePromptData &&
+              {showSavePrompt && !isLoading && authenticatedUser?.id && savePromptData && savePromptData.conversationId === currentConversationId &&
               <div className="p-4 md:p-6 border-t border-border/70 bg-secondary/35">
                   <div className="max-w-3xl mx-auto">
                     <ThoughtWorkSaveHandler
+                    key={savePromptData.operation.requestId}
+                    operation={savePromptData.operation}
+                    ownerId={authenticatedUser.id}
                     conversationId={savePromptData.conversationId}
                     conversationMessages={savePromptData.messages}
                     onSaveComplete={() => {

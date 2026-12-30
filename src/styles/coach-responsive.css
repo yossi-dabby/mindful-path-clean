@@ -22,10 +22,13 @@
   overscroll-behavior: contain !important;
   scroll-padding-block: 4px;
 }
-/* The support link is available inside the active chat instead of floating
-   across its composer. The existing global link remains on the Coach hub. */
-#app-scroll-container:has([data-testid="coach-chat"]) > [data-testid="persistent-human-support"] {
+/* The active Coach has its own support link. Do not duplicate it in a
+   second header row that would take space from the composer on short phones. */
+.app-global-background:has([data-testid="coach-chat"]) [data-mobile-header] > div > div:has(> [data-testid="persistent-human-support"]) {
   display: none;
+}
+.app-global-background:has([data-testid="coach-chat"]) [data-mobile-header] > div > :last-child {
+  grid-column: -2;
 }
 @media (min-width: 768px) {
   .app-global-background:has([data-testid="coach-chat"]) {

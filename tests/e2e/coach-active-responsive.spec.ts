@@ -138,7 +138,8 @@ for (const lang of ['en', 'he']) {
       await test.step(`${w}x${h}`, async () => {
         await checkGeometry(page, lang, w, h);
         await expect(page.getByTestId('coach-chat-input')).toHaveValue('Synthetic rotation draft');
-        await expect(page.getByTestId('coach-human-support')).toBeAttached();
+        await expect(page.getByTestId('coach-human-support')).toBeVisible();
+        if (w < 768) await expect(page.getByTestId('persistent-human-support')).toBeHidden();
         const toggle = page.getByTestId('coach-action-toggle');
         await toggle.click();
         const plan = page.getByTestId('coach-action-plan');

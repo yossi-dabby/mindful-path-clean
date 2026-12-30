@@ -82,12 +82,12 @@ test('coach cards keep the Tools tab and return there on native Back', async ({ 
   const lastCard = page.locator('.botanical-tool-link[href="/GoalCoach"]');
   await expect(lastCard).toBeVisible();
   await lastCard.evaluate(link => link.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  const support = page.getByTestId('persistent-human-support');
+  const support = page.locator('[data-mobile-header]').getByTestId('persistent-human-support');
   await expect(support).toBeVisible();
   await expect.poll(async () => {
     const cardBox = await lastCard.boundingBox();
     const helpBox = await support.boundingBox();
-    return Boolean(cardBox && helpBox && cardBox.y + cardBox.height <= helpBox.y);
+    return Boolean(cardBox && helpBox && helpBox.y + helpBox.height <= cardBox.y && cardBox.y + cardBox.height <= page.viewportSize()!.height);
   }).toBe(true);
 
   for (const route of ['GoalCoach', 'ThoughtCoach']) {

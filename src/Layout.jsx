@@ -224,7 +224,7 @@ export default function Layout({ children, currentPageName }) {
   // practice actions or video controls, including in right-to-left layouts.
   const isMobile = useIsMobile();
   const supportLabel = getHumanSupportCopy(i18n.resolvedLanguage || i18n.language).buttonLabel;
-  const supportLink = currentPageName !== 'Chat' && (
+  const supportLink = currentPageName === 'Chat' ? null : (
     <Link
       to="/contact"
       data-testid="persistent-human-support"

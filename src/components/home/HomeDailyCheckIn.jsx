@@ -48,13 +48,13 @@ export default function HomeDailyCheckIn({ initialMood, onClose }) {
     finally { inFlight.current = false; }
   };
   return (
-    <PremiumDialog label={t('home_practice.checkin_title')} onClose={onClose}
+    <PremiumDialog localEscape label={t('home_practice.checkin_title')} onClose={onClose}
       className="fixed inset-0 overflow-y-auto bg-black/50 p-4 backdrop-blur-sm">
       <div className="flex min-h-full items-start justify-center py-4 sm:items-center sm:py-8">
         <form onSubmit={submit} className="w-full max-w-xl rounded-[28px] border border-border bg-card p-5 text-foreground shadow-2xl sm:p-8">
           <div className="mb-5 flex items-start justify-between gap-3">
             <h2 className="text-2xl font-semibold">{t('home_practice.checkin_title')}</h2>
-            <Button type="button" variant="ghost" size="icon" aria-label={t('common.close')} onClick={onClose}><X className="h-5 w-5" /></Button>
+            <Button autoFocus type="button" variant="ghost" size="icon" aria-label={t('common.close')} onClick={onClose}><X className="h-5 w-5" /></Button>
           </div>
           <p className="mb-5 text-sm leading-relaxed text-muted-foreground">{t('home_practice.records.storage')}</p>
           <fieldset disabled={save.isPending} className="min-w-0 space-y-5">

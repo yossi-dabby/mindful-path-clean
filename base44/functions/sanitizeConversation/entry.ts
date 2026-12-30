@@ -51,8 +51,8 @@ Deno.serve(async (req) => {
                 }
               };
             }
-          } catch (e) {
-            console.warn('Failed to parse JSON in message:', content.substring(0, 100));
+          } catch {
+            // Leave malformed content unchanged. Never log message text.
           }
         }
       }
@@ -67,10 +67,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Update conversation with sanitized messages
-    // Note: This uses internal API - may need adjustment based on Base44 SDK capabilities
-    console.log(`Sanitized ${sanitizedCount} messages in conversation ${conversation_id}`);
-
     return Response.json({
       success: true,
       conversation_id,
@@ -79,11 +75,7 @@ Deno.serve(async (req) => {
       message: `Successfully sanitized ${sanitizedCount} messages`
     });
 
-  } catch (error) {
-    console.error('Error sanitizing conversation:', error);
-    return Response.json({
-      error: error.message,
-      stack: error.stack
-    }, { status: 500 });
+  } catch {
+    return Response.json({ error: 'SANITIZATION_FAILED' }, { status: 500 });
   }
 });

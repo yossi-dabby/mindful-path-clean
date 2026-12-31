@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
+import { addJournalText } from './journalPdfText';
 import { sanitizeJournalRichText } from './journalRichText';
 
 import i18n from '../i18n/i18nConfig';
@@ -35,7 +36,7 @@ const captureAndSavePdf = async (htmlContent, filename) => {
       logging: false,
     });
 
-    const pdf = new jsPDF({ format: 'a4', unit: 'mm' });
+    const pdf = new jsPDF({ format: 'a4', unit: 'mm', compress: true });
     const pdfW = pdf.internal.pageSize.getWidth();   // 210mm
     const pdfH = pdf.internal.pageSize.getHeight();  // 297mm
 
@@ -60,6 +61,12 @@ const captureAndSavePdf = async (htmlContent, filename) => {
       }
     }
 
+    try {
+      await addJournalText(pdf, container, mmPerPx);
+    } catch {
+      // A missing font chunk (e.g. an offline export) must not lose the PDF.
+      // Do not log the exception: it could include private text.
+    }
     pdf.save(filename);
   } finally {
     document.body.removeChild(container);

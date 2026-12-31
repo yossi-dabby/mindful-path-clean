@@ -27,7 +27,8 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   await duration.fill('-1');
   await review.getByTestId('thought-confirm').click();
   expect(state.db.ThoughtJournal).toHaveLength(0);
-  const revised = { ...task, duration_minutes: 4, success_criteria: 'הטיימר צלצל' };
+  const revised = { ...task, duration_minutes: 4, success_criteria: 'הטיימר צלצל אחרי ארבע דקות' };
+  await review.locator('[name=situation]').fill('ביום ראשון Alex לא ענה, נערך לפני אישור');
   await duration.fill('4');
   await review.locator('[name=success-0]').fill(revised.success_criteria);
   await review.getByTestId('thought-confirm').click();

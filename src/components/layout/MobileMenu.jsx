@@ -10,6 +10,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Users,
   Wrench,
   X
 } from 'lucide-react';
@@ -33,6 +34,7 @@ export default function MobileMenu() {
   ];
 
   const secondaryItems = [
+    { name: t('sidebar.community.name'), icon: Users, path: 'Community', testId: 'mobile-nav-community' },
     { name: t('sidebar.settings.name'), icon: Settings, path: 'Settings', testId: 'mobile-nav-settings' }
   ];
 

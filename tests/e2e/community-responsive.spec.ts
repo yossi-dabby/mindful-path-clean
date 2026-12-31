@@ -109,3 +109,51 @@ test.describe('Community responsive and localized experience', () => {
     await expect(page.getByRole('button', { name: /moderate/i })).toHaveCount(0);
   });
 });
+
+test('find Community in Hebrew, toggle a fixture vote, reload and remove it', async ({ page }) => {
+  await mockApi(page);
+  await setupHebrewMode(page);
+  let reacted = false;
+  const votes: boolean[] = [];
+  const target = { target_type: 'forum_post', target_id: 'demo' };
+  await page.route(/\/entities\/ForumPost(?:[/?]|$)/, route => route.fulfill({ json: [
+    { id: 'demo', title: 'פריט בדיקה', content: 'טקסט בדיקה', is_anonymous: true,
+      category: 'general', created_date: '2026-01-01T10:00:00Z', upvotes: reacted ? 3 : 2 },
+  ] }));
+  await page.route(/\/entities\/CommunityReaction(?:[/?]|$)/, route =>
+    route.fulfill({ json: reacted ? [{ ...target, id: 'vote' }] : [] }));
+  await page.route('**/functions/toggleCommunityReaction', async route => {
+    const body = route.request().postDataJSON();
+    expect(body).toEqual({ ...target, reacted: !reacted });
+    reacted = body.reacted;
+    votes.push(reacted);
+    await route.fulfill({ json: { reacted, count: reacted ? 3 : 2 } });
+  });
+  await page.goto('/Home');
+  const menu = page.getByTestId('mobile-menu-button');
+  const sidebar = page.locator('[data-sidebar-secondary] a[href="/Community"]');
+  await expect(menu.or(sidebar).filter({ visible: true }).first()).toBeVisible();
+  const mobile = await menu.isVisible();
+  if (mobile) await menu.click();
+  const link = mobile ? page.getByTestId('mobile-nav-community') : sidebar;
+  await expect(link).toHaveAccessibleName('קהילה');
+  await link.click();
+  await expect(page.getByTestId('community-page')).toBeVisible();
+  const button = page.getByTestId('community-page').locator('button[aria-pressed]');
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(button).toContainText('2');
+  const label = await button.getAttribute('aria-label');
+  await button.click();
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(button).not.toHaveAttribute('aria-label', label!);
+  await expect(button).toContainText('3');
+  await page.reload();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await button.click();
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(button).toContainText('2');
+  expect(votes).toEqual([true, false]);
+  await assertNoHorizontalOverflow(page);
+});

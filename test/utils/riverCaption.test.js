@@ -50,3 +50,16 @@ it('rolls back a partial insertion in a restricted webview', () => {
   expect(track.cues).toHaveLength(3);
   expect(inlineCaption(track.cues, 89)).toBe(english);
 });
+
+it.each(['Down by the river, a puppy trots past.', '\u200eDown by the river,\r\na puppy trots past.\u200e'])(
+  'keeps the shorter English source intact across paused seeks and repeated loads: %s', text => {
+    const track = fixture(text);
+    alignRiverCaption(track, 'MP01', 'en', Cue);
+    alignRiverCaption(track, 'MP01', 'en', Cue);
+    expect(track.cues).toHaveLength(4);
+    for (const time of [88.06, 89.439, 89.44, 91.867, 88.5, 90]) {
+      expect(inlineCaption(track.cues, time)).toBe(time < 89.44 ? 'Down by the river,' : 'a puppy trots past.');
+    }
+    expect(inlineCaption(track.cues, 91.868)).toBe('');
+  }
+);

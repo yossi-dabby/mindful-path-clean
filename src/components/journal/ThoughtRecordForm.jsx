@@ -1,3 +1,5 @@
+import JournalPracticeTasks from './JournalPracticeTasks';
+import { journalLabels } from '../i18n/journalUiTranslations';
 import { journalQuestions } from './journalQuestions';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import { KeepDraft } from '../ui/ReloadDraft';
@@ -159,6 +161,9 @@ export default function ThoughtRecordForm({ slot, recovered, userId, entry, temp
   const prompts = journalQuestions(formData, i18n.resolvedLanguage || i18n.language);
   const showPatterns = !prompts || formData.entry_type === 'anxiety_log';
   const emotions = prompts ? [...positiveEmotions, ...commonEmotions] : commonEmotions;
+  const otherEmotions = journalLabels(formData.emotions, 'en').filter(label =>
+    !emotions.some(([name]) => name === label)
+  );
   const builtInTitle = { gratitude: 'gratitude', anxiety_log: 'anxiety', mood_journal: 'mood' }[formData.entry_type];
   const title = prompts ? t('journal_ui.templates.default.' + builtInTitle + '.name')
     : selectedTemplate?.name || t('journal_ui.form.title');
@@ -647,7 +652,11 @@ Provide:
                       {t(`journal_ui.taxonomy.emotions.${emotionKey}`)}
                     </button>
                   ))}
-
+                  {journalLabels(otherEmotions, i18n.language).map(label => (
+                    <span key={label} dir="auto" className="inline-flex min-h-11 max-w-full items-center rounded-full border bg-secondary px-4 py-2 text-sm font-semibold [overflow-wrap:anywhere]">
+                      {label}
+                    </span>
+                  ))}
                 </div>
               </div>
 
@@ -794,6 +803,8 @@ Provide:
                   />
                 </div>
               </div>
+
+              <JournalPracticeTasks tasks={entry?.homework_tasks} />
 
               <div>
                 <label className="text-sm font-medium text-foreground mb-2 block">

@@ -51,7 +51,8 @@ export default function ThoughtWorkSaveHandler({
       setStatus('review');
     } catch {
       if (!active.current) return;
-      setDraft({});
+      // Recover only explicitly labelled fields on a failed extraction. Keep retry manual.
+      setDraft(thoughtReviewDraft({}, conversationMessages, normalizeAppLocale(i18n.language, 'en')));
       setStatus('manual');
     } finally {
       locked.current = false;
@@ -113,7 +114,7 @@ export default function ThoughtWorkSaveHandler({
           <Button className="min-h-11" variant="outline" onClick={prepare}>{t('common.retry')}</Button>
         </div>}
         {draft && status !== 'success' && status !== 'extracting' &&
-          <ThoughtRecordReview draft={draft} saving={status === 'saving'} locked={offer.unconfirmed()}
+          <ThoughtRecordReview messages={conversationMessages} draft={draft} saving={status === 'saving'} locked={offer.unconfirmed()}
             failed={status === 'error'} onEdit={() => { if (status !== 'review') setStatus('review'); }}
             onCancel={dismiss} onSave={handleSave} />}
         {status === 'error' && <div role="alert" className="flex items-start gap-3 text-red-700 dark:text-red-300">

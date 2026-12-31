@@ -36,8 +36,7 @@ function visibleLines(container) {
   return lines;
 }
 
-export async function addJournalText(pdf, container, mmPerPx) {
-  const lines = visibleLines(container);
+async function embedFont(pdf, lines) {
   // Hebrew and the six Latin-script UI languages must work even if the separate
   // full-font asset is missing or offline. Keep broader script coverage online.
   let font = journalFont;
@@ -57,6 +56,72 @@ export async function addJournalText(pdf, container, mmPerPx) {
     throw new Error('Journal font unavailable');
   }
   pdf.addMetadata(license.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'));
+  return glyphs;
+}
+
+// Prefer actual selectable text, independent of browser Range geometry and
+// canvas resolution. Use only the typed, sanitized journal export layout.
+export async function writeJournalPages(pdf, container) {
+  const article = container.querySelector('article');
+  if (!article) throw new Error('Unexpected journal layout');
+  const blocks = [];
+  const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    const style = getComputedStyle(el);
+    if (!node.data.trim() || style.visibility !== 'visible' || !el.getClientRects().length) continue;
+    const header = el.closest('header');
+    const section = el.closest('section');
+    const type = header ? (header.firstElementChild === el ? 'title' : 'subtitle')
+      : el.closest('footer') ? 'footer' : section?.firstElementChild === el ? 'label' : 'body';
+    blocks.push({ type, text: node.data.trim(), rtl: style.direction === 'rtl' });
+  }
+  if (!blocks.length) throw new Error('Empty journal export');
+  const glyphs = await embedFont(pdf, blocks);
+  // Don't lose characters (for example emoji). Preserve the visual original
+  // and add a search layer instead if the bundled typeface cannot print them.
+  for (const block of blocks) {
+    if (Array.from(block.text).some(c => !/\s/u.test(c) && (c.length > 1 || !glyphs.characterToGlyph(c.charCodeAt(0))))) {
+      throw new Error('Use visual journal layout');
+    }
+  }
+  const margin = 16;
+  const width = pdf.internal.pageSize.getWidth() - margin * 2;
+  const bottom = pdf.internal.pageSize.getHeight() - margin;
+  let y = margin;
+  const rtlPage = article.dir === 'rtl';
+  const sizes = { title: 17, subtitle: 10, label: 11, body: 12, footer: 9 };
+  for (const { type, text, rtl } of blocks) {
+    const size = sizes[type];
+    const step = size * 1.5 / pdf.internal.scaleFactor;
+    const header = type === 'title' || type === 'subtitle';
+    const label = type === 'label';
+    pdf.setFontSize(size);
+    const rows = pdf.splitTextToSize(text, width - 10);
+    if (label || type === 'footer') y += 4;
+    for (const [index, row] of rows.entries()) {
+      if (y + step + (label && index === rows.length - 1 ? 7 : 0) > bottom) {
+        pdf.addPage();
+        y = margin;
+      }
+      if (header || label) {
+        pdf.setFillColor(header ? '#205c53' : '#e6f4f1');
+        pdf.rect(margin, y, width, step + 0.1, 'F');
+      }
+      pdf.setTextColor(header ? '#ffffff' : label ? '#16443c' : '#293a38');
+      if (row) pdf.text(row, rtlPage ? margin + width - 5 : margin + 5, y + step * 0.73, {
+        align: rtlPage ? 'right' : 'left',
+        isInputVisual: false, isOutputVisual: true, isInputRtl: rtl, isOutputRtl: false,
+      });
+      y += step;
+    }
+    if (label) y += 1;
+  }
+}
+
+export async function addJournalText(pdf, container, mmPerPx) {
+  const lines = visibleLines(container);
+  const glyphs = await embedFont(pdf, lines);
   const pageHeight = pdf.internal.pageSize.getHeight();
   let added = false;
   for (const line of lines) {

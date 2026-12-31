@@ -20,14 +20,18 @@ const taskFields = task => ({
   success: text(task?.success_criteria)
 });
 
-export default function ThoughtRecordReview({ draft, locked, saving, failed, onSave, onCancel, onEdit }) {
+export default function ThoughtRecordReview({ messages, draft, locked, saving, failed, onSave, onCancel, onEdit }) {
   const { t, i18n } = useTranslation();
   const [values, setValues] = useState(() => ({
     ...Object.fromEntries(fields.map(([key]) => [key, text(draft[key])])),
     emotions: journalLabels(draft.emotions, i18n.language).join(', '),
-    anxiety: Number.isFinite(draft.emotion_ratings?.anxiety) ? draft.emotion_ratings.anxiety : '',
+    anxiety: Number.isFinite(draft.emotion_ratings?.anxiety) && draft.emotion_ratings.anxiety >= 0 && draft.emotion_ratings.anxiety <= 10 ? draft.emotion_ratings.anxiety : '',
     tasks: [...(Array.isArray(draft.homework) ? draft.homework.map(taskFields) : []), taskFields()]
   }));
+  const missing = fields.filter(([key]) => !values[key].trim()).map(([, label]) => t('journal_ui.' + label));
+  if (!values.tasks.some(item => item.title.trim())) missing.push(t('journal_ui.cards.homework'));
+  const checkThought = values.automatic_thoughts.trim() && values.automatic_thoughts === draft.automatic_thoughts &&
+    !messages?.some(turn => turn?.role === 'user' && text(turn.content).includes(values.automatic_thoughts.trim()));
   function change(key, value) {
     onEdit();
     setValues(previous => ({ ...previous, [key]: value }));
@@ -58,10 +62,16 @@ export default function ThoughtRecordReview({ draft, locked, saving, failed, onS
   return (
     <form onSubmit={submit} className="mt-3 space-y-4">
       <fieldset disabled={locked || saving} className="min-w-0 space-y-3">
+        {missing.length > 0 && <p className="text-sm text-muted-foreground" data-testid="review-incomplete">
+          {t('chat_stage2.incomplete', { fields: missing.join(', ') })}
+        </p>}
         {fields.map(([key, label]) => (
           <label key={key} className="block text-sm font-medium">
             {t('journal_ui.' + label)}
-            <Textarea name={key} required={key === 'situation'} dir="auto" rows={2}
+            {key === 'automatic_thoughts' && checkThought && (
+              <span id="thought-review-check" className="mt-1 block text-sm font-normal text-muted-foreground">{t('chat_stage2.check_thought')}</span>
+            )}
+            <Textarea aria-label={t('journal_ui.' + label)} aria-describedby={key === 'automatic_thoughts' && checkThought ? 'thought-review-check' : undefined} name={key} required={key === 'situation'} dir="auto" rows={2}
               value={values[key]} onChange={e => change(key, e.target.value)} className="mt-1 min-h-16 text-base" />
           </label>
         ))}

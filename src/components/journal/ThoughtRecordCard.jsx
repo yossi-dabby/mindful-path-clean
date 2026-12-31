@@ -1,3 +1,4 @@
+import JournalPracticeTasks from './JournalPracticeTasks';
 import { journalLabels } from '../i18n/journalUiTranslations';
 import { useConfirmAction } from '@/components/ui/ConfirmAction';
 import { journalQuestions } from './journalQuestions';
@@ -201,18 +202,7 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
             {entry.balanced_thought && <RichSection title={prompts?.balanced_thought || t('journal_ui.cards.balanced_thought')} html={entry.balanced_thought}
               className="rounded-2xl border border-border bg-secondary/70 p-4" />}
 
-            {(entry.homework_tasks || []).length > 0 && (
-              <section className="rounded-2xl border border-border bg-secondary/70 p-4">
-                <h3 className="mb-2 text-sm font-bold text-foreground">{t('journal_ui.cards.homework')}</h3>
-                <ul className="space-y-3">{entry.homework_tasks.map((task, index) => (
-                  <li key={index} className="border-s-2 border-primary/35 ps-3 text-sm text-foreground [overflow-wrap:anywhere]">
-                    <p className="font-semibold">{typeof task === 'string' ? task : task.task}</p>
-                    {task.duration_minutes > 0 && <p className="mt-1 text-xs">{t('journal_ui.cards.duration', { count: task.duration_minutes })}</p>}
-                    {task.success_criteria && <p className="text-xs">{t('journal_ui.cards.success', { text: task.success_criteria })}</p>}
-                  </li>
-                ))}</ul>
-              </section>
-            )}
+            <JournalPracticeTasks tasks={entry.homework_tasks} />
 
             {(entry.images || []).length > 0 && (
               <section>

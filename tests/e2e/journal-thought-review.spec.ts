@@ -6,13 +6,13 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   test.setTimeout(125000);
   const state = await prepareJournalStage4(page, { language: 'he', populated: false });
   const copy = journalCopy('he');
-  const task = { task: 'תרגול נשימה', duration_minutes: 3, success_criteria: 'להשלים שלוש דקות', user_committed: true };
+  const task = { task: 'לתרגל נשימה', duration_minutes: 3, success_criteria: 'אפעיל טיימר ואשלים את שלוש הדקות', user_committed: true };
   const marker = 'MPQA-7612';
   const message = marker + ' ביום ראשון Alex לא ענה להודעה שלי. חשבתי שהוא כועס עליי. הרגשתי חרדה 6 מתוך 10 וגם עצב. בעד המחשבה — הוא בדרך כלל עונה מהר. נגדה — הוא אמר שיהיה בפגישה.\nמחשבה מאוזנת — ייתכן שהוא עסוק. הסכמתי לתרגל נשימה במשך 3 דקות. אדע שסיימתי כשאפעיל טיימר ואשלים את שלוש הדקות.';
   const fields = {
-    situation: 'ביום ראשון Alex לא ענה', automatic_thoughts: 'חשבתי שהוא כועס',
+    situation: 'ביום ראשון Alex לא ענה להודעה שלי', automatic_thoughts: 'חשבתי שהוא כועס עליי',
     evidence_for: 'הוא בדרך כלל עונה מהר', evidence_against: 'הוא אמר שיהיה בפגישה',
-    balanced_thought: 'אולי הוא עסוק'
+    balanced_thought: 'ייתכן שהוא עסוק'
   };
   // Exercise the real guided chat UI. Only the network responses are synthetic.
   const now = new Date().toISOString();
@@ -38,8 +38,9 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   await page.route('**/functions/extractThoughtWorkData', route => {
     extracts.push(route.request().postDataJSON());
     return route.fulfill({ json: { success: true, data: {
-      // The provider omitted the leading reference and returned a blank supporting argument.
-      ...fields, evidence_for: '', emotions: ['anxious', 'עצב'], emotion_ratings: { anxiety: 6 }, homework: [task]
+      // A partial, misleading response must not supersede the explicit member text.
+      situation: 'אלכס לא ענה', automatic_thoughts: 'אני לא מסוגל להתמודד עם זה',
+      evidence_for: '', emotions: [], emotion_ratings: null, homework: []
     } } });
   });
   await page.goto('/Journal');
@@ -77,7 +78,8 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   const revised = { ...task, duration_minutes: 4, success_criteria: 'הטיימר צלצל אחרי ארבע דקות' };
   await expect(review.locator('[name=evidence_for]')).toHaveValue(fields.evidence_for);
   const situation = review.locator('[name=situation]');
-  await situation.fill((await situation.inputValue()) + ', נערך לפני אישור 🌱');
+  const nativePdf = info.project.name !== 'small';
+  await situation.fill((await situation.inputValue()) + ', נערך לפני אישור' + (nativePdf ? '' : ' 🌱'));
   await duration.fill('4');
   await review.locator('[name=success-0]').fill(revised.success_criteria);
   await review.getByTestId('thought-confirm').click();
@@ -108,7 +110,9 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   const path = info.outputPath('journal.pdf');
   await (await download).saveAs(path);
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const pdf = await getDocument({ data: new Uint8Array(await readFile(path)), isEvalSupported: false }).promise;
+  const bytes = await readFile(path);
+  if (nativePdf) expect(bytes.includes(Buffer.from('/Subtype /Image'))).toBe(false);
+  const pdf = await getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise;
   try {
     const lines: string[] = [];
     for (let i = 1; i <= pdf.numPages; i++) {
@@ -121,6 +125,9 @@ test('review a practice and reopen the edited Hebrew record without inventing an
       expect(text).toContain(term);
     }
     expect(text).not.toContain('5/10');
+    expect(text.split(marker)).toHaveLength(2);
+    expect(text.split('Alex')).toHaveLength(3);
+    expect(text).not.toContain('אני לא מסוגל להתמודד');
   } finally {
     await pdf.destroy();
   }
@@ -134,6 +141,7 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   const advance = () => form.getByRole('button', { name: copy.common.continue, exact: true }).click();
   await advance();
   await expect(form).toContainText('חרדה 6 מתוך 10');
+  await expect(form).toContainText('מתח קל ליד Alex');
   const rating = form.getByRole('button', { name: copy.form.intensity_aria, exact: true });
   await expect(rating).toHaveText(copy.form.unrated);
   for (const option of ['4', copy.form.unrated]) {
@@ -143,6 +151,8 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   }
   await advance();
   await advance();
+  await expect(form).toContainText(revised.success_criteria);
+  await expect(form).toContainText('4 דקות');
   await expect(form.getByRole('button', { name: copy.form.outcome_intensity, exact: true })).toHaveText(copy.form.unrated);
   await advance();
   await form.getByRole('button', { name: copy.form.save_entry, exact: true }).click();

@@ -32,3 +32,22 @@ it('indexes only rendered journal lines, preserving language, page and reading o
     root.remove();
   }
 });
+
+it('writes a native Hebrew journal page with logical text and no screenshot or Range APIs', async () => {
+  const { writeJournalPages } = await import('../../src/components/journal/journalPdfText');
+  const { jsPDF } = await import('jspdf');
+  const root = document.createElement('div');
+  root.innerHTML = '<article dir="rtl"><section><div>שלום Alex</div><div>הטיימר צלצל אחרי ארבע דקות</div></section></article>';
+  document.body.append(root);
+  try {
+    root.querySelectorAll('div').forEach(el => { el.getClientRects = () => [{}]; });
+    const pdf = new jsPDF({ format: 'a4', unit: 'mm', compress: true });
+    const text = vi.spyOn(pdf, 'text');
+    await writeJournalPages(pdf, root);
+    expect(text.mock.calls.map(row => row[0])).toEqual(['שלום Alex', 'הטיימר צלצל אחרי ארבע דקות']);
+    const output = pdf.output();
+    expect(output).toContain('/ToUnicode');
+    expect(output).not.toContain('/Subtype /Image');
+    expect(text.mock.calls[0][3].renderingMode).toBeUndefined();
+  } finally { root.remove(); }
+});

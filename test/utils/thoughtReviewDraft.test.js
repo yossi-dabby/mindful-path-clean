@@ -9,7 +9,7 @@ const review = (source, draft = suggestion) => thoughtReviewDraft(draft, [member
 
 it('restores the member’s labelled text and matching reference only in the editable Hebrew preview', () => {
   const draft = review(message);
-  expect(draft).toEqual({ situation: 'NOTE-305 ביום ראשון נפגשנו', evidence_for: 'הפגישה התחילה באיחור', evidence_against: 'נקבעה שעה אחרת' });
+  expect(draft).toEqual({ situation: 'NOTE-305 ביום ראשון נפגשנו', evidence_for: 'הפגישה התחילה באיחור', evidence_against: 'נקבעה שעה אחרת', balanced_thought: 'נבדוק יחד' });
   expect(review(message, draft)).toEqual(draft);
   expect(suggestion.evidence_for).toBe('');
 });
@@ -47,4 +47,36 @@ it('does not copy unrelated identifiers or change an empty or non-Hebrew preview
   expect(review('USER@example.invalid ביום ראשון נפגשנו').situation).toBe(suggestion.situation);
   expect(review(message, {})).toEqual({});
   expect(thoughtReviewDraft(suggestion, [member(message)], 'en')).toEqual(suggestion);
+});
+
+const structured = 'NOTE-753829 ביום ראשון Alex לא ענה להודעה שלי. חשבתי שהוא כועס עליי. הרגשתי חרדה 6 מתוך 10 וגם עצב. בעד המחשבה — הוא בדרך כלל עונה מהר. נגדה — הוא אמר שיהיה בפגישה.\nמחשבה מאוזנת — ייתכן שהוא עסוק. הסכמתי לתרגל נשימה במשך 3 דקות. אדע שסיימתי כשאפעיל טיימר ואשלים את שלוש הדקות.';
+const invented = { situation: 'לא ענו לי', automatic_thoughts: 'אני לא מסוגל להתמודד עם זה', homework: [] };
+it('rebuilds an explicit first-person record even with a contradictory or empty response', () => {
+  for (const input of [invented, {}, { ...invented, evidence_for: 'wrong', emotion_ratings: { anxiety: 10 } }]) {
+    const original = structured;
+    const result = review(original, input);
+    expect(result).toEqual({
+      situation: 'NOTE-753829 ביום ראשון Alex לא ענה להודעה שלי', automatic_thoughts: 'חשבתי שהוא כועס עליי',
+      evidence_for: 'הוא בדרך כלל עונה מהר', evidence_against: 'הוא אמר שיהיה בפגישה',
+      balanced_thought: 'ייתכן שהוא עסוק', emotions: ['חרדה', 'עצב'], emotion_ratings: { anxiety: 6 },
+      homework: [{ task: 'לתרגל נשימה', duration_minutes: 3, user_committed: true, success_criteria: 'אפעיל טיימר ואשלים את שלוש הדקות' }]
+    });
+    expect(review(original, result)).toEqual(result);
+  }
+});
+it('recovers English fields from one user message and keeps a genuine zero', () => {
+  const source = "ID-84 On Sunday Alex did not reply. I thought he was angry. I felt anxiety 0 out of 10 and sadness. Evidence for: He normally answers quickly. Evidence against: He had a meeting. Balanced thought: He may be busy. I agreed to practice breathing for 3 minutes. I'll know I'm done when the timer rings.";
+  expect(thoughtReviewDraft(invented, [reply, member(source)], 'en')).toEqual({
+    situation: 'ID-84 On Sunday Alex did not reply', automatic_thoughts: 'I thought he was angry',
+    emotions: ['anxiety', 'sadness'], emotion_ratings: { anxiety: 0 }, evidence_for: 'He normally answers quickly',
+    evidence_against: 'He had a meeting', balanced_thought: 'He may be busy',
+    homework: [{ task: 'Practice breathing', duration_minutes: 3, user_committed: true, success_criteria: 'the timer rings' }]
+  });
+});
+it('does not invent commitments or conflate two different thoughts', () => {
+  expect(review(structured + ' התחרטתי.', invented).homework).toEqual([]);
+  expect(review(structured + ' חשבתי אחרת.', invented).automatic_thoughts).toBe('');
+  expect(review(structured.replace('הסכמתי', 'לא הסכמתי'), invented).homework).toEqual([]);
+  expect(review(structured.replace('6 מתוך', '13 מתוך'), invented)).not.toHaveProperty('emotion_ratings');
+  expect(review('מקרה. חשבתי שלא אצליח.', invented)).toEqual({ ...invented, automatic_thoughts: 'חשבתי שלא אצליח' });
 });

@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { toast } from '../ui/use-toast';
-import { addJournalText } from './journalPdfText';
+import { addJournalText, writeJournalPages } from './journalPdfText';
 import { sanitizeJournalRichText } from './journalRichText';
 
 import i18n from '../i18n/i18nConfig';
@@ -13,7 +13,7 @@ const exportContext = () => ({ t: i18n.t.bind(i18n), locale: i18n.resolvedLangua
 // Renders HTML to a hidden DOM node, captures via html2canvas, saves as PDF.
 // This approach supports ALL Unicode scripts and RTL languages natively.
 
-const captureAndSavePdf = async (htmlContent, filename) => {
+const captureAndSavePdf = async (htmlContent, filename, textFirst = false) => {
   const container = document.createElement('div');
   container.style.cssText = [
     'position:fixed',
@@ -30,6 +30,20 @@ const captureAndSavePdf = async (htmlContent, filename) => {
   document.body.appendChild(container);
 
   try {
+    if (textFirst) {
+      let documentPdf;
+      try {
+        documentPdf = new jsPDF({ format: 'a4', unit: 'mm', compress: true });
+        await writeJournalPages(documentPdf, container);
+      } catch {
+        // Discard any partial document before trying the visual layout.
+        documentPdf = null;
+      }
+      if (documentPdf) {
+        documentPdf.save(filename);
+        return;
+      }
+    }
     const canvas = await html2canvas(container, {
       scale: 2,
       useCORS: true,
@@ -79,7 +93,7 @@ const captureAndSavePdf = async (htmlContent, filename) => {
 export const exportThoughtRecordPdf = async (entry) => {
   const html = buildThoughtRecordHtml(entry, exportContext());
   const filename = `thought-record-${new Date(entry.created_date).toISOString().split('T')[0]}.pdf`;
-  await captureAndSavePdf(html, filename);
+  await captureAndSavePdf(html, filename, true);
 };
 
 export const exportSessionSummaryPdf = async (summary) => {

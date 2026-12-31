@@ -134,8 +134,8 @@ Deno.serve(async (req) => {
 
     return Response.json({ error: 'Missing conversation_id or message_content' }, { status: 400 });
 
-  } catch (error) {
-    console.error('Sanitization error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('Sanitization error');
+    return Response.json({ error: 'OUTPUT_SANITIZATION_FAILED' }, { status: 500 });
   }
 });

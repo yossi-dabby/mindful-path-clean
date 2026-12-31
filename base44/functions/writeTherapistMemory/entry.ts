@@ -235,12 +235,11 @@ Deno.serve(async (req) => {
 
     return Response.json({ success: true, id: created.id });
 
-  } catch (error) {
+  } catch {
     // ── Fail-safe ─────────────────────────────────────────────────────────────
     // Write failures must not propagate to the session-close caller.
     // Return a structured error; the caller discards or logs it non-blockingly.
-    const message = error instanceof Error ? error.message : String(error);
-    console.error('[writeTherapistMemory] Write failed:', message);
-    return Response.json({ success: false, error: message }, { status: 500 });
+    console.error('[writeTherapistMemory] Write failed');
+    return Response.json({ success: false, error: 'MEMORY_WRITE_FAILED' }, { status: 500 });
   }
 });

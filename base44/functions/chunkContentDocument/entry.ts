@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
       overlap_used: effective_overlap,
     });
 
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    return Response.json({ error: 'DOCUMENT_CHUNKING_FAILED' }, { status: 500 });
   }
 });

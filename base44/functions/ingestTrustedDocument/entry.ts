@@ -456,10 +456,9 @@ async function persistToAppStorage(
 
     return { persisted: true, source_record_id: storedSourceId, chunks_persisted: chunksPersisted };
 
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn('[ingestTrustedDocument] Persistence to app storage failed (non-blocking):', err);
-    return { persisted: false, source_record_id: null, chunks_persisted: 0, persistence_error: message };
+  } catch {
+    console.warn('[ingestTrustedDocument] Persistence to app storage failed (non-blocking)');
+    return { persisted: false, source_record_id: null, chunks_persisted: 0, persistence_error: 'SOURCE_STORAGE_FAILED' };
   }
 }
 
@@ -580,10 +579,9 @@ Deno.serve(async (req: Request) => {
         );
       }
       rawHtml = await response.text();
-    } catch (fetchErr: unknown) {
-      const message = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
+    } catch {
       return Response.json(
-        { success: false, error: `Fetch error: ${message}` },
+        { success: false, error: 'SOURCE_FETCH_FAILED' },
         { status: 502 },
       );
     } finally {
@@ -625,8 +623,7 @@ Deno.serve(async (req: Request) => {
       ...(htmlPersistResult ?? {}),
     });
 
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    return Response.json({ success: false, error: message }, { status: 500 });
+  } catch {
+    return Response.json({ success: false, error: 'DOCUMENT_INGESTION_FAILED' }, { status: 500 });
   }
 });

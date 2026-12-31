@@ -158,8 +158,8 @@ Deno.serve(async (req) => {
       message: `Generated ${nudges.length} proactive reminder(s)`
     });
 
-  } catch (error) {
-    console.error('Error checking proactive nudges:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('Error checking proactive nudges');
+    return Response.json({ error: 'NUDGE_CHECK_FAILED' }, { status: 500 });
   }
 });

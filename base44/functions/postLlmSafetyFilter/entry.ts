@@ -82,7 +82,6 @@ function stripForbiddenContent(text, userLanguage = 'en') {
     const isForbidden = FORBIDDEN_PATTERNS.some(pattern => pattern.test(line));
     
     if (isForbidden) {
-      console.log(`[PostLLM Filter] Blocked line: "${line.substring(0, 50)}..."`);
       return false;
     }
     
@@ -136,8 +135,8 @@ Deno.serve(async (req) => {
       filtered_length: filtered.length
     });
 
-  } catch (error) {
-    console.error('[PostLLM Filter] Error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('[PostLLM Filter] Error');
+    return Response.json({ error: 'OUTPUT_FILTER_FAILED' }, { status: 500 });
   }
 });

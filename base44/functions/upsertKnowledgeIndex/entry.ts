@@ -237,8 +237,8 @@ Deno.serve(async (req) => {
         const embedding = await generateEmbedding(chunk.text, config);
         await upsertVector(chunk, embedding, config);
         indexed_count++;
-      } catch (err) {
-        errors.push(`${chunk.chunk_id}: ${err.message}`);
+      } catch {
+        errors.push('CHUNK_INDEXING_FAILED');
       }
     }
 
@@ -252,7 +252,7 @@ Deno.serve(async (req) => {
       summary: `Indexed ${indexed_count}/${chunks.length} chunks via provider '${config.provider}'.`,
     });
 
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    return Response.json({ error: 'INDEX_UPDATE_FAILED' }, { status: 500 });
   }
 });

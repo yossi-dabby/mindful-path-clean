@@ -159,8 +159,8 @@ Deno.serve(async (req) => {
 
     try {
       deleted_count = await deleteVectorsByDocumentId(document_id, config);
-    } catch (err) {
-      errors.push(err.message);
+    } catch {
+      errors.push('INDEX_REMOVAL_FAILED');
     }
 
     return Response.json({
@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
         : `Deletion attempted for '${document_id}' with errors.`,
     });
 
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    return Response.json({ error: 'INDEX_REMOVAL_FAILED' }, { status: 500 });
   }
 });

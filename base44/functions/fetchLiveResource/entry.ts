@@ -249,7 +249,7 @@ Deno.serve(async (req) => {
       content: '',
       url: urlStr,
       domain: domain!,
-      error: isTimeout ? 'fetch_timeout' : `fetch_error:${message.slice(0, 80)}`,
+      error: isTimeout ? 'fetch_timeout' : 'fetch_error',
     });
   }
 

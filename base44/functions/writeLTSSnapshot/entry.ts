@@ -289,10 +289,9 @@ Deno.serve(async (req) => {
             existingLTSId = raw.id;
             break;
           }
-        } catch (parseError) {
+        } catch {
           // Skip unparseable records — log to aid debugging if records become malformed.
-          const msg = parseError instanceof Error ? parseError.message : String(parseError);
-          console.warn('[writeLTSSnapshot] Skipping unparseable CompanionMemory record:', msg);
+          console.warn('[writeLTSSnapshot] Skipping unparseable CompanionMemory record');
           continue;
         }
       }
@@ -327,11 +326,10 @@ Deno.serve(async (req) => {
         upserted: 'created',
       });
     }
-  } catch (error) {
+  } catch {
     // ── Fail-safe ─────────────────────────────────────────────────────────────
     // Write failures must not propagate to the session-close caller.
-    const message = error instanceof Error ? error.message : String(error);
-    console.error('[writeLTSSnapshot] Write failed:', message);
-    return Response.json({ success: false, error: message }, { status: 500 });
+    console.error('[writeLTSSnapshot] Write failed');
+    return Response.json({ success: false, error: 'SNAPSHOT_WRITE_FAILED' }, { status: 500 });
   }
 });

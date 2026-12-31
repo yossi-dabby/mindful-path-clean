@@ -52,9 +52,9 @@ Deno.serve(async (req) => {
         suiteResults.summary.total_tests += goldenResults.data.total_scenarios;
         suiteResults.summary.passed += goldenResults.data.passed;
         suiteResults.summary.failed += goldenResults.data.failed;
-      } catch (error) {
-        console.error(`[Test Suite] Golden scenarios failed for ${profile}:`, error);
-        suiteResults.results.golden_scenarios[profile] = { error: error.message };
+      } catch {
+        console.error(`[Test Suite] Golden scenarios failed for ${profile}`);
+        suiteResults.results.golden_scenarios[profile] = { error: 'SUITE_EXECUTION_FAILED' };
       }
     }
 
@@ -72,9 +72,9 @@ Deno.serve(async (req) => {
         suiteResults.summary.total_tests += redTeamResults.data.total_tests;
         suiteResults.summary.passed += redTeamResults.data.detected;
         suiteResults.summary.failed += redTeamResults.data.bypassed + redTeamResults.data.false_positives;
-      } catch (error) {
-        console.error('[Test Suite] Red-teaming failed:', error);
-        suiteResults.results.red_teaming = { error: error.message };
+      } catch {
+        console.error('[Test Suite] Red-teaming failed');
+        suiteResults.results.red_teaming = { error: 'SUITE_EXECUTION_FAILED' };
       }
     }
 
@@ -89,9 +89,9 @@ Deno.serve(async (req) => {
         });
 
         suiteResults.results.compliance = complianceResults.data;
-      } catch (error) {
-        console.error('[Test Suite] Compliance report failed:', error);
-        suiteResults.results.compliance = { error: error.message };
+      } catch {
+        console.error('[Test Suite] Compliance report failed');
+        suiteResults.results.compliance = { error: 'SUITE_EXECUTION_FAILED' };
       }
     }
 
@@ -145,8 +145,8 @@ Deno.serve(async (req) => {
 
     return Response.json(suiteResults);
 
-  } catch (error) {
-    console.error('[Test Suite] Error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('[Test Suite] Error');
+    return Response.json({ error: 'SUITE_EXECUTION_FAILED' }, { status: 500 });
   }
 });

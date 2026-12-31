@@ -134,8 +134,8 @@ Deno.serve(async (req) => {
       language: requestedLanguage,
     });
 
-  } catch (error) {
-    console.error(`[TrustedCBT:RETRIEVE:ERROR] ${error.message}`);
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('[TrustedCBT:RETRIEVE:ERROR]');
+    return Response.json({ error: 'TRUSTED_CBT_RETRIEVAL_FAILED' }, { status: 500 });
   }
 });

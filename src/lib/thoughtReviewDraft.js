@@ -145,7 +145,11 @@ export function thoughtReviewDraft(extracted, messages, locale) {
     const anchored = start && (colon && /\d/u.test(id)
       ? (' ' + words + ' ').includes(' ' + start + ' ')
       : situation.startsWith(start));
-    if ((context || anchored) && !situation.toUpperCase().includes(id)) {
+    // The extractor may translate the scene. Require the same standalone name
+    // in the member's short mixed-script introduction and the translated result.
+    const name = scene && /[א-ת]/u.test(scene) && scene.match(/(?:^| )([A-Z][a-z]{2,})(?= |$)/u)?.[1];
+    const sameName = name && !/[א-ת]/u.test(situation) && situation.split(/[^\p{L}\p{N}]+/u).includes(name);
+    if ((context || anchored || sameName) && !situation.toUpperCase().includes(id)) {
       draft.situation = id + colon + ' ' + situation;
     }
   }

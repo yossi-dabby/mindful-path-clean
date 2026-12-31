@@ -162,3 +162,13 @@ it('does not invent minutes, override multiple tasks or require a provider for a
   expect(multiple.homework.every(item => !item.user_committed)).toBe(true);
   expect(review('הסכמתי לתרגל נשימה.', wrongRecord).homework[0]).not.toHaveProperty('duration_minutes');
 });
+
+it('keeps a mixed-script reference across a translated short scene only with a matching name', () => {
+  const source = 'NOTE-4102: ליד Rowan הרגשתי עצב. ביצעתי תרגול נשימה במשך 3 דקות.';
+  const draft = situation => review(source, { situation }).situation;
+  expect(draft('Being with Rowan')).toBe('NOTE-4102: Being with Rowan');
+  expect(draft('With Rowan.')).toBe('NOTE-4102: With Rowan.');
+  expect(draft('Talking to Rowana')).toBe('Talking to Rowana');
+  expect(draft('With Max')).toBe('With Max');
+  expect(draft('NOTE-4102: Being with Rowan')).toBe('NOTE-4102: Being with Rowan');
+});

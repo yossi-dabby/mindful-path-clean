@@ -67,7 +67,7 @@ function ExcerptEditor({ owner, text }) {
       if (operation.current?.state !== 'unconfirmed') setError('');
     }}>
       <Dialog.Trigger asChild>
-        <Button type="button" size="sm" variant="ghost" className="min-h-11 text-foreground" data-testid="journal-excerpt-open">
+        <Button type="button" size="sm" variant="ghost" className="h-auto min-h-11 max-w-full whitespace-normal text-start text-foreground" data-testid="journal-excerpt-open">
           {ux(i18n.language, 'journal')}
         </Button>
       </Dialog.Trigger>

@@ -162,7 +162,7 @@ function PdfFullTextCard({ text, pageCount }) {
   );
 }
 
-export default function MessageBubble({ message, conversationId, messageIndex, agentName = 'cbt_therapist', context = 'chat', userMessage, sessionLanguage, scheduleLimits, showFeedback = false, allowJournalExcerpt = false }) {
+export default function MessageBubble({ message, conversationId, messageIndex, agentName = 'cbt_therapist', context = 'chat', userMessage, sessionLanguage, scheduleLimits, showFeedback = false, allowJournalExcerpt = false, reviewAction = null }) {
   // Stage 1 runtime-path lock:
   // Shared bubble renderer used by multiple surfaces.
   // Therapist /Chat runtime reaches this component via pages/Chat.jsx -> MessageList.jsx.
@@ -609,7 +609,10 @@ export default function MessageBubble({ message, conversationId, messageIndex, a
           }
                   </div>
                   {allowJournalExcerpt && isUser && context === 'chat' && conversationId && content?.trim() &&
-                    <JournalExcerpt key={conversationId + ':' + messageIndex} text={content} />}
+                    <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 mt-1" dir={i18n.dir()}>
+                      {reviewAction}
+                      <JournalExcerpt key={conversationId + ':' + messageIndex} text={content} />
+                    </div>}
                   </div>
       {isUser &&
       <div className="bg-primary text-primary-foreground rounded-xl h-9 w-9 flex items-center justify-center flex-shrink-0 shadow-[var(--shadow-sm)]" aria-label={t('common.you_label')}>

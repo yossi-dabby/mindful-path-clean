@@ -373,16 +373,33 @@ for (const language of ['en', 'he']) {
     const enabledChannels = page.getByTestId('notification-settings').getByRole('switch', { checked: true, disabled: false });
     await expect(enabledChannels).toHaveCount(0);
     await expect(clock).toHaveValue('09:00');
-    await clock.fill('18:35');
+    async function checkSavedTime(value: string) {
+      await expect(status).toHaveText(on + value);
+      const layout = await status.locator('bdi').evaluate(el => {
+        const time = el.getBoundingClientRect();
+        const label = el.previousElementSibling!.getBoundingClientRect();
+        const rtl = getComputedStyle(el.parentElement!).direction === 'rtl';
+        return {
+          gap: time.top >= label.bottom ? null : rtl ? label.left - time.right : time.left - label.right,
+          direction: getComputedStyle(el).direction,
+          text: el.parentElement!.textContent,
+        };
+      });
+      expect(layout.text).toBe(on + value);
+      expect(layout.direction).toBe('ltr');
+      if (layout.gap !== null) expect(layout.gap).toBeGreaterThanOrEqual(6);
+      expect((await state(page)).time).toBe(value);
+    }
     await set.click();
-    await expect(status).toHaveText(on + '18:35');
-    await clock.fill('08:30');
-    await expect(status).toHaveText(on + '18:35');
+    await checkSavedTime('09:00');
+    await clock.fill('10:15');
+    await checkSavedTime('09:00');
     await card.getByRole('button', { name: he ? 'עדכון השעה' : 'Update time' }).click();
-    await expect(status).toHaveText(on + '08:30');
+    await checkSavedTime('10:15');
     await page.reload();
-    await expect(status).toHaveText(on + '08:30');
-    await expect(clock).toHaveValue('08:30');
+    await checkSavedTime('10:15');
+    await expect(clock).toHaveValue('10:15');
+    await expect(enabledChannels).toHaveCount(0);
     await card.getByRole('button', { name: he ? 'כיבוי' : 'Turn off', exact: true }).click();
     await expect(status).toHaveText(off);
     await expect(card).not.toContainText(he ? 'השינוי נשמר' : 'Saved');

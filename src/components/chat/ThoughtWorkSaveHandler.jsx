@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card';
 import { CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 
 import { normalizeAppLocale } from '@/components/i18n/appLocale';
+import { thoughtReviewDraft } from '@/lib/thoughtReviewDraft';
 import { thoughtWorkSave } from '@/lib/thoughtWorkWrite';
 import { getRuntimeRecoveryCopy } from '@/lib/runtimeRecoveryCopy';
 
@@ -46,7 +47,7 @@ export default function ThoughtWorkSaveHandler({
     try {
       const record = await offer.preview();
       if (!active.current) return;
-      setDraft(record);
+      setDraft(thoughtReviewDraft(record, conversationMessages, normalizeAppLocale(i18n.language, 'en')));
       setStatus('review');
     } catch {
       if (!active.current) return;

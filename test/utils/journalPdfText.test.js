@@ -15,6 +15,7 @@ it('indexes only rendered journal lines, preserving language, page and reading o
   const pdf = {
     addFileToVFS: vi.fn(), addFont: vi.fn(), setFont: vi.fn(), addMetadata: vi.fn(),
     internal: { scaleFactor: 1, pageSize: { getHeight: () => 297 } },
+    getFont: () => ({ metadata: { characterToGlyph: () => 1 } }),
     getNumberOfPages: () => 2, setPage: vi.fn(), setFontSize: vi.fn(),
     getTextWidth: () => 50, text: vi.fn()
   };

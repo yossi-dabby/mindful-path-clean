@@ -9,7 +9,7 @@ import { getMessageRenderKey } from './utils/messageRenderKey';
  * Stage 1 runtime-path lock:
  * Active therapist-chat message-list renderer for pages/Chat.jsx (/Chat route).
  */
-export default function MessageList({ messages, visibleCount, conversationId, sessionLanguage }) {
+export default function MessageList({ messages, visibleCount, conversationId, sessionLanguage, reviewAction }) {
   const allRenderableMessages = messages
     .filter((m) => m && isRenderableChatRole(m.role) && (m.content || hasUserAttachment(m)));
   const visibleMessages = allRenderableMessages
@@ -22,6 +22,10 @@ export default function MessageList({ messages, visibleCount, conversationId, se
     }
     return -1;
   })();
+  // Offer a structured review of the conversation once, by the latest text message.
+  const latestText = reviewAction && visibleMessages.filter(message =>
+    message.role === 'user' && !hasUserAttachment(message) && !message.file_urls?.length &&
+    typeof message.content === 'string' && message.content.trim()).at(-1);
   const shouldRequestFeedback =
     totalAssistantCount === 1 || (totalAssistantCount > 0 && totalAssistantCount % 3 === 0);
 
@@ -42,6 +46,7 @@ export default function MessageList({ messages, visibleCount, conversationId, se
           agentName="cbt_therapist"
           context="chat"
           allowJournalExcerpt={message.role === 'user' && !hasUserAttachment(message)}
+          reviewAction={message === latestText ? reviewAction : null}
           userMessage={prevUserMessage}
           scheduleLimits={workdayLimits(arr[index - 2], prevUserMessage)}
           sessionLanguage={sessionLanguage}

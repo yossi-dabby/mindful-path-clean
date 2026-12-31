@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
+import { toast } from '../ui/use-toast';
 import { addJournalText } from './journalPdfText';
 import { sanitizeJournalRichText } from './journalRichText';
 
@@ -64,8 +65,8 @@ const captureAndSavePdf = async (htmlContent, filename) => {
     try {
       await addJournalText(pdf, container, mmPerPx);
     } catch {
-      // A missing font chunk (e.g. an offline export) must not lose the PDF.
-      // Do not log the exception: it could include private text.
+      // Preserve the readable download and disclose the limitation without logging private text.
+      toast({ title: i18n.t('journal_ui.pdf.image_only') });
     }
     pdf.save(filename);
   } finally {

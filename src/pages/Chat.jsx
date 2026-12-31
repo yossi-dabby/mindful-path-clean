@@ -467,6 +467,7 @@ export default function Chat() {
     setRiskPanelVisible(open);
   }, []);
   const reviewMenuTrigger = useRef(null);
+  const inlineReviewTrigger = useRef(null);
   const pendingReviewScope = useRef(null);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [savePromptData, setSavePromptData] = useState(null);
@@ -2928,21 +2929,6 @@ export default function Chat() {
   const canReviewThought = authenticatedUser?.id && currentConversationId && canUseChatAI && !showRiskPanel;
   const currentOffer = canReviewThought && savePromptData?.conversationId === currentConversationId &&
     savePromptData.ownerId === authenticatedUser.id;
-  function requestThoughtReview() {
-    if (!canReviewThought || offline || refreshBlocked || isRefreshingConversation) return;
-    const turns = journalConversation(messages);
-    if (!turns.some(turn => turn.role === 'user')) return;
-    const turn = messages.at(-1)?.id || messages.length;
-    const reuse = currentOffer && (savePromptData.turn === turn || savePromptData.operation.state === 'unconfirmed');
-    setSavePromptData({
-      ...(reuse ? savePromptData : {
-        ownerId: authenticatedUser.id, conversationId: currentConversationId, turn,
-        operation: newJournalWrite(), messages: turns
-      }),
-      review: true
-    });
-    setShowSavePrompt(true);
-  }
   const refreshBusyRef = useRef(refreshBlocked);
   refreshBusyRef.current = refreshBlocked;
   const getRefreshScope = () => `${currentConversationIdRef.current || ''}:${refreshSendRevisionRef.current}:${conversationSelectionRef.current}`;
@@ -2993,6 +2979,34 @@ export default function Chat() {
       if (results[1].status === 'rejected') throw new Error('Chat refresh failed');
     },
   });
+  const reviewTurns = useMemo(() => canReviewThought ? journalConversation(messages) : [], [canReviewThought, messages]);
+  const hasReviewableThought = reviewTurns.some(turn => turn.role === 'user');
+  const reviewDisabled = offline || refreshBlocked || isRefreshingConversation ||
+    (currentOffer && savePromptData.turn === (messages.at(-1)?.id || messages.length) && savePromptData.operation.entryId != null);
+
+  const requestThoughtReview = useCallback((inline = false) => {
+    if (!hasReviewableThought || reviewDisabled) return;
+    const turn = messages.at(-1)?.id || messages.length;
+    const reuse = currentOffer && (savePromptData.turn === turn || savePromptData.operation.state === 'unconfirmed');
+    setSavePromptData({
+      ...(reuse ? savePromptData : {
+        ownerId: authenticatedUser.id, conversationId: currentConversationId, turn,
+        operation: newJournalWrite(), messages: reviewTurns
+      }),
+      review: true, inline
+    });
+    setShowSavePrompt(true);
+  }, [hasReviewableThought, reviewDisabled, messages, currentOffer, savePromptData, authenticatedUser?.id, currentConversationId, reviewTurns]);
+
+  // Keep the memoized history stable while the member types in the composer.
+  const inlineReviewAction = useMemo(() => hasReviewableThought && (
+    <Button type="button" size="sm" variant="outline" ref={inlineReviewTrigger}
+      className="min-h-11 h-auto max-w-full whitespace-normal text-start"
+      data-testid="chat-review-inline" disabled={reviewDisabled}
+      onClick={() => requestThoughtReview(true)}>
+      {t('chat_stage2.review_conversation')}
+    </Button>
+  ), [hasReviewableThought, reviewDisabled, requestThoughtReview, t]);
 
   const conversationQuery = useQuery({
     queryKey: ['currentConversation', currentConversationId],
@@ -5756,10 +5770,10 @@ export default function Chat() {
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   {t(currentConversationId ? 'chat.refresh.action' : 'chat.refresh.list_action')}
                 </DropdownMenuItem>
-                {canReviewThought && journalConversation(messages).some(turn => turn.role === 'user') &&
+                {hasReviewableThought &&
                   <DropdownMenuItem data-testid="chat-review-thought"
                     onSelect={() => { pendingReviewScope.current = getRefreshScope(); }}
-                    disabled={offline || refreshBlocked || isRefreshingConversation || (currentOffer && savePromptData.turn === (messages.at(-1)?.id || messages.length) && savePromptData.operation.entryId != null)}
+                    disabled={reviewDisabled}
                     className="min-h-11 max-w-[calc(100vw-3rem)] whitespace-normal">
                     {t('chat_stage2.review_action')}
                   </DropdownMenuItem>}
@@ -5893,6 +5907,7 @@ export default function Chat() {
                 }
                 <ChatAttachmentPreview.Provider value={feedback.attachmentPreview}>
                   <MessageList
+                    reviewAction={inlineReviewAction}
                     messages={messages}
                     visibleCount={visibleCount}
                     conversationId={currentConversationId}
@@ -5942,7 +5957,7 @@ export default function Chat() {
                   <div className="max-w-3xl mx-auto">
                     <ThoughtWorkSaveHandler
                     key={savePromptData.operation.requestId}
-                    returnFocusRef={reviewMenuTrigger}
+                    returnFocusRef={savePromptData.inline ? inlineReviewTrigger : reviewMenuTrigger}
                     review={savePromptData.review}
                     operation={savePromptData.operation}
                     ownerId={authenticatedUser.id}

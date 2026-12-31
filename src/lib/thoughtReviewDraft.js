@@ -12,12 +12,35 @@ const labels = {
 };
 const valid = text => Boolean(text && text.length <= 300 && /[a-zא-ת]/iu.test(text) && !/[<>]|[:–—]|\s-\s/u.test(text));
 const literalThought = /^(?:חשבתי|i thought)\s+[^:–—-]/iu;
+const decline = /^(?:לא הסכמתי לתרגל|לא אתרגל|ביטלתי את התרגול|i (?:did not|didn['’]t) agree to practi[cs]e|i (?:will not|won['’]t|decided not to) practi[cs]e|i cancell?ed (?:the |my )?practice)(?:\s|[.,!?]|$)/iu;
+const withdrawal = /^(?:התחרטתי|חזרתי בי|i changed my mind)(?:[.!]?)$/iu;
+
+function answerBlocks(source) {
+  const blocks = [];
+  let current = '';
+  // Retain the original punctuation and whitespace between sentences. Only a
+  // new field or decision ends a prose answer, not every full stop.
+  const parts = source.split(/((?<=[.!?])\s+|[\r\n;]+)/u);
+  for (let i = 0; i < parts.length; i += 2) {
+    const part = parts[i].trim();
+    if (!part) continue;
+    const startsField = Object.values(labels).some(label => label.test(part));
+    if (current && (startsField || decline.test(part) || withdrawal.test(part) ||
+      labels.practice.test(current) || labels.feelings.test(current) || decline.test(current) || withdrawal.test(current))) {
+      blocks.push(current);
+      current = '';
+    }
+    current += (current ? parts[i - 1] : '') + part;
+  }
+  if (current) blocks.push(current);
+  return blocks.map(block => block.replace(/\.$/u, ''));
+}
 
 function singleAnswer(clauses, label) {
   const hits = clauses.filter(part => label.test(part));
   if (hits.length !== 1) return hits.length ? null : undefined;
   const answer = hits[0].replace(label, '').trim();
-  return valid(answer) ? answer : null;
+  return valid(answer) ? answer : undefined;
 }
 
 function practice(answer, criterion) {
@@ -41,7 +64,7 @@ export function thoughtReviewDraft(record, messages, locale) {
   if (typeof member.content !== 'string' || member.metadata?.attachment || member.attachment || member.file_urls?.length) return record;
   const source = member.content.trim();
   if (locale === 'en' && /[א-ת]/u.test(source)) return record;
-  const clauses = source.split(/[\r\n;]+|[.!?](?=\s|$)/u).map(part => part.trim()).filter(Boolean);
+  const clauses = answerBlocks(source);
   const answers = Object.fromEntries(Object.entries(labels).map(([key, label]) => [key, singleAnswer(clauses, label)]));
   const thoughtIndex = clauses.findIndex(part => labels.automatic_thoughts.test(part));
   const explicit = answers.automatic_thoughts && (answers.feelings || answers.evidence_for || answers.evidence_against || answers.balanced_thought);
@@ -64,8 +87,11 @@ export function thoughtReviewDraft(record, messages, locale) {
   const feelings = readFeeling(answers.feelings);
   if (feelings) Object.assign(draft, feelings);
   const task = practice(answers.practice, answers.criterion);
-  const changedMind = /(?:חזרתי בי|התחרטתי|לא אתרגל|ביטלתי|לא הסכמתי|changed my mind|won['’]t practice|decided not|cancelled|canceled)/iu.test(source);
-  if (answers.practice !== undefined && (changedMind || answers.practice === null)) draft.homework = [];
+  const agreedAt = clauses.findIndex(part => labels.practice.test(part));
+  const revoked = clauses.some((part, index) => index > agreedAt && (decline.test(part) ||
+    (agreedAt >= 0 && withdrawal.test(part) &&
+      (index === agreedAt + 1 || labels.criterion.test(clauses[index - 1])))));
+  if (revoked || answers.practice === null) draft.homework = [];
   else if (task) draft.homework = [task];
 
   // Outside a structured narrative, retain only a matching leading reference.

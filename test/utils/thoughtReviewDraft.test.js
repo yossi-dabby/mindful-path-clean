@@ -80,3 +80,30 @@ it('does not invent commitments or conflate two different thoughts', () => {
   expect(review(structured.replace('6 מתוך', '13 מתוך'), invented)).not.toHaveProperty('emotion_ratings');
   expect(review('מקרה. חשבתי שלא אצליח.', invented)).toEqual({ ...invented, automatic_thoughts: 'חשבתי שלא אצליח' });
 });
+
+it('preserves all sentences in labelled answers up to the next field', () => {
+  const source = 'Situation: My friend cancelled lunch. We had made plans. Automatic thought: Nobody cares about me. I will always be alone. Evidence for: I waited. She did not call. Evidence against: She was ill. She texted later. Balanced thought: This is disappointing. We can reschedule.';
+  const result = thoughtReviewDraft({ ...invented, automatic_thoughts: 'Nobody cares about me. I will always be alone' }, [member(source)], 'en');
+  expect(result).toMatchObject({
+    situation: 'My friend cancelled lunch. We had made plans',
+    automatic_thoughts: 'Nobody cares about me. I will always be alone',
+    evidence_for: 'I waited. She did not call', evidence_against: 'She was ill. She texted later',
+    balanced_thought: 'This is disappointing. We can reschedule'
+  });
+  const multi = review(structured.replace('עליי.', 'עליי. אולי טעיתי?').replace('בפגישה.', 'בפגישה.\nהוא יחזור בערב.'));
+  expect(multi.automatic_thoughts).toBe('חשבתי שהוא כועס עליי. אולי טעיתי?');
+  expect(multi.evidence_against).toBe('הוא אמר שיהיה בפגישה.\nהוא יחזור בערב');
+});
+
+it('separates unrelated cancellations from an explicit withdrawal of practice', () => {
+  const task = 'I agreed to practice breathing for 3 minutes.';
+  const en = text => thoughtReviewDraft({ ...invented, homework: [{ task: 'from provider' }] }, [member(text)], 'en').homework;
+  expect(en('Situation: My friend cancelled lunch. ' + task)).toMatchObject([{ task: 'Practice breathing', duration_minutes: 3 }]);
+  expect(en(task + ' I cancelled lunch.')).toMatchObject([{ task: 'Practice breathing' }]);
+  expect(en(task + ' I changed my mind.')).toEqual([]);
+  expect(en(task + ' I decided not to practice.')).toEqual([]);
+  expect(en('I did not agree to practice breathing.')).toEqual([]);
+  expect(review(structured.replace('הוא אמר שיהיה בפגישה', 'ביטלתי את הפגישה')).homework).toMatchObject([{ duration_minutes: 3 }]);
+  expect(review(structured + ' ביטלתי את התרגול.').homework).toEqual([]);
+  expect(review(structured.replace('הסכמתי', 'לא הסכמתי'), { ...invented, homework: [{ task: 'לתרגל נשימה' }] }).homework).toEqual([]);
+});

@@ -42,12 +42,23 @@ function safeLegacyReturnTo(search) {
   return byLowerPath.get(raw.toLowerCase()) || null;
 }
 
-function legacyAppRedirect(res, path, search) {
+// Use a browser preference only for a plain entry link. An explicit language
+// wins, and a legacy login carrying a return path stays on its existing route.
+function prefersHebrew(header) {
+  const first = String(header || '').split(',')[0].trim();
+  const match = /^he(?:-IL)?(?:\s*;\s*q=([01](?:\.\d{1,3})?))?$/i.exec(first);
+  const quality = Number(match?.[1] ?? 1);
+  return Boolean(match) && quality > 0 && quality <= 1;
+}
+
+function legacyAppRedirect(res, path, search, acceptLanguage) {
   const lower = path.toLowerCase();
   // Shareable public sign-in link. The private provider callback remains on
   // app.mindful-path.me. Only a supported language may enter the public page.
-  if (lower === '/signin') {
-    const lang = getLegalCopy(search.get('lang')).language;
+  const requested = search.get('lang') ?? (prefersHebrew(acceptLanguage) ? 'he' : 'en');
+  const plainLogin = lower === '/login' && [...search.keys()].every(key => key === 'lang');
+  if (lower === '/signin' || (plainLogin && getLegalCopy(requested).language === 'he')) {
+    const lang = getLegalCopy(requested).language;
     return redirect(res, 302, discoveryUrl('/app', lang), privateHeaders);
   }
   if (lower === '/reset-password') {
@@ -107,6 +118,6 @@ export function handlePublicDomainMigration(req, res) {
   // Known legacy account/app entry points on the apex and www use temporary,
   // fixed-destination redirects, not public indexable redirects. Never route a
   // callback or API request across hosts.
-  if (host !== INFO_HOST && legacyAppRedirect(res, path, url.searchParams)) return true;
+  if (host !== INFO_HOST && legacyAppRedirect(res, path, url.searchParams, req.headers['accept-language'])) return true;
   return reply(res, 404);
 }

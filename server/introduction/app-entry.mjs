@@ -7,9 +7,9 @@ const entryCopy = {
     access: 'The personal space is by invitation. Sign in with the account that received your invitation.',
   },
   he: {
-    signInHelp: 'התחברו עם החשבון שאליו נשלחה ההזמנה. גם אם מסך הכניסה באנגלית, האפליקציה תיפתח בעברית.',
-    title: 'המרחב שלכם ב־Mindful Path',
-    lead: 'עקבו אחרי מצב הרוח, כתבו ביומן מחשבות או בחרו תרגיל מודרך. אפשר להכיר את האפליקציה בסיור פתוח לכולם.',
+    signInHelp: 'השתמשו בחשבון שאליו נשלחה ההזמנה. מסך ההזדהות עשוי להופיע באנגלית. אחרי הכניסה תיפתח האפליקציה בעברית.',
+    title: 'כניסה ל־Mindful Path',
+    lead: 'היכנסו ליומן, למטרות ולתרגולים שלכם. אפשר גם לצאת לסיור בלי להתחבר.',
     access: 'הכניסה למרחב האישי היא למוזמנים בלבד.',
   },
   es: {
@@ -48,6 +48,18 @@ export function getEntryCopy(lang) {
   return Object.hasOwn(entryCopy, lang) ? entryCopy[lang] : entryCopy.en;
 }
 
+// Plain, publisher-owned text only. Credentials and recovery stay on the private host.
+export const HEBREW_SIGN_IN_GUIDE = `
+  <details class="entry-guide">
+    <summary>עזרה במסך הכניסה באנגלית</summary>
+    <ol>
+      <li>בשדה <bdi lang="en" dir="ltr">Email</bdi> הקלידו את כתובת הדוא״ל שקיבלה את ההזמנה.</li>
+      <li>בשדה <bdi lang="en" dir="ltr">Password</bdi> הקלידו את הסיסמה ובחרו <bdi lang="en" dir="ltr">Sign in</bdi> כדי להיכנס.</li>
+    </ol>
+    <p>שכחתם את הסיסמה? בחרו <bdi lang="en" dir="ltr">Forgot password?</bdi> ובקשו קישור לדוא״ל. לחזרה למסך הכניסה בחרו <bdi lang="en" dir="ltr">Back to sign in</bdi>.</p>
+    <p>אם אין לכם גישה, ודאו שפתחתם את ההזמנה בחשבון הנכון. אין לשלוח סיסמה או קוד אימות לתמיכה.</p>
+  </details>`;
+
 export const ENTRY_CSS = `
 .entry .hero-copy{padding-block:10px}
 .entry h1{font-size:clamp(36px,4vw,59px);line-height:1.12;text-wrap:balance}
@@ -55,6 +67,12 @@ export const ENTRY_CSS = `
 .entry-access{display:flex;align-items:flex-start;gap:10px;margin:20px 0 0;max-width:56ch;font-size:15px;color:var(--deep)}
 .entry-access svg{flex:none;margin-block-start:2px}
 .entry-help{margin:8px 0 0;max-width:56ch;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+.entry-guide{max-width:52ch;margin-block:6px 0;color:var(--deep);font-size:16px;line-height:1.6}
+.entry-guide summary{padding-block:12px;cursor:pointer;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.entry-guide summary:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.entry-guide ol{margin:12px 0 0;padding-inline-start:1.4em}
+.entry-guide p,.entry-guide li{margin:0 0 10px}
+.entry-guide bdi{font-weight:650;white-space:nowrap}
 .entry-policies{display:flex;flex-wrap:wrap;gap:0 22px}
 .entry-policies a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}
 .entry .entry-policies+.hero-buttons{margin-top:8px}

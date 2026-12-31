@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '../../utils';
 import { cn } from "@/lib/utils";
-import { Home, MessageCircle, BookOpen, Route, Settings, Wrench } from 'lucide-react';
+import { Home, MessageCircle, BookOpen, Route, Settings, Users, Wrench } from 'lucide-react';
 import NotificationBell from '../notifications/NotificationBell';
 import { useTranslation } from 'react-i18next';
 import { AppWordmark, GrowingShieldMark } from '@/components/brand/AppBrand';
@@ -23,6 +23,7 @@ export default function Sidebar({ currentPageName, supportAction = null }) {
 
 
   const secondaryItems = [
+  { name: t('sidebar.community.name'), icon: Users, path: 'Community' },
   { name: t('sidebar.settings.name'), icon: Settings, path: 'Settings' }];
 
 

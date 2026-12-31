@@ -23,3 +23,15 @@ it.each(INFORMATION_LANGUAGES)('shows localized help, policies and a single priv
   window.close();
   expect(renderPublicInformation('/start', lang)).toContain(help);
 });
+
+it.each(INFORMATION_LANGUAGES)('only explains the English provider labels on the Hebrew entry page (%s)', lang => {
+  const { window } = new JSDOM(renderPublicInformation('/app', lang));
+  const guide = window.document.querySelector('details.entry-guide');
+  if (lang === 'he') {
+    expect(guide.querySelector('summary').textContent).toContain('עזרה');
+    expect([...guide.querySelectorAll('bdi[lang=en][dir=ltr]')].map(node => node.textContent))
+      .toEqual(['Email', 'Password', 'Sign in', 'Forgot password?', 'Back to sign in']);
+    expect(guide.querySelector('a, form, input, button')).toBeNull();
+  } else expect(guide).toBeNull();
+  window.close();
+});

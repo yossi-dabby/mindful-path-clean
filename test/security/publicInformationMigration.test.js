@@ -187,6 +187,30 @@ describe('phase 7C — guarded public host migration', () => {
     }
   });
 
+  it('localizes plain Hebrew login links while preserving the legacy private flow', async () => {
+    for (const host of [apex, www]) {
+      for (const [path, language, dest] of [
+        ['/login?lang=he', 'en-US', apexOrigin + '/app?lang=he'],
+        ['/login?lang=he-IL', 'en-US', apexOrigin + '/app?lang=he'],
+        ['/login', 'he-IL,he;q=0.9,en;q=0.8', apexOrigin + '/app?lang=he'],
+        ['/signin', 'he', apexOrigin + '/app?lang=he'],
+        ['/signin?lang=fr', 'he', apexOrigin + '/app?lang=fr'],
+        ['/login?lang=en', 'he', 'https://' + app + '/login'],
+        ['/login', 'he;q=0', 'https://' + app + '/login'],
+        ['/login?lang=he&returnTo=/Journal', 'he', 'https://' + app + '/login?returnTo=%2FJournal'],
+        ['/login?lang=he&code=fixture', 'he', 'https://' + app + '/login'],
+        ['/login?lang=he&from_url=/Home', 'he', 'https://' + app + '/login?returnTo=%2FHome'],
+      ]) {
+        const r = await send('final', host, path, { headers: { 'Accept-Language': language } });
+        expect(r.status).toBe(302);
+        expect(r.headers.location).toBe(dest + '#');
+        expect(r.headers['cache-control']).toBe('no-store');
+        expect(r.headers['referrer-policy']).toBe('no-referrer');
+        expect(r.headers['set-cookie']).toBeUndefined();
+      }
+    }
+  });
+
   it('keeps app entry anonymous and separate from account actions on every host', async () => {
     const path = '/app?lang=he';
     const clean = await send('final', apex, path);

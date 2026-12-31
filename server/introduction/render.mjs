@@ -1,6 +1,6 @@
 const appUrl = lang => 'https://app.mindful-path.me/signin?lang=' + encodeURIComponent(lang);
 import { PREMIUM_CSS, premiumExampleTitle } from './premium-example.mjs';
-import { getEntryCopy, ENTRY_CSS } from './app-entry.mjs';
+import { getEntryCopy, ENTRY_CSS, HEBREW_SIGN_IN_GUIDE } from './app-entry.mjs';
 import { practiceIntro, practiceCatalogue, PRACTICE_CSS } from './practice.mjs';
 import { FILM_CSS, homeFilms, hasIntroFilm } from './film.mjs';
 import { practiceCopy } from './practice-copy.mjs';
@@ -141,6 +141,7 @@ function appEntry(c, lang, commerce, offer, copy) {
         <p class="lede">${esc(entry.lead)}</p>
         <p class="entry-access">${icon('shield')}<span>${esc(entry.access)}</span></p>
         <p class="entry-help">${esc(entry.signInHelp)}</p>
+        ${lang === 'he' ? HEBREW_SIGN_IN_GUIDE : ''}
         <div class="entry-policies">
           <a class="inline-link" href="${pathFor('/privacy', lang)}">${esc(copy.common.privacy)}</a>
           <a class="inline-link" href="${pathFor('/terms', lang)}">${esc(copy.common.terms)}</a>

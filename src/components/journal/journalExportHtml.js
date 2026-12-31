@@ -1,7 +1,7 @@
 import { journalLabels } from '../i18n/journalUiTranslations';
 import { journalQuestions } from './journalQuestions';
 import { serverInstant } from '../../lib/serverTime.js';
-import { journalNumberOrNull } from './journalPresentation';
+import { journalAnxiety, journalNumberOrNull } from './journalPresentation';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 const plain = (value) => String(value ?? '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
@@ -28,11 +28,12 @@ export function buildThoughtRecordHtml(entry, context) {
   const { t, locale } = context;
   const prompts = journalQuestions(entry, locale);
   const before = journalNumberOrNull(entry.emotion_intensity), after = journalNumberOrNull(entry.outcome_emotion_intensity);
+  const anxiety = journalAnxiety(entry);
   const emotions = journalLabels(entry.emotions, locale).join(', ');
   const initial = before === null ? '' : t('journal_ui.pdf.initial_intensity', { value: before });
   const outcome = after === null ? '' : t('journal_ui.pdf.after_intensity', { value: after }) + (before !== null && before > after ? ` (${t('journal_ui.pdf.reduced', { count: before - after })})` : '');
   const homework = entry.homework_tasks?.length ? `<section style="margin-bottom:18px;">${title(t('journal_ui.cards.homework'))}${entry.homework_tasks.map((task, index) => `<div style="margin-bottom:8px;">
-    <div dir="auto" style="font-size:13px;font-weight:bold;color:#373737;">${index + 1}. ${escape(task.task)}</div>
+    <div dir="auto" style="font-size:13px;font-weight:bold;color:#373737;">${index + 1}. ${escape(typeof task === 'string' ? task : task.task)}</div>
     ${task.duration_minutes ? `<div style="font-size:11px;color:#595959;">${escape(t('journal_ui.cards.duration', { count: task.duration_minutes }))}</div>` : ''}
     ${task.success_criteria ? `<div dir="auto" style="font-size:11px;color:#595959;">${escape(t('journal_ui.cards.success', { text: task.success_criteria }))}</div>` : ''}
   </div>`).join('')}</section>` : '';
@@ -40,7 +41,7 @@ export function buildThoughtRecordHtml(entry, context) {
     serverInstant(entry.created_date).toLocaleString(locale, { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [
       section(prompts?.situation || t('journal_ui.form.situation_label'), plain(entry.situation)),
       section(prompts?.automatic_thoughts || t('journal_ui.cards.automatic_thoughts'), plain(entry.automatic_thoughts)),
-      section(t('journal_ui.form.emotions_label'), [emotions, initial].filter(Boolean).join(' | ')),
+      section(t('journal_ui.form.emotions_label'), [emotions, anxiety === null ? '' : t('journal_ui.cards.anxiety_rating', { value: anxiety }), initial].filter(Boolean).join(' | ')),
       section(t('journal_ui.cards.thinking_patterns'), journalLabels(entry.cognitive_distortions, locale, 'distortions').join(', ')),
       section(prompts?.evidence_for || t('journal_ui.cards.evidence_for'), plain(entry.evidence_for)),
       section(prompts?.evidence_against || t('journal_ui.cards.evidence_against'), plain(entry.evidence_against)),

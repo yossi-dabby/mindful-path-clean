@@ -14,7 +14,11 @@ const fields = [
   ['balanced_thought', 'cards.balanced_thought']
 ];
 const text = value => typeof value === 'string' ? value : '';
-const taskTitle = task => text(typeof task === 'string' ? task : task?.task);
+const taskFields = task => ({
+  title: text(typeof task === 'string' ? task : task?.task),
+  duration: Number.isFinite(task?.duration_minutes) && task.duration_minutes > 0 ? task.duration_minutes : '',
+  success: text(task?.success_criteria)
+});
 
 export default function ThoughtRecordReview({ draft, locked, saving, failed, onSave, onCancel, onEdit }) {
   const { t, i18n } = useTranslation();
@@ -22,24 +26,27 @@ export default function ThoughtRecordReview({ draft, locked, saving, failed, onS
     ...Object.fromEntries(fields.map(([key]) => [key, text(draft[key])])),
     emotions: journalLabels(draft.emotions, i18n.language).join(', '),
     anxiety: Number.isFinite(draft.emotion_ratings?.anxiety) ? draft.emotion_ratings.anxiety : '',
-    tasks: [...(Array.isArray(draft.homework) ? draft.homework.map(taskTitle) : []), '']
+    tasks: [...(Array.isArray(draft.homework) ? draft.homework.map(taskFields) : []), taskFields()]
   }));
   function change(key, value) {
     onEdit();
     setValues(previous => ({ ...previous, [key]: value }));
   }
+  function changeTask(index, field, value) {
+    change('tasks', values.tasks.map((item, i) => i === index ? { ...item, [field]: value } : item));
+  }
   function submit(event) {
     event.preventDefault();
     if (saving || !values.situation.trim()) return;
     const { emotions, anxiety, tasks, ...record } = values;
-    const homework = tasks.map((title, index) => {
+    const homework = tasks.map(({ title, duration, success }, index) => {
       const task = title.trim();
       if (!task) return null;
       const source = draft.homework?.[index];
-      if (typeof source === 'string') return task;
+      if (typeof source === 'string' && duration === '' && !success.trim()) return task;
       const item = { task };
-      if (Number.isFinite(source?.duration_minutes)) item.duration_minutes = source.duration_minutes;
-      if (text(source?.success_criteria)) item.success_criteria = source.success_criteria;
+      if (duration !== '') item.duration_minutes = Number(duration);
+      if (success.trim()) item.success_criteria = success.trim();
       if (typeof source?.user_committed === 'boolean') item.user_committed = source.user_committed;
       return item;
     }).filter(Boolean);
@@ -63,16 +70,27 @@ export default function ThoughtRecordReview({ draft, locked, saving, failed, onS
           <Input type="number" min="0" max="10" name="anxiety" value={values.anxiety}
             onChange={e => change('anxiety', e.target.value)} className="mt-1 min-h-11 text-base" />
         </label>
-        {values.tasks.map((title, index) => {
-          const source = draft.homework?.[index];
-          return <label key={index} className="block text-sm font-medium">
-            {t('journal_ui.cards.homework')} {index + 1}
-            <Textarea rows={2} name={'task-' + index} dir="auto" value={title} className="mt-1 min-h-16 text-base"
-              onChange={e => change('tasks', values.tasks.map((v, i) => i === index ? e.target.value : v))} />
-            {title.trim() && Number.isFinite(source?.duration_minutes) && <span className="block">{t('journal_ui.cards.duration', { count: source.duration_minutes })}</span>}
-            {title.trim() && text(source?.success_criteria) && <span className="block">{t('journal_ui.cards.success', { text: source.success_criteria })}</span>}
-          </label>;
-        })}
+        {values.tasks.map(({ title, duration, success }, index) => (
+          <div key={index} className="min-w-0 space-y-2 rounded-xl border p-3 text-sm font-medium">
+            <label className="block">
+              {t('journal_ui.cards.homework')} {index + 1}
+              <Textarea rows={2} name={'task-' + index} dir="auto" value={title} className="mt-1 min-h-16 text-base"
+                onChange={e => changeTask(index, 'title', e.target.value)} />
+            </label>
+            {title.trim() && <>
+              <label className="block">
+                {t('journal_ui.form.task_minutes')}
+                <Input type="number" min="0.01" step="any" name={'duration-' + index} value={duration}
+                  onChange={e => changeTask(index, 'duration', e.target.value)} className="mt-1 min-h-11 text-base" />
+              </label>
+              <label className="block">
+                {t('journal_ui.form.task_success')}
+                <Textarea rows={2} name={'success-' + index} dir="auto" value={success}
+                  onChange={e => changeTask(index, 'success', e.target.value)} className="mt-1 min-h-16 text-base" />
+              </label>
+            </>}
+          </div>
+        ))}
       </fieldset>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" data-testid="thought-confirm" disabled={saving || !values.situation.trim()} className="min-h-11 h-auto whitespace-normal">

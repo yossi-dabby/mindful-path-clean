@@ -54,6 +54,9 @@ Extract the following fields (use null if not found):
 - balanced_thought: The alternative, balanced thought developed
 - homework: Array of homework tasks (each with: task, duration_minutes, success_criteria, user_committed boolean)
 
+Preserve each practice the user explicitly chose, its stated duration in minutes and the user's own success criterion.
+Do not substitute a suggested practice for the user's choice. Leave missing duration and criteria null.
+Use only the user's explicit anxiety score, including zero. Do not infer it from a general intensity score.
 If homework was discussed but user declined or didn't commit, set user_committed: false.
 If no homework was discussed at all, return empty array.`,
       response_json_schema: {

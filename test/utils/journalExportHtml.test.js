@@ -46,3 +46,32 @@ it('renders Hebrew and custom labels as text even when the translator ignores de
   expect(html).toContain('חשיבה שלי');
   expect(html).not.toContain('taxonomy.');
 });
+
+it.each(languages)('separates anxiety from overall intensity in %s', language => {
+  const c = context(language);
+  for (const value of [0, 6, 10]) {
+    const html = buildThoughtRecordHtml({
+      ...entry, emotions: ['Anxious', 'Sad', 'Fearful', 'מתח קל ליד Alex'],
+      emotion_ratings: { anxiety: value },
+      homework_tasks: [{ task: 'הפסקה', duration_minutes: 3, success_criteria: 'הטיימר צלצל' }]
+    }, c);
+    expect(html).toContain(c.t('journal_ui.cards.anxiety_rating', { value }));
+    expect(html).toContain('מתח קל ליד Alex');
+    expect(html).toContain(c.t('journal_ui.cards.duration', { count: 3 }));
+    expect(html).toContain('הטיימר צלצל');
+    expect(html).not.toContain(c.t('journal_ui.pdf.initial_intensity', { value: 5 }));
+    expect(html).not.toContain('journal_ui.');
+  }
+  expect(buildThoughtRecordHtml(entry, c)).not.toContain(c.t('journal_ui.cards.anxiety_rating', { value: 0 }));
+});
+
+it('keeps legacy practice text alongside structured tasks in the Hebrew export', () => {
+  const html = buildThoughtRecordHtml({
+    ...entry, homework_tasks: ['נשימה <רגועה> & הפסקה', { task: 'הליכה', duration_minutes: 3, success_criteria: 'הטיימר צלצל' }]
+  }, context('he'));
+  expect(html).toContain('1. נשימה &lt;רגועה&gt; &amp; הפסקה');
+  expect(html).not.toContain('<רגועה>');
+  expect(html).toContain('2. הליכה');
+  expect(html).toContain('משך: 3 דקות');
+  expect(html).toContain('מדד הצלחה: הטיימר צלצל');
+});

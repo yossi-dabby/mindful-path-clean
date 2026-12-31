@@ -121,8 +121,8 @@ Deno.serve(async (req) => {
 
     return Response.json(report);
 
-  } catch (error) {
-    console.error('[Compliance Report] Error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('[Compliance Report] Error');
+    return Response.json({ error: 'REPORT_GENERATION_FAILED' }, { status: 500 });
   }
 });

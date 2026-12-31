@@ -165,8 +165,7 @@ Deno.serve(async (req: Request) => {
       approved_entry: approvedEntry,
     });
 
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    return Response.json({ success: false, error: message }, { status: 500 });
+  } catch {
+    return Response.json({ success: false, error: 'SOURCE_VALIDATION_FAILED' }, { status: 500 });
   }
 });

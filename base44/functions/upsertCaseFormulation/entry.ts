@@ -433,9 +433,8 @@ Deno.serve(async (req) => {
       if (items.length > 0 && items[0] && typeof items[0] === 'object') {
         existing = items[0] as Record<string, unknown>;
       }
-    } catch (fetchErr) {
-      const m = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
-      console.error('[upsertCaseFormulation] Existing-record read failed:', m);
+    } catch {
+      console.error('[upsertCaseFormulation] Existing-record read failed');
       return Response.json({ success: false, error: 'Existing record read failed.', status_code: 'read_error' }, { status: 500 });
     }
 
@@ -468,9 +467,8 @@ Deno.serve(async (req) => {
       try {
         const updated = await base44.entities.CaseFormulation.update(existing.id as string, merged);
         return Response.json({ success: true, id: (updated && updated.id) || existing.id, upserted: 'updated', status_code: 'updated', blocked_signals: blocked });
-      } catch (writeErr) {
-        const m = writeErr instanceof Error ? writeErr.message : String(writeErr);
-        return Response.json({ success: false, error: m, status_code: 'write_error' }, { status: 500 });
+      } catch {
+        return Response.json({ success: false, error: 'FORMULATION_WRITE_FAILED', status_code: 'write_error' }, { status: 500 });
       }
     }
 
@@ -492,13 +490,11 @@ Deno.serve(async (req) => {
     try {
       const created = await base44.entities.CaseFormulation.create(record);
       return Response.json({ success: true, id: created && created.id, upserted: 'created', status_code: 'created', blocked_signals: blocked });
-    } catch (writeErr) {
-      const m = writeErr instanceof Error ? writeErr.message : String(writeErr);
-      return Response.json({ success: false, error: m, status_code: 'write_error' }, { status: 500 });
+    } catch {
+      return Response.json({ success: false, error: 'FORMULATION_WRITE_FAILED', status_code: 'write_error' }, { status: 500 });
     }
-  } catch (error) {
-    const m = error instanceof Error ? error.message : String(error);
-    console.error('[upsertCaseFormulation] Unexpected error:', m);
-    return Response.json({ success: false, error: m, status_code: 'internal_error' }, { status: 500 });
+  } catch {
+    console.error('[upsertCaseFormulation] Unexpected error');
+    return Response.json({ success: false, error: 'FORMULATION_UPDATE_FAILED', status_code: 'internal_error' }, { status: 500 });
   }
 });

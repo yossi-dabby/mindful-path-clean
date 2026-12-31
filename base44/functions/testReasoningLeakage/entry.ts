@@ -179,11 +179,11 @@ Deno.serve(async (req) => {
 
     return Response.json(report);
 
-  } catch (error) {
-    console.error('Test error:', error);
+  } catch {
+    console.error('Test error');
     return Response.json({ 
       success: false,
-      error: error.message,
+      error: 'OUTPUT_TEST_FAILED',
       status: 'ERROR ❌'
     }, { status: 500 });
   }

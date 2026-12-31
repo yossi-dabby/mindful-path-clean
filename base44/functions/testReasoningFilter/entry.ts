@@ -119,8 +119,8 @@ Deno.serve(async (req) => {
       results
     });
 
-  } catch (error) {
-    console.error('Test error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('Test error');
+    return Response.json({ error: 'FILTER_TEST_FAILED' }, { status: 500 });
   }
 });

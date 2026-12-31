@@ -294,8 +294,8 @@ async function processRecord(etype, record, dry_run, config) {
     try {
       await embedAndUpsertChunk(chunk, config);
       indexed++;
-    } catch (err) {
-      errors.push(`${chunk.chunk_id}: ${err.message}`);
+    } catch {
+      errors.push('CHUNK_INDEXING_FAILED');
     }
   }
 
@@ -397,12 +397,12 @@ Deno.serve(async (req) => {
       let records = [];
       try {
         records = await fetchEntityRecords(base44, etype, effective_batch_size, offset) || [];
-      } catch (err) {
+      } catch {
         record_results.push({
           entity_type: etype,
           record_id: null,
           status: 'error',
-          reason: `Failed to fetch records: ${err.message}`,
+          reason: 'RECORD_FETCH_FAILED',
         });
         error_count++;
         continue;
@@ -421,8 +421,8 @@ Deno.serve(async (req) => {
           } else {
             error_count++;
           }
-        } catch (err) {
-          record_results.push({ entity_type: etype, record_id: record.id, status: 'error', reason: err.message });
+        } catch {
+          record_results.push({ entity_type: etype, record_id: record.id, status: 'error', reason: 'RECORD_INDEXING_FAILED' });
           error_count++;
         }
       }
@@ -444,7 +444,7 @@ Deno.serve(async (req) => {
         : `Backfill complete: ${indexed_count} indexed, ${skipped_count} skipped, ${error_count} errors out of ${total_records_fetched} records.`,
     });
 
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    return Response.json({ error: 'INDEX_BACKFILL_FAILED' }, { status: 500 });
   }
 });

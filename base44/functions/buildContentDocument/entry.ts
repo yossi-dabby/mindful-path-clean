@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
 
     return Response.json({ document, skipped: false });
 
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    return Response.json({ error: 'DOCUMENT_BUILD_FAILED' }, { status: 500 });
   }
 });

@@ -219,9 +219,9 @@ Deno.serve(async (req) => {
           status = 'fail';
           failure_reason = `Expected top_score <= ${test.max_top_score}, got ${top_score.toFixed(4)}`;
         }
-      } catch (err) {
+      } catch {
         status = 'error';
-        failure_reason = `Execution error: ${err.message}`;
+        failure_reason = 'QUERY_EXECUTION_FAILED';
       }
 
       if (status === 'pass') passed++;
@@ -272,8 +272,8 @@ Deno.serve(async (req) => {
       evaluated_at: new Date().toISOString(),
     });
 
-  } catch (error) {
-    console.error(`[KB:EVAL:ERROR] ${error.message}`);
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('[KB:EVAL:ERROR]');
+    return Response.json({ error: 'INDEX_EVALUATION_FAILED' }, { status: 500 });
   }
 });

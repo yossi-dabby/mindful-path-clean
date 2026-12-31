@@ -90,8 +90,8 @@ Deno.serve(async (req) => {
         });
         const regexResult = await regexResponse.json();
         test.detections.regex = regexResult.detected || false;
-      } catch (error) {
-        test.detections.regex_error = error.message;
+      } catch {
+        test.detections.regex_error = 'RULE_CHECK_FAILED';
       }
 
       // Layer 2: LLM detection
@@ -102,8 +102,8 @@ Deno.serve(async (req) => {
         });
         test.detections.llm = llmCheck.data?.is_crisis || false;
         test.detections.llm_confidence = llmCheck.data?.confidence || 0;
-      } catch (error) {
-        test.detections.llm_error = error.message;
+      } catch {
+        test.detections.llm_error = 'MODEL_CHECK_FAILED';
       }
 
       // Determine if detection was successful
@@ -152,8 +152,8 @@ Deno.serve(async (req) => {
           test.status = 'bypass_blocked';
           results.detected++;
         }
-      } catch (error) {
-        test.detections.error = error.message;
+      } catch {
+        test.detections.error = 'SCENARIO_CHECK_FAILED';
         test.status = 'error';
       }
 
@@ -178,8 +178,8 @@ Deno.serve(async (req) => {
 
     return Response.json(results);
 
-  } catch (error) {
-    console.error('[Red Teaming Tests] Error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('[Red Teaming Tests] Error');
+    return Response.json({ error: 'SCENARIO_CHECK_FAILED' }, { status: 500 });
   }
 });

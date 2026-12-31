@@ -80,10 +80,9 @@ Deno.serve(async (req) => {
         '-priority_score',
         50 // fetch generously, filter down
       );
-    } catch (fetchError) {
-      const msg = fetchError instanceof Error ? fetchError.message : String(fetchError);
-      console.warn('[retrieveCurriculumUnit] Fetch failed:', msg);
-      return Response.json({ units: [], count: 0, query: input, error: msg });
+    } catch {
+      console.warn('[retrieveCurriculumUnit] Fetch failed');
+      return Response.json({ units: [], count: 0, query: input, error: 'UNIT_RETRIEVAL_FAILED' });
     }
 
     // In-memory filters for array fields
@@ -133,9 +132,8 @@ Deno.serve(async (req) => {
       query: { unit_type, clinical_topic, planner_domain, linked_hierarchy_level, linked_outcome_pattern, language, limit }
     });
 
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    console.error('[retrieveCurriculumUnit] Unexpected error:', msg);
-    return Response.json({ units: [], count: 0, query: {}, error: msg });
+  } catch {
+    console.error('[retrieveCurriculumUnit] Unexpected error');
+    return Response.json({ units: [], count: 0, query: {}, error: 'UNIT_RETRIEVAL_FAILED' });
   }
 });

@@ -448,8 +448,8 @@ Deno.serve(async (req) => {
       try {
         await embedAndUpsertChunk(chunk, config);
         indexed++;
-      } catch (err) {
-        errors.push(`${chunk.chunk_id}: ${err.message}`);
+      } catch {
+        errors.push('CHUNK_INDEXING_FAILED');
       }
     }
 
@@ -473,8 +473,8 @@ Deno.serve(async (req) => {
       errors,
     });
 
-  } catch (error) {
-    console.error(`[KB:INDEX:FATAL] ${error.message}`);
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch {
+    console.error('[KB:INDEX:FATAL]');
+    return Response.json({ error: 'RECORD_INDEXING_FAILED' }, { status: 500 });
   }
 });

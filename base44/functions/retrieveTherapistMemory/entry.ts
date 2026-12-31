@@ -143,10 +143,9 @@ Deno.serve(async (req) => {
         '-created_date',
         FETCH_LIMIT,
       );
-    } catch (fetchError) {
+    } catch {
       // Fail-open: entity fetch error — return empty memories
-      const message = fetchError instanceof Error ? fetchError.message : String(fetchError);
-      console.warn('[retrieveTherapistMemory] Fetch failed, returning empty context:', message);
+      console.warn('[retrieveTherapistMemory] Fetch failed, returning empty context');
       return Response.json({
         memories: [],
         count: 0,
@@ -197,15 +196,14 @@ Deno.serve(async (req) => {
       source: SOURCE,
     });
 
-  } catch (error) {
+  } catch {
     // ── Fail-open: any unexpected error must not block session start ───────────
-    const message = error instanceof Error ? error.message : String(error);
-    console.error('[retrieveTherapistMemory] Unexpected error:', message);
+    console.error('[retrieveTherapistMemory] Unexpected error');
     return Response.json({
       memories: [],
       count: 0,
       source: SOURCE,
-      error: `Memory retrieval failed: ${message}`,
+      error: 'Memory retrieval unavailable — session starting with empty context.',
     });
   }
 });

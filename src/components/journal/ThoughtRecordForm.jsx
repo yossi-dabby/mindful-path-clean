@@ -257,6 +257,7 @@ export default function ThoughtRecordForm({ slot, recovered, userId, entry, temp
     onSuccess: (data, submittedData) => {
       clearSavedJournalDraft(draftLease, draftKey, submittedData, writeOperation.requestId);
       emitInvalidation([['thoughtJournals']]);
+      emitInvalidation([['linkedJournalEntries']]);
       emitInvalidation([['memberActivity']]);
       if (!mountedRef.current) return;
       isSavingRef.current = false;
@@ -287,6 +288,7 @@ export default function ThoughtRecordForm({ slot, recovered, userId, entry, temp
     onSettled: () => {
       // Refresh after a submitted write even if the user dismissed the form.
       queryClient.invalidateQueries({ queryKey: ['thoughtJournals'] });
+      queryClient.invalidateQueries({ queryKey: ['linkedJournalEntries'] });
       queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
     }
   });
@@ -909,7 +911,7 @@ Provide:
               )}
 
               {/* Link to Goal */}
-              {goals.length > 0 && (
+              {(goals.length > 0 || formData.linked_goal_id) && (
                 <div>
                   <label className="text-sm font-medium text-foreground mb-2 block flex items-center gap-2">
                     <Link2 className="w-4 h-4" />
@@ -921,6 +923,8 @@ Provide:
                     onValueChange={(value) => setFormData({ ...formData, linked_goal_id: value === 'none' ? null : value })}
                     options={[
                       { value: 'none', label: t('journal_ui.form.no_goal') },
+                      ...(formData.linked_goal_id && !goals.some(goal => goal.id === formData.linked_goal_id)
+                        ? [{ value: formData.linked_goal_id, label: t('journal_ui.form.previous_goal') }] : []),
                       ...goals.map((goal) => ({ value: goal.id, label: goal.title }))
                     ]}
                     placeholder={t('journal_ui.form.no_goal')}

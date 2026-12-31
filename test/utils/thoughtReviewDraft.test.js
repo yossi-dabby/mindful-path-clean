@@ -107,3 +107,58 @@ it('separates unrelated cancellations from an explicit withdrawal of practice', 
   expect(review(structured + ' ביטלתי את התרגול.').homework).toEqual([]);
   expect(review(structured.replace('הסכמתי', 'לא הסכמתי'), { ...invented, homework: [{ task: 'לתרגל נשימה' }] }).homework).toEqual([]);
 });
+
+const completedMessage = 'NOTE-87125: ליד Alex הרגשתי חרדה 6 מתוך 10. המחשבה המאוזנת היא שאפשר להתמודד בהדרגה, וביצעתי נשימה מאוזנת במשך 3 דקות.';
+const wrongTask = { task: 'נשימה מאוזנת', duration_minutes: 3, user_committed: true };
+const wrongRecord = { situation: 'להיות ליד Alex.', homework: [wrongTask] };
+
+it('keeps the reference and completed action even if the model inferred a new commitment', () => {
+  const draft = review(completedMessage, wrongRecord);
+  expect(draft.situation).toBe('NOTE-87125: להיות ליד Alex.');
+  expect(draft.automatic_thoughts).toBeUndefined();
+  expect(draft.homework).toEqual([{ ...wrongTask, user_committed: false, completed: true }]);
+  expect(review(completedMessage, draft)).toEqual(draft);
+  expect(wrongTask.user_committed).toBe(true);
+  expect(review(completedMessage, { situation: 'אירוע שונה לגמרי' }).situation).toBe('אירוע שונה לגמרי');
+});
+
+it.each([
+  'הוצע לי לתרגל נשימה מאוזנת במשך 3 דקות.',
+  'אני מתכוון לתרגל נשימה מאוזנת במשך 3 דקות.',
+  'לא ביצעתי נשימה מאוזנת במשך 3 דקות.',
+  'האם התחייבתי לתרגל נשימה במשך 3 דקות?',
+  'אם התחייבתי לתרגל נשימה במשך 3 דקות, מה לעשות?',
+  'I was offered breathing for 3 minutes.', 'I did not practice breathing for 3 minutes.',
+  'I will practice breathing if I can for 3 minutes.', 'I practiced breathing for 3 minutes?',
+])('does not assume a decision or completion for %s', source => {
+  expect(review(source, { ...wrongRecord, homework: [{ ...wrongTask, completed: true }] }).homework)
+    .toEqual([{ ...wrongTask, user_committed: false }]);
+});
+
+it('keeps suggestions editable but unconfirmed for assistant text, attachments, other locales and ambiguous turns', () => {
+  const turn = member('התחייבתי לתרגל נשימה במשך 3 דקות.');
+  for (const turns of [[reply], [{ ...turn, attachment: {} }], [turn, member('התחרטתי.')], [member('הצעה'), { ...turn, role: 'assistant' }]]) {
+    expect(thoughtReviewDraft(wrongRecord, turns, 'he').homework).toEqual([{ ...wrongTask, user_committed: false }]);
+  }
+  expect(thoughtReviewDraft(wrongRecord, [member('Proposition')], 'fr').homework[0].user_committed).toBe(false);
+});
+
+it('distinguishes an explicit decision from a completed action without mixing the two', () => {
+  expect(review('התחייבתי לתרגל נשימה במשך 4 דקות.', wrongRecord).homework)
+    .toEqual([{ task: 'לתרגל נשימה', duration_minutes: 4, user_committed: true, success_criteria: null }]);
+  expect(thoughtReviewDraft(wrongRecord, [member('I practiced breathing for 5 minutes.')], 'en').homework)
+    .toEqual([{ task: 'breathing', duration_minutes: 5, user_committed: false, completed: true }]);
+  expect(review('תרגלתי נשימה במשך 4 דקות. הסכמתי לתרגל הליכה במשך 5 דקות.', wrongRecord).homework[0].user_committed).toBe(false);
+  expect(review('התחייבתי לתרגל הליכה במשך 3 דקות. התחרטתי.', wrongRecord).homework).toEqual([]);
+});
+
+it('does not invent minutes, override multiple tasks or require a provider for a short labelled scene', () => {
+  const source = 'NOTE-8300: בחדר עם Alex הרגשתי שמחה. כבר ביצעתי תרגול נשימה.';
+  const result = review(source, {});
+  expect(result.situation).toBe('NOTE-8300: בחדר עם Alex');
+  expect(result.homework).toEqual([{ task: 'תרגול נשימה', completed: true, user_committed: false }]);
+  const multiple = review(source, { situation: 'בחדר עם Alex', homework: [wrongTask, { task: 'הליכה' }] });
+  expect(multiple.homework.map(item => item.task)).toEqual(['נשימה מאוזנת', 'הליכה']);
+  expect(multiple.homework.every(item => !item.user_committed)).toBe(true);
+  expect(review('הסכמתי לתרגל נשימה.', wrongRecord).homework[0]).not.toHaveProperty('duration_minutes');
+});

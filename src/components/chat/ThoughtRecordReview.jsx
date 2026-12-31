@@ -1,3 +1,4 @@
+import { practiceStatus } from '../journal/journalPresentation';
 import { journalLabels } from '../i18n/journalUiTranslations';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +17,7 @@ const fields = [
 const text = value => typeof value === 'string' ? value : '';
 const taskFields = task => ({
   title: text(typeof task === 'string' ? task : task?.task),
+  status: practiceStatus(task) || 'unconfirmed',
   duration: Number.isFinite(task?.duration_minutes) && task.duration_minutes > 0 ? task.duration_minutes : '',
   success: text(task?.success_criteria)
 });
@@ -37,21 +39,27 @@ export default function ThoughtRecordReview({ messages, draft, locked, saving, f
     setValues(previous => ({ ...previous, [key]: value }));
   }
   function changeTask(index, field, value) {
-    change('tasks', values.tasks.map((item, i) => i === index ? { ...item, [field]: value } : item));
+    change('tasks', values.tasks.map((item, i) => {
+      if (i !== index) return item;
+      // A different task needs its own decision, even if the old one was done.
+      if (field === 'title' && value.trim() !== item.title.trim()) return { ...item, title: value, status: 'unconfirmed' };
+      return { ...item, [field]: value };
+    }));
   }
   function submit(event) {
     event.preventDefault();
     if (saving || !values.situation.trim()) return;
     const { emotions, anxiety, tasks, ...record } = values;
-    const homework = tasks.map(({ title, duration, success }, index) => {
+    const homework = tasks.map(({ title, duration, success, status }, index) => {
       const task = title.trim();
       if (!task) return null;
       const source = draft.homework?.[index];
-      if (typeof source === 'string' && duration === '' && !success.trim()) return task;
+      if (typeof source === 'string' && status === 'unconfirmed' && duration === '' && !success.trim()) return task;
       const item = { task };
       if (duration !== '') item.duration_minutes = Number(duration);
       if (success.trim()) item.success_criteria = success.trim();
-      if (typeof source?.user_committed === 'boolean') item.user_committed = source.user_committed;
+      item.user_committed = status === 'committed';
+      if (status === 'completed') item.completed = true;
       return item;
     }).filter(Boolean);
     onSave({
@@ -80,7 +88,7 @@ export default function ThoughtRecordReview({ messages, draft, locked, saving, f
           <Input type="number" min="0" max="10" name="anxiety" value={values.anxiety}
             onChange={e => change('anxiety', e.target.value)} className="mt-1 min-h-11 text-base" />
         </label>
-        {values.tasks.map(({ title, duration, success }, index) => (
+        {values.tasks.map(({ title, duration, success, status }, index) => (
           <div key={index} className="min-w-0 space-y-2 rounded-xl border p-3 text-sm font-medium">
             <label className="block">
               {t('journal_ui.cards.homework')} {index + 1}
@@ -88,6 +96,16 @@ export default function ThoughtRecordReview({ messages, draft, locked, saving, f
                 onChange={e => changeTask(index, 'title', e.target.value)} />
             </label>
             {title.trim() && <>
+              <label className="block text-sm font-medium">
+                {t('journal_ui.form.practice_status')}
+                <select name={'practice-status-' + index} value={status}
+                  className="mt-1 block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base"
+                  onChange={e => changeTask(index, 'status', e.target.value)}>
+                  <option value="unconfirmed">{t('journal_ui.cards.unconfirmed')}</option>
+                  <option value="committed">{t('journal_ui.cards.committed')}</option>
+                  <option value="completed">{t('journal_ui.cards.completed')}</option>
+                </select>
+              </label>
               <label className="block">
                 {t('journal_ui.form.task_minutes')}
                 <Input type="number" min="0.01" step="any" name={'duration-' + index} value={duration}

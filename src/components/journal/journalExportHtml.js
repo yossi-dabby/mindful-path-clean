@@ -1,7 +1,7 @@
 import { journalLabels } from '../i18n/journalUiTranslations';
 import { journalQuestions } from './journalQuestions';
 import { serverInstant } from '../../lib/serverTime.js';
-import { journalAnxiety, journalNumberOrNull } from './journalPresentation';
+import { journalAnxiety, journalNumberOrNull, practiceStatus } from './journalPresentation';
 
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 const plain = (value) => String(value ?? '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
@@ -37,6 +37,7 @@ export function buildThoughtRecordHtml(entry, context) {
   const outcome = after === null ? '' : t('journal_ui.pdf.after_intensity', { value: after }) + (before !== null && before > after ? ` (${t('journal_ui.pdf.reduced', { count: before - after })})` : '');
   const homework = entry.homework_tasks?.length ? `<section style="margin-bottom:18px;">${title(t('journal_ui.cards.homework'))}${entry.homework_tasks.map((task, index) => `<div style="margin-bottom:8px;">
     <div dir="auto" style="font-size:13px;font-weight:bold;color:#373737;">${index + 1}. ${escape(typeof task === 'string' ? task : task.task)}</div>
+    ${practiceStatus(task) ? `<div style="font-size:11px;">${escape(t('journal_ui.cards.' + practiceStatus(task)))}</div>` : ''}
     ${task.duration_minutes ? `<div style="font-size:11px;color:#595959;">${escape(t('journal_ui.cards.duration', { count: task.duration_minutes }))}</div>` : ''}
     ${task.success_criteria ? `<div dir="auto" style="font-size:11px;color:#595959;">${escape(t('journal_ui.cards.success', { text: task.success_criteria }))}</div>` : ''}
   </div>`).join('')}</section>` : '';

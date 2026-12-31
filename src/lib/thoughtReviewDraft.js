@@ -7,7 +7,7 @@ const labels = {
   evidence_against: /^(?:נגד(?: המחשבה)?|נגדה|ראיה סותרת|ראיות סותרות|ראיות נגד(?: המחשבה)?|evidence against(?: the thought)?|contradicting evidence)\s*[:–—-]\s*/iu,
   balanced_thought: /^(?:מחשבה מאוזנת|מחשבה חלופית|balanced thought|alternative thought)\s*[:–—-]\s*/iu,
   feelings: /^(?:הרגשתי|i felt)\s+/iu,
-  practice: /^(?:הסכמתי לתרגל|i agreed to practi[cs]e)\s+/iu,
+  practice: /^(?:(?:הסכמתי|התחייבתי) לתרגל|i (?:agreed to|will) practi[cs]e)\s+/iu,
   criterion: /^(?:אדע שסיימתי כש|i(?:’ll|'ll| will) know (?:i(?:’m|'m| am) done|i(?:’ve|'ve| have) finished) when )/iu,
 };
 const valid = text => Boolean(text && text.length <= 300 && /[a-zא-ת]/iu.test(text) && !/[<>]|[:–—]|\s-\s/u.test(text));
@@ -43,11 +43,41 @@ function singleAnswer(clauses, label) {
   return valid(answer) ? answer : undefined;
 }
 
-function practice(answer, criterion) {
-  const match = answer?.match(/^(.+?)\s+(?:במשך|למשך|for)\s+(\d{1,3})\s+(?:דקות|minutes?)$/iu);
-  if (!match || !Number(match[2]) || !valid(match[1])) return null;
-  const task = /^[א-ת]/u.test(answer) ? 'לתרגל ' + match[1] : 'Practice ' + match[1];
-  return { task, duration_minutes: Number(match[2]), user_committed: true, success_criteria: criterion || null };
+// A model suggestion is never evidence of the member's decision. Only a
+// literal single action or the member's selection in review can set a flag.
+function unconfirmed(record) {
+  if (!Array.isArray(record?.homework)) return record;
+  const homework = record.homework.map(item => {
+    if (!item || typeof item !== 'object') return item;
+    const task = { ...item, user_committed: false };
+    delete task.completed;
+    return task;
+  });
+  return { ...record, homework };
+}
+
+const performed = /^(?:ו?(?:כבר )?(?:ביצעתי|תרגלתי|השלמתי)\s+|(?:and )?i (?:already )?(?:did|completed|practi[cs]ed)\s+)/iu;
+
+function practice(answer, criterion, done = false) {
+  if (!answer) return null;
+  const timed = answer.match(/^(.+?)\s+(?:במשך|למשך|for)\s+(\d{1,3})\s+(?:דקות|minutes?)$/iu);
+  const name = timed ? timed[1] : answer;
+  if (!valid(name) || /[0-9?!,;.]|(?:^|\s)(?:אם|אולי|אבל|לא|במשך|למשך|if|maybe|but|not|for)(?:\s|$)/iu.test(name)) return null;
+  if (timed && !Number(timed[2])) return null;
+  const duration = timed ? { duration_minutes: Number(timed[2]) } : {};
+  if (done) return { task: name, ...duration, completed: true, user_committed: false };
+  const task = /^[א-ת]/u.test(answer) ? 'לתרגל ' + name : 'Practice ' + name;
+  return { task, ...duration, user_committed: true, success_criteria: criterion || null };
+}
+
+function completedPractice(source) {
+  const actions = source.split(/[.,;!\n]+/u).map(part => part.trim()).filter(part => performed.test(part));
+  if (actions.length !== 1) return null;
+  const answer = actions[0].replace(performed, '');
+  // "I did ..." alone can describe ordinary activities unrelated to practice.
+  if (!/^(?:ו?(?:כבר )?תרגלתי|(?:and )?i (?:already )?practi[cs]ed)\s/iu.test(actions[0]) &&
+      !/(?:^|\s)(?:תרגול|תרגיל|נשימה|נשימות|מדיטציה|הרפיה|breathing|practice|exercise|meditation)(?:\s|$)/iu.test(answer)) return null;
+  return practice(answer, null, true);
 }
 
 function readFeeling(answer) {
@@ -56,7 +86,8 @@ function readFeeling(answer) {
   return { emotions: [match[1], match[3]].filter(Boolean), emotion_ratings: { anxiety: Number(match[2]) } };
 }
 
-export function thoughtReviewDraft(record, messages, locale) {
+export function thoughtReviewDraft(extracted, messages, locale) {
+  const record = unconfirmed(extracted);
   if (!['he', 'en'].includes(locale) || !Array.isArray(messages)) return record;
   const members = messages.filter(turn => turn?.role === 'user');
   if (members.length !== 1) return record;
@@ -64,14 +95,20 @@ export function thoughtReviewDraft(record, messages, locale) {
   if (typeof member.content !== 'string' || member.metadata?.attachment || member.attachment || member.file_urls?.length) return record;
   const source = member.content.trim();
   if (locale === 'en' && /[א-ת]/u.test(source)) return record;
-  const clauses = answerBlocks(source);
+  const reference = source.match(/^([A-Z]{2,8}(?:[-_][A-Za-z0-9]{1,12}|\d{2,10}))(:?)\s+(?=[\p{L}])/u);
+  const body = reference ? source.slice(reference[0].length) : source;
+  const clauses = answerBlocks(body);
   const answers = Object.fromEntries(Object.entries(labels).map(([key, label]) => [key, singleAnswer(clauses, label)]));
   const thoughtIndex = clauses.findIndex(part => labels.automatic_thoughts.test(part));
   const explicit = answers.automatic_thoughts && (answers.feelings || answers.evidence_for || answers.evidence_against || answers.balanced_thought);
   const first = clauses[0];
-  const context = answers.situation || (explicit && thoughtIndex === 1 && valid(first) &&
-    !Object.values(labels).some(label => label.test(first)) ? first : '');
-  if (!record?.situation?.trim() && !(explicit && context)) return record;
+  // A short scene before "I felt" can also anchor a labelled free-text note.
+  const scene = reference?.[2] && /\d/u.test(reference[1]) &&
+    body.match(/^([\p{L}]+(?: [\p{L}]+){1,7}) (?:הרגשתי|I felt)\s/iu)?.[1];
+  const narrative = explicit && thoughtIndex === 1 && valid(first) &&
+    !Object.values(labels).some(label => label.test(first));
+  const context = answers.situation || (narrative ? first : '') || (!record?.situation?.trim() && scene);
+  if (!record?.situation?.trim() && !(explicit && context) && !scene) return record;
 
   const draft = { ...record };
   if (context) draft.situation = context;
@@ -87,18 +124,30 @@ export function thoughtReviewDraft(record, messages, locale) {
   const feelings = readFeeling(answers.feelings);
   if (feelings) Object.assign(draft, feelings);
   const task = practice(answers.practice, answers.criterion);
+  const done = completedPractice(body);
   const agreedAt = clauses.findIndex(part => labels.practice.test(part));
   const revoked = clauses.some((part, index) => index > agreedAt && (decline.test(part) ||
     (agreedAt >= 0 && withdrawal.test(part) &&
       (index === agreedAt + 1 || labels.criterion.test(clauses[index - 1])))));
   if (revoked || answers.practice === null) draft.homework = [];
-  else if (task) draft.homework = [task];
+  else if ((draft.homework?.length || 0) <= 1) {
+    if (task && !done) draft.homework = [task];
+    if (done && agreedAt < 0) draft.homework = [done];
+  }
 
-  // Outside a structured narrative, retain only a matching leading reference.
-  const prefix = source.match(/^([A-Z]{2,8}(?:[-_][A-Za-z0-9]{1,12}|\d{2,10})?)\s+([א-ת]+\s+[א-ת]+)(?=\s|[.,!?]|$)/u);
-  if (prefix && draft.situation.trimStart().startsWith(prefix[2]) &&
-      !draft.situation.toUpperCase().includes(prefix[1].toUpperCase())) {
-    draft.situation = prefix[1] + ' ' + draft.situation.trimStart();
+  // Preserve a leading reference when the situation is grounded in this turn.
+  // A colon may precede a mixed-script location inside a paraphrased situation.
+  if (reference && draft.situation?.trim()) {
+    const [, id, colon] = reference;
+    const start = body.match(/^[\p{L}]+\s+[\p{L}]+(?=\s|[.,!?]|$)/u)?.[0];
+    const situation = draft.situation.trim();
+    const words = situation.split(/[\s.,!?]+/u).join(' ');
+    const anchored = start && (colon && /\d/u.test(id)
+      ? (' ' + words + ' ').includes(' ' + start + ' ')
+      : situation.startsWith(start));
+    if ((context || anchored) && !situation.toUpperCase().includes(id)) {
+      draft.situation = id + colon + ' ' + situation;
+    }
   }
   return draft;
 }

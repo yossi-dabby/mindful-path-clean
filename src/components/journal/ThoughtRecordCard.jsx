@@ -77,13 +77,17 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
     // retains its actions and error message for a retry.
     onSuccess: (_data, id) => {
       emitInvalidation([['thoughtJournals']]);
+      emitInvalidation([['linkedJournalEntries']]);
       emitInvalidation([['memberActivity']]);
       queryClient.invalidateQueries({ queryKey: ['memberActivity'] });
       queryClient.setQueriesData({ queryKey: ['thoughtJournals'] }, (old = []) =>
         Array.isArray(old) ? old.filter((journal) => journal.id !== id) : old
       );
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['thoughtJournals'] })
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['thoughtJournals'] }),
+      queryClient.invalidateQueries({ queryKey: ['linkedJournalEntries'] }),
+    ])
   });
 
   const beforeIntensity = journalNumberOrNull(entry.emotion_intensity);

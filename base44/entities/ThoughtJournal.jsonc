@@ -2,6 +2,10 @@
   "name": "ThoughtJournal",
   "type": "object",
   "properties": {
+    "linked_goal_id": {
+      "type": "string",
+      "description": "Optional reference to a goal selected by the journal owner."
+    },
     "template_id": {
       "type": "string",
       "description": "Reference to the template used"

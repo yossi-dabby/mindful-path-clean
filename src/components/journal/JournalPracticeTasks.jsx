@@ -1,3 +1,4 @@
+import { practiceStatus } from './journalPresentation';
 import { useTranslation } from 'react-i18next';
 
 export default function JournalPracticeTasks({ tasks }) {
@@ -12,6 +13,7 @@ export default function JournalPracticeTasks({ tasks }) {
       <ul className="space-y-3">{items.map((task, index) => (
         <li key={index} className="border-s-2 border-primary/35 ps-3 text-sm text-foreground [overflow-wrap:anywhere]">
           <p className="font-semibold">{typeof task === 'string' ? task : task.task}</p>
+          {practiceStatus(task) && <p className="text-xs">{t('journal_ui.cards.' + practiceStatus(task))}</p>}
           {task.duration_minutes > 0 && <p className="mt-1 text-xs">{t('journal_ui.cards.duration', { count: task.duration_minutes })}</p>}
           {task.success_criteria && <p className="text-xs">{t('journal_ui.cards.success', { text: task.success_criteria })}</p>}
         </li>

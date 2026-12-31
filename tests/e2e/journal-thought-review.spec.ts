@@ -71,6 +71,7 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   await review.locator('[name=emotions]').fill('anxious, חרדה, Sad, עצב, פחד, מתח קל ליד Alex');
   const duration = review.locator('[name=duration-0]');
   await expect(duration).toHaveValue('3');
+  await expect(review.locator('[name=practice-status-0]')).toHaveValue('committed');
   await expect(review.locator('[name=success-0]')).toHaveValue(task.success_criteria);
   await duration.fill('-1');
   await review.getByTestId('thought-confirm').click();
@@ -152,6 +153,7 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   await advance();
   await advance();
   await expect(form).toContainText(revised.success_criteria);
+  await expect(form).toContainText('התחייבתי לתרגל');
   await expect(form).toContainText('4 דקות');
   await expect(form.getByRole('button', { name: copy.form.outcome_intensity, exact: true })).toHaveText(copy.form.unrated);
   await advance();
@@ -170,4 +172,36 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   expect(entry.emotion_intensity).toBeUndefined();
   expect(entry.outcome_emotion_intensity).toBeUndefined();
   expect(entry.homework_tasks).toEqual([revised]);
+});
+
+test('past practice is preserved through duration edits and does not carry over to another task', async ({ page }) => {
+  const { prepareChatStage2, openStage2Conversation } = await import('../helpers/chatStage2');
+  const state = await prepareChatStage2(page, { language: 'he', width: 320 });
+  state.conversation.messages[0].content = 'NOTE-7281: ליד Alex הרגשתי חרדה, וביצעתי נשימה מאוזנת במשך 3 דקות.';
+  await page.route('**/functions/extractThoughtWorkData', route => route.fulfill({ json: { success: true, data: {
+    situation: 'להיות ליד Alex.', homework: [{ task: 'נשימה מאוזנת', duration_minutes: 3, user_committed: true }]
+  } } }));
+  await openStage2Conversation(page, 320);
+  await page.getByTestId('chat-refresh-menu').click();
+  await page.getByTestId('chat-review-thought').click();
+  const panel = page.getByTestId('thought-review');
+  const status = panel.locator('[name=practice-status-0]');
+  await expect(panel.locator('[name=situation]')).toHaveValue('NOTE-7281: להיות ליד Alex.');
+  await expect(status).toHaveAccessibleName('מצב התרגול');
+  await expect(status).toHaveValue('completed');
+  await panel.locator('[name=duration-0]').fill('4');
+  await expect(status).toHaveValue('completed');
+  await panel.locator('[name=task-1]').fill('הליכה');
+  const extra = panel.locator('[name=practice-status-1]');
+  await expect(extra).toHaveValue('unconfirmed');
+  await extra.selectOption('committed');
+  await panel.locator('[name=task-1]').fill('הרפיה');
+  await expect(extra).toHaveValue('unconfirmed');
+  expect(state.db.ThoughtJournal).toHaveLength(0);
+  await panel.getByTestId('thought-confirm').click();
+  await expect.poll(() => state.db.ThoughtJournal.length).toBe(1);
+  expect(state.db.ThoughtJournal[0].homework_tasks).toEqual([
+    { task: 'נשימה מאוזנת', duration_minutes: 4, completed: true, user_committed: false },
+    { task: 'הרפיה', user_committed: false }
+  ]);
 });

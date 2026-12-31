@@ -84,3 +84,15 @@ it('uses the Hebrew reading order after an initial name or reference, leaving En
     expect(html).toMatch(/<div dir="auto"[^>]*>Alex called me on Sunday<\/div>/);
   }
 });
+
+it.each(languages)('exports the reviewed practice status in %s and leaves legacy tasks unlabelled', language => {
+  const c = context(language);
+  const record = flags => buildThoughtRecordHtml({ ...entry, homework_tasks: [{ task: 'QA', ...flags }] }, c);
+  const statuses = { completed: { completed: true, user_committed: false }, committed: { user_committed: true }, unconfirmed: { user_committed: false } };
+  for (const [key, flags] of Object.entries(statuses)) {
+    const label = c.t('journal_ui.cards.' + key);
+    expect(label).not.toContain('journal_ui.');
+    expect(record(flags)).toContain(label);
+    expect(record({})).not.toContain(label);
+  }
+});

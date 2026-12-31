@@ -1,24 +1,71 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { prepareJournalStage4, journalCopy, assertPathWidth } from '../helpers/journalStage4';
 
-test('review a practice and reopen the edited Hebrew record without inventing an intensity', async ({ page }) => {
+test('review a practice and reopen the edited Hebrew record without inventing an intensity', async ({ page }, info) => {
   test.setTimeout(125000);
   const state = await prepareJournalStage4(page, { language: 'he', populated: false });
   const copy = journalCopy('he');
   const task = { task: 'תרגול נשימה', duration_minutes: 3, success_criteria: 'להשלים שלוש דקות', user_committed: true };
-  await page.route('**/functions/extractThoughtWorkData', route => route.fulfill({ json: { success: true, data: {
-    situation: 'ביום ראשון Alex לא ענה', automatic_thoughts: 'חשבתי שהוא כועס', emotions: ['anxious', 'עצב'],
-    emotion_ratings: { anxiety: 6 }, balanced_thought: 'אולי הוא עסוק', homework: [task]
-  } } }));
+  const marker = 'MPQA-7612';
+  const message = marker + ' ביום ראשון Alex לא ענה להודעה שלי. חשבתי שהוא כועס עליי. הרגשתי חרדה 6 מתוך 10 וגם עצב. בעד המחשבה — הוא בדרך כלל עונה מהר. נגדה — הוא אמר שיהיה בפגישה.\nמחשבה מאוזנת — ייתכן שהוא עסוק. הסכמתי לתרגל נשימה במשך 3 דקות. אדע שסיימתי כשאפעיל טיימר ואשלים את שלוש הדקות.';
+  const fields = {
+    situation: 'ביום ראשון Alex לא ענה', automatic_thoughts: 'חשבתי שהוא כועס',
+    evidence_for: 'הוא בדרך כלל עונה מהר', evidence_against: 'הוא אמר שיהיה בפגישה',
+    balanced_thought: 'אולי הוא עסוק'
+  };
+  // Exercise the real guided chat UI. Only the network responses are synthetic.
+  const now = new Date().toISOString();
+  const conversation = { id: 'qa-cora', agent_name: 'cbt_therapist', created_date: now, updated_date: now,
+    metadata: { language: 'he', intent: 'thought_work' }, messages: [] as object[] };
+  const sent: string[] = [];
+  await page.route(/\/agents\/conversations(?:[/?]|$)/, async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() === 'POST' && path.endsWith('/messages')) {
+      const content = req.postDataJSON().content;
+      sent.push(content);
+      const user = { id: 'user-' + sent.length, role: 'user', content, created_date: now };
+      conversation.messages.push(user, { id: 'reply-' + sent.length, role: 'assistant',
+        content: !content.includes('MPQA') ? 'אפשר להתחיל במה שקרה ולבדוק מה חשבת באותו רגע.' : 'אפשר לעבור על הרשומה יחד.',
+        status: 'completed', created_date: now, metadata: { status: 'completed', completed: true } });
+      return route.fulfill({ json: user });
+    }
+    if (req.method() === 'POST' || path.endsWith('/qa-cora')) return route.fulfill({ json: conversation });
+    return route.fulfill({ json: [] });
+  });
+  const extracts: any[] = [];
+  await page.route('**/functions/extractThoughtWorkData', route => {
+    extracts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { success: true, data: {
+      // The provider omitted the leading reference and returned a blank supporting argument.
+      ...fields, evidence_for: '', emotions: ['anxious', 'עצב'], emotion_ratings: { anxiety: 6 }, homework: [task]
+    } } });
+  });
   await page.goto('/Journal');
   await page.getByTestId('journal-with-cora').click();
-  await expect(page).toHaveURL(/Chat\?intent=thought_work/);
-  await page.evaluate(async () => {
-    const fixture = await import('/tests/fixtures/chat-stage2-preview.jsx');
-    fixture.renderStage2Fixture('save');
-  });
-  await page.getByTestId('chat-thought-save').getByRole('button').first().click();
+  await expect(page.getByRole('log')).toContainText('אפשר להתחיל במה שקרה ולבדוק מה חשבת באותו רגע.', { timeout: 35000 });
+  const open = page.getByTestId('chat-review-inline');
+  await expect(open).toHaveCount(0);
+  await page.getByTestId('therapist-chat-input').fill(message);
+  await page.getByTestId('therapist-chat-send').click();
+  await expect(page.getByRole('log')).toContainText('אפשר לעבור על הרשומה יחד.', { timeout: 45000 });
+  await expect(open).toHaveAccessibleName(/רשומה מובנית ליומן מהשיחה/);
+  await expect(page.getByTestId('journal-excerpt-open')).toHaveAccessibleName(/ההודעה בלבד כפתק/);
+  expect(extracts).toHaveLength(0);
+  await open.click();
   const review = page.getByTestId('thought-review');
+  for (const [key, value] of Object.entries({ ...fields, situation: marker + ' ' + fields.situation, anxiety: '6', emotions: 'חרדה, עצב',
+    'task-0': task.task, 'duration-0': '3', 'success-0': task.success_criteria })) {
+    await expect(review.locator('[name=' + key + ']')).toHaveValue(value);
+  }
+  expect(sent.filter(text => text.includes('MPQA'))).toHaveLength(1);
+  expect(extracts[0].locale).toBe('he');
+  expect(extracts[0].conversation_messages.filter((m: any) => m.role === 'user')).toEqual([{ role: 'user', content: message }]);
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  expect(state.db.ThoughtJournal).toHaveLength(0);
+  await open.click();
   await expect(review.locator('[name=anxiety]')).toHaveValue('6');
   await review.locator('[name=emotions]').fill('anxious, חרדה, Sad, עצב, פחד, מתח קל ליד Alex');
   const duration = review.locator('[name=duration-0]');
@@ -28,13 +75,20 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   await review.getByTestId('thought-confirm').click();
   expect(state.db.ThoughtJournal).toHaveLength(0);
   const revised = { ...task, duration_minutes: 4, success_criteria: 'הטיימר צלצל אחרי ארבע דקות' };
-  await review.locator('[name=situation]').fill('ביום ראשון Alex לא ענה, נערך לפני אישור');
+  await expect(review.locator('[name=evidence_for]')).toHaveValue(fields.evidence_for);
+  const situation = review.locator('[name=situation]');
+  await situation.fill((await situation.inputValue()) + ', נערך לפני אישור 🌱');
   await duration.fill('4');
   await review.locator('[name=success-0]').fill(revised.success_criteria);
   await review.getByTestId('thought-confirm').click();
   await expect.poll(() => state.db.ThoughtJournal.length).toBe(1);
+  await expect(review.getByRole('status')).toBeVisible();
+  await expect(open).toBeDisabled();
   await page.goto('/Journal');
+  await page.reload();
   const card = page.getByTestId('journal-entry-card');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(marker);
   await expect(card).toContainText('חרדה 6 מתוך 10');
   await expect(card).not.toContainText('מתח קל ליד Alex');
   await card.getByRole('button', { name: copy.cards.show_full }).click();
@@ -42,6 +96,34 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   await expect(card).toContainText(revised.success_criteria);
   await assertPathWidth(page);
   const more = card.getByRole('button', { name: 'עוד פעולות' });
+  // Neither an offline font chunk nor an image-only download may pass this test.
+  await page.route(/DejaVuSans/, route => route.abort());
+  const download = page.waitForEvent('download');
+  if (await more.isVisible()) {
+    await more.click();
+    await page.getByRole('menuitem', { name: copy.common.export_pdf }).click();
+  } else {
+    await card.getByRole('button', { name: copy.common.export_pdf }).click();
+  }
+  const path = info.outputPath('journal.pdf');
+  await (await download).saveAs(path);
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdf = await getDocument({ data: new Uint8Array(await readFile(path)), isEvalSupported: false }).promise;
+  try {
+    const lines: string[] = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const { items } = await (await pdf.getPage(i)).getTextContent();
+      for (const item of items) if ('str' in item) lines.push(item.str);
+    }
+    const text = lines.join(' ').replace(/\s+/g, ' ');
+    expect(text).toContain(marker + ' ' + fields.situation + ', נערך לפני אישור');
+    for (const term of [fields.evidence_for, fields.evidence_against, 'Alex', 'חרדה 6 מתוך 10', 'מתח קל ליד Alex', 'נשימה', '4 דקות', revised.success_criteria]) {
+      expect(text).toContain(term);
+    }
+    expect(text).not.toContain('5/10');
+  } finally {
+    await pdf.destroy();
+  }
   if (await more.isVisible()) {
     await more.click();
     await page.getByRole('menuitem', { name: /^עריכת/ }).click();
@@ -67,7 +149,13 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   await expect(form.getByRole('heading', { name: copy.form.saved_title, exact: true })).toBeVisible();
   expect(state.db.ThoughtJournal).toHaveLength(1);
   const entry = state.db.ThoughtJournal[0];
-  expect(entry.emotions).toHaveLength(4);
+  expect(entry.entry_type).toBe('cbt_standard');
+  expect(entry.situation).toContain(marker);
+  expect(entry.automatic_thoughts).toContain(fields.automatic_thoughts);
+  expect(entry.evidence_for).toContain(fields.evidence_for);
+  expect(entry.evidence_against).toContain(fields.evidence_against);
+  expect(entry.balanced_thought).toContain(fields.balanced_thought);
+  expect(entry.emotions).toEqual(['Anxious', 'Sad', 'Fearful', 'מתח קל ליד Alex']);
   expect(entry.emotion_ratings.anxiety).toBe(6);
   expect(entry.emotion_intensity).toBeUndefined();
   expect(entry.outcome_emotion_intensity).toBeUndefined();

@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   captured: null,
+  toast: vi.fn(),
   canvas: vi.fn(),
   save: vi.fn(),
   html: '<article lang="he" dir="rtl"><p style="color:green" onclick="window.bad=1">שלום <strong>safe text</strong></p><img src="https://example.invalid/pixel" onerror="window.bad=1"><svg onload="window.bad=1"></svg><iframe src="https://example.invalid"></iframe><script>window.bad=1</script></article>',
 }));
+vi.mock('../../src/components/ui/use-toast', () => ({ toast: state.toast }));
 vi.mock('html2canvas', () => ({ default: state.canvas }));
 vi.mock('jspdf', () => ({
   jsPDF: class {
@@ -30,6 +32,7 @@ import { exportThoughtRecordPdf, exportSessionSummaryPdf } from '../../src/compo
 beforeEach(() => {
   document.body.innerHTML = '';
   state.save.mockReset();
+  state.toast.mockReset();
   state.canvas.mockReset().mockImplementation(async element => {
     state.captured = element.cloneNode(true);
     expect(element.isConnected).toBe(true);
@@ -49,6 +52,8 @@ describe('journal PDF final DOM boundary', () => {
       expect(state.captured.querySelector('strong').textContent).toBe('safe text');
       expect(state.captured.querySelector('p').style.color).toBe('green');
       expect(state.save).toHaveBeenCalledOnce();
+      // This stub has no font engine. Disclose the image-only fallback without private details.
+      expect(state.toast.mock.calls).toEqual([[{ title: 'journal_ui.pdf.image_only' }]]);
       expect(document.body.childElementCount).toBe(0);
     }
   );

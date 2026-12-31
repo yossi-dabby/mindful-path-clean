@@ -108,7 +108,12 @@ function ReminderForm({ user, finish = null }) {
       {!finish && (
         <div role="status" aria-atomic="true" className="space-y-2 text-sm">
           <p className="font-semibold" data-testid={enabled && nativePractice() ? 'practice-phone-scheduled' : undefined}>
-            {enabled ? <>{nativePractice() ? copy.phoneActive : copy.webActive}{'\u00a0'}<bdi dir="ltr">{time}</bdi></> : copy.inactive}
+            {enabled ? (
+              <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2">
+                <span>{nativePractice() ? copy.phoneActive : copy.webActive}</span>{' '}
+                <bdi dir="ltr" className="shrink-0 tabular-nums">{time}</bdi>
+              </span>
+            ) : copy.inactive}
           </p>
           {status === 'tested' && <p>{copy.tested}</p>}
         </div>

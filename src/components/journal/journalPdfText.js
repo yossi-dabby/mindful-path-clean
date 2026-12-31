@@ -1,3 +1,5 @@
+import { journalFont, license } from './journalFont';
+
 // Keep the original canvas as the visual layer. The text layer is derived only
 // from the sanitized, visible export, never from the source record or metadata.
 function visibleLines(container) {
@@ -35,27 +37,46 @@ function visibleLines(container) {
 }
 
 export async function addJournalText(pdf, container, mmPerPx) {
-  // The bundled font is loaded on export only. No remote fonts or OCR service.
-  const [{ default: url }, { default: license }] = await Promise.all([
-    import('../../../content/hebrew-forms/original-v02/fonts/DejaVuSans.ttf?inline'),
-    import('../../../content/hebrew-forms/original-v02/fonts/LICENSE.txt?raw'),
-  ]);
-  pdf.addFileToVFS('DejaVuSans.ttf', url.split(',')[1]);
-  pdf.addFont('DejaVuSans.ttf', 'DejaVuSans', 'normal');
-  pdf.setFont('DejaVuSans', 'normal');
+  const lines = visibleLines(container);
+  // Hebrew and the six Latin-script UI languages must work even if the separate
+  // full-font asset is missing or offline. Keep broader script coverage online.
+  let font = journalFont;
+  if (lines.some(line => /[^\u0020-\u017f\u0300-\u036f\u0590-\u05ff\u2000-\u206f\u20aa\u20ac\u2212\ufb1d-\ufb4f]/u.test(line.text))) {
+    try {
+      const { default: url } = await import('../../../content/hebrew-forms/original-v02/fonts/DejaVuSans.ttf?inline');
+      if (url.startsWith('data:') && url.includes(';base64,')) font = url.split(',')[1];
+    } catch {
+      // Continue with the local subset. The canvas keeps every visible symbol.
+    }
+  }
+  pdf.addFileToVFS('JournalSans.ttf', font);
+  pdf.addFont('JournalSans.ttf', 'JournalSans', 'normal');
+  pdf.setFont('JournalSans', 'normal');
+  const glyphs = pdf.getFont().metadata;
+  if (!glyphs?.characterToGlyph?.(0x05d0) || !glyphs.characterToGlyph(65)) {
+    throw new Error('Journal font unavailable');
+  }
   pdf.addMetadata(license.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'));
   const pageHeight = pdf.internal.pageSize.getHeight();
-  for (const line of visibleLines(container)) {
+  let added = false;
+  for (const line of lines) {
+    // A missing glyph can stop jsPDF from encoding the rest of a line.
+    const text = Array.from(line.text, char =>
+      char.length === 1 && glyphs.characterToGlyph(char.charCodeAt(0)) ? char : ' '
+    ).join('').replace(/ +/g, ' ').trim();
+    if (!text) continue;
     const baseline = (line.top + line.height * 0.8) * mmPerPx;
     const page = Math.min(pdf.getNumberOfPages(), 1 + Math.floor(baseline / pageHeight));
     pdf.setPage(page);
     pdf.setFontSize(line.size * mmPerPx * pdf.internal.scaleFactor);
-    const width = pdf.getTextWidth(line.text);
+    const width = pdf.getTextWidth(text);
     if (!width) continue;
-    pdf.text(line.text, line.left * mmPerPx, baseline - (page - 1) * pageHeight, {
+    pdf.text(text, line.left * mmPerPx, baseline - (page - 1) * pageHeight, {
       renderingMode: 'invisible',
       horizontalScale: (line.right - line.left) * mmPerPx / width,
       isInputVisual: false, isOutputVisual: true, isInputRtl: line.rtl, isOutputRtl: false,
     });
+    added = true;
   }
+  if (!added) throw new Error('No journal text could be indexed');
 }

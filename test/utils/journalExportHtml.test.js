@@ -75,3 +75,12 @@ it('keeps legacy practice text alongside structured tasks in the Hebrew export',
   expect(html).toContain('משך: 3 דקות');
   expect(html).toContain('מדד הצלחה: הטיימר צלצל');
 });
+
+it('uses the Hebrew reading order after an initial name or reference, leaving English paragraphs automatic', () => {
+  for (const start of ['REF-102', 'Alex']) {
+    const situation = start + ' ביום ראשון לא ענה';
+    const html = buildThoughtRecordHtml({ ...entry, situation, automatic_thoughts: 'Alex called me on Sunday' }, context('he'));
+    expect(html).toMatch(/<div dir="rtl"[^>]*>(?:REF-102|Alex) ביום ראשון לא ענה<\/div>/);
+    expect(html).toMatch(/<div dir="auto"[^>]*>Alex called me on Sunday<\/div>/);
+  }
+});

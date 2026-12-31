@@ -126,3 +126,32 @@ test('sign-in language switch survives a reload without adding a password form',
     await expect(page.locator('input[type=password]')).toHaveCount(1);
   }
 });
+
+test('failed extraction keeps an editable structured review separate from the note', async ({ page }) => {
+  const state = await prepareChatStage2(page, { language: 'he', width: 320 });
+  await openStage2Conversation(page, 320);
+  let requests = 0;
+  await page.route('**/functions/extractThoughtWorkData', route => {
+    requests++;
+    return route.fulfill({ json: { success: false, data: null } });
+  });
+  const open = page.getByTestId('chat-review-inline');
+  await expect(open).toBeEnabled();
+  for (const button of [open, page.getByTestId('journal-excerpt-open')]) {
+    expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+      el.getBoundingClientRect().left >= 0 && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  }
+  await open.click();
+  const dialog = page.getByTestId('thought-review');
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.locator('[name=automatic_thoughts]')).toBeEditable();
+  await expect(dialog.locator('[name=anxiety]')).toHaveValue('');
+  await expect(dialog.locator('[name=task-0]')).toBeEditable();
+  await expect(dialog.getByTestId('thought-confirm')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
+  expect(state.db.ThoughtJournal).toHaveLength(0);
+  await page.getByTestId('journal-excerpt-open').click();
+  await expect(page.getByRole('dialog').getByRole('textbox')).toHaveValue('Synthetic UI check only.');
+  expect(requests).toBe(1);
+});

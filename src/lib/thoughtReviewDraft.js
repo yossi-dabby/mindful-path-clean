@@ -58,11 +58,13 @@ function unconfirmed(record) {
 
 const performed = /^(?:ו?(?:כבר )?(?:ביצעתי|תרגלתי|השלמתי)\s+|(?:and )?i (?:already )?(?:did|completed|practi[cs]ed)\s+)/iu;
 
+const uncertainAction = /(?:^|[^\p{L}])(?:אם|אולי|אבל|לא|ללא|בלי|שום|אף|במשך|למשך|if|maybe|but|not|no|none|never|nothing|neither|zero|without|for)(?!\p{L})/iu;
+
 function practice(answer, criterion, done = false) {
   if (!answer) return null;
   const timed = answer.match(/^(.+?)\s+(?:במשך|למשך|for)\s+(\d{1,3})\s+(?:דקות|minutes?)$/iu);
   const name = timed ? timed[1] : answer;
-  if (!valid(name) || /[0-9?!,;.]|(?:^|\s)(?:אם|אולי|אבל|לא|במשך|למשך|if|maybe|but|not|for)(?:\s|$)/iu.test(name)) return null;
+  if (!valid(name) || /[0-9?!,;.]/u.test(name) || uncertainAction.test(name)) return null;
   if (timed && !Number(timed[2])) return null;
   const duration = timed ? { duration_minutes: Number(timed[2]) } : {};
   if (done) return { task: name, ...duration, completed: true, user_committed: false };
@@ -129,8 +131,10 @@ export function thoughtReviewDraft(extracted, messages, locale) {
   const revoked = clauses.some((part, index) => index > agreedAt && (decline.test(part) ||
     (agreedAt >= 0 && withdrawal.test(part) &&
       (index === agreedAt + 1 || labels.criterion.test(clauses[index - 1])))));
-  if (revoked || answers.practice === null) draft.homework = [];
-  else if ((draft.homework?.length || 0) <= 1) {
+  if (revoked || answers.practice === null) {
+    // Declining another practice cannot undo an independently completed one.
+    draft.homework = done ? [done] : [];
+  } else if ((draft.homework?.length || 0) <= 1) {
     if (task && !done) draft.homework = [task];
     if (done && agreedAt < 0) draft.homework = [done];
   }

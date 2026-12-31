@@ -172,3 +172,24 @@ it('keeps a mixed-script reference across a translated short scene only with a m
   expect(draft('With Max')).toBe('With Max');
   expect(draft('NOTE-4102: Being with Rowan')).toBe('NOTE-4102: Being with Rowan');
 });
+
+it.each([
+  ['en', 'I did no breathing exercise.'],
+  ['en', 'I practiced no breathing for 3 minutes.'],
+  ['en', 'I did none of the breathing exercises.'],
+  ['en', 'I will practice no breathing exercises.'],
+  ['he', 'לא ביצעתי שום תרגיל נשימה.'],
+])('does not preselect a decision for negative descriptions in %s: %s', (locale, sentence) => {
+  const draft = thoughtReviewDraft(wrongRecord, [member(sentence)], locale);
+  expect(draft.homework.every(task => !task.user_committed && !task.completed)).toBe(true);
+});
+
+it.each([
+  ['en', 'I practiced breathing for 3 minutes. I will not practice tomorrow.', 'breathing'],
+  ['en', 'I practiced breathing for 3 minutes. I agreed to practice walking for 5 minutes. I changed my mind.', 'breathing'],
+  ['he', 'תרגלתי נשימה במשך 3 דקות. לא אתרגל מחר.', 'נשימה'],
+  ['he', 'ביצעתי נשימה במשך 3 דקות. התחייבתי לתרגל הליכה במשך 5 דקות. התחרטתי.', 'נשימה'],
+])('keeps a completed action when future practice is declined in %s: %s', (locale, sentence, task) => {
+  const draft = thoughtReviewDraft(wrongRecord, [member(sentence)], locale);
+  expect(draft.homework).toEqual([{ task, duration_minutes: 3, completed: true, user_committed: false }]);
+});

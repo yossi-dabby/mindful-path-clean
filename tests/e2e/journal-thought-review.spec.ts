@@ -205,3 +205,108 @@ test('past practice is preserved through duration edits and does not carry over 
     { task: 'הרפיה', user_committed: false }
   ]);
 });
+
+test('reopen a saved practice without an automatic thought and edit only the balanced perspective', async ({ page }) => {
+  const state = await prepareJournalStage4(page, { language: 'he', populated: false });
+  const copy = journalCopy('he');
+  const practice = { task: 'נשימה', duration_minutes: 3, user_committed: false, completed: false };
+  const situation = 'NOTE-8492: ליד Alex';
+  state.db.ThoughtJournal.push({
+    id: 'review-optional', created_date: new Date().toISOString(), entry_type: 'cbt_standard',
+    situation, emotions: ['Anxious'], emotion_ratings: { anxiety: 6 }, homework_tasks: [practice],
+  });
+  await page.goto('/Journal');
+  const card = page.getByTestId('journal-entry-card');
+  await expect(card).toContainText(situation);
+  const more = card.getByRole('button', { name: 'עוד פעולות' });
+  if (await more.isVisible()) {
+    await more.click();
+    await page.getByRole('menuitem', { name: /^עריכת/ }).click();
+  } else {
+    await card.getByRole('button', { name: /^עריכת/ }).click();
+  }
+  const form = page.getByTestId('journal-record-form');
+  const next = form.getByRole('button', { name: copy.common.continue, exact: true });
+  await expect(form.locator('[data-journal-field=automatic_thoughts] .ql-editor')).toHaveText('');
+  await expect(next).toBeEnabled();
+  const scene = form.locator('[data-journal-field=situation] .ql-editor');
+  await scene.fill(' ');
+  await expect(next).toBeDisabled();
+  await scene.fill(situation);
+  await next.click();
+  await expect(form).toContainText('חרדה 6 מתוך 10');
+  await next.click();
+  await next.click();
+  await expect(form).toContainText('ללא התחייבות');
+  await expect(form).toContainText('3 דקות');
+  await form.locator('.ql-editor').fill('אוכל להתקדם בהדרגה');
+  await next.click();
+  await form.getByRole('button', { name: copy.form.save_entry, exact: true }).click();
+  await expect(form.getByRole('heading', { name: copy.form.saved_title, exact: true })).toBeVisible();
+  expect(state.db.ThoughtJournal).toHaveLength(1);
+  expect(state.db.ThoughtJournal[0].automatic_thoughts).toBeUndefined();
+  expect(state.db.ThoughtJournal[0].homework_tasks).toEqual([practice]);
+  expect(state.db.ThoughtJournal[0].balanced_thought).toContain('אוכל להתקדם בהדרגה');
+  await page.reload();
+  await expect(card).toHaveCount(1);
+  await card.getByRole('button', { name: copy.cards.show_full }).click();
+  await expect(card).toContainText('אוכל להתקדם בהדרגה');
+  await expect(card).toContainText('ללא התחייבות');
+});
+
+test('manual entry and previously populated thoughts still require visible text', async ({ page }) => {
+  const state = await prepareJournalStage4(page, { language: 'he' });
+  const form = page.getByTestId('journal-record-form');
+  const next = form.getByRole('button', { name: journalCopy('he').common.continue, exact: true });
+  const thought = form.locator('[data-journal-field=automatic_thoughts] .ql-editor');
+  await page.goto('/Journal');
+  await page.getByRole('button', { name: 'רשומה חדשה', exact: true }).click();
+  await form.locator('[data-journal-field=situation] .ql-editor').fill('הודעת בדיקה');
+  await expect(next).toBeDisabled();
+  await thought.fill('מחשבה לדוגמה');
+  await expect(next).toBeEnabled();
+  await page.goto('/Journal?entry=journal-qa');
+  const card = page.getByTestId('journal-entry-card');
+  const more = card.getByRole('button', { name: 'עוד פעולות' });
+  await expect(card).toHaveCount(1);
+  if (await more.isVisible()) {
+    await more.click();
+    await page.getByRole('menuitem', { name: /^עריכת/ }).click();
+  } else {
+    await card.getByRole('button', { name: /^עריכת/ }).click();
+  }
+  await expect(thought).toContainText('QA automatic thought');
+  await expect(next).toBeEnabled();
+  await thought.fill('');
+  await expect(next).toBeDisabled();
+  expect(state.writes.filter(write => write.entity === 'ThoughtJournal')).toHaveLength(0);
+});
+
+test('keep the short original Hebrew scene searchable when extraction transliterates the name', async ({ page }) => {
+  const { prepareChatStage2, openStage2Conversation } = await import('../helpers/chatStage2');
+  const width = page.viewportSize()!.width;
+  const state = await prepareChatStage2(page, { language: 'he', width });
+  const original = 'NOTE-598214: ליד Alex';
+  state.conversation.messages[0].content = original + ' הרגשתי חרדה 6 מתוך 10. הוצע לי לתרגל נשימה במשך 3 דקות. עדיין לא החלטתי.';
+  const task = { task: 'תרגול נשימה', duration_minutes: 3, user_committed: false };
+  await page.route('**/functions/extractThoughtWorkData', route => route.fulfill({ json: { success: true, data: {
+    situation: 'ליד אלכס.', homework: [task], emotion_ratings: { anxiety: 6 }, emotions: ['Anxious']
+  } } }));
+  await openStage2Conversation(page, width);
+  await page.getByTestId('chat-refresh-menu').click();
+  await page.getByTestId('chat-review-thought').click();
+  const panel = page.getByTestId('thought-review');
+  await expect(panel.locator('[name=situation]')).toHaveValue(original);
+  await expect(panel.locator('[name=practice-status-0]')).toHaveValue('unconfirmed');
+  await panel.getByTestId('thought-confirm').click();
+  await expect.poll(() => state.db.ThoughtJournal.length).toBe(1);
+  expect(state.db.ThoughtJournal[0]).toMatchObject({ situation: original, homework_tasks: [task] });
+  // Supply the two server-owned fields omitted by the chat-only fixture.
+  state.db.ThoughtJournal[0].created_by_id ??= 'test-user-123';
+  state.db.ThoughtJournal[0].created_date ??= new Date().toISOString();
+  await page.goto('/Journal');
+  await page.reload();
+  await page.getByTestId('journal-search').fill('NOTE-598214');
+  await expect(page.getByTestId('journal-entry-card')).toHaveCount(1);
+  await expect(page.getByTestId('journal-entry-card')).toContainText(original);
+});

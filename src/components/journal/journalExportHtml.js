@@ -9,7 +9,11 @@ const markdown = (value) => String(value ?? '').replace(/#{1,6}\s/g, '').replace
 const title = (value) => `<div style="font-size:11px;font-weight:bold;color:#1a3a34;margin-bottom:4px;">${escape(value)}</div><div style="border-top:1px solid #b4dcd2;margin-bottom:6px;"></div>`;
 // With dir=auto an initial Latin name or reference reverses the order of
 // Hebrew runs when copied. Match the visual and searchable layers here.
-const sectionDirection = text => /^[a-zA-Z][a-zA-Z0-9_-]{0,23}[ \t]+[א-ת]+[ \t]+[א-ת]+/u.test(text) ? 'rtl' : 'auto';
+function sectionDirection(text) {
+  // A short labelled scene can contain just one Hebrew word before a Latin name.
+  if (/^[A-Z]{2,8}(?:[-_][A-Za-z0-9]{1,12}|\d{2,10}):[ \t]+[א-ת]/u.test(text)) return 'rtl';
+  return /^[a-zA-Z][a-zA-Z0-9_-]{0,23}[ \t]+[א-ת]+[ \t]+[א-ת]+/u.test(text) ? 'rtl' : 'auto';
+}
 const section = (label, text, highlight = false) => !text ? '' : `<section style="margin-bottom:18px;">${title(label)}<div dir="${sectionDirection(text)}" style="font-size:13px;color:#373737;white-space:pre-wrap;${highlight ? 'background:#e8f6f3;border-radius:6px;padding:10px 14px;' : ''}">${escape(text)}</div></section>`;
 const list = (label, items) => !items?.length ? '' : `<section style="margin-bottom:18px;">${title(label)}<ul style="margin:0;padding-inline-start:20px;font-size:13px;color:#373737;">${items.map(item => `<li dir="auto" style="margin-bottom:4px;">${escape(item)}</li>`).join('')}</ul></section>`;
 

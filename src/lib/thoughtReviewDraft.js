@@ -88,6 +88,34 @@ function readFeeling(answer) {
   return { emotions: [match[1], match[3]].filter(Boolean), emotion_ratings: { anxiety: Number(match[2]) } };
 }
 
+// Only compare a single name in an otherwise identical short Hebrew scene.
+// These conservative spellings are for comparison, never for writing a name.
+const nameLetters = {
+  b: 'ב', d: 'ד', f: 'פ', g: 'ג', h: 'ה', k: 'ק', l: 'ל', m: 'מ', n: 'נ',
+  p: 'פ', r: 'ר', s: 'ס', t: 'ט', v: 'ב', w: 'ו', x: 'כס', y: 'י', z: 'ז',
+  a: '', e: '', i: 'י', o: 'ו', u: 'ו',
+};
+
+function matchesHebrewScene(scene, situation) {
+  if (!scene || !situation) return false;
+  const parts = scene.split(' ');
+  const index = parts.findIndex(word => /^[A-Z][a-z]{2,19}$/u.test(word));
+  if (index < 0 || !parts.every((word, i) => i === index || /^[א-ת]+$/u.test(word))) return false;
+  const name = parts[index].toLowerCase();
+  let spelling = '';
+  for (let i = 0; i < name.length; i++) {
+    const letter = name[i];
+    if (!(letter in nameLetters)) return false;
+    if (i === 0 && /[aeiou]/u.test(letter)) spelling += 'א';
+    if (letter === 'a' && i === name.length - 1) spelling += 'ה';
+    else if (letter === 'e' && name[i - 1] === 'i') spelling += 'א';
+    else spelling += nameLetters[letter];
+  }
+  if (spelling.length < 3) return false;
+  parts[index] = spelling.replace(/מ$/, 'ם').replace(/נ$/, 'ן').replace(/פ$/, 'ף');
+  return parts.join(' ') === situation.trim().replace(/\.$/u, '');
+}
+
 export function thoughtReviewDraft(extracted, messages, locale) {
   const record = unconfirmed(extracted);
   if (!['he', 'en'].includes(locale) || !Array.isArray(messages)) return record;
@@ -105,8 +133,8 @@ export function thoughtReviewDraft(extracted, messages, locale) {
   const explicit = answers.automatic_thoughts && (answers.feelings || answers.evidence_for || answers.evidence_against || answers.balanced_thought);
   const first = clauses[0];
   // A short scene before "I felt" can also anchor a labelled free-text note.
-  const scene = reference?.[2] && /\d/u.test(reference[1]) &&
-    body.match(/^([\p{L}]+(?: [\p{L}]+){1,7}) (?:הרגשתי|I felt)\s/iu)?.[1];
+  const introduction = body.match(/^([\p{L}]+(?: [\p{L}]+){1,7}) (?:הרגשתי|I felt)\s/iu)?.[1];
+  const scene = reference?.[2] && /\d/u.test(reference[1]) && introduction;
   const narrative = explicit && thoughtIndex === 1 && valid(first) &&
     !Object.values(labels).some(label => label.test(first));
   const context = answers.situation || (narrative ? first : '') || (!record?.situation?.trim() && scene);
@@ -114,6 +142,12 @@ export function thoughtReviewDraft(extracted, messages, locale) {
 
   const draft = { ...record };
   if (context) draft.situation = context;
+  else if (locale === 'he' && introduction && (!reference || scene)) {
+    const prefix = reference?.[0] || '';
+    const situation = draft.situation?.trim() || '';
+    const unlabelled = situation.startsWith(prefix) ? situation.slice(prefix.length) : situation;
+    if (matchesHebrewScene(introduction, unlabelled)) draft.situation = prefix + introduction;
+  }
   if (answers.automatic_thoughts !== undefined) {
     const original = clauses[thoughtIndex];
     draft.automatic_thoughts = answers.automatic_thoughts && literalThought.test(original)
@@ -153,7 +187,8 @@ export function thoughtReviewDraft(extracted, messages, locale) {
     // in the member's short mixed-script introduction and the translated result.
     const name = scene && /[א-ת]/u.test(scene) && scene.match(/(?:^| )([A-Z][a-z]{2,})(?= |$)/u)?.[1];
     const sameName = name && !/[א-ת]/u.test(situation) && situation.split(/[^\p{L}\p{N}]+/u).includes(name);
-    if ((context || anchored || sameName) && !situation.toUpperCase().includes(id)) {
+    const matchingStart = anchored && (!name || words.split(' ').includes(name));
+    if ((context || matchingStart || sameName) && !situation.toUpperCase().includes(id)) {
       draft.situation = id + colon + ' ' + situation;
     }
   }

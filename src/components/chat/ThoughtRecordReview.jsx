@@ -27,6 +27,7 @@ export default function ThoughtRecordReview({ messages, draft, locked, saving, f
   const [values, setValues] = useState(() => ({
     ...Object.fromEntries(fields.map(([key]) => [key, text(draft[key])])),
     emotions: journalLabels(draft.emotions, i18n.language).join(', '),
+    intensity: draft.emotion_intensity ?? '',
     anxiety: Number.isFinite(draft.emotion_ratings?.anxiety) && draft.emotion_ratings.anxiety >= 0 && draft.emotion_ratings.anxiety <= 10 ? draft.emotion_ratings.anxiety : '',
     tasks: [...(Array.isArray(draft.homework) ? draft.homework.map(taskFields) : []), taskFields()]
   }));
@@ -49,7 +50,7 @@ export default function ThoughtRecordReview({ messages, draft, locked, saving, f
   function submit(event) {
     event.preventDefault();
     if (saving || !values.situation.trim()) return;
-    const { emotions, anxiety, tasks, ...record } = values;
+    const { emotions, intensity, anxiety, tasks, ...record } = values;
     const homework = tasks.map(({ title, duration, success, status }, index) => {
       const task = title.trim();
       if (!task) return null;
@@ -64,6 +65,7 @@ export default function ThoughtRecordReview({ messages, draft, locked, saving, f
     }).filter(Boolean);
     onSave({
       ...record, homework, emotions: journalLabels(emotions.split(/[,،;\n]/), 'en'),
+      ...(intensity === '' ? {} : { emotion_intensity: Number(intensity) }),
       emotion_ratings: anxiety === '' ? null : { anxiety: Number(anxiety) }
     });
   }
@@ -83,6 +85,11 @@ export default function ThoughtRecordReview({ messages, draft, locked, saving, f
               value={values[key]} onChange={e => change(key, e.target.value)} className="mt-1 min-h-16 text-base" />
           </label>
         ))}
+        <label className="block text-sm font-medium">
+          {t('chat_stage2.intensity')}
+          <Input type="number" inputMode="numeric" min="1" max="10" step="1" name="emotion_intensity" value={values.intensity}
+            onChange={e => change('intensity', e.target.value)} className="mt-1 min-h-11 text-base" />
+        </label>
         <label className="block text-sm font-medium">
           {t('chat_stage2.anxiety')}
           <Input type="number" min="0" max="10" name="anxiety" value={values.anxiety}

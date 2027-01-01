@@ -146,6 +146,9 @@ function ThoughtRecordCard({ entry, ownerId, onEdit }) {
           {anxiety !== null && <Badge variant="outline" className="rounded-full">
             {t('journal_ui.cards.anxiety_rating', { value: anxiety })}
           </Badge>}
+          {!hasOutcome && beforeIntensity !== null && <Badge variant="outline" className="rounded-full">
+            {t('journal_ui.pdf.initial_intensity', { value: beforeIntensity })}
+          </Badge>}
           {hasOutcome && (
             <div className={cn('flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold',
               improvement ? 'bg-primary/12 text-primary' : 'bg-secondary/70 text-foreground')}>

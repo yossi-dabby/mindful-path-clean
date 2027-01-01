@@ -1,6 +1,37 @@
 import { readFile } from 'node:fs/promises';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page, type Locator, type TestInfo } from '@playwright/test';
 import { prepareJournalStage4, journalCopy, assertPathWidth } from '../helpers/journalStage4';
+
+async function downloadedJournalText(page: Page, card: Locator, info: TestInfo) {
+  const copy = journalCopy('he');
+  const nativePdf = info.project.name !== 'small';
+  const more = card.getByRole('button', { name: 'עוד פעולות' });
+  // Neither an offline font chunk nor an image-only download may pass this test.
+  await page.route(/DejaVuSans/, route => route.abort());
+  const download = page.waitForEvent('download');
+  if (await more.isVisible()) {
+    await more.click();
+    await page.getByRole('menuitem', { name: copy.common.export_pdf }).click();
+  } else {
+    await card.getByRole('button', { name: copy.common.export_pdf }).click();
+  }
+  const path = info.outputPath('journal.pdf');
+  await (await download).saveAs(path);
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const bytes = await readFile(path);
+  if (nativePdf) expect(bytes.includes(Buffer.from('/Subtype /Image'))).toBe(false);
+  const pdf = await getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise;
+  try {
+    const lines: string[] = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const { items } = await (await pdf.getPage(i)).getTextContent();
+      for (const item of items) if ('str' in item) lines.push(item.str);
+    }
+    return lines.join(' ').replace(/\s+/g, ' ');
+  } finally {
+    await pdf.destroy();
+  }
+}
 
 test('review a practice and reopen the edited Hebrew record without inventing an intensity', async ({ page }, info) => {
   test.setTimeout(125000);
@@ -68,6 +99,7 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   expect(state.db.ThoughtJournal).toHaveLength(0);
   await open.click();
   await expect(review.locator('[name=anxiety]')).toHaveValue('6');
+  await expect(review.locator('[name=emotion_intensity]')).toHaveValue('');
   await review.locator('[name=emotions]').fill('anxious, חרדה, Sad, עצב, פחד, מתח קל ליד Alex');
   const duration = review.locator('[name=duration-0]');
   await expect(duration).toHaveValue('3');
@@ -99,39 +131,15 @@ test('review a practice and reopen the edited Hebrew record without inventing an
   await expect(card).toContainText(revised.success_criteria);
   await assertPathWidth(page);
   const more = card.getByRole('button', { name: 'עוד פעולות' });
-  // Neither an offline font chunk nor an image-only download may pass this test.
-  await page.route(/DejaVuSans/, route => route.abort());
-  const download = page.waitForEvent('download');
-  if (await more.isVisible()) {
-    await more.click();
-    await page.getByRole('menuitem', { name: copy.common.export_pdf }).click();
-  } else {
-    await card.getByRole('button', { name: copy.common.export_pdf }).click();
+  const text = await downloadedJournalText(page, card, info);
+  expect(text).toContain(marker + ' ' + fields.situation + ', נערך לפני אישור');
+  for (const term of [fields.evidence_for, fields.evidence_against, 'Alex', 'חרדה 6 מתוך 10', 'מתח קל ליד Alex', 'נשימה', '4 דקות', revised.success_criteria]) {
+    expect(text).toContain(term);
   }
-  const path = info.outputPath('journal.pdf');
-  await (await download).saveAs(path);
-  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const bytes = await readFile(path);
-  if (nativePdf) expect(bytes.includes(Buffer.from('/Subtype /Image'))).toBe(false);
-  const pdf = await getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise;
-  try {
-    const lines: string[] = [];
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const { items } = await (await pdf.getPage(i)).getTextContent();
-      for (const item of items) if ('str' in item) lines.push(item.str);
-    }
-    const text = lines.join(' ').replace(/\s+/g, ' ');
-    expect(text).toContain(marker + ' ' + fields.situation + ', נערך לפני אישור');
-    for (const term of [fields.evidence_for, fields.evidence_against, 'Alex', 'חרדה 6 מתוך 10', 'מתח קל ליד Alex', 'נשימה', '4 דקות', revised.success_criteria]) {
-      expect(text).toContain(term);
-    }
-    expect(text).not.toContain('5/10');
-    expect(text.split(marker)).toHaveLength(2);
-    expect(text.split('Alex')).toHaveLength(3);
-    expect(text).not.toContain('אני לא מסוגל להתמודד');
-  } finally {
-    await pdf.destroy();
-  }
+  expect(text).not.toContain('5/10');
+  expect(text.split(marker)).toHaveLength(2);
+  expect(text.split('Alex')).toHaveLength(3);
+  expect(text).not.toContain('אני לא מסוגל להתמודד');
   if (await more.isVisible()) {
     await more.click();
     await page.getByRole('menuitem', { name: /^עריכת/ }).click();
@@ -309,4 +317,42 @@ test('keep the short original Hebrew scene searchable when extraction transliter
   await page.getByTestId('journal-search').fill('NOTE-598214');
   await expect(page.getByTestId('journal-entry-card')).toHaveCount(1);
   await expect(page.getByTestId('journal-entry-card')).toContainText(original);
+});
+
+test('review and persist overall intensity separately from zero anxiety', async ({ page }, info) => {
+  const { prepareChatStage2, openStage2Conversation } = await import('../helpers/chatStage2');
+  const width = page.viewportSize()!.width;
+  const state = await prepareChatStage2(page, { language: 'he', width });
+  state.conversation.messages[0].content = 'הרגשתי חרדה 0 מתוך 10. עוצמת הרגש 3 מתוך 10.';
+  await page.route('**/functions/extractThoughtWorkData', route => route.fulfill({ json: { success: true, data: {
+    situation: 'בדיקת דירוגים', emotions: ['Anxious'], emotion_intensity: 9
+  } } }));
+  await openStage2Conversation(page, width);
+  await page.getByTestId('chat-refresh-menu').click();
+  await page.getByTestId('chat-review-thought').click();
+  const panel = page.getByTestId('thought-review');
+  const score = panel.locator('[name=emotion_intensity]');
+  await expect(score).toHaveValue('3');
+  await expect(score).toHaveAccessibleName(/עוצמת הרגש הכללית/);
+  await expect(panel.locator('[name=anxiety]')).toHaveValue('0');
+  await score.fill('11');
+  await panel.getByTestId('thought-confirm').click();
+  expect(state.db.ThoughtJournal).toHaveLength(0);
+  await score.fill('4');
+  await panel.getByTestId('thought-confirm').click();
+  await expect.poll(() => state.db.ThoughtJournal.length).toBe(1);
+  const row = state.db.ThoughtJournal[0];
+  expect(row).toMatchObject({ emotion_intensity: 4, emotion_ratings: { anxiety: 0 } });
+  row.created_by_id ??= 'test-user-123';
+  row.created_date ??= new Date().toISOString();
+  await page.goto('/Journal');
+  await page.reload();
+  const card = page.getByTestId('journal-entry-card');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('חרדה 0 מתוך 10');
+  await expect(card).toContainText('עוצמה התחלתית: 4/10');
+  const text = await downloadedJournalText(page, card, info);
+  expect(text).toContain('חרדה 0 מתוך 10');
+  expect(text).toContain('4/10');
+  await assertPathWidth(page);
 });

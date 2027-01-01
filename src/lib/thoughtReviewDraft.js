@@ -7,6 +7,7 @@ const labels = {
   evidence_against: /^(?:נגד(?: המחשבה)?|נגדה|ראיה סותרת|ראיות סותרות|ראיות נגד(?: המחשבה)?|evidence against(?: the thought)?|contradicting evidence)\s*[:–—-]\s*/iu,
   balanced_thought: /^(?:מחשבה מאוזנת|מחשבה חלופית|balanced thought|alternative thought)\s*[:–—-]\s*/iu,
   feelings: /^(?:הרגשתי|i felt)\s+/iu,
+  intensity: /^(?:עוצמת הרגש(?: הכללית)?|עוצמה (?:כללית|רגשית)|(?:overall |general )?(?:emotion |emotional )?intensity)(?=\s|[:–—])/iu,
   practice: /^(?:(?:הסכמתי|התחייבתי) לתרגל|i (?:agreed to|will) practi[cs]e)\s+/iu,
   criterion: /^(?:אדע שסיימתי כש|i(?:’ll|'ll| will) know (?:i(?:’m|'m| am) done|i(?:’ve|'ve| have) finished) when )/iu,
 };
@@ -88,6 +89,16 @@ function readFeeling(answer) {
   return { emotions: [match[1], match[3]].filter(Boolean), emotion_ratings: { anxiety: Number(match[2]) } };
 }
 
+// Only prefill a single stand-alone, explicitly labelled member score.
+// A question, correction, duration or anxiety rating cannot fill this field.
+function readIntensity(clauses) {
+  const hits = clauses.filter(part => labels.intensity.test(part));
+  if (hits.length !== 1 || clauses.some(part => withdrawal.test(part))) return;
+  const answer = hits[0].replace(labels.intensity, '').trim();
+  const match = answer.match(/^(?:[:–—]\s*)?([1-9]|10)(?:\s*\/\s*10|\s+(?:מתוך|out of)\s+10)?$/iu);
+  if (match) return Number(match[1]);
+}
+
 // Only compare a single name in an otherwise identical short Hebrew scene.
 // These conservative spellings are for comparison, never for writing a name.
 const nameLetters = {
@@ -117,7 +128,8 @@ function matchesHebrewScene(scene, situation) {
 }
 
 export function thoughtReviewDraft(extracted, messages, locale) {
-  const record = unconfirmed(extracted);
+  const record = { ...unconfirmed(extracted) };
+  delete record.emotion_intensity;
   if (!['he', 'en'].includes(locale) || !Array.isArray(messages)) return record;
   const members = messages.filter(turn => turn?.role === 'user');
   if (members.length !== 1) return record;
@@ -128,6 +140,8 @@ export function thoughtReviewDraft(extracted, messages, locale) {
   const reference = source.match(/^([A-Z]{2,8}(?:[-_][A-Za-z0-9]{1,12}|\d{2,10}))(:?)\s+(?=[\p{L}])/u);
   const body = reference ? source.slice(reference[0].length) : source;
   const clauses = answerBlocks(body);
+  const intensity = readIntensity(clauses);
+  if (intensity !== undefined) record.emotion_intensity = intensity;
   const answers = Object.fromEntries(Object.entries(labels).map(([key, label]) => [key, singleAnswer(clauses, label)]));
   const thoughtIndex = clauses.findIndex(part => labels.automatic_thoughts.test(part));
   const explicit = answers.automatic_thoughts && (answers.feelings || answers.evidence_for || answers.evidence_against || answers.balanced_thought);

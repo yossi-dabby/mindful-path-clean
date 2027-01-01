@@ -26,10 +26,12 @@ export function thoughtWorkSave({ ownerId, conversationId, messages, extract, jo
       if (typeof data?.situation !== 'string' || !data.situation.trim()) {
         throw new Error('Incomplete thought record');
       }
-      // The extractor rates anxiety (0–10), not overall intensity (1–10).
+      // Only the reviewed form can supply an overall score. Omission means unrated.
+      const intensity = approved?.emotion_intensity;
       entry = {
         entry_type: 'cbt_standard', situation: data.situation.trim(),
         automatic_thoughts: data.automatic_thoughts || '', emotions: data.emotions || [],
+        ...(Number.isInteger(intensity) && intensity >= 1 && intensity <= 10 ? { emotion_intensity: intensity } : {}),
         emotion_ratings: data.emotion_ratings || null,
         evidence_for: data.evidence_for || '', evidence_against: data.evidence_against || '',
         balanced_thought: data.balanced_thought || '', homework_tasks: data.homework || [],

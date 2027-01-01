@@ -157,3 +157,49 @@ test('find Community in Hebrew, toggle a fixture vote, reload and remove it', as
   expect(votes).toEqual([true, false]);
   await assertNoHorizontalOverflow(page);
 });
+
+test('member safety hides posts reversibly and reports by ID only', async ({ page }) => {
+  await mockApi(page);
+  await setupHebrewMode(page);
+  const changes: string[] = [];
+  const fixture = { category: 'general', author_display_name: 'private@example.test', created_by_id: 'some-member',
+    created_date:'2026-01-01T10:00:00Z', content:'תוכן לבדיקה' };
+  await page.route(/\/entities\/ForumPost(?:[/?]|$)/, route => {
+    if (route.request().method() !== 'GET') changes.push(route.request().method());
+    return route.fulfill({json: ['one','two','anon'].map(id =>
+      ({...fixture, id, title: 'פרסום ' + id, is_anonymous: id === 'anon'}))});
+  });
+  await page.goto('/Community');
+  const first = page.getByTestId('forum-post-one');
+  const second = page.getByTestId('forum-post-two');
+  const anon = page.getByTestId('forum-post-anon');
+  await expect(first).toBeVisible();
+  await expect(first.locator('article')).not.toContainText('@');
+  await expect(first).not.toContainText('private@example.test');
+  await first.locator('summary').press('Enter');
+  const mail = first.locator('a[href^="mailto:"]');
+  await expect(mail).toBeVisible();
+  const draft = new URL((await mail.getAttribute('href'))!);
+  expect([...draft.searchParams.entries()]).toEqual([['subject','Community report #one']]);
+  await first.getByRole('button', {name:/השתקת/}).click();
+  for (const card of [first, second]) await expect(card).not.toContainText('תוכן לבדיקה');
+  await expect(anon).toContainText('תוכן לבדיקה');
+  await page.reload();
+  await expect(first.getByText('התוכן מוסתר.')).toBeVisible();
+  await second.getByRole('button', {name:/ביטול הסתרה/}).click();
+  await expect(first).toContainText('תוכן לבדיקה');
+  await anon.getByRole('button', {name:/הסתרת הפוסט/}).click();
+  await expect(first).toContainText('תוכן לבדיקה');
+  await assertNoHorizontalOverflow(page);
+  await page.getByRole('button', { name: /פוסט/ }).first().click();
+  const dialog = page.getByTestId('forum-post-dialog');
+  await expect(dialog).toContainText('בלי פרטים מזהים');
+  await dialog.locator('#community-post-title').fill('בדיקה');
+  await dialog.locator('#community-post-content').fill('mail@example.test');
+  await expect(dialog.getByRole('alert')).toContainText('הסירו');
+  await expect(dialog.locator('button[type=submit]')).toBeDisabled();
+  await dialog.locator('#community-post-content').fill('הודעה ללא פרטים אישיים');
+  await expect(dialog.locator('button[type=submit]')).toBeEnabled();
+  await page.keyboard.press('Escape');
+  expect(changes).toEqual([]);
+});

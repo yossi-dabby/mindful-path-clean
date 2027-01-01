@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   activePractice, dayOffset, exclusivePractice, hasPracticeConflict, isFirstPractice,
-  patchPractice, readPractice, recordReturn,
+  patchPractice, readPractice, recordReturn, practiceMilestone, practiceOptOut, showGentleCopy,
 } from '../../src/lib/practiceReturn.js';
 import { PRACTICE_ID, PRACTICE_TEST_ID, sendPracticeTest, saveDevice, releasePractice } from '../../src/lib/practiceDevice.js';
 import { practiceText } from '../../src/lib/practiceCopy.js';
@@ -170,4 +170,46 @@ it('counts D2/D7 once per exposed account, using calendar days across DST', () =
   for (const day of [24,25,25,26,29,30,30,31]) recordReturn('u', emit, '2026-10-' + day);
   recordReturn('b', emit, '2026-10-25');
   expect(emit.mock.calls).toEqual([['return_d2', 'accepted'], ['return_d7', 'accepted']]);
+});
+
+it.each([false, true])('separates real completion from foreground for offered=%s', offered => {
+  const emit = vi.fn();
+  patchPractice('u', { first: '2026-10-24', offered });
+  for (const day of [24,24,25,25,26,29,30,30,31]) {
+    practiceMilestone('u', emit, '2026-10-' + day, {enroll: day === 24});
+  }
+  expect(emit.mock.calls).toEqual([
+    ['completed_d1','standard'],['completed_d2','standard'],['completed_d7','standard']
+  ]);
+  expect(readPractice('u').returnArm).toBeUndefined();
+  expect(readPractice('u').offered).toBe(offered);
+  expect(readPractice('u').d7).toBeUndefined();
+});
+it('excludes old cohorts and incomplete or future sessions', () => {
+  const emit = vi.fn();
+  patchPractice('u', { first:'2026-12-31', offered:true });
+  for (const date of ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-06']) {
+    practiceMilestone('u', emit, date);
+    practiceMilestone('other', emit, date, {enroll: true});
+  }
+  practiceOptOut('u', emit, '2027-01-01');
+  expect(emit).not.toHaveBeenCalled();
+});
+it.each([[0.15,'a'],[0.85,'b']])('assigns a stable optional arm and counts disabling once %#', (random,arm) => {
+  const emit = vi.fn();
+  patchPractice('u', { first:'2026-12-31' });
+  const rng = vi.spyOn(Math,'random').mockReturnValue(random);
+  try {
+    practiceMilestone('u', emit, '2026-12-31', {enroll: true, trial:true});
+    rng.mockReturnValue(1-random);
+    practiceMilestone('u', emit, '2026-12-31', {enroll: true, trial:true});
+  } finally { rng.mockRestore(); }
+  const state = readPractice('u');
+  expect(state.returnArm).toBe(arm);
+  expect(showGentleCopy(state,'2027-01-01',true)).toBe(arm === 'b');
+  expect(showGentleCopy(state,'2027-01-01',false)).toBe(false);
+  expect(showGentleCopy(state,'2027-01-07',true)).toBe(false);
+  practiceOptOut('u', emit, '2027-01-01');
+  practiceOptOut('u', emit, '2027-01-02');
+  expect(emit.mock.calls).toEqual([['completed_d1','variant_'+arm],['disabled_week_one','variant_'+arm]]);
 });

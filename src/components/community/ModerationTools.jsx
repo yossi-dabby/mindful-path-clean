@@ -1,3 +1,4 @@
+import { publicName } from './communitySafety';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -46,7 +47,7 @@ export default function ModerationTools({ post, onClose }) {
             <Badge variant="outline">{t(forumCategoryKey(post.category))}</Badge>
           </div>
           <p className="line-clamp-4 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{post.content}</p>
-          <p className="mt-3 text-xs text-muted-foreground">{t('community_ui.moderation.by', { author: post.is_anonymous ? t('community_ui.card.anonymous') : post.author_display_name })}</p>
+          <p className="mt-3 text-xs text-muted-foreground">{t('community_ui.moderation.by', { author: post.is_anonymous ? t('community_ui.card.anonymous') : publicName(post.author_display_name, t('community_ui.card.anonymous')) })}</p>
         </section>
 
         {!action ? (

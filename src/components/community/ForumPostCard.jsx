@@ -1,3 +1,5 @@
+import { hideKey, publicName } from './communitySafety';
+import { ForumActions, useHiddenPost } from './ForumSafetyControls';
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -6,17 +8,20 @@ import { MessageCircle, ThumbsUp, Pin, User, Shield, Loader2, ChevronDown, Chevr
 import { useTranslation } from 'react-i18next';
 import { formatCommunityTime, forumCategoryKey } from './communityFormatters';
 
-function ForumPostCard({ post, onUpvote, onModerate, isUpvoting, isReacted }) {
+function ForumPostCard({ post, memberId, onUpvote, onModerate, isUpvoting, isReacted }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
+  const storageKey = hideKey(memberId, post);
+  const hidden = useHiddenPost(storageKey);
+  const actions = <ForumActions postId={post.id} storageKey={storageKey} hidden={hidden} />;
   const author = post.is_anonymous
     ? t('community_ui.card.anonymous')
-    : (post.author_display_name || t('community_ui.card.anonymous'));
+    : publicName(post.author_display_name, t('community_ui.card.anonymous'));
 
   return (
     <Card data-testid={`forum-post-${post.id}`} className="overflow-hidden border border-border/80 bg-[hsl(var(--card)/0.94)] shadow-[var(--shadow-sm)] transition-shadow hover:shadow-[var(--shadow-md)]">
       <CardContent className="p-4 sm:p-5">
-        <article className="flex min-w-0 items-start gap-3">
+        {!hidden && <article className="flex min-w-0 items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary shadow-[var(--shadow-sm)]" aria-hidden="true">
             <User className="h-5 w-5 text-white" />
           </div>
@@ -63,7 +68,8 @@ function ForumPostCard({ post, onUpvote, onModerate, isUpvoting, isReacted }) {
               )}
             </div>
           </div>
-        </article>
+        </article>}
+        {actions}
       </CardContent>
     </Card>
   );

@@ -1,3 +1,5 @@
+import { containsContact, publicName, safetyCopy } from './communitySafety';
+import { PostingGuide } from './ForumSafetyControls';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
@@ -14,7 +16,7 @@ import CommunityDialogShell from './CommunityDialogShell';
 const CATEGORIES = ['general','goals','mental_health','exercises','success_stories','questions','tips'];
 
 export default function ForumPostForm({ onClose, groupId }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState({ title: '', content: '', category: 'general', tags: [], is_anonymous: false, group_id: groupId || null });
   const [newTag, setNewTag] = useState('');
@@ -27,7 +29,7 @@ export default function ForumPostForm({ onClose, groupId }) {
       ...data,
       title: data.title.trim(),
       content: data.content.trim(),
-      author_display_name: data.is_anonymous ? 'Anonymous User' : (user?.full_name || user?.email || 'Community member')
+      author_display_name: data.is_anonymous ? 'Anonymous User' : publicName(user?.full_name, safetyCopy(i18n.language).member)
     }),
     onMutate: async (data) => {
       await queryClient.cancelQueries({ queryKey: ['forumPosts'] });
@@ -37,7 +39,7 @@ export default function ForumPostForm({ onClose, groupId }) {
         id: `temp-${Date.now()}`,
         title: data.title.trim(),
         content: data.content.trim(),
-        author_display_name: data.is_anonymous ? 'Anonymous User' : (user?.full_name || user?.email || 'Community member'),
+        author_display_name: data.is_anonymous ? 'Anonymous User' : publicName(user?.full_name, safetyCopy(i18n.language).member),
         upvotes: 0,
         comment_count: 0,
         created_date: new Date().toISOString()
@@ -59,11 +61,13 @@ export default function ForumPostForm({ onClose, groupId }) {
     }
   };
 
-  const valid = formData.title.trim().length > 0 && formData.content.trim().length > 0;
+  const contact = containsContact(formData);
+  const valid = !contact && formData.title.trim().length > 0 && formData.content.trim().length > 0;
 
   return (
     <CommunityDialogShell title={t('community_ui.post.title')} closeLabel={t('community_ui.common.close')} onClose={onClose} testId="forum-post-dialog">
       <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); if (valid) createMutation.mutate(formData); }}>
+        <PostingGuide contact={contact} />
         <div>
           <label htmlFor="community-post-title" className="mb-2 block text-sm font-medium text-foreground">{t('community_ui.post.title_label')}</label>
           <Input id="community-post-title" value={formData.title} maxLength={120} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder={t('community_ui.post.title_placeholder')} className="min-h-[44px] rounded-xl bg-background" autoFocus />

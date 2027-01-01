@@ -22,11 +22,29 @@ async function downloadedJournalText(page: Page, card: Locator, info: TestInfo) 
   if (nativePdf) expect(bytes.includes(Buffer.from('/Subtype /Image'))).toBe(false);
   const pdf = await getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise;
   try {
+    expect(await pdf.getMarkInfo()).toMatchObject({ Marked: true });
+    expect((await pdf.getMetadata()).info).toMatchObject({ Language: 'he' });
     const lines: string[] = [];
+    const roles: string[] = [];
     for (let i = 1; i <= pdf.numPages; i++) {
-      const { items } = await (await pdf.getPage(i)).getTextContent();
+      const sheet = await pdf.getPage(i);
+      const { items } = await sheet.getTextContent({ includeMarkedContent: true });
+      const tree = await sheet.getStructTree();
+      const doc = tree.children[0];
+      expect(doc.role).toBe('Document');
+      if (!('children' in doc)) throw new Error('Missing journal structure');
+      const references: string[] = [];
+      for (const field of doc.children) {
+        if (!field || !('children' in field)) continue;
+        roles.push(field.role);
+        for (const part of field.children) if (part && 'id' in part) references.push(part.id);
+      }
+      expect(references).toEqual(items.flatMap(item => 'id' in item && item.id ? [item.id] : []));
       for (const item of items) if ('str' in item) lines.push(item.str);
     }
+    expect(roles[0]).toBe('H1');
+    expect(roles).toContain('H2');
+    expect(roles).toContain('P');
     return lines.join(' ').replace(/\s+/g, ' ');
   } finally {
     await pdf.destroy();
@@ -355,4 +373,49 @@ test('review and persist overall intensity separately from zero anxiety', async 
   expect(text).toContain('חרדה 0 מתוך 10');
   expect(text).toContain('4/10');
   await assertPathWidth(page);
+});
+
+test('a clear follow-up correction overrides a score without accepting a suggested thought', async ({ page }) => {
+  const { prepareChatStage2, openStage2Conversation } = await import('../helpers/chatStage2');
+  const width = page.viewportSize()!.width;
+  const state = await prepareChatStage2(page, { language: 'he', width });
+  const [member, reply] = state.conversation.messages;
+  member.content = 'עמדתי בתחנה עם Alex.';
+  state.conversation.messages.push(
+    { ...member, id: 'rate', content: 'עוצמת הרגש 8/10.' },
+    { ...member, id: 'amend', content: 'תיקון, עוצמת הרגש הייתה 4 מתוך 10.' },
+    { ...reply, id: 'end', content: 'אפשר לעבור על הפרטים.' });
+  await page.route('**/functions/extractThoughtWorkData', route => route.fulfill({ json: { success: true, data: {
+    situation: 'עמדתי בתחנה עם Alex', automatic_thoughts: 'לא אצליח', emotion_intensity: 10
+  } } }));
+  await openStage2Conversation(page, width);
+  await page.getByTestId('chat-refresh-menu').click();
+  await page.getByTestId('chat-review-thought').click();
+  const panel = page.getByTestId('thought-review');
+  await expect(panel.locator('[name=emotion_intensity]')).toHaveValue('4');
+  await expect(panel.locator('[name=automatic_thoughts]')).toHaveValue('');
+  expect(state.db.ThoughtJournal).toHaveLength(0);
+  await panel.getByTestId('thought-confirm').click();
+  await expect.poll(() => state.db.ThoughtJournal.length).toBe(1);
+  expect(state.db.ThoughtJournal[0].emotion_intensity).toBe(4);
+  expect(state.db.ThoughtJournal[0].automatic_thoughts).toBeFalsy();
+});
+
+test('a withdrawn commitment never reaches a saved journal task', async ({ page }) => {
+  const { prepareChatStage2, openStage2Conversation } = await import('../helpers/chatStage2');
+  const width = page.viewportSize()!.width;
+  const state = await prepareChatStage2(page, { language: 'he', width });
+  state.conversation.messages[0].content = 'הסכמתי לתרגל נשימה. בעצם לא.';
+  await page.route('**/functions/extractThoughtWorkData', route => route.fulfill({ json: { success: true, data: {
+    situation: 'תרגול', homework: [{task:'לתרגל נשימה', user_committed:true}]
+  } } }));
+  await openStage2Conversation(page, width);
+  await page.getByTestId('chat-refresh-menu').click();
+  await page.getByTestId('chat-review-thought').click();
+  const panel = page.getByTestId('thought-review');
+  await expect(panel.locator('[name=task-0]')).toHaveValue('');
+  await expect(panel.locator('[name=practice-status-0]')).toHaveCount(0);
+  await panel.getByTestId('thought-confirm').click();
+  await expect.poll(() => state.db.ThoughtJournal.length).toBe(1);
+  expect(state.db.ThoughtJournal[0].homework_tasks || []).toEqual([]);
 });

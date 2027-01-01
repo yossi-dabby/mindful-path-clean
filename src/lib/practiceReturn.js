@@ -85,3 +85,36 @@ export function recordReturn(id, emit, today = localCalendarDate()) {
   patchPractice(id, { [key]: true });
   emit('return_' + key, state.decision || 'undecided');
 }
+
+// A cohort starts only at a verified first completion. Old reminder
+// recipients must never inflate the numerator of the new completion rate.
+// Call inside exclusivePractice; no dates, member IDs or content are emitted.
+export function practiceMilestone(id, emit, today, { enroll = false, trial = false } = {}) {
+  const state = readPractice(id);
+  const day = dayOffset(state.first, today) + 1;
+  if (![1, 2, 7].includes(day) || (day === 1 && !enroll)) return;
+  if (!state.practicedD1 && day !== 1) return;
+  const key = 'practicedD' + day;
+  if (state[key]) return;
+  const change = { [key]: true };
+  if (day === 1 && trial) change.returnArm = Math.random() < 0.5 ? 'a' : 'b';
+  const next = patchPractice(id, change);
+  emit('completed_d' + day, returnGroup(next));
+}
+
+function returnGroup(state) {
+  return state.returnArm === 'a' || state.returnArm === 'b' ? 'variant_' + state.returnArm : 'standard';
+}
+
+export function practiceOptOut(id, emit, today = localCalendarDate()) {
+  const state = readPractice(id);
+  const elapsed = dayOffset(state.first, today);
+  if (!state.practicedD1 || state.stoppedWeekOne || !(elapsed >= 0 && elapsed < 7)) return;
+  patchPractice(id, { stoppedWeekOne: true });
+  emit('disabled_week_one', returnGroup(state));
+}
+
+export function showGentleCopy(state, today, enabled) {
+  const elapsed = dayOffset(state.first, today);
+  return enabled && state.returnArm === 'b' && elapsed > 0 && elapsed < 7;
+}

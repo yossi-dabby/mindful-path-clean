@@ -1,7 +1,15 @@
+import { journalStructure } from './journalPdfStructure';
 import { journalFont, license } from './journalFont';
 
 // Keep the original canvas as the visual layer. The text layer is derived only
 // from the sanitized, visible export, never from the source record or metadata.
+function blockType(el) {
+  const header = el.closest('header');
+  if (header) return header.firstElementChild === el ? 'title' : 'subtitle';
+  if (el.closest('footer')) return 'footer';
+  return el.closest('section')?.firstElementChild === el ? 'label' : 'body';
+}
+
 function visibleLines(container) {
   const origin = container.getBoundingClientRect();
   const nodes = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
@@ -11,6 +19,7 @@ function visibleLines(container) {
     if (!node.data.trim()) continue;
     const style = getComputedStyle(node.parentElement);
     if (style.visibility !== 'visible') continue;
+    const block = { type: blockType(node.parentElement) };
     let line;
     // Measuring whole words keeps mixed-direction runs in logical order.
     for (const word of node.data.matchAll(/\S+/gu)) {
@@ -21,7 +30,7 @@ function visibleLines(container) {
       const top = rect.top - origin.top;
       if (!line || Math.abs(line.top - top) > 1) {
         line = {
-          top, left: rect.left - origin.left, right: rect.right - origin.left,
+          block, top, left: rect.left - origin.left, right: rect.right - origin.left,
           height: rect.height, size: parseFloat(style.fontSize), text: word[0],
           rtl: style.direction === 'rtl',
         };
@@ -70,10 +79,7 @@ export async function writeJournalPages(pdf, container) {
     const el = node.parentElement;
     const style = getComputedStyle(el);
     if (!node.data.trim() || style.visibility !== 'visible' || !el.getClientRects().length) continue;
-    const header = el.closest('header');
-    const section = el.closest('section');
-    const type = header ? (header.firstElementChild === el ? 'title' : 'subtitle')
-      : el.closest('footer') ? 'footer' : section?.firstElementChild === el ? 'label' : 'body';
+    const type = blockType(el);
     blocks.push({ type, text: node.data.trim(), rtl: style.direction === 'rtl' });
   }
   if (!blocks.length) throw new Error('Empty journal export');
@@ -85,13 +91,15 @@ export async function writeJournalPages(pdf, container) {
       throw new Error('Use visual journal layout');
     }
   }
+  const tags = journalStructure(pdf, article);
   const margin = 16;
   const width = pdf.internal.pageSize.getWidth() - margin * 2;
   const bottom = pdf.internal.pageSize.getHeight() - margin;
   let y = margin;
   const rtlPage = article.dir === 'rtl';
   const sizes = { title: 17, subtitle: 10, label: 11, body: 12, footer: 9 };
-  for (const { type, text, rtl } of blocks) {
+  for (const block of blocks) {
+    const { type, text, rtl } = block;
     const size = sizes[type];
     const step = size * 1.5 / pdf.internal.scaleFactor;
     const header = type === 'title' || type === 'subtitle';
@@ -106,22 +114,29 @@ export async function writeJournalPages(pdf, container) {
       }
       if (header || label) {
         pdf.setFillColor(header ? '#205c53' : '#e6f4f1');
+        pdf.internal.write?.('/Artifact BMC');
         pdf.rect(margin, y, width, step + 0.1, 'F');
+        pdf.internal.write?.('EMC');
       }
       pdf.setTextColor(header ? '#ffffff' : label ? '#16443c' : '#293a38');
-      if (row) pdf.text(row, rtlPage ? margin + width - 5 : margin + 5, y + step * 0.73, {
+      if (row) tags.mark(block, row, () => pdf.text(row, rtlPage ? margin + width - 5 : margin + 5, y + step * 0.73, {
         align: rtlPage ? 'right' : 'left',
         isInputVisual: false, isOutputVisual: true, isInputRtl: rtl, isOutputRtl: false,
-      });
+      }));
       y += step;
     }
     if (label) y += 1;
   }
+  tags.finish();
 }
 
 export async function addJournalText(pdf, container, mmPerPx) {
   const lines = visibleLines(container);
   const glyphs = await embedFont(pdf, lines);
+  const tags = journalStructure(pdf, container.querySelector('article'));
+  // In the visual fallback the existing page commands paint only the
+  // flattened canvas. Exclude it from reading order once text is available.
+  const canvases = pdf.internal.pages?.map(page => page?.length);
   const pageHeight = pdf.internal.pageSize.getHeight();
   let added = false;
   for (const line of lines) {
@@ -136,12 +151,18 @@ export async function addJournalText(pdf, container, mmPerPx) {
     pdf.setFontSize(line.size * mmPerPx * pdf.internal.scaleFactor);
     const width = pdf.getTextWidth(text);
     if (!width) continue;
-    pdf.text(text, line.left * mmPerPx, baseline - (page - 1) * pageHeight, {
+    tags.mark(line.block, line.text, () => pdf.text(text, line.left * mmPerPx, baseline - (page - 1) * pageHeight, {
       renderingMode: 'invisible',
       horizontalScale: (line.right - line.left) * mmPerPx / width,
       isInputVisual: false, isOutputVisual: true, isInputRtl: line.rtl, isOutputRtl: false,
-    });
+    }));
     added = true;
   }
   if (!added) throw new Error('No journal text could be indexed');
+  tags.finish();
+  canvases?.forEach((length, index) => {
+    if (!length || !index) return;
+    pdf.internal.pages[index].splice(length, 0, 'EMC');
+    pdf.internal.pages[index].unshift('/Artifact BMC');
+  });
 }

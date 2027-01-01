@@ -11,10 +11,12 @@ import { appSignInPath } from "@/lib/authReturnTo";
 
 export default function ForgotPassword() {
   const { t, i18n } = useTranslation();
-  const fromSettings = useLocation().state?.fromSettings === true;
+  const { state } = useLocation();
+  const fromSettings = state?.fromSettings === true;
   const backTo = fromSettings ? "/Settings#settings-account" : appSignInPath(i18n.language);
   const [searchParams] = useSearchParams();
-  const [email, setEmail] = useState(() => searchParams.get("email") || "");
+  const [email, setEmail] = useState(() => typeof state?.recoveryEmail === "string"
+    ? state.recoveryEmail : searchParams.get("email") || "");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const submitting = useRef(false);

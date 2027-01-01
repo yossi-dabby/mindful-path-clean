@@ -17,8 +17,15 @@ import { practiceCopy } from '@/lib/practiceCopy';
 import { activeHomePractice, availablePractice, nativePractice, practiceChannel, saveDevice, sendPracticeTest } from '@/lib/practiceDevice';
 import {
   activePractice, changed, dayOffset, exclusivePractice, hasPracticeConflict,
-  isFirstPractice, patchPractice, readPractice, recordReturn,
+  isFirstPractice, patchPractice, readPractice, recordReturn, practiceMilestone, practiceOptOut, showGentleCopy,
 } from '@/lib/practiceReturn';
+
+// No trial enrollment unless a build explicitly enables it. Never change
+// the time, frequency or text of a phone notification for an experiment.
+function trialEnabled(user) {
+  return import.meta.env.VITE_PRACTICE_RETURN_TRIAL === 'true' && !window.__DISABLE_ANALYTICS__ &&
+    memberOptions(user.preferences).personal && !nativePractice();
+}
 
 const completion = 'mindfulpath:practice-completed';
 export function practiceCompleted(id, source = 'exercise') {
@@ -91,7 +98,12 @@ function ReminderForm({ user, finish = null }) {
     try {
       const result = await exclusivePractice(async () => {
         if (next && ((finish && activePractice(id)) || await withTimeout(hasPracticeConflict(base44, id, practiceChannel()), 10000))) return 'duplicate';
-        return saveDevice(id, next, copy.body, isQueryCacheOwner);
+        const active = activePractice(id);
+        const saved = await saveDevice(id, next, copy.body, isQueryCacheOwner);
+        if (saved === 'saved' && active && !next && isQueryCacheOwner(id) && memberOptions(user.preferences).personal) {
+          try { practiceOptOut(id, emit); } catch { /* Optional measurement cannot change a successful save. */ }
+        }
+        return saved;
       });
       if (result === 'saved' && finish) finish('accepted');
       // Announce the persisted schedule itself, including after a reload or a cross-tab change.
@@ -192,10 +204,19 @@ function AccountOffer({ user }) {
         if (starter && state.first && dayOffset(state.first, day) >= 0 && dayOffset(state.first, day) < 7) {
           patchPractice(id, { starterDays: [...new Set([...(state.starterDays || []), day])] });
         }
-        if (state.first || state.offered) return;
+        const eligible = memberOptions(user.preferences).personal &&
+          (starter || event.detail.source === 'exercise');
+        if (state.first || state.offered) {
+          if (eligible) practiceMilestone(id, emit, day);
+          return;
+        }
         const first = await withTimeout(isFirstPractice(base44.entities, user, event.detail.source), 10000);
         if (!first || !live || !isQueryCacheOwner(id)) return;
         patchPractice(id, { first: day, starterDays: starter ? [day] : [] });
+        if (eligible) {
+          try { practiceMilestone(id, emit, day, { enroll: true, trial: trialEnabled(user) }); }
+          catch { /* Keep the reminder offer independent of optional metrics. */ }
+        }
         if (!state.time && !state.configured && availablePractice() && !await withTimeout(hasPracticeConflict(base44, id, practiceChannel()), 10000) &&
             live && isQueryCacheOwner(id)) setWaiting(true);
       }).catch(() => {}); // Never block a completed exercise on a secondary read.
@@ -251,7 +272,8 @@ function AccountOffer({ user }) {
 export function HomePracticeReminder({ user }) {
   const { i18n } = useTranslation();
   const copy = practiceCopy(i18n.resolvedLanguage || i18n.language);
-  const { time, dismissed } = usePracticeState(user.id);
+  const state = usePracticeState(user.id);
+  const { time, dismissed } = state;
   const today = useLocalDay();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -268,7 +290,7 @@ export function HomePracticeReminder({ user }) {
   };
   return (
     <aside className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4" data-testid="practice-due">
-      <Bell className="h-5 w-5" aria-hidden /><span className="flex-1">{copy.body}</span>
+      <Bell className="h-5 w-5" aria-hidden /><span className="flex-1">{showGentleCopy(state, today, trialEnabled(user)) ? copy.gentle : copy.body}</span>
       <Button asChild><Link to="/Exercises" onClick={dismiss}>{copy.start}</Link></Button>
       <Button variant="ghost" onClick={dismiss}>{copy.skip}</Button>
     </aside>

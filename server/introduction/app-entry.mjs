@@ -50,6 +50,11 @@ export function getEntryCopy(lang) {
 
 // Plain, publisher-owned text only. Credentials and recovery stay on the private host.
 export const HEBREW_SIGN_IN_GUIDE = `
+  <div class="entry-recovery">
+    <p>הכניסה לא הצליחה? אם מופיעה הודעה על פרטים שגויים
+      (<bdi dir="ltr" lang="en">Invalid credentials</bdi>), בדקו את כתובת הדוא״ל ואת הסיסמה ונסו שוב.</p>
+    <a href="https://app.mindful-path.me/forgot-password?lang=he">שכחתם סיסמה? איפוס סיסמה בעברית</a>
+  </div>
   <details class="entry-guide">
     <summary>עזרה במסך הכניסה באנגלית</summary>
     <ol>
@@ -67,6 +72,10 @@ export const ENTRY_CSS = `
 .entry-access{display:flex;align-items:flex-start;gap:10px;margin:20px 0 0;max-width:56ch;font-size:15px;color:var(--deep)}
 .entry-access svg{flex:none;margin-block-start:2px}
 .entry-help{margin:8px 0 0;max-width:56ch;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+.entry-recovery{max-width:52ch;margin-block-start:12px;font-size:16px;color:var(--deep);line-height:1.55}
+.entry-recovery p{margin:0}
+.entry-recovery a{display:inline-flex;align-items:center;min-height:44px;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.entry-recovery a:focus-visible{outline:3px solid currentColor;outline-offset:2px}
 .entry-guide{max-width:52ch;margin-block:6px 0;color:var(--deep);font-size:16px;line-height:1.6}
 .entry-guide summary{padding-block:12px;cursor:pointer;font-weight:650;text-decoration:underline;text-underline-offset:4px}
 .entry-guide summary:focus-visible{outline:3px solid currentColor;outline-offset:2px}

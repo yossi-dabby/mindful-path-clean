@@ -10,6 +10,20 @@ const messages = {
     it: "Per la tendenza servono 14 giorni di dati negli ultimi 30.",
     pt: "A tendência requer 14 dias de registros nos últimos 30.",
   },
+  nextAction: {
+    en: "Suggested next step", he: "הצעד הבא המומלץ", es: "Siguiente paso sugerido",
+    fr: "Prochaine étape suggérée", de: "Nächster Vorschlag", it: "Prossimo passo consigliato", pt: "Próximo passo sugerido",
+  },
+  findTool: {
+    en: "Find a tool", he: "חיפוש כלי לפי שם או תיאור", es: "Buscar una herramienta",
+    fr: "Rechercher un outil", de: "Werkzeug suchen", it: "Cerca uno strumento", pt: "Buscar uma ferramenta",
+  },
+  noTools: {
+    en: "No matches. Try a different word.", he: "לא נמצאו כלים מתאימים. נסו מילה אחרת.",
+    es: "Sin resultados. Prueba otra palabra.", fr: "Aucun résultat. Essayez un autre mot.",
+    de: "Keine Treffer. Versuche ein anderes Wort.", it: "Nessun risultato. Prova un’altra parola.",
+    pt: "Nenhum resultado. Tente outra palavra.",
+  },
   exercise: {
     en: "A short activity you can do right now.",
     he: "פעילות קצרה שאפשר לבצע עכשיו.",

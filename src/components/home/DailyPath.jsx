@@ -1,3 +1,5 @@
+import { nextDailyAction } from '@/lib/dailyNavigation';
+import { ux } from '@/lib/uxCopy';
 import { useMemberOptions } from '@/hooks/useMemberOptions';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React from 'react';
@@ -13,6 +15,7 @@ export default function DailyPath({ checkInComplete, exerciseComplete, hasRecomm
   const Arrow = isRtl ? ({ className }) => <ChevronRight className={cn(className, 'rotate-180')} /> : ChevronRight;
 
   const { ai } = useMemberOptions();
+  const next = nextDailyAction(checkInComplete, exerciseComplete, isRecommendationLoading);
   const steps = [
     {
       key: 'checkin',
@@ -56,8 +59,11 @@ export default function DailyPath({ checkInComplete, exerciseComplete, hasRecomm
               data-testid={`daily-path-${key}`}
               className="botanical-daily-card group flex min-h-[132px] flex-col rounded-[24px] border border-border bg-gradient-to-br from-white to-teal-50/70 p-4 text-start shadow-sm transition-all hover:-translate-y-0.5 hover:border-border hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
             >
-              <BotanicalAccent variant={key === 'checkin' ? 'progress' : key === 'coach' ? 'leaves' : 'sprout'} className="botanical-daily-art" /><div className="botanical-daily-status flex w-full items-center justify-between gap-3">
+              <BotanicalAccent variant={key === 'checkin' ? 'progress' : key === 'coach' ? 'leaves' : 'sprout'} className="botanical-daily-art" /><div className="botanical-daily-status flex w-full flex-wrap items-center justify-between gap-3">
                 <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary/70 text-primary"><Icon className="h-5 w-5" /></span>
+                {key === next && <span data-testid="daily-next" className="rounded-xl bg-primary px-2 py-1 text-sm font-semibold text-primary-foreground">
+                  {ux(i18n.resolvedLanguage || i18n.language, 'nextAction')}
+                </span>}
                 {complete ? <Check className="h-5 w-5 text-emerald-600" /> : <Circle className="h-4 w-4 text-teal-300" />}
               </div>
               <span className="mt-3 text-sm font-bold text-foreground">{t(`daily_path.${key}.title`)}</span>

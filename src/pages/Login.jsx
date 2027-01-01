@@ -43,7 +43,7 @@ export default function Login({ returnTo = "/" }) {
   };
 
   const locale = normalizeAppLocale(i18n.language, 'en');
-  const forgotTo = '/forgot-password?lang=' + locale + (email ? '&email=' + encodeURIComponent(email) : '');
+  const forgotTo = '/forgot-password?lang=' + locale;
   const registerTo = "/register" + (returnTo !== "/" ? `?returnTo=${encodeURIComponent(returnTo)}` : "");
 
   return (
@@ -86,7 +86,7 @@ export default function Login({ returnTo = "/" }) {
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor="password">{t("auth.login.password")}</Label>
-            <Link to={forgotTo} className="inline-flex items-center min-h-11 text-sm font-semibold text-foreground underline">{t("auth.login.forgot")}</Link>
+            <Link to={forgotTo} state={{ recoveryEmail: email }} className="inline-flex items-center min-h-11 text-sm font-semibold text-foreground underline">{t("auth.login.forgot")}</Link>
           </div>
           <div className="relative">
             <Lock className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />

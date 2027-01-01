@@ -23,7 +23,7 @@ describe('Isolated live auth acceptance identity guard', () => {
   it.each([undefined,'','   '])('requires a nonblank auth-only password (%s)', value => {
     expect(() => resolveAuthSmokeConfig({...configured(),BASE44_AUTH_TEST_PASSWORD:value})).toThrow('MISSING_AUTH_TEST_PASSWORD');
   });
-  it.each(['yosephdabby4@gmail.com','other@example.test','yosephdabby4+anotheralias@gmail.com'])('refuses any different account (%s)', email => {
+  it.each(['separate-benchmark@example.invalid','other@example.test',AUTH_SMOKE_EXPECTED_EMAIL.replace('@', '+unapproved@')])('refuses any different account (case %#)', email => {
     expect(() => resolveAuthSmokeConfig({...configured(),BASE44_AUTH_TEST_EMAIL:email})).toThrow('AUTH_TEST_EMAIL_MISMATCH');
   });
   it('never falls back to credentials intended for agent experiments', () => {

@@ -1,7 +1,7 @@
+import { isAgentTestIdentity } from './live-agent-test-identity.mjs';
 import { createClient } from '@base44/sdk';
 
 const APP_ID = process.env.BASE44_APP_ID || '69504b725a07f5aa75aeaf7d';
-const EXPECTED_EMAIL = 'yosephdabby4@gmail.com';
 const REQUIRED_FLAGS = Object.freeze([
   'THERAPIST_RUNTIME_APPLY_ENABLED',
   'THERAPIST_UPGRADE_ENABLED',
@@ -21,15 +21,15 @@ function requiredEnv(name) {
 async function main() {
   const email = requiredEnv('BASE44_LIVE_TEST_EMAIL').toLowerCase();
   const password = requiredEnv('BASE44_LIVE_TEST_PASSWORD');
-  if (email !== EXPECTED_EMAIL) {
-    throw new Error(`Refusing to run: test email must be exactly ${EXPECTED_EMAIL}`);
+  if (!isAgentTestIdentity(email)) {
+    throw new Error('Refusing to run with a different test account');
   }
 
   const base44 = createClient({ appId: APP_ID });
   const login = await base44.auth.loginViaEmailPassword(email, password);
   const authenticatedEmail = login?.user?.email?.toLowerCase();
-  if (authenticatedEmail !== EXPECTED_EMAIL) {
-    throw new Error(`Authenticated as unexpected account: ${authenticatedEmail || '<unknown>'}`);
+  if (authenticatedEmail !== email) {
+    throw new Error('Authenticated as unexpected account');
   }
   if (login.user.disabled) throw new Error('The dedicated test account is disabled');
   if (!login.user.is_verified) throw new Error('The dedicated test account is not verified');

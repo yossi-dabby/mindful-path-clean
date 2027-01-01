@@ -23,7 +23,12 @@ describe('live therapist persistence boundary verification', () => {
   });
 
   it('authenticates only the dedicated verified test account', () => {
-    expect(script).toContain("const EXPECTED_EMAIL = 'yosephdabby4@gmail.com'");
+    const beforeLogin = script.split('loginViaEmailPassword(email, password)')[0];
+    expect(beforeLogin).toContain('if (!isAgentTestIdentity(email))');
+    expect(script).toContain('if (authenticatedEmail !== email)');
+    expect(script).not.toContain('authenticatedUserId:');
+    expect(script).not.toMatch(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i);
+    expect(script).not.toMatch(/throw new Error\([^\n]*\$\{(?:authenticatedEmail|email)/);
     expect(script).toContain('loginViaEmailPassword(email, password)');
     expect(script).toContain('login.user.is_verified');
     expect(script).toContain("functions.invoke('therapistRuntimeFlagSnapshot', {})");

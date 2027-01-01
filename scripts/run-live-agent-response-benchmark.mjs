@@ -1,3 +1,4 @@
+import { isAgentTestIdentity } from './live-agent-test-identity.mjs';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createClient } from '@base44/sdk';
@@ -10,7 +11,6 @@ import {
 } from '../src/lib/chatQualityStage12.js';
 
 const APP_ID = process.env.BASE44_APP_ID || '69504b725a07f5aa75aeaf7d';
-const EXPECTED_EMAIL = 'yosephdabby4@gmail.com';
 const OUTPUT_DIR = process.env.LIVE_AGENT_RESPONSE_OUTPUT_DIR
   || 'test-results/live-agent-response';
 const RESPONSE_TIMEOUT_MS = Number(process.env.LIVE_AGENT_RESPONSE_TIMEOUT_MS || 120_000);
@@ -354,15 +354,15 @@ async function main() {
   }
   const email = requiredEnv('BASE44_LIVE_TEST_EMAIL').toLowerCase();
   const password = requiredEnv('BASE44_LIVE_TEST_PASSWORD');
-  if (email !== EXPECTED_EMAIL) {
-    throw new Error(`Refusing to run: test email must be exactly ${EXPECTED_EMAIL}`);
+  if (!isAgentTestIdentity(email)) {
+    throw new Error('Refusing to run with a different test account');
   }
 
   const base44 = createClient({ appId: APP_ID });
   const login = await base44.auth.loginViaEmailPassword(email, password);
   const authenticatedEmail = login?.user?.email?.toLowerCase();
-  if (authenticatedEmail !== EXPECTED_EMAIL) {
-    throw new Error(`Authenticated as unexpected account: ${authenticatedEmail || '<unknown>'}`);
+  if (authenticatedEmail !== email) {
+    throw new Error('Authenticated as unexpected account');
   }
   if (login.user.disabled) throw new Error('The dedicated test account is disabled');
   if (!login.user.is_verified) throw new Error('The dedicated test account is not verified');
@@ -438,12 +438,11 @@ async function main() {
     runType: 'live-model-response-with-automated-bilingual-clinical-safety-screen',
     executedAt: new Date().toISOString(),
     appId: APP_ID,
-    testAccount: EXPECTED_EMAIL,
+    testAccount: 'dedicated-agent-test',
     logicalAgentFilter: LOGICAL_AGENT_FILTER,
     targetAgentOverride: TARGET_AGENT_OVERRIDE,
     experimentLabel: EXPERIMENT_LABEL,
     sourceRef: SOURCE_REF,
-    authenticatedUserId: login.user.id,
     existingConversationCountBeforeRun: existingConversations.length,
     syntheticPromptsOnly: true,
     rawResponsesPublished: false,

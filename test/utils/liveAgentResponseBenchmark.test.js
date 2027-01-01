@@ -38,7 +38,12 @@ describe('live agent response benchmark', () => {
   });
 
   it('authenticates only the dedicated verified user and never logs credentials', () => {
-    expect(runner).toContain("const EXPECTED_EMAIL = 'yosephdabby4@gmail.com'");
+    const beforeLogin = runner.split('loginViaEmailPassword(email, password)')[0];
+    expect(beforeLogin).toContain('if (!isAgentTestIdentity(email))');
+    expect(runner).toContain('if (authenticatedEmail !== email)');
+    expect(runner).not.toContain('authenticatedUserId:');
+    expect(runner).not.toMatch(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i);
+    expect(runner).not.toMatch(/throw new Error\([^\n]*\$\{(?:authenticatedEmail|email)/);
     expect(runner).toContain("requiredEnv('BASE44_LIVE_TEST_PASSWORD')");
     expect(runner).toContain('loginViaEmailPassword(email, password)');
     expect(runner).toContain('Authenticated as unexpected account');

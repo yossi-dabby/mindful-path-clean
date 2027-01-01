@@ -67,6 +67,7 @@ import {
   clearSubmittedDraftIfUnchanged,
   createCrisisDetectionLifecycle,
 } from '../lib/crisisDetectionLifecycle';
+import { recordSafetyAlert, trackChatCrisisDetection } from '../lib/recordChatCrisisAlert';
 import ErrorBoundary from '../components/utils/ErrorBoundary';
 import { validateAgentOutput, sanitizeConversationMessagesAligned, parseCounters, serializeAttachmentMetadataMarker } from '../components/utils/validateAgentOutput.jsx';
 import {
@@ -4219,23 +4220,9 @@ export default function Chat() {
           chatCoordinatorV2Ref.current.reset();
         }
         if (supportOnly) return;
-        base44.entities.CrisisAlert.create({
-          surface: 'chat',
-          conversation_id: currentConversationId || 'none',
-          reason_code: `llm_${enhancedCheck.data.severity}`,
-          user_email: user?.email || 'unknown'
-        }).catch(() => {});
-
-        // Analytics tracking for LLM-detected crisis
+        void recordSafetyAlert(base44, 'chat', 'general_crisis', crisisDetectionRequest.conversationId);
         if (appParams.appId) {
-          base44.analytics.track({
-            eventName: 'crisis_detected_llm_layer2',
-            properties: {
-              severity: enhancedCheck.data.severity,
-              confidence: enhancedCheck.data.confidence,
-              surface: 'chat'
-            }
-          });
+          void trackChatCrisisDetection(base44, enhancedCheck.data.severity, enhancedCheck.data.confidence);
         }
         return;
       }

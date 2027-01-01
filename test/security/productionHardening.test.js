@@ -7,9 +7,9 @@ const ageGate = { user_condition: { 'data.mp_adult_policy': '2026-11-11', 'data.
 const gated = rule => ({ $and: [ageGate, rule] });
 
 describe('production security hardening', () => {
-  it('keeps crisis alerts private while allowing owner-attributed creation', () => {
+  it('keeps crisis alerts private and requires server-side creation', () => {
     const schema = parseJsonc('base44/entities/CrisisAlert.jsonc');
-    expect(schema.rls.create).toEqual(gated({ 'data.user_email': '{{user.email}}' }));
+    expect(schema.rls.create).toBe(false);
     expect(schema.rls.read).toEqual(gated({ user_condition: { role: 'admin' } }));
     expect(schema.rls.update).toEqual(gated({ user_condition: { role: 'admin' } }));
     expect(schema.rls.delete).toEqual(gated({ user_condition: { role: 'admin' } }));

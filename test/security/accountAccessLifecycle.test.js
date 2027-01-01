@@ -267,3 +267,31 @@ describe('round 3 data lifecycle isolation (synthetic records only)', () => {
     expect(res.headers.get('Cache-Control')).toContain('no-store');
   });
 });
+
+describe('Safety alert lifecycle', () => {
+  function fixture(records) {
+    const f=setup();
+    const alerts={filter:vi.fn(async()=>records),delete:vi.fn()};
+    f.client.asServiceRole.entities=new Proxy(f.client.asServiceRole.entities,{get:(t,n)=>n==='CrisisAlert'?alerts:t[n]});
+    return {...f,alerts};
+  }
+  it('exports only member fields and removes server and legacy records in the same scope', async()=>{
+    const f=fixture([{id:'server',subject_user_id:'adult-a',created_by:'service',description:'internal-note'},
+      {id:'legacy',created_by_id:'adult-a'},{id:'old',created_by:'a@example.test'}]);
+    const body=await (await handlerFor('exportMyData',f.client)(request())).json();
+    expect(body.data.entities.CrisisAlert).toEqual([{id:'server'},{id:'legacy'},{id:'old'}]);
+    expect(JSON.stringify(body)).not.toContain('internal-note');
+    expect((await handlerFor('deleteMyAccount',f.client)(request())).status).toBe(200);
+    expect(f.alerts.delete.mock.calls).toEqual([['server'],['legacy'],['old']]);
+    const [scope]=f.alerts.filter.mock.calls[0];
+    expect(scope.$or[0]).toEqual({subject_user_id:'adult-a'});
+    for(const [query] of f.alerts.filter.mock.calls)expect(query).toEqual(scope);
+  });
+  it.each([{subject_user_id:'adult-b',created_by_id:'adult-a'},{created_by_id:'adult-b'}])('refuses foreign rows despite a matching old email %j',async extra=>{
+    const f=fixture([{id:'other',created_by:'a@example.test',...extra}]);
+    const body=await (await handlerFor('exportMyData',f.client)(request())).json();
+    expect(body.data.entities.CrisisAlert).toEqual([]);expect(body.integrity.complete).toBe(false);
+    expect((await handlerFor('deleteMyAccount',f.client)(request())).status).toBe(500);
+    expect(f.alerts.delete).not.toHaveBeenCalled();expect(f.user.delete).not.toHaveBeenCalled();
+  });
+});

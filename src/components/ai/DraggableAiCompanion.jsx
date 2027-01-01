@@ -14,6 +14,7 @@ import ReactMarkdown from 'react-markdown';
 import { isAuthError, shouldShowAuthError } from '../utils/authErrorHandler';
 import AuthErrorBanner from '../utils/AuthErrorBanner';
 import InlineConsentBanner from '../chat/InlineConsentBanner';
+import { recordSafetyAlert } from '@/lib/recordChatCrisisAlert';
 import { resolveCurrentChatConsent } from '@/lib/chatConsent';
 import InlineRiskPanel from '../chat/InlineRiskPanel';
 import { detectCrisisWithReason } from '../utils/crisisDetector';
@@ -434,20 +435,7 @@ export default function DraggableAiCompanion() {
     if (reasonCode) {
       setShowRiskPanel(true);
 
-      // Log crisis alert (non-blocking)
-      (async () => {
-        try {
-          const user = await base44.auth.me();
-          await base44.entities.CrisisAlert.create({
-            surface: 'companion',
-            conversation_id: conversation?.id || 'none',
-            reason_code: reasonCode,
-            user_email: user?.email || 'unknown'
-          });
-        } catch (error) {
-          console.error('[CRISIS ALERT] Failed to log alert:', error);
-        }
-      })();
+      void recordSafetyAlert(base44, 'companion', reasonCode, conversation.id);
       return;
     }
 

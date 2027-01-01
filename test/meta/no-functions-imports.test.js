@@ -56,6 +56,7 @@ const PORTABLE_ACCESS = [
   '../base44/functions/transcribeMobileAudio/accountAccessGuard.js',
 ].map(file => path.resolve(TEST_DIR, file));
 const HISTORY_HANDLER = path.resolve(TEST_DIR, '../base44/functions/verifiedHistory/handler.js');
+const SAFETY_HANDLER = path.resolve(TEST_DIR, '../base44/functions/recordSafetyAlert/handler.js');
 const REPORT_HANDLER = path.resolve(TEST_DIR, '../base44/functions/aiContentReports/handler.js');
 const RETENTION_HANDLER = path.resolve(TEST_DIR, '../base44/functions/retentionCleanup/handler.js');
 const LEGACY_FILES_IMPORT = "import { hasUnmanagedAttachments } from './legacyFiles.js';";
@@ -107,11 +108,11 @@ describe('meta: no test file imports from functions/ (Deno runtime code)', () =>
     }
   });
 
-  it('the history handler imports only its packaged account guard', () => {
-    const source = fs.readFileSync(HISTORY_HANDLER, 'utf8');
+  it.each([HISTORY_HANDLER, SAFETY_HANDLER])('%s imports only its packaged account guard', handler => {
+    const source = fs.readFileSync(handler, 'utf8');
     expect(source.split(ACCESS_GUARD_IMPORT)).toHaveLength(2);
     expect(source.replace(ACCESS_GUARD_IMPORT, '')).not.toMatch(/\b(?:import|require|Deno)\b/);
-    expect(fs.readFileSync(path.join(path.dirname(HISTORY_HANDLER), 'accountAccessGuard.js'), 'utf8'))
+    expect(fs.readFileSync(path.join(path.dirname(handler), 'accountAccessGuard.js'), 'utf8'))
       .toBe(fs.readFileSync(path.resolve(TEST_DIR, '../base44/functions/accountAccess/guard.js'), 'utf8'));
   });
 
@@ -147,7 +148,7 @@ describe('meta: no test file imports from functions/ (Deno runtime code)', () =>
       const source = fs.readFileSync(filePath, 'utf8');
       for (const match of source.matchAll(FUNCTIONS_IMPORT_RE)) {
         expect(
-          [PORTABLE_HELPER, PORTABLE_RELEASE, PORTABLE_TRAINING_LIMITS, ...TRAINING_CONTRACTS, DELETION_HANDLER, PROVIDER_ERASURE_HANDLER, REPORT_HANDLER, HISTORY_HANDLER, RETENTION_HANDLER, ...PORTABLE_ATTACHMENTS, ...PORTABLE_ACCESS],
+          [PORTABLE_HELPER, PORTABLE_RELEASE, PORTABLE_TRAINING_LIMITS, ...TRAINING_CONTRACTS, DELETION_HANDLER, PROVIDER_ERASURE_HANDLER, REPORT_HANDLER, HISTORY_HANDLER, SAFETY_HANDLER, RETENTION_HANDLER, ...PORTABLE_ATTACHMENTS, ...PORTABLE_ACCESS],
           `Found forbidden platform functions/ import in ${relativePath}: "${match[0]}"`
         ).toContain(path.resolve(path.dirname(filePath), match[1]));
       }

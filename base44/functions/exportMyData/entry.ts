@@ -21,6 +21,17 @@ const MAX_PAGES = 100;
 function recordScope(name, email, memberId, subjectId = null) {
   if (subjectId) return { query: { subject_user_id: subjectId }, owns: row => row.subject_user_id === subjectId };
   if (!memberId) throw new Error('Missing actor');
+  if (name === 'CrisisAlert') return {
+    // Older rows predate server attribution. Prefer immutable creator IDs,
+    // falling back to the previous email scope only if both IDs are absent.
+    query: { $or: [
+      { subject_user_id: memberId },
+      { subject_user_id: null, created_by_id: memberId },
+      { subject_user_id: null, created_by_id: null, created_by: email },
+    ] },
+    owns: row => row.subject_user_id != null ? row.subject_user_id === memberId
+      : row.created_by_id != null ? row.created_by_id === memberId : row.created_by === email,
+  };
   if (name === 'Subscription') return {
     query: { owner_user_id: memberId }, owns: row => row.owner_user_id === memberId,
   };
@@ -113,7 +124,10 @@ Deno.serve(async (req) => {
     for (const entityName of EXPORTABLE_ENTITIES) {
       try {
         const result = await readAllOwnedRecords(base44, entityName, user.email, user.id);
-        entities[entityName] = result.records;
+        entities[entityName] = entityName === 'CrisisAlert' ? result.records.map(record => ({
+          id: record.id, surface: record.surface, reason_code: record.reason_code,
+          conversation_id: record.conversation_id, session_id: record.session_id, created_date: record.created_date,
+        })) : result.records;
         if (result.truncated) truncatedEntities.push(entityName);
       } catch {
         entities[entityName] = [];

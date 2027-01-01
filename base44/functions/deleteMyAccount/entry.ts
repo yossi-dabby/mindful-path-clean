@@ -53,6 +53,17 @@ const MAX_BATCHES_PER_ENTITY = 1000;
 function recordScope(name, email, memberId, subjectId = null) {
   if (subjectId) return { query: { subject_user_id: subjectId }, owns: row => row.subject_user_id === subjectId };
   if (!memberId) throw new Error('Missing actor');
+  if (name === 'CrisisAlert') return {
+    // Older rows predate server attribution. Prefer immutable creator IDs,
+    // falling back to the previous email scope only if both IDs are absent.
+    query: { $or: [
+      { subject_user_id: memberId },
+      { subject_user_id: null, created_by_id: memberId },
+      { subject_user_id: null, created_by_id: null, created_by: email },
+    ] },
+    owns: row => row.subject_user_id != null ? row.subject_user_id === memberId
+      : row.created_by_id != null ? row.created_by_id === memberId : row.created_by === email,
+  };
   if (name === 'Subscription') return {
     query: { owner_user_id: memberId }, owns: row => row.owner_user_id === memberId,
   };

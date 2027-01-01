@@ -38,6 +38,11 @@
       "type": "string",
       "maxLength": 1000,
       "description": "Optional admin notes about this alert record"
+    },
+    "subject_user_id": {
+      "type": "string",
+      "maxLength": 100,
+      "description": "Authenticated owner for server-recorded alerts. Existing alerts use creator metadata."
     }
   },
   "required": [
@@ -45,19 +50,7 @@
     "reason_code"
   ],
   "rls": {
-    "create": {
-      "$and": [
-        {
-          "user_condition": {
-            "data.mp_adult_policy": "2026-11-11",
-            "data.mp_account_deletion_pending": false
-          }
-        },
-        {
-          "data.user_email": "{{user.email}}"
-        }
-      ]
-    },
+    "create": false,
     "read": {
       "$and": [
         {

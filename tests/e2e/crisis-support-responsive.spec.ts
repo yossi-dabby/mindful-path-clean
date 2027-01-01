@@ -216,6 +216,8 @@ test('Chat advanced detector opens the same dialog and does not deliver the mess
   await page.route(/\/functions\/enhancedCrisisDetector(?:[/?]|$)/,route=>route.fulfill({json:{is_crisis:true,severity:'high',confidence:0.99}}));
   // This synthetic phrase deliberately does not match the explicit detector.
   const capture=observeWrites(page);capture.arm();
+  const alerts:string[]=[];
+  page.on('request',r=>{if(r.url().includes('/functions/recordSafetyAlert')) alerts.push('write');});
   await page.getByTestId('therapist-chat-input').fill('I feel overwhelmed by everything today.');
   await page.getByTestId('therapist-chat-send').click();
   await assertVisibleDialog(page,'en');
@@ -284,9 +286,43 @@ test('high distress without the server emergency flag still presents help, witho
   await prepareChatStage2(page,{language:'en',width:390,height:844});
   await page.route('**/functions/enhancedCrisisDetector**',r=>r.fulfill({json:{severity:'high',confidence:0.98,is_crisis:false}}));
   const capture=observeWrites(page);capture.arm();
+  const alerts:string[]=[];
+  page.on('request',r=>{if(r.url().includes('/functions/recordSafetyAlert')) alerts.push('write');});
   await page.getByTestId('therapist-chat-input').fill('I feel overwhelmed by everything today.');
   await page.getByTestId('therapist-chat-send').click();
   await assertVisibleDialog(page,'en');
+  expect(alerts).toEqual([]);
   expect(capture.agent).toEqual([]);
   expect(capture.entity).toEqual([]);
 });
+
+for (const status of [200, 503]) {
+  test(`Chat keeps the safety stop independent of an alert write (${status})`, async ({page,baseURL}) => {
+    await isolate(page,baseURL!);
+    await prepareChatStage2(page,{language:'he',width:390,height:844});
+    await openStage2Conversation(page,390);
+    await page.route('**/functions/enhancedCrisisDetector**',route=>route.fulfill({
+      json:{is_crisis:true,severity:'severe',confidence:0.99,reason:'Synthetic detector detail'},
+    }));
+    const writes:unknown[]=[];
+    const response=page.waitForResponse(r=>r.url().includes('/functions/recordSafetyAlert') && r.request().method()==='POST');
+    await page.route('**/functions/recordSafetyAlert**',async route=>{
+      if (route.request().method()!=='POST') return route.fulfill({json:[]});
+      writes.push(route.request().postDataJSON());
+      return route.fulfill({status,json:status===200?{ok:true}:{message:'Synthetic failure'}});
+    });
+    const capture=observeWrites(page);
+    capture.arm();
+    await page.getByTestId('therapist-chat-input').fill('Synthetic check about a busy day.');
+    await page.getByTestId('therapist-chat-send').click();
+    await assertVisibleDialog(page,'he');
+    expect((await response).status()).toBe(status);
+    await expect(page.getByTestId('crisis-support-dialog')).toBeVisible();
+    expect(writes).toEqual([{
+      surface:'chat', conversation_id:'qa-chat-stage2', reason_code:'general_crisis',
+    }]);
+    expect(capture.entity).toEqual([]);
+    await expect(page.getByTestId('therapist-chat-input')).toHaveValue('');
+    expect(capture.agent).toEqual([]);
+  });
+}

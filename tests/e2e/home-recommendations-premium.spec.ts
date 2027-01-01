@@ -70,3 +70,32 @@ test.describe('Stage B daily path', () => {
     }
   });
 });
+
+test('one suggested daily action and a searchable choice of exercise, journey and starter week', async ({ page }) => {
+  await prepareHome(page, 'he', page.viewportSize()!);
+  const next = page.getByTestId('daily-next');
+  await expect(next).toHaveCount(1);
+  await expect(next).toContainText('הצעד הבא המומלץ');
+  await expect(page.getByTestId('daily-path-checkin')).toContainText('הצעד הבא המומלץ');
+  await page.goto(BASE_URL + '/Tools');
+  const tools = page.locator('[data-tool]');
+  await expect(page.locator('[data-tool=exercises]')).toContainText('פעילות קצרה');
+  await expect(page.locator('[data-tool=journeys]')).toContainText('מסלול לפי נושא');
+  await expect(page.locator('[data-tool=week]')).toContainText('שבעה ימי היכרות');
+  const count = await tools.count();
+  const search = page.getByRole('searchbox', {name:'חיפוש כלי לפי שם או תיאור'});
+  await search.fill('שבעה ימי');
+  await expect(tools).toHaveCount(1);
+  await expect(tools.first()).toHaveAttribute('data-tool', 'week');
+  await search.fill('zzsynthetic');
+  await expect(tools).toHaveCount(0);
+  await expect(page.getByText('לא נמצאו כלים מתאימים.', {exact:false})).toBeVisible();
+  await search.clear();
+  await expect(tools).toHaveCount(count);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+  await search.fill('פעילות קצרה');
+  await search.press('Tab');
+  await expect(page.locator('a[aria-labelledby=tool-exercises]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/Exercises$/);
+});

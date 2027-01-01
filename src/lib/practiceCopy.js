@@ -1,5 +1,6 @@
 export const practiceText = {
   he: {
+    gentle: 'אפשר להתחיל בתרגיל קצר אחד, בקצב שלך.',
     channels: 'תזכורת יומית לתרגול במסך הבית יכולה לפעול לצד תזכורת למטרה בדוא״ל בלבד. אם כבר יש תזכורת יומית לתרגול ביומן או במטרות בתוך האפליקציה, בחרו היכן לקבל אותה.',
     unsaved: 'יש שינויים שטרם נשמרו', leaveQuestion: 'האם לצאת ללא שמירה?',
     keepEditing: 'המשך עריכה', discard: 'יציאה ללא שמירה',
@@ -21,6 +22,7 @@ export const practiceText = {
     error: 'לא ניתן לאשר את השינוי כרגע. אפשר לנסות שוב.',
   },
   en: {
+    gentle: 'One short exercise is enough. Go at your own pace.',
     channels: 'A daily practice reminder on Home can run alongside an email-only goal reminder. If you already have a daily practice reminder in Journal or in-app Goals, choose where to receive it.',
     unsaved: 'You have unsaved changes', leaveQuestion: 'Leave without saving?',
     keepEditing: 'Keep editing', discard: 'Leave without saving',
@@ -42,6 +44,7 @@ export const practiceText = {
     error: 'Could not confirm the change. Please try again.',
   },
   es: {
+    gentle: 'Un ejercicio corto es suficiente. Ve a tu ritmo.',
     channels: 'El aviso diario de Inicio puede combinarse con un aviso de metas solo por correo. Si ya tienes un aviso de práctica diaria en el diario o en Metas dentro de la app, elige dónde recibirlo.',
     unsaved: 'Hay cambios sin guardar', leaveQuestion: '¿Salir sin guardar?',
     keepEditing: 'Seguir editando', discard: 'Salir sin guardar',
@@ -63,6 +66,7 @@ export const practiceText = {
     error: 'No se pudo confirmar el cambio. Inténtalo de nuevo.',
   },
   fr: {
+    gentle: 'Un exercice court suffit. Avancez à votre rythme.',
     channels: 'Le rappel quotidien de l’accueil peut accompagner un rappel d’objectif uniquement par e-mail. Si un rappel de pratique quotidienne existe dans le journal ou dans les objectifs de l’application, choisissez où le recevoir.',
     unsaved: 'Modifications non enregistrées', leaveQuestion: 'Quitter sans enregistrer ?',
     keepEditing: 'Continuer à modifier', discard: 'Quitter sans enregistrer',
@@ -84,6 +88,7 @@ export const practiceText = {
     error: 'Modification non confirmée. Veuillez réessayer.',
   },
   de: {
+    gentle: 'Eine kurze Übung reicht. Nimm dir Zeit.',
     channels: 'Eine tägliche Erinnerung auf der Startseite lässt sich mit einer Zielerinnerung nur per E-Mail kombinieren. Bei einer täglichen Übungserinnerung im Tagebuch oder in den Zielen in der App wähle einen Ort dafür aus.',
     unsaved: 'Ungespeicherte Änderungen', leaveQuestion: 'Ohne Speichern verlassen?',
     keepEditing: 'Weiter bearbeiten', discard: 'Ohne Speichern verlassen',
@@ -105,6 +110,7 @@ export const practiceText = {
     error: 'Änderung nicht bestätigt. Bitte erneut versuchen.',
   },
   it: {
+    gentle: 'Basta un breve esercizio. Segui il tuo ritmo.',
     channels: 'Il promemoria quotidiano nella Home può affiancare quello di un obiettivo solo via e-mail. Se hai già un promemoria di pratica quotidiana nel diario o negli obiettivi in app, scegli dove riceverlo.',
     unsaved: 'Modifiche non salvate', leaveQuestion: 'Uscire senza salvare?',
     keepEditing: 'Continua a modificare', discard: 'Esci senza salvare',
@@ -126,6 +132,7 @@ export const practiceText = {
     error: 'Modifica non confermata. Riprova.',
   },
   pt: {
+    gentle: 'Um exercício curto basta. Siga seu ritmo.',
     channels: 'O lembrete diário no Início pode coexistir com um lembrete de objetivo apenas por e-mail. Se já tiver um lembrete de prática diária no diário ou nos objetivos da aplicação, escolha onde recebê-lo.',
     unsaved: 'Alterações não guardadas', leaveQuestion: 'Sair sem guardar?',
     keepEditing: 'Continuar a editar', discard: 'Sair sem guardar',

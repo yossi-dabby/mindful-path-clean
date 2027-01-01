@@ -1,3 +1,5 @@
+import { containsContact, publicName, safetyCopy } from './communitySafety';
+import { PostingGuide } from './ForumSafetyControls';
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,7 +15,7 @@ import CommunityDialogShell from './CommunityDialogShell';
 const TYPES = ['mood_improvement','goal_achievement','exercise_completion','habit_formation','challenge_overcome','milestone_reached'];
 
 export default function ProgressShareForm({ onClose }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState({ title: '', content: '', progress_type: 'mood_improvement', is_anonymous: true });
   const { data: user } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
@@ -24,13 +26,13 @@ export default function ProgressShareForm({ onClose }) {
       ...data,
       title: data.title.trim(),
       content: data.content.trim(),
-      author_display_name: data.is_anonymous ? 'Anonymous User' : (user?.full_name || user?.email || 'Community member'),
+      author_display_name: data.is_anonymous ? 'Anonymous User' : publicName(user?.full_name, safetyCopy(i18n.language).member),
       upvotes: 0
     }),
     onMutate: async (data) => {
       await queryClient.cancelQueries({ queryKey: ['sharedProgress'] });
       const previous = queryClient.getQueryData(['sharedProgress']);
-      queryClient.setQueryData(['sharedProgress'], (old = []) => [{ ...data, id: `temp-${Date.now()}`, title: data.title.trim(), content: data.content.trim(), author_display_name: data.is_anonymous ? 'Anonymous User' : (user?.full_name || user?.email || 'Community member'), upvotes: 0, created_date: new Date().toISOString() }, ...old]);
+      queryClient.setQueryData(['sharedProgress'], (old = []) => [{ ...data, id: `temp-${Date.now()}`, title: data.title.trim(), content: data.content.trim(), author_display_name: data.is_anonymous ? 'Anonymous User' : publicName(user?.full_name, safetyCopy(i18n.language).member), upvotes: 0, created_date: new Date().toISOString() }, ...old]);
       return { previous };
     },
     onError: (_error, _variables, context) => {
@@ -40,11 +42,13 @@ export default function ProgressShareForm({ onClose }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['sharedProgress'] })
   });
 
-  const valid = formData.title.trim() && formData.content.trim();
+  const contact = containsContact(formData);
+  const valid = !contact && formData.title.trim() && formData.content.trim();
 
   return (
     <CommunityDialogShell title={t('community_ui.share.title')} closeLabel={t('community_ui.common.close')} onClose={onClose} testId="progress-share-dialog">
       <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); if (valid) mutation.mutate(formData); }}>
+        <PostingGuide contact={contact} />
         <div>
           <label htmlFor="community-progress-title" className="mb-2 block text-sm font-medium">{t('community_ui.share.title_label')}</label>
           <Input id="community-progress-title" value={formData.title} maxLength={120} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder={t('community_ui.share.title_placeholder')} className="min-h-[44px] rounded-xl bg-background" autoFocus />

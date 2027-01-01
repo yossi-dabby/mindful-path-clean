@@ -342,3 +342,44 @@ test('sign-in keeps a failed lookup and a restricted member out of the app', asy
   expect(f.accessChecks).toEqual([]);
   expect(f.calls).toEqual([]);
 });
+
+test('Hebrew recovery keeps entered addresses out of links and gives one generic login error', async ({page, baseURL}) => {
+  const f = await fixture(page, baseURL!);
+  await page.goto('/signin?lang=he');
+  await loginFields(page);
+  let prior = '';
+  for (const message of ['Unknown user', 'Wrong password']) {
+    f.results.set('login', {status:401, body:{message}});
+    await page.locator('#password').press('Enter');
+    const alert = page.getByRole('alert');
+    await expect(alert).toContainText('בדקו את כתובת');
+    expect(await alert.innerText()).not.toMatch(/Unknown|Wrong|auth-fixture/);
+    if (prior) expect(await alert.innerText()).toBe(prior);
+    prior = await alert.innerText();
+  }
+  await expect.poll(() => f.calls.length).toBe(2);
+  const reset = page.getByRole('link', {name:'שכחתם סיסמה?'});
+  await expect(reset).toHaveAttribute('href', '/forgot-password?lang=he');
+  await reset.press('Enter');
+  await expect(page).toHaveURL('/forgot-password?lang=he');
+  await expect(page.locator('#email')).toHaveValue(email);
+  expect(await page.evaluate(() => localStorage.getItem('base44_access_token'))).toBeNull();
+});
+
+test('Hebrew entry explains recovery before the private sign-in page', async ({page}) => {
+  const { renderPublicInformation } = await import('../../server/public-information.mjs');
+  await page.context().setOffline(true);
+  for (const path of ['/app', '/start']) {
+    await page.setContent(renderPublicInformation(path, 'he'));
+    const link = page.locator('.entry-recovery a');
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', 'https://app.mindful-path.me/forgot-password?lang=he');
+    await link.focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.entry-guide summary')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.entry-guide ol')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+    expect(await page.locator('input,form').count()).toBe(0);
+  }
+});

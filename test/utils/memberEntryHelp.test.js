@@ -35,3 +35,16 @@ it.each(INFORMATION_LANGUAGES)('only explains the English provider labels on the
   } else expect(guide).toBeNull();
   window.close();
 });
+
+it('exposes a Hebrew recovery route before sign-in without collecting account details', () => {
+  for (const path of ['/app', '/start']) {
+    const { window } = new JSDOM(renderPublicInformation(path, 'he'));
+    const recovery = window.document.querySelector('.entry-recovery');
+    expect(recovery.closest('details, [hidden]')).toBeNull();
+    expect(recovery.textContent).toContain('הכניסה לא הצליחה');
+    expect(recovery.querySelector('bdi').textContent).toBe('Invalid credentials');
+    expect(recovery.querySelector('a').href).toBe('https://app.mindful-path.me/forgot-password?lang=he');
+    expect(window.document.querySelector('input,form,script')).toBeNull();
+    window.close();
+  }
+});

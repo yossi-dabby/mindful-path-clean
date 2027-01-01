@@ -420,3 +420,25 @@ for (const language of ['en', 'he']) {
     await expect(page.getByTestId('practice-due')).toHaveCount(0);
   });
 }
+
+test('completed practice on D2 and D7 counts even without an offer and opening alone never counts', async ({page}) => {
+  const {db, writes} = await preparePathStage3(page, {populated:false});
+  db.UserExerciseProgress = [];
+  db.GoalReminder = [{ id:'existing', active:true, custom_message:'תרגול יומי', frequency:'daily', reminder_type:'custom' }];
+  await page.clock.setFixedTime(new Date(2026, 9, 24, 12));
+  await complete(page);
+  await expect.poll(async () => (await state(page)).practicedD1).toBe(true);
+  for (const day of [2,7]) {
+    await page.clock.setFixedTime(new Date(2026, 9, 23 + day, 12));
+    await page.goto('/Home');
+    await expect(page.getByTestId('daily-path')).toBeVisible();
+    const field = 'practicedD' + day;
+    expect((await state(page))[field]).toBeUndefined();
+    await complete(page);
+    await expect.poll(async () => (await state(page))[field]).toBe(true);
+    expect((await state(page)).offered).toBeUndefined();
+    expect((await state(page)).returnArm).toBeUndefined();
+  }
+  expect(db.UserExerciseProgress[0].completed_count).toBe(3);
+  expect(writes.filter(w => w.entity === 'GoalReminder')).toEqual([]);
+});

@@ -1,3 +1,4 @@
+import { publicName } from '../components/community/communitySafety';
 import BotanicalAccent from '@/components/brand/BotanicalAccent';
 import React, { useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -188,7 +189,7 @@ export default function Community() {
              ) : (
               <div className="space-y-3">{filteredPosts.map((post) => {
                 const key = `forum_post:${post.id}`;
-                return <ForumPostCard key={post.id} post={post} onUpvote={(item) => reactionMutation.mutate({ targetType: 'forum_post', item, reacted: !reactedKeys.has(key) })} onModerate={userQuery.data?.role === 'admin' ? () => setModeratingPost(post) : undefined} isUpvoting={pendingReaction === key} isReacted={reactedKeys.has(key)} />;
+                return <ForumPostCard key={post.id} memberId={userQuery.data?.id} post={post} onUpvote={(item) => reactionMutation.mutate({ targetType: 'forum_post', item, reacted: !reactedKeys.has(key) })} onModerate={userQuery.data?.role === 'admin' ? () => setModeratingPost(post) : undefined} isUpvoting={pendingReaction === key} isReacted={reactedKeys.has(key)} />;
               })}</div>
              )}
           </TabsContent>
@@ -213,7 +214,7 @@ export default function Community() {
              sharedProgress.length === 0 ? <Card className="surface-secondary"><CardContent className="p-8 text-center sm:p-12"><TrendingUp className="mx-auto mb-3 h-14 w-14 text-primary" /><h2 className="mb-2 text-xl font-semibold text-foreground">{t('community.empty_state.no_stories_title')}</h2><p className="mx-auto mb-4 max-w-sm text-primary">{t('community.empty_state.no_stories_message')}</p><Button type="button" onClick={() => setShowProgressForm(true)} className="min-h-[44px] bg-primary" data-testid="share-story-btn">{t('community.empty_state.share_your_story')}</Button></CardContent></Card> :
              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{sharedProgress.map((progress) => {
                const key = `shared_progress:${progress.id}`;
-               const author = progress.is_anonymous ? t('community_ui.card.anonymous') : (progress.author_display_name || t('community_ui.card.anonymous'));
+               const author = progress.is_anonymous ? t('community_ui.card.anonymous') : publicName(progress.author_display_name, t('community_ui.card.anonymous'));
                return <Card key={progress.id} data-testid={`shared-progress-${progress.id}`} className="surface-primary overflow-hidden border-border/70 bg-[hsl(var(--card)/0.94)]"><CardContent className="flex h-full flex-col p-4 sm:p-5"><article className="flex h-full flex-col"><h2 className="break-words text-lg font-semibold text-foreground">{progress.title}</h2><p className="mt-2 flex-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{progress.content}</p><div className="mt-4 flex flex-wrap items-center justify-between gap-2"><div className="flex min-w-0 flex-wrap items-center gap-2"><span className="rounded-full border border-border/60 bg-secondary px-2 py-1 text-xs text-primary">{t(progressTypeKey(progress.progress_type))}</span><span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"><User className="h-3 w-3" /><span className="truncate">{author}</span></span><time className="text-xs text-muted-foreground" dateTime={progress.created_date}>{formatCommunityTime(progress.created_date, t)}</time></div><Button type="button" variant={reactedKeys.has(key) ? 'secondary' : 'ghost'} size="sm" className="min-h-[44px] min-w-[44px]" onClick={() => reactionMutation.mutate({ targetType: 'shared_progress', item: progress, reacted: !reactedKeys.has(key) })} disabled={pendingReaction === key} aria-pressed={reactedKeys.has(key)} aria-label={t(reactedKeys.has(key) ? 'community_ui.card.remove_upvote' : 'community_ui.card.upvote')} mobileLabel={t(reactedKeys.has(key) ? 'community_ui.card.remove_upvote' : 'community_ui.card.upvote')}>{pendingReaction === key ? <Loader2 className="me-1 h-4 w-4 animate-spin" /> : <ThumbsUp className={`me-1 h-4 w-4 ${reactedKeys.has(key) ? 'fill-current' : ''}`} />}{progress.upvotes || 0}</Button></div></article></CardContent></Card>;
              })}</div>}
           </TabsContent>

@@ -1,3 +1,5 @@
+import { isPrivateAttachmentRef } from '../../../lib/privateAttachments.js';
+
 /**
  * Open/Download URL builders are intentionally separate so behavior can diverge
  * without changing call sites (e.g. viewer route for open vs attachment route for download).
@@ -28,13 +30,16 @@ export function resolvePdfViewerFileParam(fileParam) {
   if (typeof fileParam !== 'string' || !fileParam.trim()) return null;
 
   try {
-    const decoded = decodeURIComponent(fileParam.trim());
-    const parsed = new URL(decoded, URL_PARSE_FALLBACK_BASE);
+    // The router already decoded the query. Also accept older encoded form links.
+    const value = fileParam.trim();
+    if (isPrivateAttachmentRef(value)) return value;
+    const path = /^%2fforms%2f/i.test(value) ? decodeURIComponent(value) : value;
+    if (!path.startsWith('/forms/') || path.includes('\\')) return null;
+    const parsed = new URL(path, URL_PARSE_FALLBACK_BASE);
+    if (parsed.origin !== URL_PARSE_FALLBACK_BASE || !parsed.pathname.startsWith('/forms/')) return null;
+    if (!/\.pdf$/i.test(parsed.pathname) || /%(?:2f|5c|25)/i.test(parsed.pathname)) return null;
     parsed.searchParams.delete('download');
-    const normalizedPath = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    if (!normalizedPath.startsWith('/forms/')) return null;
-    if (!/\.pdf(?:$|[?#])/i.test(normalizedPath)) return null;
-    return normalizedPath;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return null;
   }

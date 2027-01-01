@@ -17,13 +17,15 @@ export default function PdfViewer() {
   const [searchParams] = useSearchParams();
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const [resolvedFileUrl, setResolvedFileUrl] = useState(null);
+  const [resolvedFile, setResolvedFile] = useState(null);
 
   const requestedFile = searchParams.get('file') || '';
   const normalizedRequestedFile = useMemo(
     () => resolvePdfViewerFileParam(requestedFile),
     [requestedFile]
   );
+
+  const resolvedFileUrl = resolvedFile?.ref === normalizedRequestedFile ? resolvedFile?.url : null;
 
   // Mount-only diagnostic: captures the initial requestedFile at mount time
   // so we can confirm which bundle is running on Android Production.
@@ -38,17 +40,9 @@ export default function PdfViewer() {
     let isCancelled = false;
 
     async function resolveUrl() {
-      let decodedRequestedFile = '';
-      if (typeof requestedFile === 'string') {
-        try {
-          decodedRequestedFile = decodeURIComponent(requestedFile);
-        } catch {
-          decodedRequestedFile = requestedFile;
-        }
-      }
-      const fileRef = normalizedRequestedFile || decodedRequestedFile;
+      const fileRef = normalizedRequestedFile;
       if (!fileRef) {
-        setResolvedFileUrl(null);
+        setResolvedFile(null);
         setHasError(true);
         setIsLoading(false);
         return;
@@ -60,11 +54,10 @@ export default function PdfViewer() {
       try {
         const { url: fileUrl } = await resolveWorksheetFileUrl(fileRef, {
           functions: base44?.functions,
-          entities: base44?.entities
         });
         console.log('[PDF_VIEWER_RESOLVED_URL]'); // Never log signed URLs.
         if (isCancelled) return;
-        setResolvedFileUrl(fileUrl);
+        setResolvedFile({ ref: fileRef, url: fileUrl });
         setHasError(false);
       } catch (error) {
         console.error('[PDF_VIEWER_RESOLVE_ERROR]', {
@@ -76,7 +69,7 @@ export default function PdfViewer() {
           variant: 'destructive'
         });
         if (isCancelled) return;
-        setResolvedFileUrl(null);
+        setResolvedFile(null);
         setHasError(true);
       } finally {
         if (!isCancelled) {
@@ -90,14 +83,14 @@ export default function PdfViewer() {
     return () => {
       isCancelled = true;
     };
-  }, [normalizedRequestedFile, requestedFile, toast, t]);
+  }, [normalizedRequestedFile, toast, t]);
 
   const handleDownload = async () => {
-    if (!resolvedFileUrl) return;
+    if (!normalizedRequestedFile || !resolvedFileUrl) return;
     try {
       // Refresh the capability when downloading after a long reading session.
-      const { url } = await resolveWorksheetFileUrl(normalizedRequestedFile || requestedFile, {
-        functions: base44?.functions, entities: base44?.entities,
+      const { url } = await resolveWorksheetFileUrl(normalizedRequestedFile, {
+        functions: base44?.functions,
       });
       const downloadUrl = getFormDownloadUrl(url);
       if (!downloadUrl) throw new Error('Could not build download URL');

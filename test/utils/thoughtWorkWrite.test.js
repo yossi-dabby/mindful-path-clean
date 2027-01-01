@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { thoughtReviewDraft } from '../../src/lib/thoughtReviewDraft.js';
+import { buildThoughtRecordHtml } from '../../src/components/journal/journalExportHtml.js';
+import { applyChatStage2UiTranslations } from '../../src/components/i18n/chatStage2UiTranslations.js';
 import { thoughtWorkSave } from '../../src/lib/thoughtWorkWrite.js';
 
 function fixture() {
@@ -73,4 +76,62 @@ it('supports manual entry after extraction fails without saving blank drafts', a
   await offer.run(() => {}, { situation: 'Entered manually' });
   expect(journal.create).toHaveBeenCalledTimes(1);
   expect(extract).toHaveBeenCalledTimes(1);
+});
+
+describe('reviewed overall intensity', () => {
+  const user = content => ({ role: 'user', content });
+  const model = { situation: 'Practice', emotion_intensity: 9 };
+  it.each([
+    ['he', 'עוצמת הרגש 3 מתוך 10', 3], ['he', 'עוצמה כללית: 1/10', 1],
+    ['en', 'Overall emotion intensity: 10/10', 10], ['en', 'General intensity 4 out of 10.', 4]
+  ])('prefills only the explicit member score in %s (%s)', (locale, content, expected) => {
+    expect(thoughtReviewDraft(model, [user(content)], locale).emotion_intensity).toBe(expected);
+    expect(model.emotion_intensity).toBe(9);
+  });
+  it.each([
+    'הרגשתי חרדה 3 מתוך 10', 'עוצמת הרגש 0/10', 'עוצמת הרגש 11', 'עוצמה כללית: 3.5',
+    'אולי עוצמת הרגש 3 מתוך 10', 'עוצמת הרגש 3/10?', 'עוצמת הרגש 3 מתוך 5',
+    'עוצמה כללית 2. עוצמה כללית 7.', 'עוצמת הרגש 3/10. חזרתי בי.', 'תרגלתי 3 דקות'
+  ])('does not suggest a general score from %s', content => {
+    const reply = { role: 'assistant', content: 'עוצמת הרגש 8/10' };
+    expect(thoughtReviewDraft(model, [user(content), reply], 'he')).not.toHaveProperty('emotion_intensity');
+  });
+  it('ignores files, multiple incidents and unreviewed extractor data', async () => {
+    const turn = user('Intensity: 2/10');
+    for (const messages of [[turn, user('Other event')], [{ ...turn, attachment: {} }], []]) {
+      expect(thoughtReviewDraft(model, messages, 'en')).not.toHaveProperty('emotion_intensity');
+    }
+    const { data, save, journal } = fixture();
+    data.emotion_intensity = 7;
+    await save();
+    expect(journal.create.mock.calls[0][0]).not.toHaveProperty('emotion_intensity');
+  });
+  it.each([undefined, null, '', '3', 0, -1, 3.5, 11, NaN, true])('omits missing or invalid input %s', async value => {
+    const { offer, data, journal } = fixture();
+    await offer.run(() => {}, { ...data, emotion_intensity: value });
+    expect(journal.create.mock.calls[0][0]).not.toHaveProperty('emotion_intensity');
+  });
+  it.each([1, 3, 10])('saves approved %s once, alongside zero anxiety, and exports both after reload', async score => {
+    const { offer, journal } = fixture();
+    const draft = thoughtReviewDraft(model, [user('הרגשתי חרדה 0 מתוך 10. עוצמת הרגש הכללית 8 מתוך 10.')], 'he');
+    expect(draft.emotion_intensity).toBe(8);
+    const submit = () => offer.run(() => {}, { ...draft, emotion_intensity: score });
+    await Promise.all([submit(), submit()]);
+    expect(journal.create).toHaveBeenCalledOnce();
+    const row = JSON.parse(JSON.stringify(journal.create.mock.calls[0][0]));
+    expect(row).toMatchObject({ emotion_intensity: score, emotion_ratings: { anxiety: 0 } });
+    const html = buildThoughtRecordHtml(row, { locale: 'he', dir: 'rtl', generatedAt: 0,
+      t: (key, opts) => key + '=' + (opts?.value ?? '') });
+    expect(html).toContain('journal_ui.pdf.initial_intensity=' + score);
+    expect(html).toContain('journal_ui.cards.anxiety_rating=0');
+    expect(html).not.toContain('journal_ui.pdf.after_intensity');
+  });
+  it('distinguishes the two optional ratings in every supported language', () => {
+    const dictionaries = Object.fromEntries(['he','en','es','fr','de','it','pt'].map(lang => [lang, { translation: {} }]));
+    applyChatStage2UiTranslations(dictionaries);
+    for (const { translation: { chat_stage2: labels } } of Object.values(dictionaries)) {
+      expect(labels.intensity).toContain('1–10');
+      expect(labels.anxiety).toContain('0–10');
+    }
+  });
 });

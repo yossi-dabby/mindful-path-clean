@@ -108,6 +108,10 @@ for (const [intent, preview, purpose] of [
 for (const [language, width] of [['he', 320], ['en', 768]] as const) {
   test('manual thought review edits a full record only after confirmation ' + language, async ({ page }) => {
     const state = await prepareChatStage2(page, { language, width, height: 640 });
+    // The editor must prefill a real member answer, never an unsupported
+    // suggestion supplied only by the extraction fixture.
+    state.conversation.messages[0].content = language === 'he'
+      ? 'מחשבה אוטומטית: Synthetic thought.' : 'Automatic thought: Synthetic thought.';
     await openStage2Conversation(page, width);
     const panel = page.getByTestId('thought-review');
     async function review() {

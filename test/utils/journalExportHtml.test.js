@@ -96,3 +96,11 @@ it.each(languages)('exports the reviewed practice status in %s and leaves legacy
     expect(record({})).not.toContain(label);
   }
 });
+
+it('keeps Hebrew scenes after a colon reference in reading order, including one Hebrew word before a name', () => {
+  for (const situation of ['REF-789123: ליד Alex', 'REF-789123: ביום ראשון Alex לא ענה']) {
+    const html = buildThoughtRecordHtml({ ...entry, situation, automatic_thoughts: 'REF-789123: Alex called' }, context('he'));
+    expect(html).toMatch(/<div dir="rtl"[^>]*>REF-789123: (?:ליד Alex|ביום ראשון Alex לא ענה)<\/div>/);
+    expect(html).toMatch(/<div dir="auto"[^>]*>REF-789123: Alex called<\/div>/);
+  }
+});

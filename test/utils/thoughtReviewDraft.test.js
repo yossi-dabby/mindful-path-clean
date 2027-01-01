@@ -193,3 +193,35 @@ it.each([
   const draft = thoughtReviewDraft(wrongRecord, [member(sentence)], locale);
   expect(draft.homework).toEqual([{ task, duration_minutes: 3, completed: true, user_committed: false }]);
 });
+
+it.each([
+  ['ליד Alex', 'ליד אלכס.'],
+  ['בפגישה עם Daniel', 'בפגישה עם דניאל'],
+  ['מול Dana', 'מול דנה.'],
+])('keeps the member spelling and reference for a matching Hebrew rendering of %s', (original, situation) => {
+  const input = 'REF-853112: ' + original + ' הרגשתי חרדה 6 מתוך 10. הוצע לי לתרגל נשימה במשך 3 דקות. עדיין לא החלטתי.';
+  const homework = [{ task: 'נשימה', user_committed: false, duration_minutes: 3 }];
+  const draft = review(input, { situation, homework });
+  expect(draft.situation).toBe('REF-853112: ' + original);
+  expect(draft.homework).toEqual(homework);
+  expect(review(input, draft)).toEqual(draft);
+});
+
+it.each([
+  'ליד דני.', 'ליד אלכסה', 'ליד אלכס ודנה', 'ליד אלכס במשרד', 'מול אלכס',
+  'ליד אלי', 'ליד אלכסון', 'REF-3281: ליד אלכס', 'ליד אלכס. זה אירוע אחר.',
+])('does not transfer a reference to a different or ambiguous description: %s', situation => {
+  expect(review(completedMessage, { situation }).situation).toBe(situation);
+});
+
+it('preserves the original name without adding or duplicating a label', () => {
+  const source = 'ליד Alex הרגשתי חרדה 6 מתוך 10.';
+  expect(review(source, { situation: 'ליד אלכס.' }).situation).toBe('ליד Alex');
+  expect(review(completedMessage, { situation: 'NOTE-87125: ליד אלכס.' }).situation).toBe('NOTE-87125: ליד Alex');
+  expect(review('בפגישה עם Alex הרגשתי עצב.', { situation: 'בפגישה עם דנה' }).situation).toBe('בפגישה עם דנה');
+  expect(review('NOTE-720: בפגישה עם Alex הרגשתי עצב.', { situation: 'בפגישה עם דנה' }).situation).toBe('בפגישה עם דנה');
+  const sourceWithFile = { ...member(completedMessage), file_urls: ['file'] };
+  const record = { situation: 'ליד אלכס.' };
+  expect(thoughtReviewDraft(record, [sourceWithFile], 'he')).toEqual(record);
+  expect(thoughtReviewDraft(record, [member(completedMessage), member('תיקון')], 'he')).toEqual(record);
+});

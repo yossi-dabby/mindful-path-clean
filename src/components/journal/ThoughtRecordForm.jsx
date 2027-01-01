@@ -64,6 +64,13 @@ function normalizeIntensity(value) {
   return Math.max(1, Math.min(10, Number(value)));
 }
 
+// The editor may represent an empty value as markup or nonbreaking spaces.
+function hasJournalText(html) {
+  return /[^\s\u200B-\u200F\u2060\uFEFF]/u.test(
+    String(html ?? '').replace(/<[^>]*>|&nbsp;/giu, '')
+  );
+}
+
 function normalizeJournalForm(data) {
   return {
     ...sanitizeJournalRichTextFields(data),
@@ -620,12 +627,9 @@ Provide:
 
               <Button
                 onClick={() => setStep(2)}
-                disabled={
-                  !formData.situation?.trim() || 
-                  !formData.automatic_thoughts?.trim() ||
-                  formData.situation === '<p><br></p>' ||
-                  formData.automatic_thoughts === '<p><br></p>'
-                }
+                disabled={!hasJournalText(formData.situation) ||
+                  ((!editBaseline || hasJournalText(editBaseline.automatic_thoughts)) &&
+                    !hasJournalText(formData.automatic_thoughts))}
                 className="w-full py-6 rounded-xl"
               >
                 {t('journal_ui.common.continue')}
@@ -689,7 +693,7 @@ Provide:
           {step === 3 && (
             <div className="space-y-6">
               {/* AI Distortion Analysis */}
-              {showPatterns && ai && formData.situation && formData.automatic_thoughts && !showDistortionAnalysis && (
+              {showPatterns && ai && hasJournalText(formData.situation) && hasJournalText(formData.automatic_thoughts) && !showDistortionAnalysis && (
                 <div className="bg-secondary/40 p-4 rounded-[var(--radius-control)] border border-border/70">
                   <div className="text-center">
                     <Brain className="w-12 h-12 text-amber-600 mx-auto mb-2" />
